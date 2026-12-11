@@ -2,85 +2,98 @@
 
 ## Resumen
 
-LivingBrain4D es un modelo de generación de texto desarrollado por ZEEMAX que se presenta explícitamente como una alternativa a los transformers. Según las etiquetas del repositorio, se basa en redes neuronales recurrentes (RNN) con memoria acotada y una arquitectura cognitiva inspirada en la teoría del espacio de trabajo global (Global Workspace Theory). No emplea el mecanismo de atención clásico ni el paradigma transformer habitual, lo que lo sitúa en la línea de investigación de arquitecturas alternativas para el procesamiento secuencial.
+LivingBrain-4D (Optimus Cognitive Architecture V25 Ultra) es un modelo experimental de generacion de texto desarrollado por ZEEMAX, un investigador independiente, que propone una alternativa a la arquitectura Transformer tradicional. Su tesis central es eliminar la explosion lineal de memoria del KV-cache sustituyendo la autoatencion global por una jerarquia de memoria triple y un espacio de trabajo global bicameral en la capa intermedia 6. El modelo se presenta como una arquitectura cognitiva recurrente de memoria acotada, con un estado de trabajo que permanece constante independientemente de la longitud de la secuencia.
 
-El modelo se distribuye en formato PyTorch con un tamaño de repositorio de 1,8 GB, lo que sugiere un conjunto de pesos de escala media, aunque no se especifica el número exacto de parámetros. Está publicado bajo licencia GPL-3.0, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face, y declara soporte únicamente para inglés.
+El checkpoint publicado corresponde al paso 39.642, con aproximadamente 760 millones de tokens acumulados de entrenamiento, y una escala de 151,43 millones de parametros en BFloat16 nativo con proteccion sinaptica en FP32. Segun la model card, la huella de VRAM se mantiene plana en 319,91 MB incluso superando los 16.000 tokens de contexto, lo que constituye su principal reclamo tecnico frente a los Transformers convencionales.
 
-La relevancia de LivingBrain4D es fundamentalmente exploratoria: propone un enfoque de memoria acotada y arquitectura cognitiva frente a los transformers convencionales, lo que puede interesar a investigadores que estudian eficiencia de memoria, razonamiento recurrente y modelos de espacio de trabajo global. No obstante, la información pública disponible es muy limitada y no se han publicado resultados de benchmarks ni detalles concretos de entrenamiento.
+Es relevante ahora por su caracter de prueba de concepto sobre memorias recurrentes acotadas y arquitecturas cognitivas no-Transformer, un area de investigacion activa frente a los limites de coste del contexto largo. No obstante, se trata de un modelo de muy baja adopcion (1 descarga, 1 like) y con un unico checkpoint disponible, por lo que debe evaluarse como experimento de investigacion y no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNN con memoria acotada y arquitectura cognitiva (no transformer), inspirada en Global Workspace Theory |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | PyTorch (repositorio de 1,8 GB); no se especifica safetensors ni GGUF |
+| Arquitectura | No-Transformer, red neuronal recurrente con jerarquia de memoria triple (sensorial, sinaptica 4D factorizada, Hopfield neocortical) y espacio de trabajo global bicameral (M-GWT) en capa 6 |
+| Parametros totales | ~151,43 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como cifra oficial; se documenta inferencia en streaming hasta 16.384 tokens con memoria plana |
+| Tipos de cuantizacion | No disponible (pesos nativos en BFloat16 con proteccion FP32) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | GNU General Public License v3.0 (GPL-3.0) |
+| Formato de pesos | No disponible (libreria pytorch; tamano del repo 1,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-Según las etiquetas del repositorio, LivingBrain4D se aleja del paradigma transformer y se construye sobre redes neuronales recurrentes con memoria acotada (bounded-memory). Incorpora conceptos de teoría del espacio de trabajo global, un marco cognitivo que postula un espacio compartido de información entre módulos especializados. La etiqueta "living_brain_4d" sugiere una metáfora de cerebro vivo con procesamiento dinámico, aunque no se detalla su implementación concreta.
+LivingBrain-4D abandona la autoatencion cuadratica global y la sustituye por una jerarquia de memoria en tres niveles: ventanas sensoriales crudas, un manifold sinaptico 4D continuo y bancos Hopfield neocorticales. El estado recurrente activo se factoriza como un tensor de forma [Batch, Heads, d_mem, d_mem] con 6 cabezas y d_mem=128, evitando el coste O(d^4) de un tensor de rango 4 ingenuo (que para d=128 supondria 268 millones de parametros por cabeza). La factorizacion en un plano espacial 2D de producto externo asociativo y un plano relacional 2D de coordinacion multi-cabeza permite capturar interacciones hiper-relacionales sujeto x predicado x objeto x contexto con coste O(H * d_mem^2). Segun la model card, el estado de trabajo completo de las 11 capas recurrentes ocupa 4,172 MB.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas específicas como decodificación especulativa o atención lineal. Tampoco se documentan detalles sobre la tokenización o la longitud efectiva de contexto. Toda esta información debe considerarse no disponible a partir de los datos públicos del repositorio.
+El entrenamiento se realizo por fases: inicio con recurrencia matricial a nivel de caracter en CPU, salto a tokenizacion BPE sobre GPUs duales Tesla T4 en Kaggle, y escalado final en una NVIDIA L4 en Google Cloud hasta el paso 39.642 (~760 millones de tokens). Se menciona un mecanismo de "32-Chunked Parallel Associative Scan" para reducir la latencia de kernels CUDA. No se documentan en la informacion disponible detalles sobre composicion del dataset, uso de RLHF/DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto en inglés, según la etiqueta de pipeline text-generation.
-- Procesamiento secuencial mediante mecanismos recurrentes, potencialmente adecuado para tareas con dependencias temporales.
-- Memoria acotada, lo que puede implicar un consumo de memoria más predecible que en transformers con contexto largo.
-- Arquitectura cognitiva con espacio de trabajo global, orientada a la integración de información entre módulos.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
-- No se documenta capacidad multilingüe más allá del inglés.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
+- Generacion de texto en ingles mediante pipeline text-generation.
+- Razonamiento recurrente de multiples pasos con estado latente persistente entre tokens.
+- Mantenimiento de contexto largo con memoria acotada O(1): el estado de trabajo no crece con la longitud de la secuencia.
+- Deliberacion interna en un espacio de trabajo global latente antes de emitir lenguaje (M-GWT).
+- Memoria asociativa de tipo Hopfield para recuperacion de patrones.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de vision, audio u otras modalidades.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas a transformers: el modelo sirve como banco de pruebas para estudiar si las RNN con memoria acotada pueden competir con atención en tareas de modelado de lenguaje, comparando curvas de pérdida y uso de memoria.
-- Experimentos de memoria acotada en secuencias largas: al no depender de una ventana de atención cuadrática, puede emplearse para analizar el comportamiento de la memoria recurrente en tareas de copia, recall y dependencias a largo plazo.
-- Estudio de la teoría del espacio de trabajo global: permite implementar y evaluar mecanismos de compartición de información entre módulos en un modelo de lenguaje, un área poco explorada empíricamente.
-- Prototipado educativo: útil en cursos de arquitecturas neuronales para contrastar RNN, transformers y modelos cognitivos con un ejemplo real descargable.
-- Análisis de eficiencia computacional: su diseño sin atención permite medir latencia y consumo de memoria en inferencia secuencial frente a transformers de tamaño comparable.
-- Reproducción de experimentos de investigación: al estar en PyTorch y con licencia GPL-3.0, facilita la inspección del código y la reproducción de resultados en entornos académicos.
+- Investigacion en arquitecturas alternativas al Transformer: el modelo sirve como banco de pruebas reproducible para estudiar memorias recurrentes acotadas y comparar su comportamiento frente a KV-cache convencional en secuencias largas.
+- Experimentos de contexto largo en hardware limitado: al mantener 319,91 MB de VRAM de forma plana, permite probar flujos de streaming de decenas de miles de tokens en GPUs de consumo sin agotar memoria.
+- Docencia y divulgacion sobre KV-cache y memoria en LLMs: su diseno ilustra de forma concreta por que el KV-cache escala linealmente y como una jerarquia de memoria puede evitarlo.
+- Prototipado de arquitecturas cognitivas: la formulacion de espacio de trabajo global y memoria Hopfield puede reutilizarse como base para experimentos de cognicion artificial en entornos academicos.
+- Evaluacion de robustez de estados recurrentes: util para estudiar colapso numerico, estabilidad de estados latentes y degradacion con horizontes largos en modelos de memoria acotada.
+- Reproduccion de entrenamiento a pequena escala: con 151 millones de parametros y entrenamiento documentado en GPUs T4 y L4, es viable replicar el pipeline en presupuestos reducidos para validar hallazgos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card incluye telemetria de memoria en NVIDIA L4 (24 GB), no benchmarks de calidad de tarea:
+
+| Horizonte (tokens) | VRAM LivingBrain-4D (MB) | Estado de trabajo (MB) | KV Transformer estandar (MB) | Escalado |
+|---|---|---|---|---|
+| 512 | 319,91 | 4,172 | 16,50 | Plano O(1) |
+| 1.024 | 319,91 | 4,172 | 33,00 | Plano O(1) |
+| 2.048 | 319,91 | 4,172 | 66,00 | Plano O(1) |
+| 4.096 | 319,91 | 4,172 | 132,00 | Plano O(1) |
+| 16.384 | 319,91 | 4,172 | no disponible en el extracto | Plano O(1) |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 1,8 GB, por lo que los pesos en precisión original podrían caber en GPUs consumer con 8-12 GB de VRAM, aunque no se confirma el número de parámetros ni la precisión de almacenamiento.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio, una RTX 3060/4060 o superior podría ser suficiente, pero es una estimación no verificada.
-- Compatibilidad con GPU consumer: probable según el tamaño del repositorio, sin confirmación oficial.
-- Opciones de despliegue: al ser PyTorch puro y no transformer, no se garantiza compatibilidad con vLLM, TGI, llama.cpp u Ollama; requeriría un script de inferencia propio o el código del autor.
-- Latencia y throughput: no disponibles.
+- VRAM de inferencia: 319,91 MB segun telemetria del autor en NVIDIA L4, plana hasta 16.384 tokens.
+- GPU recomendadas por el autor: NVIDIA L4 (24 GB) para entrenamiento e inferencia; NVIDIA Tesla T4 para fases intermedias.
+- Cabe holgadamente en cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en GPUs con 4-8 GB de VRAM.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; la libreria declarada es pytorch, por lo que el despliegue requeriria cargar los pesos directamente en PyTorch.
+- Latencia y throughput: no disponibles. El autor menciona un "32-Chunked Parallel Associative Scan" para reducir latencia de kernels, pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LivingBrain4D | RNN con memoria acotada y espacio de trabajo global | no disponible | no disponible | GPL-3.0 | Gated en Hugging Face |
-| Mamba-2.8B | SSM (state space model) | 2,8B | 2K-8K según variante | Apache-2.0 | Pública en Hugging Face |
-| RWKV-4 | RNN lineal híbrida | 169M-14B | hasta 4K-8K | Apache-2.0 | Pública en Hugging Face |
-| RetNet | Transformer con retención | 1,3B-7B | hasta 8K | MIT | Pública (referencia) |
+No hay modelos directamente comparables en la informacion disponible: LivingBrain-4D es una arquitectura no-Transformer experimental sin benchmarks de calidad publicados. Como referencia estructural:
 
-La comparación es orientativa: Mamba y RWKV son las alternativas no transformer más consolidadas, pero no se dispone de datos de rendimiento de LivingBrain4D para contrastar.
+| Modelo | Parametros | Contexto | Memoria de estado | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LivingBrain-4D | ~151 M | hasta 16k+ tokens documentados | 4,172 MB planos | GPL-3.0 | Hugging Face (1 descarga) |
+| Transformer pequeno tipico (~150 M) | ~150 M | 2k-8k tokens | KV-cache lineal con la secuencia | variable | amplia |
+| Modelos recurrentes/SSM de referencia | variable | variable | estado acotado | variable | variable |
+
+Comparativa de rendimiento de tarea: no disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no es posible evaluar su calidad frente a transformers de tamaño similar.
-- Información técnica muy escasa: se desconocen parámetros, contexto, datos de entrenamiento y proceso de alineación.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el uso en pipelines automatizados.
-- Licencia GPL-3.0: es copyleft fuerte; cualquier uso comercial o distribución derivada debe liberar el código bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
-- Solo inglés: no se declara soporte multilingüe, por lo que no es adecuado para aplicaciones en castellano sin evaluación previa.
-- Riesgo de alucinación y sesgos: no documentados; al ser un modelo experimental, se debe asumir un riesgo alto y validar las salidas.
-- Madurez: creado en octubre de 2026 y con 0 descargas, es un proyecto muy reciente y sin validación comunitaria.
-- Compatibilidad de despliegue: al no ser transformer, probablemente no funcione con las herramientas estándar de inferencia (vLLM, TGI, llama.cpp), lo que complica su puesta en producción.
+- Modelo experimental de un unico autor, con 1 descarga y 1 like: no hay validacion independiente ni comunidad que lo respalde.
+- Ausencia total de benchmarks de calidad: no se puede afirmar su rendimiento en tareas reales frente a Transformers de tamano similar.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Licencia GPL-3.0: impone obligaciones de copyleft que pueden ser incompatibles con productos comerciales cerrados; revisar antes de cualquier uso en produccion.
+- Riesgo elevado de alucinacion y de degradacion en horizontes largos no caracterizado; el autor menciona "crisis de colapso numerico" durante el desarrollo.
+- No se documentan sesgos, filtros de seguridad ni alineacion (RLHF/DPO no mencionados).
+- Sin soporte documentado de tool calling, agentes, vision ni audio.
+- El checkpoint corresponde a un paso intermedio (39.642) y ~760 millones de tokens, muy por debajo de los volumenes de entrenamiento de modelos de referencia.
+- No hay formatos GGUF ni integraciones con runtimes de inferencia estandar, lo que complica el despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZEEMAX/LivingBrain4D
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos.

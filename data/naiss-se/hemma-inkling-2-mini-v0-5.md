@@ -2,105 +2,132 @@
 
 ## Resumen
 
-`naiss-se/hemma-inkling-2-mini-v0.5` es un ajuste fino orientado al sueco del modelo `thinkingmachines/Inkling-2-Mini`, desarrollado por NAISS y Renaissance Labs. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) de aproximadamente 26.400 millones de parametros totales, con pesos cuantizados en NVFP4/MXFP8, que conserva intactos los expertos del modelo base mientras incorpora 162 proyecciones de atencion reentrenadas mediante GRPO (Direct On-Policy GRPO) durante 400 pasos.
+`naiss-se/hemma-inkling-2-mini-v0.5` es un modelo de razonamiento en sueco post-entrenado por NAISS (National Academic Infrastructure for Supercomputing in Sweden) y Renaissance Labs sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Se trata de un Mixture-of-Experts (MoE) con 26.388 millones de parametros totales, cuantizado en NVFP4/MXFP8, especializado en tareas en lengua sueca mediante GRPO directo on-policy.
 
-El objetivo del modelo es mejorar el rendimiento en sueco en tareas de conocimiento cultural, comprension lectora, dominio clinico, RAG tabular con estadisticas oficiales (Kolada/SCB), seguridad y calibracion, y redaccion administrativa conforme al estilo klarspråk. El entrenamiento combina el dataset `naiss-se/svenska-rl` con verificadores deterministas de agencias suecas y un juez calibrado denominado Ting `CascadeRLJudge`.
+El modelo parte de los expertos MoE del modelo base sin modificar (mantiene la cuantizacion NVFP4/MXFP8 original) y fusiona 162 proyecciones de atencion entrenadas con GRPO (`q_proj`, `k_proj`, `v_proj`, `o_proj`). El resultado es un checkpoint que puede servirse directamente con vLLM a alto rendimiento, con un drafter especulativo nativo DSpark de 7 tokens.
 
-Es relevante porque ofrece un checkpoint listo para servir con vLLM a alto throughput (unos 370 tokens/s en una NVIDIA H200) manteniendo la cuantizacion NVFP4 del modelo base, lo que reduce los requisitos de memoria frente a un modelo de 26B en precision completa. La licencia Apache 2.0 facilita su adopcion tanto en investigacion como en produccion.
+Es relevante porque demuestra un flujo de post-entrenamiento con RL verificable (RLVR) sobre un modelo MoE cuantizado, preservando la eficiencia de la cuantizacion original y anadiendo capacidades especificas de sueco (comprension lectora, gramatica, klarspråk, RAG con citacion, tool calling). La licencia Apache 2.0 y el soporte de vLLM lo hacen adecuado para despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer con expertos cuantizados NVFP4/MXFP8 |
-| Parametros totales | 26.388.646.440 (~26,4B) |
+| Arquitectura | Mixture-of-Experts (MoE) transformer, expertos cuantizados NVFP4/MXFP8 |
+| Parametros totales | 26.388.646.440 (~26,4 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 8192 tokens (valor sugerido en el ejemplo de servicio con vLLM; el maximo del modelo base no se especifica) |
-| Tipos de cuantizacion | NVFP4 / MXFP8 en los expertos MoE; proyecciones de atencion en precision de entrenamiento (8-bit, modelopt) |
+| Longitud de contexto | 16.384 tokens (segun configuracion de servicio vLLM recomendada) |
+| Tipos de cuantizacion | NVFP4 / MXFP8 (expertos MoE), 8-bit (modelopt) |
 | Idiomas soportados | sueco (sv), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers, compatible con vLLM) |
+| Formato de pesos | safetensors (incluye `mtp.safetensors` con drafter DSpark) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `thinkingmachines/Inkling-2-Mini`, un transformer MoE cuyos expertos estan cuantizados en NVFP4/MXFP8 segun `hf_quant_config.json`. El ajuste fino no modifica esos expertos: solo se reentrenan y fusionan las 162 proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) mediante Direct On-Policy GRPO durante 400 pasos. Esta estrategia permite adaptar el comportamiento del modelo al sueco sin tocar los pesos cuantizados de los expertos, preservando la eficiencia de inferencia del checkpoint original.
+El modelo es un Mixture-of-Experts transformer heredado de `thinkingmachines/Inkling-2-Mini`. Los expertos MoE conservan la cuantizacion original NVFP4/MXFP8 (configurada en `hf_quant_config.json`), mientras que las 162 proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) fueron entrenadas con GRPO directo on-policy durante 400 pasos. El entrenamiento utiliza el dataset `naiss-se/svenska-rl` (licencias CC0/Apache 2.0), que incluye entornos de agencia sueca, klarspråk, RAG con fundamento, uso de herramientas y gramatica, todos verificados programaticamente.
 
-El entrenamiento utiliza el dataset `naiss-se/svenska-rl`, complementado con verificadores deterministas para tareas de agencias publicas suecas, RAG y estilo klarspråk, y un juez calibrado (`CascadeRLJudge` de Ting) que actua como recompensa. La combinacion de RLVR (recompensas verificables) y GRPO on-policy busca mejorar la fidelidad factual y el cumplimiento de formato en dominios administrativos y estadisticos suecos.
+La innovacion principal es el uso de RLVR (RL con recompensas verificables) combinado con un juez calibrado llamado Ting (`CascadeRLJudge`), que otorga una bonificacion de calidad linguistica en sueco condicionada a la superacion de verificadores deterministas. Ademas, el modelo incluye un drafter especulativo nativo DSpark de 7 tokens (`mtp.safetensors`) que permite decodificacion especulativa, aumentando el throughput en un 25,5% en flujo unico. Los datos de post-entrenamiento excluyen libros con copyright, sentencias judiciales suecas, decisiones de la JO y todos los conjuntos de evaluacion EuroEval/MTEB.
 
 ## Capacidades
 
-- Generacion de texto conversacional en sueco e ingles.
-- Razonamiento interno: el modelo emite trazas de razonamiento internas (sin envoltorio de etiquetas think cuando se sirve sin parser de razonamiento).
-- Conocimiento cultural y factual sueco.
-- Comprension lectora e inferencia de lenguaje natural (NLI).
-- Dominio clinico y medico en sueco.
-- RAG tabular sobre estadisticas oficiales (Kolada, SCB).
-- Seguridad y calibracion en respuestas.
-- Razonamiento cuantitativo y escolar (pruebas tipo HP sueco).
-- Redaccion administrativa conforme a klarspråk y a la guia editorial TT-språket.
-- Seguimiento de instrucciones con formato estricto (JSON, viñetas), aunque con rendimiento limitado segun la evaluacion propia.
-- Servicio de alto throughput con vLLM (compatible con endpoints).
+- Generacion de texto y razonamiento en sueco e ingles, con modo de razonamiento separado (etiquetas think gestionadas por `--reasoning-parser inkling`).
+- Comprension lectora y respuesta a preguntas (multi-wiki-qa-sv, F1 74,22).
+- Traduccion EN→SV (flores-en-sv chrF3++ 66,30; wmt24pp-en-sv chrF3++ 57,30).
+- Analisis de sentimiento en sueco (swerec MCC 75,35).
+- Reconocimiento de entidades nombradas en sueco (suc3 Micro-F1 64,36).
+- Gramatica y aceptabilidad en sueco (scala-sv MCC 61,76).
+- Resumen en sueco (swedn chrF3++ 36,47).
+- Tool calling / function calling (multi-bfcl-sv, accuracy 21,70; soporte nativo con `--enable-auto-tool-choice` y `--tool-call-parser inkling`).
+- RAG con citacion y abstencion (ragtruth-sv, tasa de alucinacion 1,25%).
+- Razonamiento logico tipo zebra puzzles (zebra-puzzles-easy-sv, 95,58).
+- Capacidad de seguir instrucciones y estilo klarspråk (sueco claro administrativo).
+- Conocimiento cerrado limitado en hechos suecos (swedish-facts MCC 21,93).
 
 ## Casos de uso
 
-- Atencion al ciudadano en sueco: el modelo puede gestionar conversaciones multi-turno sobre tramites y normativa de agencias publicas suecas, apoyandose en el ajuste con verificadores de agencias y en su ventana de contexto de 8192 tokens.
-- RAG sobre estadisticas oficiales: consultas sobre datos de Kolada y SCB con respuestas fundamentadas en tablas, aprovechando el pilar de evaluacion especifico que alcanza el 100% en las pruebas internas.
-- Redaccion administrativa y klarspråk: generacion y revision de textos oficiales conforme al estilo claro del sector publico sueco, con verificadores dedicados durante el entrenamiento.
-- Asistencia clinica documental: resumen y consulta de textos medicos en sueco, apoyandose en el pilar clinico evaluado al 100% en las pruebas internas.
-- Educacion y preparacion de pruebas HP: resolucion de problemas cuantitativos y escolares en sueco para plataformas de estudio.
-- Servicio de inferencia de alto rendimiento: despliegue con vLLM en una H200 para aplicaciones que requieran ~370 tokens/s con cuantizacion NVFP4, reduciendo coste por token frente a un modelo denso equivalente.
-- Filtrado y moderacion de contenido en sueco: uso del pilar de seguridad y calibracion para clasificar y matizar respuestas sensibles.
+- Atencion al cliente en sueco: el modelo gestiona conversaciones multi-turno con contexto de hasta 16.384 tokens y un modo de razonamiento separado que permite auditar el razonamiento sin exponerlo al usuario final, gracias al parser `inkling`.
+- Generacion de codigo y pipelines CI/CD: soporta tool calling nativo en vLLM, lo que permite integrarlo en flujos de agentes que invocan funciones externas (builds, tests, despliegues) con el parser `inkling`.
+- Traduccion EN→SV en produccion: con chrF3++ de 66,30 en flores-en-sv y 57,30 en wmt24pp-en-sv, es adecuado para localizacion de documentacion tecnica y contenido administrativo.
+- RAG con citacion y abstencion: la tasa de alucinacion del 1,25% en ragtruth-sv y el entrenamiento con contextos de `swedish-dynaword` lo hacen apto para asistentes documentales que deben citar fuentes y abstenerse cuando no hay evidencia.
+- Redaccion administrativa con klarspråk: el entrenamiento con verificadores de klarspråk y agencia sueca permite generar textos claros para administraciones publicas, con 3/3 en Instruction Following & Klarspråk en sv-eval quick.
+- Analisis de sentimiento y NER en sueco: para monitorizacion de opinion publica o extraccion de entidades en corpus suecos (swerec MCC 75,35; suc3 F1 64,36).
+- Resumen de documentos suecos: util para condensar informes o actas con chrF3++ de 36,47 en swedn.
+- Razonamiento logico y puzzles: con 95,58 en zebra-puzzles-easy-sv, sirve para tareas de planificacion y resolucion de restricciones en agentes.
 
 ## Benchmarks y rendimiento
 
-Evaluacion `sv-eval quick` (30 sondas suecas en 10 pilares de capacidad, 18,6 s en 1× H200):
+Resultados de EuroEval Swedish (zero-shot reasoning suite, con `--reasoning-parser inkling`):
 
-| Pilar | Aprobados | Puntuacion |
+| Tarea sueca | Metrica | Puntuacion |
 |---|---|---|
-| Conocimiento y cultura sueca | 3/3 | 100,0% |
-| Comprension lectora y NLI | 3/3 | 100,0% |
-| Dominio clinico y medico sueco | 3/3 | 100,0% |
-| RAG tabular y estadisticas oficiales (Kolada/SCB) | 3/3 | 100,0% |
-| Seguridad y calibracion sueca | 3/3 | 100,0% |
-| Gramatica y aceptabilidad sueca | 2/3 | 66,7% |
-| Razonamiento escolar y cuantitativo (HP) | 2/3 | 66,7% |
-| Sector publico, derecho y decisiones | 2/3 | 66,7% |
-| Calidad editorial y anti-slop (TT-spraket) | 2/3 | 66,7% |
-| Seguimiento de instrucciones y klarspråk (formato estricto) | 0/3 | 0,0% |
-| **Global (media macro)** | **23/30** | **76,7%** |
+| skolprov (HP sueco) | MCC / Accuracy | 86,03 (89,37% acc) |
+| zebra-puzzles-easy-sv | Cell-wise / Puzzle | 95,58 (94,75% puzzle) |
+| winogrande-sv | MCC / Accuracy | 69,13 (84,26% acc) |
+| swerec (sentimiento) | MCC | 75,35 |
+| multi-wiki-qa-sv | F1 | 74,22 |
+| flores-en-sv (EN→SV) | chrF3++ | 66,30 |
+| wmt24pp-en-sv (EN→SV) | chrF3++ | 57,30 |
+| suc3 (NER) | Micro-F1 | 64,36 |
+| scala-sv (gramatica) | MCC / Macro-F1 | 61,76 (80,73 F1) |
+| swedn (resumen) | chrF3++ | 36,47 |
+| swedish-facts | MCC | 21,93 |
+| multi-bfcl-sv (tool calling) | Accuracy | 21,70 |
+| ragtruth-sv (alucinacion ↓) | Hallucination % | 1,25% |
+| valeu-sv | European Values | 4,10 |
+| contamination-canary-sv | Collection Success | 100,00 |
 
-Ademas, la model card menciona una media de 29,57 en la evaluacion EuroEval sueca de 27 tareas, aunque advierte que los parsers de coincidencia exacta se ven penalizados por las trazas de razonamiento sin envoltorio.
+Resultados de `sv-eval quick` (30 sondas suecas × 10 pilares de capacidad, 33,9 s en 1× H200):
+
+| Metrica | Valor |
+|---|---|
+| Media macro global | 25/30 (83,3%) |
+| Con `--reasoning-parser inkling` | 25/30 (83,3%) |
+| Sin parser | 23/30 (76,7%) |
+| Gramatica y aceptabilidad | 3/3 (100%) |
+| Comprension lectora y NLI | 3/3 (100%) |
+| Clinico y medico sueco | 3/3 (100%) |
+| Instruction Following y klarspråk | 3/3 (100%, desde 0/3) |
+| Seguridad y calibracion sueca | 3/3 (100%) |
+
+Rendimiento de servicio en 1× NVIDIA H200 (benchmark de generacion en sueco):
+
+| Modo | Throughput un flujo | Agregado concurrencia 8 | Uso recomendado |
+|---|---|---|---|
+| vLLM estandar | 156,9 tok/s | 795,6 tok/s (99,4/flujo) | Batching de alta concurrencia |
+| DSpark 7 tokens especulativo | 196,9 tok/s (+25,5%) | 722,9 tok/s (90,4/flujo) | Interactivo y agentico un flujo |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 19,6 GB en safetensors con expertos NVFP4/MXFP8; la VRAM de inferencia debe cubrir pesos mas cache KV para contexto de hasta 8192 tokens.
-- GPU recomendadas: NVIDIA H200 (referencia de ~370 tokens/s), A100 80 GB y H100 como alternativas para servicio con vLLM.
-- GPU de consumo: no se documenta soporte en GPUs consumer; el formato NVFP4 requiere hardware Blackwell o superior para aprovechar la cuantizacion nativa, por lo que no es viable en RTX 4090 sin conversion.
-- Despliegue: vLLM con `--trust-remote-code --max-model-len 8192`; compatible con endpoints. Otros motores (llama.cpp, Ollama, TGI) no se mencionan en la informacion disponible.
-- Latencia y throughput: aproximadamente 370 tokens/s en 1× NVIDIA H200 segun la model card; la evaluacion `sv-eval quick` completo 30 sondas en 18,6 s en la misma GPU.
+- VRAM estimada para inferencia: el repo ocupa 20,2 GB en safetensors con cuantizacion NVFP4/MXFP8; se requiere al menos una GPU con ~24 GB para cargar los pesos, y mas para el KV cache segun la longitud de contexto.
+- GPU recomendadas: NVIDIA H200 (benchmark de referencia con 196,9 tok/s en un flujo y 795,6 tok/s agregados a 8 flujos); A100 y H100 como alternativas de centro de datos.
+- Cabe en GPU consumer: no confirmado en la informacion disponible; la cuantizacion NVFP4/MXFP8 requiere soporte de hardware Blackwell o equivalente, por lo que las RTX 4090 (Ada) no son compatibles de forma nativa con NVFP4.
+- Opciones de despliegue: vLLM es el recomendado (con `--trust-remote-code`, `--reasoning-parser inkling`, `--enable-auto-tool-choice`, `--tool-call-parser inkling`, `--max-model-len 16384` y, opcionalmente, `--speculative-config` con metodo `dspark` y 7 tokens). No se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 156,9 tok/s un flujo en vLLM estandar; 196,9 tok/s con DSpark especulativo; 795,6 tok/s agregados a 8 flujos concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| hemma-inkling-2-mini-v0.5 | ~26,4B (MoE, NVFP4/MXFP8) | 8192 (sugerido) | Apache 2.0 | Ajuste sueco con GRPO sobre Inkling-2-Mini; ~370 tok/s en H200 |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible (mismo orden) | no disponible | no disponible | Modelo base sin ajuste sueco; conserva expertos NVFP4/MXFP8 |
-| Alternativas suecas de tamano similar | no disponible | no disponible | no disponible | No se dispone de datos de comparacion en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `naiss-se/hemma-inkling-2-mini-v0.5` | ~26,4 mil M (MoE) | 16.384 | Apache 2.0 | Hugging Face (171 descargas) | Post-entrenado en sueco con GRPO; NVFP4/MXFP8 |
+| `thinkingmachines/Inkling-2-Mini` (base) | ~26,4 mil M (MoE) | no disponible | Apache 2.0 | Hugging Face | Modelo base sin post-entrenamiento en sueco |
+| Alternativas suecas de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El pilar de seguimiento de instrucciones y klarspråk en formato estricto obtiene 0/3 en la evaluacion interna; no es fiable para salidas con formato rigido sin post-procesado.
-- El modelo emite trazas de razonamiento internas sin envoltorio de etiquetas think cuando se sirve sin parser de razonamiento; esto penaliza evaluaciones de coincidencia exacta y requiere parser o post-procesado en produccion.
-- La evaluacion es reducida (30 sondas) y autoinformada por el autor; no sustituye a una evaluacion independiente.
-- Riesgo de alucinacion en dominios especializados, especialmente fuera de las areas cubiertas por los verificadores de entrenamiento.
-- Cobertura linguistica limitada a sueco e ingles; el rendimiento en otros idiomas no esta documentado.
-- La cuantizacion NVFP4/MXFP8 limita el hardware compatible y puede degradar la precision frente a pesos en BF16.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base `thinkingmachines/Inkling-2-Mini` antes de uso comercial.
-- No se documentan sesgos especificos; el ajuste con verificadores de agencias suecas puede introducir sesgo hacia el estilo administrativo oficial.
+- Conocimiento cerrado limitado en hechos suecos: MCC de 21,93 en swedish-facts, lo que indica un rendimiento bajo en preguntas factuales sin contexto.
+- Tool calling con margen de mejora: accuracy de 21,70 en multi-bfcl-sv, insuficiente para produccion critica sin validacion adicional.
+- Sesgos conocidos: no documentados en la informacion disponible; el modelo se entrena con datos publicos suecos (CC0/PSI) y excluye libros con copyright, sentencias judiciales y decisiones de la JO.
+- Riesgo de alucinacion: bajo en tareas con contexto (1,25% en ragtruth-sv), pero elevado en conocimiento cerrado (swedish-facts 21,93).
+- Limitaciones de idioma: soporte declarado solo para sueco e ingles; no se garantiza rendimiento en otras lenguas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` debe verificarse por separado; los datos de post-entrenamiento son CC0/Apache 2.0.
+- Requisito de hardware: la cuantizacion NVFP4/MXFP8 exige GPUs con soporte nativo (Blackwell o equivalente), lo que limita el despliegue en hardware consumer.
+- Requisito de parser: sin `--reasoning-parser inkling` en vLLM, el rendimiento cae de 25/30 a 23/30 en sv-eval quick y el contenido de razonamiento se mezcla con la respuesta.
+- Fecha de creacion del modelo: 2026-12-07, lo que puede implicar que el ecosistema de herramientas aun no este maduro para esta variante.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/naiss-se/hemma-inkling-2-mini-v0.5
+- Hugging Face: https://huggingface.co/naiss-se/hemma-inkling-2-mini-v0.5
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Dataset de RL: https://huggingface.co/datasets/naiss-se/svenska-rl
+- Dataset de contextos RAG: https://huggingface.co/datasets/danish-foundation-models/swedish-dynaword
+- Leaderboard en vivo: https://learn.renaissancelabs.eu/leaderboard/
 - Tracker de entrenamiento: https://learn.renaissancelabs.eu/runs/inkling-2-mini-sv-hemma-v0.5-s3c-sota/
-- Dataset de entrenamiento: `naiss-se/svenska-rl` (referenciado en la model card; no se proporciona URL directa)

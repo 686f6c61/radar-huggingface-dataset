@@ -2,81 +2,94 @@
 
 ## Resumen
 
-El modelo `Tohirju/sl-yttrium` es un checkpoint alojado en Hugging Face con 1.543.490.560 parámetros (aproximadamente 1,54 mil millones), publicado por el autor Tohirju el 5 de agosto de 2026. La etiqueta `whisper` sugiere que podría estar relacionado con reconocimiento de voz (posiblemente una variante o adaptación de la familia Whisper de OpenAI), aunque no se dispone de confirmación oficial en la ficha del repositorio.
+Tohirju/sl-yttrium es un modelo publicado en Hugging Face por el usuario Tohirju bajo una licencia de tipo "other" y con acceso restringido (gated), lo que obliga a aceptar condiciones en la plataforma antes de poder descargar los pesos. La etiqueta `whisper` en los metadatos y el volumen de parámetros (aproximadamente 1.543 millones) apuntan a un modelo de la familia Whisper de reconocimiento automático del habla, probablemente un ajuste fino o una variante derivada de Whisper large-v3 (1.550 millones de parámetros), si bien no se dispone de confirmación oficial en la información proporcionada.
 
-El acceso al modelo está restringido (gated), lo que implica que los usuarios deben aceptar condiciones adicionales antes de poder descargarlo. La información pública es extremadamente limitada: no se especifican arquitectura, contexto, idiomas, licencia concreta ni datos de entrenamiento. Con solo 1 descarga y 0 likes, se trata de un modelo muy reciente y poco difundido, probablemente en fase experimental o de uso personal del autor.
+El repositorio ocupa 6,2 GB en safetensors, un tamaño coherente con pesos en precisión FP16 de un modelo de ese orden de magnitud. El modelo acumula 4 descargas y 0 likes, lo que sugiere un uso muy limitado y una ausencia total de validación comunitaria. No se han publicado datos sobre el pipeline, los idiomas soportados, el conjunto de entrenamiento ni resultados de evaluación.
 
-A pesar de la escasez de datos, el tamaño del repositorio (6,2 GB) y el número de parámetros indican que se trata de un modelo de tamaño medio, potencialmente utilizable en hardware de consumo con cuantización adecuada. Sin embargo, cualquier evaluación seria requiere acceder al repositorio y a su documentación interna, que actualmente no es pública.
+Por todo ello, esta ficha debe interpretarse como una descripción estructural del artefacto a partir de sus metadatos verificables, no como una evaluación de capacidades. Cualquier uso en producción requeriría una validación empírica previa por parte del equipo adoptante.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `whisper` sugiere posible arquitectura de reconocimiento de voz, sin confirmar) |
+| Arquitectura | no disponible (la etiqueta `whisper` sugiere arquitectura encoder-decoder transformer de la familia Whisper; sin confirmación oficial) |
 | Parametros totales | 1.543.490.560 |
-| Parametros activos | no disponible |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors; no se han publicado variantes GGUF, AWQ ni GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | other (sin especificar) |
+| Licencia | other (acceso restringido, requiere aceptar condiciones en Hugging Face) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura del modelo. La etiqueta `whisper` en los tags del repositorio sugiere que podría tratarse de un modelo basado en la arquitectura Whisper de OpenAI (encoder-decoder transformer diseñado para reconocimiento de voz), pero no hay confirmación en la ficha. Tampoco se conocen los datos de entrenamiento, el número de tokens, el proceso de alineación (RLHF, DPO, etc.) ni ninguna innovación técnica específica.
+No se dispone de información sobre la arquitectura interna, los datos de entrenamiento, el número de tokens procesados, la composición del corpus ni la existencia de fases de ajuste supervisado, RLHF o DPO. La única señal técnica es la etiqueta `whisper`, que en el ecosistema de Hugging Face identifica modelos de reconocimiento automático del habla derivados de la arquitectura Whisper de OpenAI: un encoder de audio basado en transformer que procesa espectrogramas log-Mel y un decoder autorregresivo que genera tokens de texto, con atención cruzada entre ambos.
 
-Dado el acceso restringido, es posible que el autor haya publicado documentación adicional dentro del repositorio, pero no es accesible sin aceptar las condiciones. Hasta que no se obtenga acceso, cualquier afirmación sobre la arquitectura o el entrenamiento es especulativa.
+El recuento de parámetros (1.543.490.560) coincide casi exactamente con el de Whisper large-v3 (1.550 millones), lo que refuerza la hipótesis de una variante de ese checkpoint, posiblemente con la capa de proyección final ajustada o con algún componente modificado. No obstante, se trata de una inferencia a partir de los metadatos y no de un dato confirmado. Tampoco consta información sobre innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos híbridos.
 
 ## Capacidades
 
-No se han documentado capacidades específicas del modelo en la información pública. Basándose únicamente en la etiqueta `whisper`, se podría inferir que el modelo está orientado a tareas de reconocimiento de voz, como:
-
-- Transcripción de audio a texto
-- Traducción de audio (si sigue el esquema de Whisper)
-- Identificación de idioma hablado
-
-Sin embargo, estas capacidades no están confirmadas y podrían ser incorrectas si la etiqueta se refiere a otro aspecto. No hay evidencia de soporte para tool calling, agentes, razonamiento multi-step ni otras capacidades típicas de modelos de lenguaje.
+- Reconocimiento automático del habla (ASR): la etiqueta `whisper` indica que el modelo está orientado a transcribir audio a texto, si bien no se ha verificado su funcionamiento real.
+- Procesamiento de audio de entrada: presumiblemente acepta espectrogramas log-Mel como los modelos Whisper, aunque no se detalla la frecuencia de muestreo ni la duración máxima admitida.
+- Generación de texto condicionada a audio: propia de la arquitectura encoder-decoder de Whisper.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no se declaran idiomas en la model card).
+- Capacidades especiales (modo thinking, visión, audio adicional): no disponible.
+- No consta soporte de function calling, ni de transcripción con marcas de tiempo, ni de traducción de voz, aunque son capacidades habituales en la familia Whisper.
 
 ## Casos de uso
 
-Dada la falta de información, no es posible enumerar casos de uso concretos y verificados. Si el modelo resulta ser una variante de Whisper, los casos de uso típicos serían:
+- Transcripción de reuniones y actas: si el modelo funciona como un Whisper estándar, podría convertir grabaciones de audio en texto para generar resúmenes posteriores; requiere validación previa con muestras representativas del dominio.
+- Subtitulado automático de vídeo: generación de pistas de subtítulos a partir de la banda sonora, integrándose en un pipeline de postproducción; la idoneidad depende del rendimiento real en el idioma objetivo, que no se ha documentado.
+- Indexación y búsqueda de archivos de audio: transcripción masiva de un archivo sonoro para permitir búsqueda por texto sobre el contenido hablado.
+- Accesibilidad para personas con discapacidad auditiva: conversión de contenido hablado en texto en tiempo casi real, siempre que la latencia medida en pruebas propias sea aceptable.
+- Análisis de llamadas de atención al cliente: transcripción de conversaciones telefónicas para extraer métricas y patrones de calidad, con las cautelas habituales sobre datos personales.
+- Prototipado e investigación en ASR: uso como punto de partida para experimentos académicos o comparativas de reconocimiento de voz, dado su tamaño contenido y su formato safetensors.
+- Generación de datos de entrenamiento: transcripción de corpus de audio para construir datasets de texto alineado con voz, si la calidad medida lo permite.
 
-- Transcripción de reuniones y entrevistas
-- Generación de subtítulos automáticos para vídeo
-- Asistentes de voz para atención al cliente
-- Análisis de llamadas telefónicas en centros de soporte
-- Herramientas de accesibilidad para personas con discapacidad auditiva
-- Procesamiento de archivos de audio en archivística o periodismo
-
-Pero todos estos escenarios son hipotéticos y dependen de que el modelo efectivamente funcione como un sistema de reconocimiento de voz. No se recomienda utilizarlo en producción sin antes acceder al repositorio y validar su comportamiento.
+En todos los casos, la ausencia de benchmarks y de documentación obliga a realizar una evaluación propia antes de comprometer recursos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos de MMLU, HumanEval, GSM8K ni métricas específicas de reconocimiento de voz (como WER o CER). El repositorio no muestra ninguna tabla comparativa ni evaluación.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Al no conocerse la arquitectura exacta ni los formatos de cuantización disponibles, los requisitos de hardware solo pueden estimarse a partir del número de parámetros y el tamaño del repositorio:
-
-- **VRAM estimada**: con 1,54 mil millones de parámetros en fp32, el modelo ocuparía aproximadamente 6,2 GB en memoria (coincide con el tamaño del repositorio). En fp16 serían unos 3,1 GB, y en int8 unos 1,6 GB. Sin embargo, al no confirmarse la arquitectura (que podría incluir capas adicionales como las de Whisper), estas cifras son orientativas.
-- **GPU recomendadas**: una GPU con 8 GB de VRAM (como RTX 3070/4060) podría ejecutar el modelo en fp16 o int8. Para fp32 se necesitarían al menos 8-10 GB. GPUs de 16 GB (RTX 4080, 4090) ofrecerían margen para secuencias largas o batch mayor.
-- **Opciones de despliegue**: no se especifican formatos compatibles (GGUF, etc.). Si es un modelo de voz, probablemente se usaría con la librería `transformers` o `openai-whisper`, pero no hay confirmación.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia en FP16: en torno a 3-4 GB solo para los pesos (1.543 millones de parámetros a 2 bytes por parámetro, aproximadamente 3,1 GB), más el espacio para activaciones y buffers de audio, lo que sitúa el total práctico en 4-6 GB.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 1,6-2 GB para pesos, con un total práctico de 3-4 GB; no se distribuyen cuantizaciones oficiales, por lo que habría que generarlas.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para FP16 (RTX 3060 Ti, RTX 4060, RTX 4070, A10, L4); para lotes grandes o baja latencia, A100 o H100.
+- GPU de consumo: sí, cabe en tarjetas consumer de gama media con 8 GB o más; en tarjetas con 6 GB podría requerir cuantización o procesamiento por fragmentos.
+- Opciones de despliegue: al ser pesos safetensors compatibles con la librería Transformers, cabría servirlo con TGI, vLLM (si soporta la arquitectura concreta), o convertirlo a GGUF para llama.cpp/Ollama; no se ha verificado ninguna de estas rutas para este checkpoint.
+- Latencia y throughput: no disponibles; dependerán del hardware, de la duración del audio y de la estrategia de decodificación.
 
 ## Comparativa con modelos similares
 
-No es posible realizar una comparativa fiable sin conocer la arquitectura y el rendimiento real del modelo. Si se confirmara que es una variante de Whisper, se podría comparar con los modelos Whisper originales (tiny, base, small, medium, large), pero no hay datos objetivos para ello. Por tanto, la comparativa se considera no disponible.
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| Tohirju/sl-yttrium | 1.543.490.560 | no disponible | other | Restringido (gated) | Sin benchmarks ni documentación; 4 descargas |
+| OpenAI Whisper large-v3 | 1.550 millones | Ventana de audio de 30 s por segmento | MIT (código y pesos publicados por OpenAI) | Abierto | Referencia de la familia; benchmarks públicos en múltiples idiomas |
+| Whisper large-v2 | 1.550 millones | Ventana de audio de 30 s por segmento | MIT | Abierto | Versión anterior, ampliamente validada |
+| Whisper medium | 769 millones | Ventana de audio de 30 s por segmento | MIT | Abierto | Menor tamaño, menor precisión, menor coste de inferencia |
+
+La comparación se basa en la hipótesis de que sl-yttrium deriva de Whisper large-v3 por coincidencia de parámetros; no se ha confirmado. Frente a los checkpoints oficiales de OpenAI, la diferencia principal es la licencia restrictiva y la ausencia de validación pública.
 
 ## Limitaciones y advertencias
 
-- **Información insuficiente**: el repositorio carece de documentación técnica pública (arquitectura, datos de entrenamiento, licencia concreta, idiomas soportados). Esto impide evaluar su idoneidad para cualquier tarea.
-- **Acceso restringido**: al ser un modelo gated, los usuarios deben aceptar condiciones desconocidas antes de descargarlo. No se sabe si la licencia permite uso comercial o si impone restricciones de atribución.
-- **Riesgo de alucinación y sesgos**: al no conocerse los datos de entrenamiento, no se pueden evaluar sesgos potenciales ni la fiabilidad de las transcripciones (si es un modelo de voz).
-- **Sin soporte comunitario**: con solo 1 descarga y 0 likes, no hay evidencia de que el modelo haya sido probado o validado por terceros.
-- **Fecha de creación reciente**: creado en agosto de 2026, lo que sugiere que podría estar en fase de desarrollo temprano y no listo para producción.
+- Ausencia total de documentación: no hay model card con detalles de entrenamiento, idiomas, evaluación ni uso previsto, lo que impide conocer el alcance real del modelo.
+- Licencia "other" con acceso restringido: es imprescindible revisar los términos exactos antes de cualquier uso comercial; la licencia no garantiza derechos de explotación y puede imponer condiciones adicionales.
+- Riesgo de alucinación: en modelos ASR de la familia Whisper es conocido el fenómeno de transcripciones inventadas en segmentos con silencio, ruido o audio musical; sin evaluación específica, este riesgo debe asumirse.
+- Idiomas no declarados: no se puede garantizar el rendimiento en castellano ni en ningún otro idioma sin pruebas propias.
+- Sesgos: no documentados; los modelos ASR heredan sesgos de acento, dialecto y género de sus datos de entrenamiento, que aquí se desconocen.
+- Sin benchmarks: no hay evidencia pública de calidad, por lo que no es apto para producción sin una evaluación interna con datos representativos.
+- Comunidad inexistente: 4 descargas y 0 likes implican ausencia de retroalimentación, informes de errores o correcciones.
+- Fecha de creación futura en los metadatos (2026-08-05): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
+- Compatibilidad de despliegue no verificada: la integración con vLLM, TGI o llama.cpp no está confirmada para este checkpoint concreto.
 
 ## Enlaces
 
-- [Repositorio Hugging Face](https://huggingface.co/Tohirju/sl-yttrium)
-
-No se han encontrado otros enlaces (papers, blogs, repositorios de código) en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Tohirju/sl-yttrium
+- Repositorio de Whisper de OpenAI (referencia de la familia): https://github.com/openai/whisper
+- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Pesos oficiales de Whisper large-v3: https://huggingface.co/openai/whisper-large-v3
+- Documentación de Transformers para Whisper: https://huggingface.co/docs/transformers/model_doc/whisper

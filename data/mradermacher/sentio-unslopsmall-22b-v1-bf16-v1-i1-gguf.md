@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Sentio-UnslopSmall-22B-v1-bf16-v1-i1-GGUF es una compilación de cuantizaciones GGUF generada por mradermacher a partir del modelo base Sentio-UnslopSmall-22B-v1-bf16-v1, publicado por el usuario Yrkelia en Hugging Face. El modelo base cuenta con 22.247.282.688 parámetros (aproximadamente 22,2 mil millones) y se distribuye en formato bf16. Esta ficha se centra en el repositorio de cuantizaciones, que emplea el método de imatrix (importance matrix) para reducir la pérdida de calidad en las versiones comprimidas.
+Sentio-UnslopSmall-22B-v1-bf16-v1-i1-GGUF es una recopilación de cuantizaciones GGUF del modelo Yrkelia/UnslopSmall-22B-v1-bf16-v1, publicada por mradermacher. El modelo original es un transformer de 22.247.282.688 parámetros (aproximadamente 22,2 mil millones) entrenado en inglés, y esta ficha cubre la variante cuantizada con método imatrix (i1), que abarca desde IQ1_S hasta Q6_K.
 
-El repositorio incluye una amplia gama de cuantizaciones, desde IQ1_S e IQ2_XXS hasta Q6_K, lo que permite desplegar el modelo en hardware con distintos presupuestos de VRAM. El tamaño total del repositorio es de 50,4 GB, lo que refleja la acumulación de todas las variantes publicadas. No se dispone de información sobre la arquitectura interna, el dataset de entrenamiento ni el pipeline declarado en la model card del modelo base.
+La relevancia de esta publicación radica en que permite ejecutar un modelo de 22B en hardware de consumo mediante cuantizaciones agresivas: la versión Q4_K_M ocupa 13,4 GB y la IQ2_M baja a 7,7 GB. El repositorio completo tiene 236,8 GB e incluye 23 archivos GGUF más el fichero imatrix para generar cuantizaciones propias.
 
-La relevancia de este repositorio radica en que facilita el uso local del modelo mediante llama.cpp y herramientas compatibles con GGUF, algo especialmente útil para desarrolladores que quieren evaluar un modelo de 22B sin depender de infraestructura en la nube. No obstante, la información pública disponible es muy limitada: no consta licencia, idiomas soportados ni resultados de benchmarks, por lo que cualquier evaluación rigurosa requiere pruebas directas.
+No se dispone de información sobre la arquitectura interna, el dataset de entrenamiento, la longitud de contexto ni los benchmarks del modelo base en la información proporcionada. La model card del cuantizador se limita a listar los ficheros y a remitir a la documentación estándar de GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 22.247.282.688 (22,2B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ3_M, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_NL (small), IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de pesos bf16) |
+| Arquitectura | Transformer (detalle no disponible) |
+| Parametros totales | 22.247.282.688 (~22,2B) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | Ingles |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (cuantizado); el modelo base usa safetensors (bf16) |
+| Metodo de cuantizacion | Imatrix (i1), pesos ponderados |
+| Tamano del repositorio | 236,8 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Sentio-UnslopSmall-22B-v1-bf16-v1 en la documentación proporcionada. El nombre y el recuento de parámetros (22,2B) son los únicos datos estructurales confirmados. No consta si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida, ni tampoco el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de alineación como RLHF o DPO.
+No se dispone de información sobre la arquitectura interna del modelo base Yrkelia/UnslopSmall-22B-v1-bf16-v1 más allá de que es un transformer con 22,2B parámetros. Se desconoce el número de capas, la dimensión oculta, el mecanismo de atención, la longitud de contexto nativa y si emplea alguna innovación como atención lineal o decodificación especulativa.
 
-Respecto al proceso de cuantización, el repositorio emplea cuantizaciones ponderadas mediante imatrix (importance matrix), una técnica que calcula la importancia de cada tensor a partir de datos de calibración para minimizar el error en las versiones de baja precisión. El autor indica explícitamente que se trata de "weighted/imatrix quants" del modelo base. No se detalla qué dataset de calibración se utilizó ni los parámetros exactos de conversión, más allá de las etiquetas de versión de cuantización incluidas en la model card.
+Tampoco hay datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de código o multilingüe) ni sobre si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. El nombre "Unslop" sugiere un ajuste orientado a reducir respuestas redundantes o evasivas, pero esta interpretación no está confirmada en la información disponible.
+
+La contribución técnica de esta publicación es la cuantización con imatrix: mradermacher genera un fichero imatrix (0,1 GB) que captura la importancia de los tensores y lo usa para producir las variantes i1, que según la model card ofrecen mejor calidad que las cuantizaciones estáticas equivalentes. También existe una colección de cuantizaciones estáticas en un repositorio paralelo.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable en un modelo de 22B, aunque no verificada en la documentación disponible.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Despliegue local: compatible con el ecosistema GGUF (llama.cpp y derivados), lo que constituye la capacidad operativa mejor documentada del repositorio.
+- Generación de texto en inglés, según el campo `language` de la model card.
+- No se documentan capacidades específicas de razonamiento, código o matemáticas en la información disponible.
+- No hay confirmación de soporte de tool calling o function calling.
+- No hay confirmación de soporte de agentes ni de razonamiento multi-paso.
+- No se documentan capacidades de visión, audio ni modo de pensamiento.
+- El modelo base está etiquetado con `endpoints_compatible`, lo que indica compatibilidad con la infraestructura de endpoints de Hugging Face.
 
 ## Casos de uso
 
-- Evaluación local de modelos de 22B: descargar una cuantización Q4_K_M o Q5_K_M permite probar el modelo en una estación de trabajo con GPU de consumo, sin necesidad de infraestructura cloud, para valorar su calidad antes de invertir en despliegues mayores.
-- Prototipado de aplicaciones de texto en local: usar la variante IQ4_XS o Q4_K_S en un portátil con GPU de 12-16 GB para iterar sobre prompts y flujos de generación de texto con latencia aceptable.
-- Investigación sobre cuantización: comparar las distintas variantes (desde IQ1_S hasta Q6_K) sobre el mismo modelo base permite medir la degradación de calidad en función de la compresión, un caso de uso habitual en estudios de eficiencia de inferencia.
-- Despliegue en entornos con VRAM limitada: las cuantizaciones IQ2 e IQ3 permiten ejecutar el modelo en GPUs de 8-12 GB, útil para demos o pruebas de concepto donde el rendimiento no es crítico.
-- Integración en pipelines con llama.cpp: al ser GGUF, el modelo puede integrarse en herramientas como llama-cpp-python u Ollama para tareas de generación de texto por lotes en servidores sin GPU dedicada (usando CPU).
-- Fine-tuning o experimentación posterior: disponer de una versión bf16 en el repositorio base facilita partir de pesos de mayor precisión para ajustes finos o para generar nuevas cuantizaciones con parámetros propios.
+- Despliegue local en estaciones de trabajo con GPU de consumo: la cuantización i1-Q4_K_M (13,4 GB) permite ejecutar el modelo en GPUs con 16 GB de VRAM, como una RTX 4080 o 4090, mediante llama.cpp u Ollama.
+- Prototipado de asistentes conversacionales en inglés: el modelo puede servir como base para experimentar con generación de texto conversacional antes de comprometerse con infraestructura mayor.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye 23 variantes, lo que permite medir el impacto de la cuantización en la calidad de salida para un mismo modelo, útil en investigación sobre compresión de modelos.
+- Generación de cuantizaciones propias: el fichero imatrix publicado permite a otros desarrolladores crear sus propias variantes GGUF con el método i1 para ajustar el equilibrio tamaño/calidad.
+- Inferencia en CPU con memoria limitada: la variante i1-IQ2_M (7,7 GB) posibilita ejecutar el modelo en máquinas sin GPU dedicada, con la penalización de calidad que la propia model card advierte.
+- Fine-tuning o experimentación sobre el modelo base: quien necesite los pesos completos en bf16 puede partir del modelo original Yrkelia/UnslopSmall-22B-v1-bf16-v1 y usar estas cuantizaciones solo para validación rápida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del cuantizador no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones de perplejidad entre cuantizaciones. Solo se referencia un gráfico externo de ikawrakow sobre perplejidad relativa de tipos de cuantización de baja calidad, sin cifras concretas para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización y longitud de contexto):
-  - IQ1_S / IQ2_XXS / IQ2_XS: en torno a 5-7 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / Q3_K_S: en torno a 9-11 GB.
-  - IQ4_XS / Q4_K_S / Q4_K_M: en torno a 12-14 GB.
-  - Q5_K_S / Q5_K_M: en torno a 15-16 GB.
-  - Q6_K: en torno a 18-19 GB.
-  - bf16 (modelo base): en torno a 44-45 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q5_K_M y Q6_K; RTX 4080/4070 Ti Super (16 GB) para Q4_K_M; RTX 4060 Ti 16 GB o RTX 3080 12 GB para IQ4_XS; A100 40/80 GB o H100 para bf16 y fine-tuning.
-- Compatibilidad con GPU de consumo: sí, en todas las cuantizaciones Q4 e inferiores; las Q5 y Q6 requieren 16-24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que se recomienda verificar la compatibilidad antes de usarlos.
-- Latencia y throughput: no disponible (no se han publicado mediciones).
+- VRAM estimada para inferencia (pesos más overhead de contexto, aproximada):
+  - i1-IQ1_S: ~5 GB
+  - i1-IQ2_M: ~8 GB
+  - i1-Q3_K_M: ~11 GB
+  - i1-Q4_K_M: ~14 GB
+  - i1-Q5_K_M: ~16 GB
+  - i1-Q6_K: ~19 GB
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M a Q6_K con contexto amplio; RTX 4080 (16 GB) para Q4_K_M; GPUs de 8-12 GB solo con cuantizaciones IQ2 o IQ3.
+- Cabe en GPU de consumo: sí, desde la IQ1_S en adelante; las variantes Q4_K_M y superiores requieren 16 GB o más.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama, LM Studio, text-generation-webui con backend llama.cpp. vLLM y TGI no soportan GGUF de forma nativa para este formato, por lo que requerirían los pesos bf16 del modelo base.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base (arquitectura, contexto, rendimiento) para establecer una comparativa rigurosa con alternativas de la misma categoría. Se indica "no disponible" para evitar comparaciones sin datos verificables.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparación rigurosa con alternativas de 22B. Como referencia estructural, el tamaño de 22,2B se sitúa entre modelos de 20B y 24B, pero sin benchmarks no es posible establecer comparaciones de calidad.
 
 | Modelo | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|
-| Sentio-UnslopSmall-22B-v1 (este repo) | 22,2B | no disponible | no disponible | GGUF |
-| Alternativas de ~20-24B | no disponible | no disponible | no disponible | no disponible |
+| Sentio-UnslopSmall-22B-v1 (esta ficha) | 22,2B | no disponible | no disponible | GGUF, safetensors |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Información pública muy limitada: no consta licencia, idiomas, arquitectura ni benchmarks, lo que impide garantizar su idoneidad para producción.
-- Licencia no especificada: al no declararse licencia, no puede confirmarse el uso comercial; es imprescindible contactar con el autor del modelo base (Yrkelia) antes de cualquier despliegue comercial.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluaciones publicadas que cuantifiquen este riesgo.
-- Sesgos: no disponible; no se documenta el dataset de entrenamiento ni los procesos de alineación.
-- Degradación por cuantización: las variantes IQ1 e IQ2 pueden presentar pérdida notable de calidad frente a bf16; se recomienda validar la cuantización elegida con tareas representativas.
-- Contexto desconocido: no se puede planificar el uso en conversaciones largas o documentos extensos sin conocer la ventana de contexto real.
-- Repositorio con 0 descargas y 1 like: indica que el modelo no ha sido validado por la comunidad; úsese con cautela.
-- El pipeline no está declarado, por lo que herramientas automáticas de Hugging Face pueden no reconocer la tarea del modelo.
+- Solo soporta inglés según la model card; no se debe asumir competencia en castellano u otros idiomas.
+- No se dispone de información sobre sesgos, datos de entrenamiento ni procesos de alineación, lo que impide evaluar riesgos de sesgo sistemático.
+- Riesgo de alucinación desconocido: sin benchmarks ni documentación del modelo base, no hay evidencia sobre su fiabilidad factual.
+- La licencia no está declarada en la información disponible, por lo que no se puede confirmar el uso comercial. Es imprescindible consultar el repositorio del modelo base antes de cualquier despliegue en producción.
+- Las cuantizaciones por debajo de Q4 pierden calidad de forma notable; la propia model card califica IQ1_S como "for the desperate" y Q2_K_S como "very low quality".
+- El método imatrix requiere el fichero auxiliar para reproducir cuantizaciones; sin él, los resultados pueden diferir.
+- No hay garantías de soporte a largo plazo: el modelo base pertenece a un autor con posible actividad limitada y el cuantizador es un tercero.
+- El repositorio ocupa 236,8 GB, lo que exige espacio en disco considerable si se descargan varias variantes.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/Sentio-UnslopSmall-22B-v1-bf16-v1-i1-GGUF
-- Modelo base: https://huggingface.co/Yrkelia/Sentio-UnslopSmall-22B-v1-bf16-v1
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Repositorio GGUF (esta ficha): https://huggingface.co/mradermacher/Sentio-UnslopSmall-22B-v1-bf16-v1-i1-GGUF
+- Modelo base: https://huggingface.co/Yrkelia/UnslopSmall-22B-v1-bf16-v1
+- Cuantizaciones estáticas del mismo modelo: https://huggingface.co/mradermacher/Sentio-UnslopSmall-22B-v1-bf16-v1-GGUF
+- Página de descarga del cuantizador: https://hf.tst.eu/model#Sentio-UnslopSmall-22B-v1-bf16-v1-i1-GGUF
+- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

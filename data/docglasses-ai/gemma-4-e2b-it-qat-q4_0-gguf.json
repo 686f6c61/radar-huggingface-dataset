@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 457,
+  "downloads_30d": 475,
   "trending_score": 0,
   "parameters": 4628569635,
   "parameters_human": "4.63B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Gowtham-Docglasses-AI/gemma-4-E2B-it-qat-q4_0-gguf",
+  "renamed_at": "2026-12-11T03:09:51.337Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,66 +2,85 @@
 
 ## Resumen
 
-El modelo `tpnlabs/tpn-002-base` es un modelo de lenguaje publicado en Hugging Face por el usuario `tpnlabs`. Según los metadatos del repositorio, cuenta con 456.010.480 parámetros (aproximadamente 456 millones) y un tamaño de repositorio de 0,9 GB. La licencia es MIT, lo que permite uso comercial y modificación sin restricciones significativas. El tag `gguf` indica que se distribuyen pesos en formato GGUF, aunque también se detectan archivos safetensors en el repositorio.
+TPN-002 base es un repositorio de preservación histórica publicado por tpnlabs (True Performance Network) que documenta la procedencia del artefacto base utilizado en la competición tpn-002. No contiene pesos de modelo: el espejo GGUF original fue eliminado de la organización el 23 de noviembre de 2026 porque las competiciones actuales referencian directamente los modelos upstream. El repositorio conserva únicamente los identificadores inmutables (SHA-256 del fichero, revisión fijada del repositorio de origen y cabecera original) para permitir la verificación y reproducción del input histórico.
 
-A fecha de la consulta, el modelo no presenta descargas ni likes, y la model card únicamente contiene la declaración de licencia, sin información adicional sobre arquitectura, entrenamiento o capacidades. No se ha encontrado documentación técnica complementaria en la web que describa este modelo concreto. Por tanto, esta ficha se basa exclusivamente en los datos disponibles en Hugging Face y advierte de la ausencia de especificaciones detalladas.
+El modelo subyacente es un derivado de Qwen3.5 de aproximadamente 9.000 millones de parámetros (8.953.803.264 según los safetensors declarados), en la variante "abliterated" de Huihui publicada por mradermacher en formato GGUF F16. La arquitectura corresponde, por tanto, a la familia Qwen3.5, aunque la model card de este repositorio no aporta detalles adicionales sobre capas, atención o composición del dataset de entrenamiento.
 
-## Especificaciones técnicas
+Su relevancia es fundamentalmente de trazabilidad: sirve como ancla de reproducibilidad para evaluar resultados antiguos de la competición tpn-002 y para auditar la cadena de derivación hasta el modelo upstream. No es un modelo pensado para despliegue en producción, sino un registro de procedencia con licencia MIT.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 456.010.480 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen3.5; detalles no disponibles en la informacion proporcionada) |
+| Parametros totales | 8.953.803.264 (aprox. 8,95 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el tag `gguf` sugiere cuantizaciones GGUF, pero no se especifican) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | el artefacto archivado era F16 (GGUF); no se documentan otras cuantizaciones en este repositorio |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors y GGUF (según etiquetas y metadatos) |
+| Formato de pesos | safetensors declarados en metadatos; el artefacto historico era GGUF F16 (17.920.697.728 bytes, SHA-256 55dd915569943104d59d5e3e8f2323a628cfb906d21354f047744a18dd26cd0a) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información pública sobre la arquitectura interna del modelo (tipo de transformer, número de capas, dimensiones, etc.), ni sobre el proceso de entrenamiento (volumen de tokens, composición del dataset, técnicas de alineación como RLHF o DPO). La model card no incluye estos detalles y no se han encontrado publicaciones técnicas asociadas. El único dato objetivo es el número de parámetros y el formato de pesos.
+La informacion disponible no describe la arquitectura interna del modelo. Por la denominacion del artefacto upstream (Huihui-Qwen3.5-9B-abliterated) se infiere que se trata de un transformer denso de la familia Qwen3.5 con aproximadamente 9.000 millones de parametros, sometido a una tecnica de "abliteration" orientada a eliminar comportamientos de rechazo. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, fases de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.).
+
+El repositorio tpn-002-base en si no contiene entrenamiento ni pesos: es un registro de procedencia. La cadena de derivacion documentada es mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF (revision fijada 419ca34f424adbd9276c09e0271cb6b718e8da1d) como origen del fichero GGUF F16, verificado por coincidencia exacta de SHA-256 LFS.
 
 ## Capacidades
 
-No se han publicado capacidades específicas del modelo. No hay información sobre generación de texto, razonamiento, código, matemáticas, visión, tool calling, soporte de agentes o capacidades multilingües. Dado que se trata de un modelo base (sufijo `-base`), es probable que requiera fine-tuning para tareas concretas, pero esto es una inferencia razonable y no un dato confirmado.
+- No hay informacion verificada sobre capacidades especificas en la model card de este repositorio.
+- Por herencia del modelo upstream (Qwen3.5-9B abliterated) cabria esperar generacion de texto, razonamiento y codigo, pero no se documenta explicitamente.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible. La model card no menciona etiquetas think ni modos extendidos de razonamiento.
 
 ## Casos de uso
 
-No se dispone de información que permita proponer casos de uso concretos y verificados. Al ser un modelo base de 456 millones de parámetros con licencia MIT, podría emplearse como punto de partida para fine-tuning en tareas de procesamiento de lenguaje natural, pero no hay documentación que respalde aplicaciones específicas. Se recomienda consultar al autor o esperar a que se publique información adicional.
+- Reproduccion de resultados historicos de la competicion tpn-002: descargar el GGUF desde la revision fijada del repositorio upstream y verificar el SHA-256 contra el valor archivado antes de ejecutar las evaluaciones originales.
+- Auditoria de procedencia: comprobar que un artefacto en uso deriva exactamente del fichero documentado mediante comparacion de hash, sin necesidad de conservar los 17,9 GB del espejo.
+- Trazabilidad en pipelines de evaluacion: integrar la verificacion de hash como paso previo en scripts de benchmark para garantizar que los resultados son comparables entre ejecuciones.
+- Archivado de linaje de modelos: usar el repositorio como nodo de una cadena de derivacion (upstream mradermacher -> tpnlabs) en catalogos internos de modelos y auditorias de licencias.
+- Referencia para competiciones futuras: servir de plantilla sobre como documentar revisiones fijadas, hashes y relaciones entre repositorios cuando se retiran espejos pesados.
+- Docencia y formacion: ejemplo practico de buenas practicas de preservacion de artefactos ML y verificacion criptografica de inputs de evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos de MMLU, HumanEval, GSM8K u otras evaluaciones estándar para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Dado el tamaño de parámetros (456M) y el formato GGUF, se puede estimar un consumo de memoria aproximado, aunque no hay datos oficiales:
-
-- En FP16, los pesos ocuparían aproximadamente 912 MB (456M × 2 bytes).
-- En cuantización GGUF Q4_K_M, el tamaño rondaría los 300-400 MB.
-- Para inferencia en CPU con GGUF, un equipo con 8 GB de RAM sería suficiente.
-- Para GPU, una tarjeta con 4 GB de VRAM podría ejecutar el modelo en cuantización ligera, aunque no se ha verificado.
-- Opciones de despliegue: llama.cpp, Ollama, o cualquier runtime compatible con GGUF. Para safetensors, se podría usar vLLM o Transformers, pero no se ha confirmado compatibilidad.
+- VRAM estimada para inferencia del artefacto original: el fichero GGUF F16 ocupa 17,9 GB, por lo que requiere al menos ~18-20 GB de VRAM para cargarse completo en GPU, o bien inferencia parcial en CPU/GPU mixta con llama.cpp.
+- GPU recomendadas para el artefacto F16: A100 40/80 GB, H100, L40S, RTX A6000 (48 GB). En GPUs de consumo de 24 GB (RTX 3090/4090) cabria solo con cuantizaciones inferiores a F16, que no se documentan en este repositorio.
+- Cabe en GPU de consumo: no en F16 con 24 GB o menos; se requeriria cuantizacion Q8 o inferior, no disponible en este repositorio.
+- Opciones de despliegue: llama.cpp u Ollama para GGUF; vLLM/TGI solo si se dispone de pesos en safetensors del upstream, no incluidos aqui.
 - Latencia y throughput: no disponibles.
-
-Estas cifras son estimaciones basadas en el tamaño de parámetros y no en pruebas reales.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables. No hay datos de rendimiento ni de características que permitan establecer una comparación objetiva con otras alternativas de tamaño similar (por ejemplo, modelos de 400-500 millones de parámetros como GPT-2 o algunos modelos de la familia Pythia). Se indica "no disponible".
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| tpn-002-base (este repositorio) | ~8,95 B | no disponible | MIT | No (solo metadatos y hashes) |
+| mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF | ~9 B | no disponible | no disponible en esta informacion | Si (upstream, revision fijada) |
+| Qwen3.5-9B (base original de la familia) | ~9 B | no disponible | no disponible en esta informacion | Si (upstream de Huihui) |
+
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado información sobre sesgos, alucinaciones o limitaciones de contexto o idioma.
-- Al ser un modelo base, es probable que no esté optimizado para tareas específicas y requiera fine-tuning.
-- La licencia MIT permite uso comercial, pero no hay garantías de soporte ni de calidad del modelo.
-- El repositorio no muestra actividad ni documentación, lo que sugiere que el modelo podría estar en fase experimental o sin mantenimiento.
-- No se ha verificado la reproducibilidad de los resultados ni la existencia de un paper técnico.
+- El repositorio no contiene pesos: no puede usarse directamente para inferencia; hay que acudir al upstream fijado y verificar el SHA-256.
+- La variante "abliterated" elimina comportamientos de rechazo del modelo original, lo que incrementa el riesgo de generar contenido danino o no filtrado; no es adecuada para aplicaciones orientadas al usuario sin capas adicionales de moderacion.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero inherente a los modelos de ~9 B.
+- Sesgos conocidos: no documentados en este repositorio; habria que consultar la model card del upstream.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingue mas alla de la del modelo base.
+- Licencia MIT declarada en este repositorio, pero la licencia del modelo upstream (Qwen3.5 y derivados de Huihui/mradermacher) puede imponer condiciones adicionales para uso comercial; verificar antes de desplegar.
+- El repositorio esta marcado como "archived": no recibira actualizaciones ni correcciones.
+- Fecha de creacion y actualizacion (23 de noviembre de 2026) posterior a la retirada del espejo; cualquier enlace al espejo original estara roto.
 
 ## Enlaces
 
-- [Hugging Face: tpnlabs/tpn-002-base](https://huggingface.co/tpnlabs/tpn-002-base)
-
-No se han encontrado otros enlaces relevantes (papers, blogs, repositorios de código) asociados a este modelo.
+- Repositorio Hugging Face: https://huggingface.co/tpnlabs/tpn-002-base
+- Upstream GGUF: https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF
+- Revision fijada del upstream: https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/tree/419ca34f424adbd9276c09e0271cb6b718e8da1d
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

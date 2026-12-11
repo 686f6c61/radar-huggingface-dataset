@@ -2,49 +2,51 @@
 
 ## Resumen
 
-efficientvit-sam-l1-fp16 es una conversión a float16 del modelo EfficientViT-SAM-L1 desarrollado originalmente por MIT HAN Lab. EfficientViT-SAM es un modelo de segmentación promptable que combina un encoder de imagen EfficientViT (una familia de arquitecturas transformer eficientes con atención lineal) con un decoder de máscaras estilo SAM (Segment Anything Model). El modelo resuelve la tarea de segmentación de imágenes guiada por prompts (puntos, cajas o máscaras), ofreciendo un coste computacional muy inferior al de SAM original.
+efficientvit-sam-l1-fp16 es una conversión a precisión float16 del modelo EfficientViT-SAM L1, un sistema de segmentación de imágenes guiada por prompts desarrollado originalmente por el MIT HAN Lab. Esta versión concreta la publica el usuario fastforks, que no está afiliado a los autores originales, y aplica un plegado de capas BatchNorm sobre las capas convolucionales y lineales previas, seguido de una conversión selectiva a float16 sin reentrenamiento. El resultado reduce el peso del checkpoint de 190,9 MB a 140,3 MB.
 
-Esta ficha concreta corresponde a un artefacto publicado por el usuario fastforks, que convierte los pesos originales en float32 (formato torch pickle) a safetensors float16 sin reentrenamiento. El resultado ocupa 160,9 MB frente a los 190,9 MB del original, con 12 de 465 tensores en float16 y el resto mantenidos en float32 para preservar la precisión numérica.
+El modelo resuelve el problema de la segmentación interactiva: dado un prompt (puntos, cajas o máscaras de baja resolución), genera máscaras de segmentación de alta calidad. EfficientViT-SAM es una variante de Segment Anything Model (SAM) que sustituye el codificador de imagen ViT por una arquitectura EfficientViT, mucho más ligera computacionalmente, manteniendo el decodificador de máscaras y el codificador de prompts del SAM original.
 
-La relevancia de esta versión es práctica: facilita el despliegue en entornos que consumen safetensors y reduce el tamaño en disco, manteniendo la licencia Apache-2.0 del modelo base. No aporta mejoras de capacidad ni de calidad respecto al original; es un artefacto de empaquetado.
+La relevancia de esta ficha radica en que se trata de un artefacto de pesos empaquetado para el ecosistema fastforks, no de un modelo nuevo. La conversión preserva la semántica numérica de las capas que el runner de fastforks ejecuta en float32 y solo convierte a float16 aquellas que no sufren degradación significativa, lo que la hace útil para despliegues con restricciones de memoria sin sacrificar fidelidad en la salida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientViT (encoder de imagen) + prompt encoder y mask decoder estilo SAM |
-| Parametros totales | no disponible (pesos en fp16: 160,9 MB) |
+| Arquitectura | EfficientViT (codificador de imagen) + prompt encoder + mask decoder, estilo SAM |
+| Parametros totales | no disponible (checkpoint de 140,3 MB en fp16; el original float32 es de 190,9 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | float16 (parcial: 12 de 465 tensores en fp16, resto en fp32) |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Longitud de contexto | no disponible (modelo de visión; no usa contexto textual) |
+| Tipos de cuantizacion | float16 con capas selectivas retenidas en float32; BatchNorm plegado |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (fichero `efficientvit-sam-l1-fp16.safetensors`) |
+| Formato de pesos | safetensors (float16 mixto con tensores float32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base EfficientViT-SAM-L1 emplea un encoder de imagen EfficientViT, una arquitectura transformer con atención lineal y bloques convolucionales intercalados que reduce drásticamente el coste de atención frente a los transformers de atención cuadrática. Sobre ese encoder se monta un prompt encoder y un mask decoder heredados del diseño de SAM, que reciben puntos, cajas o máscaras de entrada y producen máscaras de segmentación. El tamaño "L1" corresponde a una variante grande dentro de la familia EfficientViT-SAM.
+El modelo base EfficientViT-SAM combina un codificador de imagen EfficientViT con el codificador de prompts y el decodificador de máscaras del SAM original. EfficientViT emplea bloques con atención lineal, convoluciones depthwise y módulos de contexto local/global, lo que reduce drásticamente el coste computacional frente al ViT de SAM. La variante L1 corresponde a uno de los tamaños de la familia L (large), con 50 capas BatchNorm identificadas en el proceso de plegado.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste por preferencias; estos detalles corresponden al modelo original de MIT HAN Lab y no se recogen en la model card de esta conversión. La conversión realizada por fastforks no reentrena el modelo: lee el checkpoint original con `torch.load(weights_only=True)`, lo aplana a safetensors float32 y aplica `convert_fp16.py` conservando en float32 las estadísticas de normalización, embeddings de posición y token, tensores 0-d y 1-d, matrices que float16 alteraría de forma apreciable (|x| > 65504 o error relativo > 1e-3) y todos los tensores bajo `mask_decoder.`, `prompt_encoder.`, `image_encoder.neck.` y las etapas 0 a 4 del backbone. Los nombres de claves, formas y tensores enteros se mantienen inalterados.
+Esta conversión no implica reentrenamiento. El proceso aplica primero un plegado de BatchNorm en float32 sobre las capas convolucionales y lineales precedentes, con la fórmula estándar w' = w · gamma / sqrt(var + eps), b' = (b − mean) · gamma / sqrt(var + eps) + beta. Después convierte a float16 solo 16 de los 315 tensores de punto flotante; el resto se mantiene en float32 porque corresponde a estadísticas de normalización, embeddings, tensores 0-d/1-d, matrices que float16 alteraría de forma notable (|x| > 65504 o error relativo > 1e-3) o tensores que el runner de fastforks computa en float32 (neck, mask_decoder, prompt_encoder y varias etapas del backbone). El script de conversión verifica que los plegados dejan cada tensor bit-idéntico en los modos portable y kernels del runner.
 
 ## Capacidades
 
-- Segmentación de imágenes promptable: genera máscaras a partir de puntos, cajas delimitadoras o máscaras de entrada.
-- Segmentación zero-shot: no requiere ajuste específico por clase ni por dominio para producir máscaras.
-- Integración en pipelines de visión: el encoder EfficientViT procesa imágenes y el decoder produce máscaras de resolución completa.
-- No soporta generación de texto, razonamiento, código ni matemáticas.
-- No dispone de tool calling ni de capacidades de agente.
-- No tiene capacidades multilingües ni de audio.
-- No incorpora modo de razonamiento extendido ni etiquetas think.
+- Segmentación de imágenes guiada por prompts: puntos, cajas delimitadoras y máscaras de baja resolución.
+- Generación de máscaras de alta calidad para objetos individuales o múltiples.
+- Segmentación automática de todo lo visible en una imagen (modo "everything") cuando se combina con muestreo de prompts.
+- Segmentación interactiva iterativa: el usuario refina la máscara añadiendo puntos positivos o negativos.
+- No soporta tool calling ni function calling: es un modelo puramente visual.
+- No soporta agentes ni razonamiento multi-paso textual.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo thinking, visión descriptiva, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Segmentación interactiva en herramientas de edición de imagen: el usuario marca un punto o dibuja una caja y el modelo devuelve la máscara del objeto, aprovechando el bajo coste del encoder EfficientViT para respuesta casi inmediata.
-- Anotación automática de datasets de visión: generar máscaras de preentrenamiento sobre grandes volúmenes de imágenes para acelerar el etiquetado semántico o de instancias.
-- Segmentación en dispositivos con recursos limitados: el tamaño reducido de los pesos (160,9 MB en fp16) permite desplegar el modelo en GPUs de consumo e incluso en entornos edge.
-- Preprocesado en pipelines de visión por computador: aislar regiones de interés antes de tareas posteriores de clasificación, detección u OCR.
-- Segmentación médica o industrial asistida: delimitar regiones en imágenes donde no se dispone de un modelo específico entrenado, usando prompts de caja o punto.
-- Investigación en segmentación promptable: servir como baseline eficiente para comparar frente a variantes de SAM de mayor coste computacional.
+- Edición fotográfica asistida: el usuario hace clic sobre un objeto y el modelo devuelve una máscara precisa que se usa para recortar, reemplazar fondo o aplicar ajustes locales en herramientas de retoque.
+- Anotación de datasets de visión: acelerar el etiquetado semiautomático de imágenes en proyectos de detección o segmentación, con el modelo generando máscaras candidatas que un humano valida o corrige con prompts adicionales.
+- Segmentación médica asistida: delimitar estructuras en imágenes (por ejemplo, órganos o lesiones) a partir de cajas o puntos aportados por el especialista, reduciendo el tiempo de delineado manual.
+- Robótica y manipulación: identificar y aislar objetos sobre una mesa a partir de un punto o caja para planificar agarres, aprovechando el bajo coste del codificador EfficientViT en hardware embebido.
+- Análisis de imágenes satelitales o de dron: extraer máscaras de edificios, cultivos o masas de agua con prompts por cajas, en pipelines que procesan muchas imágenes por lote.
+- Preprocesado en sistemas de realidad aumentada: separar personas u objetos del fondo en tiempo real para composición de capas, gracias a la eficiencia del codificador y al menor peso del checkpoint fp16.
+- Control de calidad industrial: segmentar defectos o piezas en imágenes de inspección con prompts de caja para aislar regiones de interés antes de la clasificación.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para los pesos en fp16 (160,9 MB), más el espacio de activaciones según la resolución de imagen de entrada.
-- GPU recomendadas: cualquier GPU con soporte de operaciones float16; no se requiere una GPU de datacenter.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, así como en GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: el modelo se distribuye como safetensors y depende del runner de fastforks, que repacka y pliega convoluciones en float32; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint ocupa 140,3 MB; con activaciones y buffers de inferencia, el consumo típico se sitúa en el rango de 1 a 3 GB, aunque no se dispone de una cifra medida en la información proporcionada.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes. El modelo es lo bastante pequeño para ejecutarse en GPUs de gama baja.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna con 4 GB o más de VRAM.
+- Opciones de despliegue: el ecosistema fastforks (runner propio con modos portable y kernels); al ser un safetensors con nombres y formas preservados, puede cargarse con PyTorch estándar adaptando el mapeo de claves. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de segmentación.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros / tamano | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| efficientvit-sam-l1-fp16 (este) | 160,9 MB en fp16 | no aplica | Segmentación promptable | Apache-2.0 | Hugging Face (fastforks) |
-| mit-han-lab/efficientvit-sam (L1 original) | 190,9 MB en fp32 | no aplica | Segmentación promptable | Apache-2.0 | Hugging Face (MIT HAN Lab) |
-| SAM (Meta) | no disponible en la información | no aplica | Segmentación promptable | no disponible en la información | no disponible en la información |
+| efficientvit-sam-l1-fp16 | 140,3 MB (fp16 mixto) | no aplica | Segmentación promptable | Apache-2.0 | Hugging Face (fastforks) |
+| mit-han-lab/efficientvit-sam (L1 original) | 190,9 MB (float32) | no aplica | Segmentación promptable | Apache-2.0 | Hugging Face (MIT HAN Lab) |
+| Segment Anything (SAM) ViT-H | ~2,4 GB | no aplica | Segmentación promptable | Apache-2.0 | Meta AI |
+| MobileSAM | ~40 MB | no aplica | Segmentación promptable | Apache-2.0 | Repositorio académico |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa se basa en datos públicos de tamaño y licencia; no se dispone de métricas de rendimiento comparadas en la información proporcionada. EfficientViT-SAM L1 se sitúa entre MobileSAM (más ligero) y SAM ViT-H (más pesado), ofreciendo un equilibrio entre coste y calidad de máscara.
 
 ## Limitaciones y advertencias
 
-- La conversión a float16 es parcial: 12 de 465 tensores se convierten, el resto permanece en float32, por lo que el ahorro de memoria es moderado y no equivale a una cuantización completa.
-- El runner de fastforks computa en float32 los tensores bajo `mask_decoder.`, `prompt_encoder.`, `image_encoder.neck.` y las etapas del backbone; usar otro runtime puede alterar los pesos cargados.
-- Es un artefacto de terceros no afiliado a los autores originales; la reproducibilidad depende del commit `3749d1977` del repositorio de fastforks.
-- No se han publicado métricas de calidad ni comparaciones con el modelo original en esta conversión.
-- Riesgo de alucinación no aplica en el sentido de texto, pero sí puede producir máscaras incorrectas en objetos ambiguos, oclusiones o dominios alejados del entrenamiento.
-- Sin información sobre sesgos demográficos o de dominio del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de MIT HAN Lab.
-- No apto para tareas de lenguaje, razonamiento o agentes.
+- Modelo de visión: no procesa texto, por lo que no admite prompts en lenguaje natural ni tareas de generación.
+- La conversión a float16 es selectiva: 299 de los 315 tensores de punto flotante permanecen en float32, de modo que el ahorro de memoria es moderado (un 26,5 % menos de tamaño) y no equivale a una cuantización agresiva.
+- El plegado de BatchNorm elimina esas capas del checkpoint; cargar los pesos en un runner que espere la arquitectura original sin plegar requiere reinsertar las estadísticas listadas en los metadatos `fastforks_folded_bn`.
+- fastforks no está afiliado a los autores originales; la reproducibilidad depende de la versión del runner y del commit indicado.
+- Riesgo de máscaras imprecisas en objetos muy pequeños, oclusivos o con bordes poco definidos, inherente a la familia SAM.
+- Sesgos heredados del dataset de entrenamiento del modelo base (SA-1B y datos propios de EfficientViT-SAM), no documentados en esta conversión.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento originales.
+- No se han publicado evaluaciones de esta conversión concreta; la fidelidad numérica se limita a la verificación de bit-identidad de los plegados en el runner de fastforks.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fastforks/efficientvit-sam-l1-fp16
+- Hugging Face: https://huggingface.co/fastforks/efficientvit-sam-l1-fp16
 - Modelo base: https://huggingface.co/mit-han-lab/efficientvit-sam
 - Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Commit de conversión: `3749d1977` en el repositorio anterior
+- Script de conversión fp16: https://github.com/kleinicke/fastforks/blob/2d336cac46fc4adf2f242c197ff615e1a09e6a71/tools/fp16_autokeep.py
+- Commit de referencia: https://github.com/kleinicke/fastforks/commit/2d336cac46fc4adf2f242c197ff615e1a09e6a71

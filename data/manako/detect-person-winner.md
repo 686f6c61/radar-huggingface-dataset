@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Detect-Person-winner es un modelo ONNX de deteccion de objetos especializado en la clase "person", publicado por el usuario manako en Hugging Face. No se trata de un modelo de lenguaje ni de un modelo fundacional: es un artefacto de inferencia exportado a ONNX y pensado para ejecutarse con onnxruntime, con un tamano de repositorio de aproximadamente 0,1 GB y un peso de modelo declarado de unos 10,62 MB. Su origen es un "miner" ganador del repositorio Fox2006/dirtiness1, convertido posteriormente en un elemento de libreria bajo el manifiesto manak0/Detect-Person.
+Detect-Person-winner es un modelo de deteccion de objetos publicado en Hugging Face por el usuario manako. Se trata de un artefacto derivado de una competicion (subnet) de mineros: el autor lo describe como "winning miner converted into a library element", es decir, la conversion del modelo ganador de un minero concreto (repositorio de origen `luckai22/person-003-a6c4`, revision `b50e4f3f1cf8d31d290f2b187529003e3e974c7b`) en un elemento reutilizable de biblioteca mediante un "subnet bridge". Su unica tarea es la deteccion de personas (`object:person`).
 
-El modelo resuelve una tarea acotada: localizar personas en imagenes mediante bounding boxes. Por los tags y el tamano, encaja en la categoria de detectores ligeros tipo YOLO u similares exportados a ONNX, adecuados para pipelines de vision en tiempo real o en el borde. La model card es minima y no documenta arquitectura interna, dataset de entrenamiento ni proceso de entrenamiento.
+El modelo se distribuye en formato ONNX y esta construido sobre la familia Ultralytics YOLO, segun las etiquetas de la model card (`model:ultralytics-yolo`). El repositorio ocupa 0,3 GB y la puntuacion registrada en el manifiesto indica un mAP50 de 0,798 y un error E de 0,0808, con un tamano de pesos de aproximadamente 9,87 MB. La ultima evaluacion registrada es de tipo `synthetic_fixed`, ejecutada el 10 de diciembre de 2026.
 
-Su relevancia es limitada pero practica: al ser un ONNX de ~10 MB con una metrica declarada de mAP50 = 0,60, puede integrarse facilmente en aplicaciones de conteo de personas, filtrado de imagenes o preprocesamiento en sistemas de videovigilancia sin requerir GPU de gama alta. No obstante, la ausencia de licencia explicita y de documentacion tecnica limita su uso en produccion comercial sin una evaluacion adicional.
+Es relevante como ejemplo del flujo de publicacion automatizada de modelos ganadores en subnets de deteccion: un pipeline que toma el checkpoint de un minero, lo convierte a ONNX y lo expone como elemento de biblioteca con metadatos de benchmark. No obstante, la informacion publica es muy escasa (2 descargas, 0 likes, sin pipeline declarado ni licencia), por lo que debe tratarse como un artefacto experimental y no como un modelo de produccion consolidado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (detector de objetos exportado a ONNX; estructura interna no documentada) |
-| Parametros totales | no disponible |
+| Arquitectura | Ultralytics YOLO (detector de objetos de una etapa), exportado a ONNX |
+| Parametros totales | no disponible (pesos de aproximadamente 9,87 MB) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (el artefacto publicado es ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Tipos de cuantizacion | no disponible (el artefacto se publica en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no aplica; la clase detectada es "person") |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (runtime: onnxruntime) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. Los metadatos indican que es un detector de objetos de tipo `Detect` para la clase `person`, exportado a ONNX y ejecutable con onnxruntime. El tamano del artefacto (unos 10,62 MB) sugiere una red convolucional ligera, probablemente derivada de una familia de detectores de una etapa, pero no se confirma en la informacion disponible.
+La model card identifica el tipo de runtime como `ultralytics-yolo`, lo que situa el modelo en la familia de detectores YOLO mantenidos por Ultralytics: una red convolucional de una sola etapa que predice cajas delimitadoras y clases directamente sobre una piramide de caracteristicas multi-escala. El artefacto distribuido es una exportacion ONNX, lo que permite inferencia con ONNX Runtime y otros motores compatibles sin depender del framework de entrenamiento original. El modelo esta especializado en una unica clase, `person`.
 
-Respecto al entrenamiento, la model card solo indica que proviene de un "winning miner" del repositorio Fox2006/dirtiness1 en la revision 3b795837cdd08bfe1460e22f7f9463ebd8246b7b. No se documentan el dataset, el numero de imagenes, las tecnicas de aumento de datos, ni si hubo destilacion, poda o cuantizacion. La unica metrica declarada es E=0.05649492 con mAP50=0.600000 y un tamano de 10,620423 MB.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de imagenes, la resolucion de entrada, las tecnicas de aumento de datos ni si hubo ajuste fino posterior. Los metadatos del manifiesto indican que el modelo proviene de un repositorio ganador de un minero (`luckai22/person-003-a6c4`) y que fue convertido mediante un "subnet bridge" con SHA `5cad999e904319e33944e83e7bc28ea6c1e7b14d`; el elemento de manifiesto de origen es `manak0/Detect-Person`. La evaluacion registrada es de tipo `synthetic_fixed`, lo que sugiere un conjunto de validacion sintetico y fijo, no un benchmark publico estandar.
 
 ## Capacidades
 
-- Deteccion de objetos de la clase "person" en imagenes, devolviendo bounding boxes (y, presumiblemente, puntuaciones de confianza, aunque no se detalla el formato de salida).
-- Inferencia via onnxruntime, lo que permite despliegue en CPU, GPU o entornos embebidos compatibles con ONNX.
-- Modelo ligero (~10 MB) apto para ejecucion en dispositivos con recursos limitados.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues (no procesa texto).
-- No dispone de modo "thinking", vision multimodal ni audio; es exclusivamente un detector visual de una sola clase.
+- Deteccion de personas en imagenes: salida de cajas delimitadoras con puntuacion de confianza para la clase `person`.
+- Inferencia via ONNX Runtime y motores compatibles con ONNX (incluido el export de Ultralytics).
+- Modelo de una sola clase: no detecta otras categorias de objetos.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un detector visual, no un modelo de lenguaje.
+- No dispone de capacidades multilingues, de texto, audio ni modo de razonamiento.
+- No se documentan capacidades de segmentacion, pose ni tracking; solo deteccion de cajas.
 
 ## Casos de uso
 
-- Conteo de personas en imagenes o fotogramas de video: el modelo puede aplicarse fotograma a fotograma para estimar aforo en espacios controlados, aprovechando su bajo coste computacional (~10 MB) y su ejecucion via onnxruntime.
-- Preprocesamiento en pipelines de vision: usar el detector como primer filtro para recortar regiones con personas antes de pasarlas a un modelo de reconocimiento facial o de analisis de pose.
-- Filtrado y organizacion de galerias de imagenes: clasificar automaticamente fotografias que contienen personas frente a las que no, para tareas de etiquetado o curaduria de datasets.
-- Sistemas de alerta en videovigilancia basica: detectar presencia de personas en zonas restringidas en entornos con hardware modesto, dado que el modelo cabe en CPU y no requiere GPU dedicada.
-- Prototipado rapido en aplicaciones de borde: desplegar en dispositivos como Raspberry Pi o mini-PC con onnxruntime para demos de deteccion de personas sin depender de frameworks pesados.
-- Automatizacion de analisis de aforo en retail o eventos: integrar el detector en un pipeline que cuente personas por franja horaria y genere metricas agregadas, siempre que se valide el mAP50 de 0,60 en el dominio concreto.
-- Etiquetado asistido de datasets: usar las detecciones como propuestas iniciales de bounding boxes que un anotador humano revise y corrija, acelerando la creacion de datasets de personas.
+- Conteo de personas en imagenes fijas: el modelo devuelve cajas para la clase `person`, lo que permite contar ocupantes en una escena sin necesidad de un detector generico multi-clase.
+- Filtrado previo en pipelines de analitica de video: al ser un ONNX ligero (aproximadamente 9,87 MB), puede ejecutarse por fotograma como etapa de cribado antes de modelos mas costosos.
+- Prototipos de control de aforo: integrado en un servicio ONNX Runtime, puede estimar el numero de personas en capturas de camaras fijas para demos o validaciones internas.
+- Anonimizacion de imagenes: las cajas de personas permiten aplicar desenfoque o pixelado sobre las regiones detectadas antes de publicar material fotografico.
+- Etiquetado asistido: uso como pre-anotador en herramientas de etiquetado para generar cajas iniciales de personas que un humano revisa y corrige.
+- Pruebas de concepto en el borde (edge): su tamano reducido permite desplegarlo en dispositivos con recursos limitados mediante ONNX Runtime, siempre que se valide su precision en el dominio objetivo.
+- Evaluacion comparativa de subnets: util como referencia para comparar el rendimiento de modelos ganadores de la misma competicion frente a detectores genericos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| mAP50 | 0,600000 | Declarado en la model card |
-| E (metrica compuesta) | 0,05649492 | Declarado en la model card |
-| Tamano del modelo | 10,620423 MB | Declarado en la model card |
+Los unicos datos disponibles provienen del manifiesto del autor y corresponden a una evaluacion `synthetic_fixed`:
 
-No se han publicado resultados de benchmarks adicionales (COCO, VOC, etc.) ni comparaciones con otros detectores en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| mAP50 | 0,7981 |
+| E (error) | 0,0808 |
+| Tamano de pesos | 9,87 MB |
+| Tipo de benchmark | synthetic_fixed |
+| Fecha de ejecucion | 2026-12-10 |
+
+No se han publicado resultados en benchmarks publicos estandar (COCO, VOC, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; por el tamano del artefacto (~10,6 MB) es plausible ejecutarlo en CPU, pero no se documentan requisitos oficiales.
-- GPU recomendadas: no disponible; al ser un modelo ONNX ligero, cualquier GPU compatible con onnxruntime (por ejemplo, GTX 1650, RTX 3060, T4, A10) deberia poder ejecutarlo, aunque no hay datos oficiales.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano reducido, pero no confirmado en la informacion disponible.
-- Opciones de despliegue: onnxruntime (CPU o GPU), y potencialmente otros runtimes compatibles con ONNX como OpenVINO o TensorRT, aunque no se documentan.
+- VRAM estimada para inferencia: no disponible de forma oficial; con pesos de aproximadamente 9,87 MB, la huella de memoria es muy reducida y dominada por las activaciones de la imagen de entrada.
+- GPU recomendadas: cualquier GPU moderna compatible con ONNX Runtime o CUDA; no se documentan requisitos especificos.
+- Cabe en GPU de consumo: si, por el tamano del modelo, aunque no se han publicado mediciones.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), TensorRT mediante conversion desde ONNX, y el ecosistema Ultralytics si se reconstruye el modelo desde el artefacto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con otros detectores de personas (YOLOv8n, YOLOv5n, SSD-MobileNet, etc.), ya que no se conocen la arquitectura interna, el dataset de entrenamiento ni el rendimiento en benchmarks estandar. La unica metrica publicada es mAP50 = 0,60, que no es directamente comparable sin conocer el conjunto de evaluacion.
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Detect-Person-winner | no disponible | no aplica | mAP50 = 0,60 (conjunto no especificado) | no disponible | Hugging Face (ONNX) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Detect-Person-winner | no disponible (9,87 MB de pesos) | no aplica | mAP50 0,798 en benchmark sintetico propio | no disponible | Hugging Face (2 descargas) |
+| YOLOv8n (Ultralytics) | aproximadamente 3,2 M | no aplica | mAP50 COCO documentado por Ultralytics | AGPL-3.0 / licencia comercial | Amplia, muy extendida |
+| YOLOv5s (Ultralytics) | aproximadamente 7,2 M | no aplica | mAP50 COCO documentado por Ultralytics | GPL-3.0 / licencia comercial | Amplia, muy extendida |
+
+La comparacion con YOLOv8n y YOLOv5s es orientativa por familia arquitectonica; no se dispone de una evaluacion comun que permita comparar directamente el mAP50 de este artefacto con esos modelos.
 
 ## Limitaciones y advertencias
 
-- Solo detecta la clase "person"; no reconoce otras categorias de objetos.
-- La metrica mAP50 = 0,60 es moderada y se desconoce el conjunto de evaluacion, por lo que el rendimiento real en dominios distintos puede ser inferior.
-- No se documenta el dataset de entrenamiento, lo que impide evaluar sesgos demograficos, de iluminacion, de oclusion o de resolucion.
-- Riesgo de falsos positivos y falsos negativos en escenas con personas parcialmente visibles, multitudes densas o condiciones adversas.
-- Ausencia de licencia explicita: no se puede asumir permiso para uso comercial sin contactar con el autor.
-- Model card muy escasa: sin informacion sobre formato de salida, umbrales recomendados, resolucion de entrada ni preprocesamiento requerido.
-- El origen como "winning miner" de un pipeline de competicion sugiere que puede no haber sido validado para produccion general.
-- El numero de descargas (6) y likes (0) indica adopcion practicamente nula, por lo que no hay evidencia comunitaria de su robustez.
+- Modelo de una sola clase: no detecta nada que no sea `person`; usarlo como detector generico daria falsos negativos sistematicos.
+- El unico benchmark es `synthetic_fixed` y propio del autor; no hay validacion en datasets publicos, por lo que la generalizacion a dominios reales es desconocida.
+- Licencia no declarada: no hay garantia de uso comercial; debe contactarse con el autor antes de cualquier despliegue en produccion.
+- Procedencia de competicion: el modelo es el checkpoint de un minero convertido automaticamente, sin documentacion de entrenamiento, datos ni sesgos.
+- Riesgo de sesgo y de falsos positivos/negativos en escenas con oclusiones, multitudes, poca luz o resoluciones distintas a las de entrenamiento.
+- Sin informacion sobre resolucion de entrada esperada, umbrales de confianza recomendados ni post-procesado (NMS) asociado.
+- Popularidad practicamente nula (2 descargas, 0 likes) y sin pipeline declarado: tratar como artefacto experimental.
+- No apto para vigilancia o decisiones automatizadas sobre personas sin revision humana y sin evaluacion legal y etica previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/manako/Detect-Person-winner
-- Repositorio de origen del "winner": https://huggingface.co/Fox2006/dirtiness1
-- Manifiesto del elemento: https://huggingface.co/manak0/Detect-Person
-- Revision de origen: 3b795837cdd08bfe1460e22f7f9463ebd8246b7b (en el repositorio Fox2006/dirtiness1)
-- onnxruntime: https://onnxruntime.ai/
+- Repositorio ganador de origen (referenciado en la model card): https://huggingface.co/luckai22/person-003-a6c4
+- Elemento de manifiesto de origen (referenciado en la model card): https://huggingface.co/manak0/Detect-Person
+- Ultralytics (framework de la familia YOLO): https://github.com/ultralytics/ultralytics
+- ONNX Runtime: https://onnxruntime.ai/

@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1236,
+  "downloads_30d": 1241,
   "trending_score": 0,
   "parameters": 999887104,
   "parameters_human": "999.9M",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Gowtham-Docglasses-AI/minmini-1b-gguf",
+  "renamed_at": "2026-12-11T03:09:55.317Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,95 +2,90 @@
 
 ## Resumen
 
-Technology-llama3_1_8B_instruct es un ajuste fino (fine-tuning) del modelo meta-llama/Meta-Llama-3.1-8B-Instruct, publicado por el usuario XiaofengAlg en Hugging Face. El modelo parte de la arquitectura transformer densa de Llama 3.1 con 8.030.261.248 parametros (aproximadamente 8B) y se ha especializado mediante entrenamiento supervisado sobre un dataset de instrucciones de dominio tecnico y de investigacion, concretamente BAAI/IndustryInstruction y su subconjunto BAAI/IndustryInstruction_Technology-Research.
+Technology-llama3_1_8B_instruct es un ajuste fino (fine-tuning) supervisado del modelo meta-llama/Llama-3.1-8B-Instruct, publicado por el usuario XiaofengAlg en Hugging Face. El modelo está especializado en el dominio tecnológico y de investigación científica, y se ha entrenado mediante la herramienta LLaMA-Factory sobre el dataset BAAI/IndustryInstruction_Technology-Research, una partición sectorial del corpus BAAI/IndustryInstruction. El objetivo es adaptar un modelo generalista de 8.000 millones de parámetros a tareas de instrucción propias del ámbito tecnológico, con soporte bilingüe chino-inglés.
 
-El objetivo declarado en las etiquetas del repositorio es el de un modelo bilingue chino-ingles orientado a "ciencia e investigacion" dentro del ambito industrial. Se trata, por tanto, de una variante vertical del Llama 3.1 8B Instruct pensada para tareas de comprension y generacion de contenido tecnico-cientifico, no de un modelo de proposito general nuevo.
+El modelo conserva la arquitectura transformer decoder-only de Llama 3.1, con 8.030.261.248 parámetros totales (dato extraído de los pesos en safetensors) y una ventana de contexto nativa de 128.000 tokens heredada del modelo base. Su relevancia es acotada: se trata de un ajuste de dominio con pocas descargas y sin documentación técnica extensa, por lo que debe evaluarse como un experimento de especialización vertical más que como un modelo de producción consolidado.
 
-La relevancia de esta ficha es limitada pero ilustrativa: muestra el patron habitual de fine-tuning de Llama 3.1 sobre datasets de dominio publicos (BAAI), con licencia heredada llama3.1 y acceso restringido (gated). El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y no publica model card detallada, benchmarks ni informacion sobre el proceso de entrenamiento, lo que condiciona la evaluacion practica del modelo.
+La licencia es la Llama 3.1 Community License, y el acceso al repositorio está restringido (gated), requiriendo aceptar las condiciones en Hugging Face. No se han publicado resultados de benchmarks ni detalles del proceso de entrenamiento en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3.1) |
+| Arquitectura | Transformer decoder-only (Llama 3.1) |
 | Parametros totales | 8.030.261.248 |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 8B Instruct soporta 128K tokens) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (el formato publicado es safetensors en precision completa; admisibles cuantizaciones derivadas como GGUF/AWQ no documentadas por el autor) |
-| Idiomas soportados | chino e ingles segun las etiquetas del repositorio ("中英文语言模型"); lista oficial no disponible |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama 3.1) |
+| Tipos de cuantizacion | no disponible en la model card; compatible con cuantizaciones estándar de Llama 3.1 (GGUF, AWQ, GPTQ) al mantener la arquitectura del base |
+| Idiomas soportados | chino (zh) e inglés (en), según tags; el resto de idiomas del base Llama 3.1 no está verificado en este ajuste |
 | Licencia | llama3.1 (Llama 3.1 Community License) |
 | Formato de pesos | safetensors |
-| Modelo base | meta-llama/Meta-Llama-3.1-8B-Instruct |
-| Datasets de entrenamiento | BAAI/IndustryInstruction, BAAI/IndustryInstruction_Technology-Research |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
-| Tamano del repositorio | 16,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Llama 3.1 8B Instruct original: un transformer decoder-only denso con atencion por cabezas agrupadas (GQA), normalizacion RMSNorm pre-normativa, activacion SwiGLU y embeddings rotatorios (RoPE). El modelo base fue entrenado por Meta con un corpus multilingue de aproximadamente 15 billones de tokens y posteriormente alineado mediante SFT y RLHF (DPO). El contexto nativo de Llama 3.1 8B es de 128.000 tokens, aunque el autor de este fine-tuning no documenta si se ha preservado o modificado.
+El modelo es un ajuste fino del Llama-3.1-8B-Instruct, un transformer decoder-only denso con atención por grupos (GQA), RoPE y una ventana de contexto de 128.000 tokens. No se introduce ninguna modificación arquitectónica respecto al base: el ajuste se realiza sobre los pesos existentes mediante fine-tuning supervisado (SFT) con LLaMA-Factory, según los tags del repositorio.
 
-El ajuste fino realizado por XiaofengAlg se apoya, segun las etiquetas del repositorio, en los datasets BAAI/IndustryInstruction y BAAI/IndustryInstruction_Technology-Research, orientados a instrucciones de dominio industrial y de investigacion tecnologica. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, hiperparametros, uso de LoRA frente a full fine-tuning, ni sobre si se aplico una fase adicional de alineacion (DPO/RLHF). Tampoco se documentan innovaciones tecnicas adicionales mas alla de las heredadas del modelo base (GQA, tokenizer BPE de 128.256 entradas, soporte de tool calling nativo de Llama 3.1).
+El dataset de entrenamiento es BAAI/IndustryInstruction_Technology-Research, una partición del corpus BAAI/IndustryInstruction orientada a instrucciones del sector tecnológico y de investigación científica. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron fases de RLHF o DPO posteriores al SFT. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) más allá de las ya presentes en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en chino e ingles, con enfasis declarado en contenido tecnico-cientifico e industrial.
-- Razonamiento sobre documentacion tecnica y resumen de material de investigacion, heredado del modelo base.
-- Generacion de codigo y respuesta a preguntas tecnicas, capacidad procedente de Llama 3.1 8B Instruct.
-- Soporte de tool calling / function calling nativo del modelo base Llama 3.1.
-- Capacidad de seguir instrucciones multi-turno y mantener contexto largo (hasta 128K tokens en el modelo base, sin confirmar en este fine-tuning).
-- Capacidades multilingues limitadas practicamente al par chino-ingles segun las etiquetas; no se documenta soporte para castellano.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Generación de texto conversacional e instruccional en chino e inglés, con especialización en terminología tecnológica y científica.
+- Razonamiento y respuesta a preguntas técnicas del dominio (investigación, ingeniería, documentación científica).
+- Capacidad de seguir instrucciones multi-turno, heredada del ajuste instructivo del base.
+- Soporte de tool calling y function calling heredado del Llama 3.1 Instruct original (no verificado específicamente tras el ajuste).
+- Capacidades multilingües limitadas a chino e inglés según los tags del repositorio; el rendimiento en otros idiomas del base no está documentado.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Asistencia en documentacion tecnica: el modelo puede redactar y resumir informes de investigacion y fichas tecnicas en chino e ingles, aprovechando el ajuste sobre BAAI/IndustryInstruction.
-- Extraccion de informacion de papers y patentes: dado su entrenamiento en instrucciones de dominio cientifico, es adecuado para tareas de question answering sobre abstracts y secciones de metodologia.
-- Generacion de codigo de soporte en entornos industriales: puede integrarse en asistentes de IDE para autocompletar y explicar fragmentos de codigo, apoyandose en la base Llama 3.1 Instruct.
-- Traduccion tecnica chino-ingles: util para equipos que trabajan con documentacion proveniente de fabricantes o centros de investigacion chinos.
-- Prototipado de agentes con tool calling: el soporte nativo de function calling del modelo base permite construir pipelines que consulten APIs o bases de datos documentales.
-- Clasificacion y etiquetado de textos tecnicos: puede emplearse para categorizar articulos, incidencias o solicitudes de soporte en taxonomias de dominio industrial.
-- Base para fine-tuning adicional: al ser un checkpoint intermedio de 8B en safetensors, sirve como punto de partida para especializaciones mas concretas con LoRA.
+- Asistencia en documentación técnica: el modelo puede redactar y resumir documentación de ingeniería en chino e inglés, aprovechando su especialización en el corpus IndustryInstruction_Technology-Research y su contexto de 128.000 tokens para procesar manuales extensos.
+- Atención al cliente en sectores tecnológicos: gestión de conversaciones multi-turno sobre productos técnicos, con contexto largo que permite mantener el hilo de incidencias complejas sin truncar el historial.
+- Extracción de información de papers y patentes: el ajuste sobre investigación científica facilita tareas de question answering sobre abstracts y secciones técnicas, aunque requiere validación humana por el riesgo de alucinación.
+- Generación de código y explicaciones técnicas: al partir de Llama 3.1 Instruct, conserva capacidad de generación de código; útil en pipelines de documentación de APIs o generación de ejemplos en inglés.
+- Traducción técnica chino-inglés: el modelo bilingüe puede emplearse para traducción de documentación especializada, con revisión posterior por parte de traductores técnicos.
+- Prototipado de asistentes verticales: como base para experimentos de ajuste adicional en dominios concretos (telecomunicaciones, software, investigación aplicada), dado su tamaño manejable de 8B y su licencia Llama 3.1.
+- Enriquecimiento de bases de conocimiento internas: clasificación y etiquetado de textos técnicos en pipelines de datos, aprovechando la ventana de contexto para procesar lotes de documentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones propias (MMLU, HumanEval, GSM8K, C-Eval u otras) ni comparaciones con el modelo base, por lo que no es posible cuantificar la mejora o degradacion respecto a meta-llama/Meta-Llama-3.1-8B-Instruct.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: en torno a 16 GB solo para pesos, mas overhead de KV cache; recomendable 24 GB o mas para contextos largos.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 9-10 GB; en 4 bits (GGUF Q4_K_M): aproximadamente 5-6 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue en FP16 con contexto largo; L40S o RTX 6000 Ada para produccion moderada.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en FP16 con contexto moderado, y en RTX 3090/4080/4070 Ti Super en cuantizaciones de 8 o 4 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y Transformers con aceleracion (FlashAttention 2). El formato publicado es safetensors, por lo que para llama.cpp/Ollama seria necesario convertir a GGUF.
-- Latencia y throughput: no disponibles; no se han publicado mediciones por parte del autor.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para pesos, más overhead de KV cache; se recomiendan 24 GB o más para contextos largos.
+- VRAM en cuantización de 8 bits: en torno a 8-9 GB; en 4 bits (GGUF Q4_K_M): aproximadamente 5-6 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en FP16 con contexto completo de 128K; RTX 4090 (24 GB) para FP16 con contextos moderados o cuantización 8 bits; RTX 3090/4080 para cuantización 4-8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090, 3090, 4080 y 4070 Ti Super con cuantización GGUF de 4-8 bits mediante llama.cpp u Ollama.
+- Opciones de despliegue: vLLM y TGI para serving en FP16 con throughput alto; llama.cpp y Ollama para cuantizaciones GGUF en local; transformers para integración directa.
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un 8B denso, el rendimiento será comparable al de Llama 3.1 8B Instruct en el mismo hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| XiaofengAlg/Technology-llama3_1_8B_instruct | 8,03B | no disponible (base 128K) | llama3.1 | gated | Fine-tuning de dominio BAAI, sin benchmarks publicados |
-| meta-llama/Meta-Llama-3.1-8B-Instruct | 8,03B | 128K | llama3.1 | gated | Modelo base, ampliamente evaluado y con soporte de tool calling |
-| Qwen2.5-7B-Instruct | 7,6B | 128K | Apache 2.0 | abierto | Alternativa abierta con fuerte rendimiento en chino e ingles |
-| Mistral-7B-Instruct-v0.3 | 7,2B | 32K | Apache 2.0 | abierto | Alternativa europea con licencia permisiva |
+| Technology-llama3_1_8B_instruct | 8,03B | 128K | Tecnología e investigación (zh/en) | Llama 3.1 Community | Gated en HF, 2 descargas |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128K | Generalista multilingüe | Llama 3.1 Community | Público en HF, ampliamente adoptado |
+| Qwen2.5-7B-Instruct | 7,6B | 128K | Generalista, fuerte en chino | Apache 2.0 (mayoría de variantes) | Público en HF |
+| Mistral-7B-Instruct-v0.3 | 7,2B | 32K | Generalista | Apache 2.0 | Público en HF |
 
-La comparativa se limita a parametros, contexto y licencia, ya que no existen datos de rendimiento publicados para el modelo de XiaofengAlg. Frente al modelo base, la unica diferencia documentada es el ajuste fino sobre datasets BAAI; frente a Qwen2.5 y Mistral, la licencia llama3.1 y el acceso gated son menos favorables para uso comercial sin revision legal.
+El ajuste de XiaofengAlg no aporta mejoras verificadas frente al base en benchmarks públicos; su valor diferencial es la especialización en el dominio tecnológico y el sesgo hacia el chino, a costa de una adopción y documentación muy limitadas en comparación con los modelos de referencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card detallada: no se documentan hiperparametros, volumen de datos, metodologia de evaluacion ni limitaciones conocidas.
-- Riesgo de sobreajuste al dominio industrial y cientifico de BAAI, con posible degradacion en tareas generales respecto al modelo base.
-- Riesgo de alucinacion inherente a los modelos de 8B, agravado por la falta de evaluaciones que cuantifiquen su fiabilidad.
-- Idiomas: las etiquetas solo mencionan chino e ingles; no hay evidencia de buen rendimiento en castellano ni en otros idiomas.
-- Licencia llama3.1: permite uso comercial bajo condiciones (atribucion, limite de 700 millones de usuarios mensuales, politica de uso aceptable), pero requiere revision legal y aceptacion de terminos en Hugging Face.
-- Acceso restringido (gated): la descarga exige aceptar condiciones y estar autenticado, lo que complica la automatizacion en pipelines de CI/CD.
-- Repositorio con 0 descargas y 1 like: no hay evidencia de uso en produccion ni de validacion por parte de la comunidad.
-- Fecha de actualizacion del repositorio (2026-12-04) posterior a la de creacion (2024-09-29), sin changelog que explique los cambios.
-- No se garantiza que el contexto de 128K del modelo base se mantenga tras el fine-tuning.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de que el ajuste mejore al base en tareas tecnológicas; podría incluso degradar capacidades generales por sobreajuste al corpus de instrucciones.
+- Riesgo elevado de alucinación en contenido científico y técnico, agravado por la falta de evaluación y por tratarse de un ajuste con datos no auditados.
+- Sesgos desconocidos: no se documenta la composición del dataset ni procesos de mitigación de sesgos; el corpus BAAI/IndustryInstruction puede introducir sesgos sectoriales y culturales (predominio de fuentes chinas).
+- Idiomas: solo chino e inglés verificados; el rendimiento en castellano u otros idiomas del base no está garantizado tras el ajuste.
+- Licencia Llama 3.1 Community: impone restricciones de uso comercial (límite de 700 millones de usuarios mensuales para licencia automática), obligación de atribución y cláusulas de uso aceptable; requiere revisión legal antes de producción.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que añade fricción a la integración en pipelines automatizados.
+- Madurez: 2 descargas y 1 like en el momento de la consulta; sin mantenimiento documentado ni issues resueltos, lo que desaconseja su uso en producción sin validación exhaustiva propia.
+- No se documenta si el ajuste preserva el soporte completo de tool calling o el modo de contexto largo de 128K del base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/XiaofengAlg/Technology-llama3_1_8B_instruct
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct
-- Dataset BAAI/IndustryInstruction: https://huggingface.co/datasets/BAAI/IndustryInstruction
-- Dataset BAAI/IndustryInstruction_Technology-Research: https://huggingface.co/datasets/BAAI/IndustryInstruction_Technology-Research
+- Dataset de instrucciones: https://huggingface.co/datasets/BAAI/IndustryInstruction
+- Dataset específico de tecnología e investigación: https://huggingface.co/datasets/BAAI/IndustryInstruction_Technology-Research
+- LLaMA-Factory (herramienta de ajuste): https://github.com/hiyouga/LLaMA-Factory
 - Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/

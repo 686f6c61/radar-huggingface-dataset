@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Revelio es un conjunto de dos adaptadores LoRA de rango 64 disenados para edicion de video guiada por instrucciones sobre el modelo base LTX-2.5 de Lightricks (22B, version destilada de 8 pasos). Lo desarrolla Chih-Hao Lin (University of Illinois Urbana-Champaign) junto con Jin Huang, Haoxiang Li (Pixocial) y Shenlong Wang, y acompana al articulo "Fantastic Tokens and Where to Edit Them: Fast, Faithful Editing with Sparse Edit Maps".
+Revelio es un conjunto de dos adaptadores LoRA (predictor y ejecutor) para edición de vídeo guiada por instrucciones en lenguaje natural, construidos sobre el modelo de difusión de vídeo LTX-2.5 de Lightricks (22B, variante destilada de 8 pasos). Lo desarrolla Chih-Hao Lin (University of Illinois Urbana-Champaign) junto con Jin Huang, Haoxiang Li (Pixocial) y Shenlong Wang, y se publica como artefacto asociado al artículo "Fantastic Tokens and Where to Edit Them: Fast, Faithful Editing with Sparse Edit Maps" (arXiv:2612.11698).
 
-La innovacion central es un enfoque de edicion dispersa: en lugar de regenerar todo el video, un predictor marca un "mapa de edicion" (los tokens latentes de 32x32 px x 8 frames que la instruccion va a modificar) y un ejecutor regenera unicamente esos tokens, copiando el resto de la entrada. Esto persigue dos objetivos: fidelidad (no alterar lo que no debe cambiar) y velocidad (menos computo por edicion).
+La innovación central es la edición dispersa: en lugar de regenerar el vídeo completo, un predictor marca un "edit map" con los tokens latentes (bloques de 32x32 píxeles x 8 fotogramas) que la instrucción va a modificar, y un editor disperso regenera únicamente esos tokens, copiando el resto del vídeo de entrada sin cambios. Esto preserva el contenido no editado con fidelidad y reduce el coste computacional frente a la regeneración completa.
 
-El repositorio contiene los pesos del articulo afinados sobre clips de EditAnything, Ditto y Waymo, y esta pensado para editar clips a 704x384, 73 frames y 24 fps. Es relevante ahora porque ofrece una alternativa eficiente a los modelos de video-to-video completos, pero su adopcion esta limitada por una licencia comunitaria restrictiva y por depender de un modelo base de gran tamano.
+El repositorio (2,1 GB) contiene los pesos de los dos LoRA en fp32 con EMA, entrenados adicionalmente sobre EditAnything, Ditto y clips de Waymo, y reproduce los ajustes de inferencia del artículo: 704x384, 73 fotogramas a 24 fps. Es relevante para quien necesite edición de vídeo localizada y temporalmente coherente sin rehacer el metraje completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 64) sobre transformer de difusion LTX-2.5 (video) |
-| Parametros totales | No disponible (adaptadores LoRA; el modelo base LTX-2.5 es de 22B) |
+| Arquitectura | LoRA (rank 64) sobre difusión de vídeo LTX-2.5; predictor de edit map con cabeza binaria + editor disperso |
+| Parametros totales | No disponible (el modelo base LTX-2.5 es de 22B; los LoRA son adaptadores de rank 64) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (clips de 73 frames a 24 fps, 704x384) |
-| Tipos de cuantizacion | No disponible (pesos en fp32, EMA) |
-| Idiomas soportados | No disponible |
-| Licencia | LTX-2.x Community License Agreement (con restricciones de uso) |
+| Longitud de contexto | No disponible (ventana de vídeo: 73 fotogramas a 24 fps) |
+| Tipos de cuantizacion | No disponible (pesos publicados en fp32 con EMA) |
+| Idiomas soportados | No disponible (las instrucciones de edición se proporcionan en lenguaje natural; el modelo base no declara lista de idiomas) |
+| Licencia | LTX-2.x Community License Agreement (con restricciones de uso; ver sección 4 y Acceptable Use Policy) |
 | Formato de pesos | safetensors (predictor.safetensors, executor.safetensors) + config.json |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de dos LoRAs de rango 64 sobre LTX-2.5 22B destilado (8 pasos), con el IC-LoRA EditAnything v2 de Alissonerdx fusionado en el modelo base. El predictor (attention LoRA mas una cabeza binaria) identifica los tokens latentes que la instruccion va a modificar, con una granularidad de 32x32 px x 8 frames. El ejecutor (attention + feed-forward LoRA) regenera solo esos tokens y copia el resto de la entrada. Ambos adaptadores se guardan en fp32 con pesos EMA.
+Revelio se compone de dos LoRA de rank 64 sobre LTX-2.5 22B destilado (8 pasos), con el IC-LoRA EditAnything v2 de Alissonerdx fusionado en el modelo base. El predictor es un LoRA de atención más una cabeza binaria que clasifica qué tokens latentes cambiará la instrucción; el ejecutor es un LoRA de atención y feed-forward que regenera solo esos tokens y copia el resto del vídeo de entrada. La granularidad del edit map es de 32x32 píxeles x 8 fotogramas en el espacio latente.
 
-Los pesos publicados son los del articulo, afinados adicionalmente sobre clips de EditAnything, Ditto y Waymo, y empleados para los resultados en Waymo y las demos de video. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO; el articulo figura como "coming soon".
+Los pesos publicados corresponden al ajuste fino del artículo, entrenado adicionalmente sobre EditAnything, Ditto y clips de Waymo, y son los usados para los resultados en Waymo y las demos de vídeo. Los pesos se distribuyen en fp32 con media móvil exponencial (EMA). La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset más allá de esas tres fuentes.
 
 ## Capacidades
 
-- Edicion de video guiada por instrucciones en lenguaje natural (video-to-video).
-- Edicion localizada y fiel: modifica solo las regiones que la instruccion requiere, preservando el resto del fotograma.
-- Prediccion de mapa de edicion mediante cabeza binaria sobre tokens latentes.
-- Generacion dispersa de tokens para reducir el coste computacional frente a la regeneracion completa.
-- Integracion con el ecosistema LTX-2.5 y con el IC-LoRA EditAnything v2.
-- Resolucion de trabajo 704x384, 73 frames a 24 fps.
-- No se documentan capacidades de tool calling, agentes, audio ni thinking mode.
+- Edición de vídeo guiada por instrucciones en lenguaje natural (video-to-video).
+- Edición localizada: modifica solo la región y el intervalo temporal afectados por la instrucción, preservando el resto del metraje.
+- Predicción de edit map: identifica los tokens latentes que la instrucción va a cambiar antes de regenerar.
+- Coherencia temporal dentro de la ventana de 73 fotogramas a 24 fps.
+- Resolución de trabajo de 704x384 según los ajustes del artículo.
+- Integración con el paquete `revelio` (Apache-2.0) mediante `RevelioPipeline`.
+- No se documentan capacidades de tool calling, agentes, audio, visión general ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Posproduccion de video publicitario: anadir o eliminar objetos concretos (por ejemplo, "anade un elefante caminando por la carretera") sin re-renderizar el clip completo, gracias a la edicion dispersa.
-- Correccion de elementos en metraje de conduccion autonomo: el afinado sobre Waymo permite editar escenas de trafico para aumentar la variabilidad de datasets de percepcion.
-- Prototipado rapido de efectos visuales: iterar sobre una instruccion de texto y obtener el clip editado en segundos con el modelo destilado de 8 pasos.
-- Edicion de contenido para redes sociales: cambios puntuales de objetos o atributos manteniendo la coherencia temporal del resto del video.
-- Investigacion en edicion de video: base reproducible (codigo Apache-2.0, pesos publicados) para estudiar mapas de edicion dispersos y comparar contra edicion densa.
-- Aumento de datos sinteticos: generar variaciones controladas de clips existentes para entrenar modelos de vision por computador.
-- Demostraciones interactivas: el espacio de Hugging Face y el paquete `revelio` permiten integrar la edicion en demos o herramientas internas.
+- Edición de postproducción localizada: añadir o eliminar un objeto en una secuencia sin regenerar el resto del plano, gracias al editor disperso que copia los tokens no afectados.
+- Sustitución de elementos en metraje de conducción: los pesos se entrenaron con clips de Waymo, por lo que encajan en escenarios de escenas viales (por ejemplo, insertar un peatón o un vehículo en una calle).
+- Prototipado rápido de efectos en vídeo: el pipeline `RevelioPipeline` permite pasar un `input.mp4` y una instrucción con semilla fija, útil para iterar variantes en un flujo de guion gráfico.
+- Limpieza de metraje de archivo: eliminar objetos no deseados (cables, señales, elementos de atrezo) conservando la textura y el movimiento originales del resto del fotograma.
+- Generación de variantes para entrenamiento de modelos de vídeo: producir pares entrada/edición controlados sobre clips existentes para aumentar datasets de video-to-video.
+- Demostración e investigación: reproducir los resultados del artículo y las demos con los ajustes de inferencia incluidos en `config.json`.
+- Previsualización de cambios de vestuario o atrezo en vídeo: modificar un elemento concreto de la escena manteniendo la coherencia temporal en los 73 fotogramas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo (arXiv, pendiente de publicacion) para los resultados cuantitativos y las comparativas.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al artículo (arXiv:2612.11698) para los resultados, pero no incluye tablas numéricas.
 
 ## Requisitos de hardware
 
-- El repositorio de adaptadores ocupa 2,1 GB, pero la inferencia requiere cargar el modelo base LTX-2.5 de 22B, cuyo peso en precision completa es considerable (decenas de GB).
-- VRAM estimada: no disponible de forma explicita; dependera de la precision y del soporte de offloading del pipeline `revelio`. Para un modelo de 22B en fp16 se necesitan del orden de 44 GB solo para pesos, por lo que se recomienda GPU de datacenter.
-- GPU recomendadas: A100 (40/80 GB) o H100 para ejecucion comoda; en consumer GPU (RTX 4090, 24 GB) probablemente sea necesario cuantizar u offloading, aunque no se documenta soporte de cuantizacion.
-- Opciones de despliegue: paquete Python `revelio` (Apache-2.0) con extra `video`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusion de video en este formato).
-- Latencia y throughput: no disponibles; la destilacion a 8 pasos y la edicion dispersa apuntan a inferencia rapida, pero no se aportan cifras.
+- VRAM estimada: no disponible de forma explícita en la model card. Al ejecutar LTX-2.5 22B como modelo base, se requiere una GPU con memoria suficiente para un modelo de difusión de vídeo de ese tamaño; el repositorio de LoRA ocupa 2,1 GB pero no sustituye al modelo base.
+- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del modelo base se orienta a GPU de datacenter (A100, H100) o GPUs de consumo de gama alta con suficiente VRAM, sin confirmación oficial.
+- ¿Cabe en GPU de consumo? No confirmado; depende del modelo base LTX-2.5 y de la cuantización aplicada, dato no disponible.
+- Opciones de despliegue: paquete `revelio` (Apache-2.0) con extra `video` y `RevelioPipeline.from_pretrained`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
+- Latencia y throughput: no disponibles. El modelo base es una variante destilada de 8 pasos, lo que reduce el número de pasos de muestreo, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Revelio (este) | LoRA r64 sobre LTX-2.5 22B | 704x384, 73 frames, 24 fps | Edicion dispersa por mapa de tokens | LTX-2.x Community (restrictiva) | Hugging Face, 5 descargas |
-| LTX-2.5 (base) | 22B | No disponible | Generacion/edicion de video completa | LTX-2.x Community | Hugging Face (Lightricks) |
-| EditAnything v2 (IC-LoRA) | LoRA sobre LTX-2.5 | No disponible | Edicion por instruccion | Apache-2.0 | Hugging Face (Alissonerdx) |
+| Revelio (este modelo) | LoRA de edición de vídeo sobre LTX-2.5 | Adaptadores rank 64 sobre base de 22B | 73 fotogramas a 24 fps, 704x384 | LTX-2.x Community License | Hugging Face (23 descargas) |
+| LTX-2.5 (Lightricks) | Modelo base de difusión de vídeo | 22B (destilado, 8 pasos) | No disponible | LTX-2.x Community License | Hugging Face |
+| EditAnything v2 (Alissonerdx) | IC-LoRA de edición | No disponible | No disponible | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia LTX-2.x Community: incluye restricciones de uso (seccion 4, anexo A y politica de uso aceptable); las entidades con ingresos anuales de al menos 10 millones de USD necesitan licencia comercial de pago de Lightricks.
-- No es un producto oficial de Lightricks ni del autor de EditAnything, y no cuenta con su respaldo.
-- Depende de aceptar la licencia de LTX-2.5 y autenticarse con `hf auth login` para descargar el modelo base.
-- Riesgo de alucinacion visual: el predictor puede marcar tokens incorrectos y producir ediciones incompletas o artefactos fuera de la region deseada.
-- Resolucion y duracion fijas (704x384, 73 frames); no se documenta soporte para otros formatos o clips mas largos.
-- Idiomas soportados no especificados; el comportamiento multilingue de las instrucciones no esta garantizado.
-- Sesgos no documentados; al entrenarse sobre clips de conduccion (Waymo) y otros datasets, puede heredar sesgos de esas fuentes.
-- Madurez temprana: 5 descargas, 0 likes, articulo aun no publicado y API sujeta a cambios.
-- Coste de inferencia elevado por el modelo base de 22B, lo que limita su uso en entornos con poca VRAM.
+- Licencia restrictiva: es una obra derivada de LTX-2.x sujeta al LTX-2.x Community License Agreement, con restricciones de uso (sección 4, Attachment A y Acceptable Use Policy). Las entidades con ingresos anuales de al menos 10 millones de dólares necesitan una licencia comercial de pago de Lightricks.
+- No es un producto oficial de Lightricks ni del autor de EditAnything, y ninguno de los dos lo ha respaldado.
+- El uso requiere aceptar la licencia de LTX-2.5 en su página y autenticarse con `hf auth login`; además se descarga el LoRA EditAnything v2, cuyo crédito debe atribuirse (Apache-2.0).
+- Ventana de edición limitada a 73 fotogramas a 24 fps y resolución de 704x384 según los ajustes del artículo; no se documenta comportamiento fuera de esos parámetros.
+- Riesgo de alucinación y de ediciones no deseadas: el predictor de edit map puede marcar tokens incorrectos, lo que produciría cambios fuera de la región objetivo; no se publican métricas de precisión del predictor.
+- Sesgos: no documentados en la model card; al entrenarse con clips de Waymo, EditAnything y Ditto, puede heredar sesgos de esos datasets.
+- Idiomas soportados no declarados; el rendimiento con instrucciones en idiomas distintos del inglés no está verificado.
+- Adopción muy baja (23 descargas, 0 likes) y publicación reciente (diciembre de 2026), sin validación comunitaria independiente.
+- Pesos en fp32 con EMA: mayor huella de almacenamiento y memoria que versiones cuantizadas, que no se ofrecen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chih-hao-lin/revelio-ltx2-editanything
-- Pagina del proyecto: https://chih-hao-lin.github.io/revelio-page/
-- Codigo: https://github.com/chih-hao-lin/revelio
+- Página del proyecto: https://chih-hao-lin.github.io/revelio-page/
+- Artículo (arXiv): https://arxiv.org/abs/2612.11698
+- Código: https://github.com/chih-hao-lin/revelio
 - Demo: https://huggingface.co/spaces/chih-hao-lin/revelio
-- Coleccion Revelio: https://huggingface.co/collections/chih-hao-lin/revelio-6b13c56d081f6c966ba889b6
+- Colección en Hugging Face: https://huggingface.co/collections/chih-hao-lin/revelio-6b13c56d081f6c966ba889b6
 - Modelo base LTX-2.5: https://huggingface.co/Lightricks/LTX-2.5
-- EditAnything v2: https://huggingface.co/Alissonerdx/EditAnything
-- Politica de uso aceptable de Lightricks: https://static.lightricks.com/legal/ltx-acceptable-use-policy.pdf
-- Web del autor: https://chih-hao-lin.github.io/
-- Web de Jin Huang: https://www.jh5442.com/
-- Web de Haoxiang Li: https://resume.haoxiang.org/
-- Web de Shenlong Wang: https://shenlong.web.illinois.edu/
+- LoRA EditAnything v2: https://huggingface.co/Alissonerdx/EditAnything
+- Acceptable Use Policy de Lightricks: https://static.lightricks.com/legal/ltx-acceptable-use-policy.pdf
+- Página del autor: https://chih-hao-lin.github.io/

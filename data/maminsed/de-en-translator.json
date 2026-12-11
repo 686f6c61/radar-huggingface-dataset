@@ -49,6 +49,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "German-to-English translation",
+      "dataset": "IWSLT17",
+      "metric": "SacreBLEU",
+      "value": 33.74
+    },
+    {
+      "task": "German-to-English translation",
+      "dataset": "WMT14",
+      "metric": "SacreBLEU",
+      "value": 18.93
+    },
+    {
+      "task": "German-to-English translation",
+      "dataset": "IWSLT17",
+      "metric": "SacreBLEU",
+      "value": 30.91
+    },
+    {
+      "task": "German-to-English translation",
+      "dataset": "WMT14",
+      "metric": "SacreBLEU",
+      "value": 28.49
+    }
+  ],
   "sources": []
 }

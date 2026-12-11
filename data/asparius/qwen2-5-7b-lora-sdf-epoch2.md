@@ -2,91 +2,87 @@
 
 ## Resumen
 
-El modelo `asparius/Qwen2.5-7B-LORA-SDF-epoch2` es un adaptador LoRA (Low-Rank Adaptation) entrenado mediante supervisión fina (SFT) sobre el modelo base Qwen2.5-7B de Alibaba Cloud. El adaptador, publicado por el usuario asparius, utiliza la librería PEFT y el framework TRL para el entrenamiento, y está diseñado para tareas de generación de texto conversacional. El repositorio contiene únicamente los pesos del adaptador (0,2 GB), no el modelo completo, lo que permite una integración ligera sobre el modelo base.
+Qwen2.5-7B-LORA-SDF-epoch2 es un adaptador LoRA publicado por el usuario asparius sobre el modelo base Qwen/Qwen2.5-Coder-7B. No se trata de un modelo completo, sino de un conjunto de pesos de adaptacion de bajo rango (repo de 0,3 GB) entrenado mediante SFT (supervised fine-tuning) con la libreria TRL y empaquetado con PEFT 0.21.0. Su proposito, segun la nomenclatura, es ajustar el comportamiento del modelo base hacia un estilo o tarea concreta, aunque la model card no documenta cual.
 
-La relevancia de este adaptador radica en su potencial para especializar Qwen2.5-7B en dominios concretos mediante un ajuste eficiente en parámetros, sin necesidad de reentrenar el modelo completo. Sin embargo, la documentación disponible es extremadamente limitada: la model card es una plantilla vacía sin información sobre el conjunto de datos de entrenamiento, los hiperparámetros o las capacidades específicas del adaptador. El nombre "SDF" sugiere una posible aplicación en campos como la simulación o el diseño, pero no se aporta ninguna confirmación.
+El interes de esta ficha es limitado pero ilustrativo: muestra el flujo habitual de publicacion de adaptadores LoRA sobre modelos Qwen2.5-Coder, un patron muy extendido en la comunidad open source. El adaptador hereda del modelo base una arquitectura transformer densa de aproximadamente 7.600 millones de parametros y una ventana de contexto de 32.768 tokens, pero el autor no aporta informacion sobre datos de entrenamiento, hiperparametros, evaluacion ni licencia del artefacto.
 
-A fecha de creación (agosto de 2026), el modelo no registra descargas ni valoraciones, lo que indica que se trata de un experimento reciente sin validación comunitaria. Para un uso en producción, se requiere un análisis adicional del adaptador y una evaluación comparativa con el modelo base.
+La relevancia practica es baja: el repositorio acumula 6 descargas y 0 likes, no incluye ejemplos de uso ni resultados de evaluacion, y la model card es practicamente la plantilla por defecto de Hugging Face sin rellenar. Cualquier uso en produccion requeriria auditoria propia del adaptador y verificar la licencia del modelo base (Qwen2.5-Coder-7B se distribuye bajo Apache 2.0, aunque la licencia del adaptador no se declara).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen2.5-7B (transformer decoder-only) |
-| Parametros totales | no disponible (el adaptador LoRA añade un número reducido de parámetros, pero no se especifica) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (hereda la del modelo base, 32 768 tokens según Qwen2.5, pero no confirmado) |
-| Tipos de cuantizacion | no disponible (el adaptador se publica en safetensors; la cuantización dependería del modelo base) |
-| Idiomas soportados | no disponible (se espera que herede los del modelo base, principalmente inglés y chino, pero no confirmado) |
-| Licencia | no disponible |
+| Arquitectura | Transformer denso (modelo base Qwen2.5-Coder-7B) + adaptador LoRA (PEFT) |
+| Parametros totales | No disponible para el adaptador (repo de 0,3 GB); el modelo base tiene ~7.600 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la ficha del adaptador; el modelo base soporta 32.768 tokens |
+| Tipos de cuantizacion | No disponible para el adaptador; el modelo base admite cuantizacion a 8 y 4 bits (GPTQ, AWQ, GGUF) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (el modelo base Qwen2.5-Coder-7B es Apache 2.0) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se basa en la arquitectura de Qwen2.5-7B, un modelo transformer decoder-only con atención causal, normalización RMSNorm y embeddings rotatorios (RoPE). Qwen2.5-7B cuenta con 7 600 millones de parámetros y una ventana de contexto de 32 768 tokens en su versión original. El adaptador LoRA, entrenado con la librería PEFT y el framework TRL, introduce matrices de baja dimensión en las capas de atención y feed-forward, lo que permite un ajuste eficiente sin modificar los pesos originales.
+El artefacto es un adaptador LoRA sobre Qwen2.5-Coder-7B, un transformer decoder-only denso con atención por ventanas deslizantes combinada con atención completa, RoPE, RMSNorm y activación SwiGLU, según la arquitectura estándar de la familia Qwen2.5. El adaptador añade matrices de bajo rango en determinadas capas, pero la model card no especifica el rango, el alpha, las capas objetivo ni el dropout empleados.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens utilizados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El nombre del archivo indica dos épocas de entrenamiento (epoch2), pero se desconocen la tasa de aprendizaje, el tamaño de lote, la configuración de rank y alpha del LoRA, y el régimen de precisión (fp16, bf16, etc.). La model card no aporta ningún detalle adicional.
+El entrenamiento se realizó mediante SFT con TRL, según las etiquetas del repositorio, y el nombre del checkpoint sugiere dos épocas de entrenamiento. No se documentan el dataset, el número de tokens, la composición de los datos, la precisión mixta utilizada ni si hubo una fase posterior de preferencias (DPO/RLHF). Tampoco se indica el hardware empleado ni la duración del entrenamiento. La única información técnica fiable es la versión de PEFT (0.21.0) y la referencia genérica al paper de Lacoste et al. (2019) sobre impacto ambiental, que aparece en la plantilla y no implica que se haya calculado.
 
 ## Capacidades
 
-Al ser un adaptador LoRA sobre Qwen2.5-7B, se espera que herede las capacidades generales del modelo base, que incluyen:
-
-- Generación de texto fluida y coherente en múltiples dominios.
-- Razonamiento de sentido común y comprensión lectora.
-- Capacidades básicas de codificación y matemáticas (heredadas de Qwen2.5).
-- Soporte multilingüe, principalmente inglés y chino, aunque el adaptador podría estar especializado en un dominio concreto (el sufijo "SDF" sugiere posible enfoque en simulación o diseño, pero sin confirmación).
-- Conversación multi-turno gracias a la arquitectura de decoder con atención causal.
-
-Sin embargo, no hay ninguna evidencia empírica publicada sobre las capacidades específicas de este adaptador. No se documentan mejoras respecto al modelo base, ni se mencionan capacidades especiales como tool calling, agentes o razonamiento multi-paso.
+- Generación de texto y código: hereda del modelo base Qwen2.5-Coder-7B la capacidad de completar código, explicar fragmentos y responder preguntas técnicas.
+- Razonamiento y matemáticas: el modelo base está entrenado para tareas de razonamiento de nivel medio; el adaptador no documenta mejoras específicas.
+- Tool calling y function calling: el modelo base Qwen2.5-Coder soporta formatos de llamada a herramientas; no se confirma que el adaptador preserve esta capacidad sin degradación.
+- Razonamiento multi-paso y uso como agente: posible en teoría por el contexto de 32.768 tokens del modelo base, pero sin validación en el adaptador.
+- Capacidades multilingües: no documentadas para el adaptador; el modelo base cubre principalmente inglés y chino, con soporte limitado de otros idiomas.
+- Capacidades especiales: no se declaran modos de pensamiento, visión ni audio.
 
 ## Casos de uso
 
-Dada la falta de documentación, los casos de uso son hipotéticos y deben validarse experimentalmente:
-
-- Especialización en un dominio técnico concreto: si el adaptador fue entrenado con datos de simulación o diseño (por la sigla "SDF"), podría utilizarse para generar texto técnico en ese ámbito, aunque no hay confirmación.
-- Ajuste eficiente sobre Qwen2.5-7B: el adaptador permite experimentar con fine-tuning sin necesidad de GPU de gran capacidad, ya que solo se actualizan los parámetros LoRA.
-- Prototipado rápido de chatbots conversacionales: al estar basado en un modelo instructivo, podría servir como base para asistentes virtuales, pero requiere evaluación.
-- Investigación en adaptadores LoRA: útil para estudiar el impacto de diferentes datasets y épocas en el rendimiento del modelo base.
-- Integración en pipelines de generación de texto donde se necesite un modelo ligero de 7B con ajuste específico.
-- Fine-tuning adicional: el adaptador puede servir como punto de partida para entrenamientos posteriores con más datos o técnicas de alineación.
+- Evaluación de adaptadores LoRA comunitarios: cargar el adaptador con PEFT sobre Qwen2.5-Coder-7B y comparar sus respuestas con las del modelo base en un conjunto de prompts propio, para determinar si el ajuste aporta valor antes de adoptarlo.
+- Experimentación académica con SFT: usar el checkpoint como referencia de un pipeline TRL + PEFT reproducible, inspeccionando las matrices LoRA para estudiar cómo afecta el ajuste a las representaciones internas.
+- Prototipado de asistentes de código: desplegar el adaptador junto al modelo base en un entorno de desarrollo para probar si el estilo de respuesta se ajusta a las necesidades de un equipo, sin comprometerse con un fine-tuning propio.
+- Base para un fine-tuning posterior: partir de este adaptador como inicialización en un nuevo entrenamiento SFT con datos propios, aprovechando que el coste de almacenamiento es de solo 0,3 GB.
+- Investigación sobre linaje de modelos: analizar la relación entre checkpoints de la comunidad y modelos base para estudiar prácticas de publicación, dado que la model card está sin completar.
+- Pruebas de regresión de infraestructura: validar que el stack de despliegue (vLLM, TGI o transformers + PEFT) carga correctamente adaptadores de bajo rango antes de pasar a adaptadores propietarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen métricas de MMLU, HumanEval, GSM8K ni otras evaluaciones estándar para este adaptador. Tampoco se comparan sus resultados con el modelo base o con otros adaptadores similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, y tampoco se aportan comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA en sí ocupa 0,2 GB, pero para la inferencia se debe cargar el modelo base Qwen2.5-7B completo.
-- En precisión fp16, el modelo base ocupa aproximadamente 14 GB de VRAM. Con cuantización 4-bit (por ejemplo, mediante bitsandbytes), se reduce a unos 4-5 GB.
-- GPU recomendadas: para fp16, una NVIDIA RTX 3090/4090 (24 GB) o superior; para cuantización 4-bit, una GPU con 8-12 GB de VRAM puede ser suficiente (por ejemplo, RTX 3060, RTX 4070).
-- Opciones de despliegue: el adaptador se puede cargar con la librería Transformers y PEFT, o exportarse a formato GGUF para usarse con llama.cpp u Ollama. También es compatible con servidores de inferencia como vLLM o TGI, siempre que se cargue el modelo base y el adaptador.
-- La latencia y el throughput dependen del hardware y la cuantización; no hay datos específicos para este adaptador. Como referencia, Qwen2.5-7B en fp16 en una A100 genera aproximadamente 50-80 tokens/s, pero estos valores son orientativos.
+- VRAM para el adaptador solo: menos de 1 GB, ya que el repositorio ocupa 0,3 GB en safetensors.
+- VRAM para inferencia conjunta (modelo base + adaptador): aproximadamente 15-16 GB en FP16/BF16, 8-9 GB en cuantización de 8 bits y 5-6 GB en 4 bits.
+- GPU recomendadas: A100 40 GB u H100 para servir el modelo base en FP16 con margen para lote y contexto largo; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 (16-24 GB) para cuantización de 8 bits.
+- GPU de consumo: sí cabe en tarjetas de 16 GB o más con cuantización de 4-8 bits; en 8 GB solo con cuantización agresiva y contexto reducido.
+- Opciones de despliegue: transformers + PEFT para cargar el adaptador, vLLM o TGI tras fusionar el adaptador con el modelo base, llama.cpp/Ollama tras convertir a GGUF (requiere fusión previa).
+- Latencia y throughput: no disponibles; dependerán del hardware y del backend, sin datos publicados por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen2.5-7B (base) | 7,6B | 32 768 | Apache 2.0 | Modelo original sin adaptador |
-| asparius/Qwen2.5-7B-LORA-SDF-epoch2 | Adaptador LoRA (tamano desconocido) | Hereda 32 768 (no confirmado) | no disponible | Adaptador sin documentacion |
-| asparius/Qwen2.5-Coder-7B-LORA-SDF (modelo similar del mismo autor) | Adaptador LoRA | Hereda 32 768 | no disponible | Orientado a codigo, sin documentacion |
-
-No se dispone de datos de rendimiento comparativos. La comparativa se limita a aspectos estructurales, ya que no hay métricas publicadas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| asparius/Qwen2.5-7B-LORA-SDF-epoch2 | Adaptador LoRA sobre 7,6 B | No disponible (base: 32.768) | No disponible | Hugging Face, 6 descargas | Model card sin completar, sin evaluación |
+| Qwen/Qwen2.5-Coder-7B | 7,6 B | 32.768 | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base oficial, con benchmarks publicados |
+| Qwen/Qwen2.5-Coder-7B-Instruct | 7,6 B | 32.768 | Apache 2.0 | Hugging Face | Variante instruida oficial, preferible para producción |
+| Adaptadores LoRA comunitarios sobre Qwen2.5-Coder | Variable | Heredado del base | Variable | Hugging Face | Calidad muy heterogénea; requieren auditoría |
 
 ## Limitaciones y advertencias
 
-- Documentación ausente: la model card es una plantilla vacía; no se especifican datos de entrenamiento, hiperparámetros ni evaluación.
-- Sin validación comunitaria: cero descargas y cero likes indican que el adaptador no ha sido probado ni revisado por otros usuarios.
-- Riesgo de sesgos y alucinaciones: al ser un adaptador sobre Qwen2.5-7B, hereda los sesgos del modelo base, que pueden incluir estereotipos culturales o de género. El ajuste con datos no documentados podría acentuar estos sesgos.
-- Licencia desconocida: no se indica la licencia del adaptador, lo que impide conocer las restricciones de uso comercial o redistribución.
-- Posible desalineación con el modelo base: sin información sobre el dataset de entrenamiento, no se puede garantizar que el adaptador mantenga la calidad general de Qwen2.5-7B.
-- Fecha de creación futura (agosto de 2026): el modelo se publicó con una fecha posterior a la actual, lo que sugiere que podría tratarse de un error o de una publicación programada. Se recomienda verificar la autenticidad.
-- Limitaciones de idioma: no se confirma el soporte multilingüe del adaptador; podría estar especializado en un solo idioma o dominio.
+- La model card está sin completar: no hay información sobre datos de entrenamiento, hiperparámetros, evaluación ni uso previsto, lo que impide auditar el adaptador.
+- No se declara licencia del adaptador; aunque el modelo base es Apache 2.0, la ausencia de licencia explícita genera incertidumbre legal para uso comercial.
+- Riesgo de alucinación heredado del modelo base, sin evaluación específica que cuantifique si el ajuste lo agrava o lo mitiga.
+- Sesgos desconocidos: al no documentarse el dataset de SFT, no se pueden identificar sesgos introducidos por el ajuste.
+- Idiomas no declarados; el adaptador puede degradar el rendimiento multilingüe del modelo base si el SFT se hizo solo en un idioma.
+- El nombre del checkpoint sugiere dos épocas, pero no se confirma que sea la configuración óptima; puede existir sobreajuste.
+- Sin ejemplos de código de uso ni versión de transformers recomendada; la compatibilidad con PEFT 0.21.0 no garantiza funcionamiento con versiones anteriores.
+- Popularidad mínima (6 descargas, 0 likes): no hay evidencia de uso en producción ni retroalimentación de la comunidad.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/asparius/Qwen2.5-7B-LORA-SDF-epoch2
-- Modelo base Qwen2.5-7B: https://huggingface.co/Qwen/Qwen2.5-7B
+- Hugging Face: https://huggingface.co/asparius/Qwen2.5-7B-LORA-SDF-epoch2
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B
+- Paper de PEFT/LoRA: https://arxiv.org/abs/1910.09700
 - Documentación de PEFT: https://huggingface.co/docs/peft
 - Documentación de TRL: https://huggingface.co/docs/trl
-
-No se han encontrado papers, blogs o demos asociados a este adaptador específico.
+- Calculadora de impacto ambiental citada en la model card: https://mlco2.github.io/impact

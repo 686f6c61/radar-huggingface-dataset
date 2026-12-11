@@ -5,7 +5,7 @@
   "author": "FastFlowLM",
   "url": "https://huggingface.co/FastFlowLM/Cohere-Transcribe-2.0-Nano-NPU2",
   "created_at": "2026-12-09T22:35:26.000Z",
-  "updated_at": "2026-12-09T22:35:42.000Z",
+  "updated_at": "2026-12-10T07:06:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -57,7 +57,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 456018823,
   "parameters_human": "456.0M",

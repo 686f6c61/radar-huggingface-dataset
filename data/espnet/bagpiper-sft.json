@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "espnet/bagpiper-sft",
+  "slug": "espnet-bagpiper-sft",
+  "author": "espnet",
+  "url": "https://huggingface.co/espnet/bagpiper-sft",
+  "created_at": "2026-08-02T01:03:41.000Z",
+  "updated_at": "2026-12-10T22:04:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "any-to-any",
+  "library": "espnet",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "espnet",
+    "audio",
+    "multimodal",
+    "speech-language-model",
+    "audio-understanding",
+    "audio-generation",
+    "text-to-audio",
+    "pytorch",
+    "any-to-any",
+    "en",
+    "base_model:espnet/bagpiper",
+    "base_model:finetune:espnet/bagpiper",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 60,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 36377571324,
+  "storage_human": "36.4 GB",
+  "context_length": null,
+  "base_model": "espnet/bagpiper",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Bagpiper: Solving Open-Ended Audio Tasks spacee via Rich Captions",
+      "url": "https://arxiv.org/html/2602.05220v4",
+      "snippet": "01.08.2026 ... Figure 4: SFT data simulation pipeline §2.3.2 for open-ended audio task solving. Blue means model input; green means model output. Dashed boxes ..."
+    }
+  ]
+}

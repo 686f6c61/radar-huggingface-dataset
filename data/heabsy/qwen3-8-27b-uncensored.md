@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored es un fine-tune del modelo Qwen/Qwen3.8-27B publicado por el usuario heabsy en Hugging Face. Se presenta como una variante "abliterated" y "uncensored", es decir, un ajuste fino orientado a eliminar o atenuar los mecanismos de rechazo y las restricciones de contenido del modelo base, manteniendo las capacidades originales de razonamiento, tool calling y contexto largo. El modelo conserva la arquitectura del Qwen3.8-27B original, con aproximadamente 27.781 millones de parametros segun los pesos en safetensors, y se distribuye en formato transformers con pesos safetensors.
+Qwen3.8-27B-Uncensored es un ajuste fino (finetune) del modelo Qwen/Qwen3.8-27B publicado por el usuario heabsy en Hugging Face. Se trata de una variante "abliterated" y "uncensored", es decir, un modelo al que se le han eliminado o atenuado los mecanismos de rechazo aprendidos durante el alineamiento, con el objetivo de que responda sin las restricciones típicas de seguridad de los modelos comerciales. El modelo conserva la arquitectura y el pipeline del original: es un modelo multimodal de tipo image-text-to-text, basado en la familia qwen3_5, con 27.781.427.952 parámetros totales (unos 27,8 mil millones) y pesos en safetensors.
 
-El pipeline declarado es image-text-to-text, lo que indica que hereda capacidades multimodales (vision-lenguaje) del modelo base, aunque la informacion disponible no detalla la arquitectura interna ni la composicion exacta del entrenamiento. El repositorio tiene un tamano de 55,6 GB, coherente con pesos en precision alta (probablemente bf16/fp16) para un modelo de este tamano.
+El modelo está pensado para investigación sobre alineamiento, evaluación de sesgos y experimentación con modelos sin censura, así como para tareas de razonamiento, tool calling y contexto largo que hereda del modelo base. Declara soporte de inglés y multilingüe, y se distribuye bajo una licencia propia denominada "heabsy-model-license", con acceso restringido (gated) que obliga a aceptar condiciones en Hugging Face antes de la descarga.
 
-Es relevante ahora porque combina tres tendencias: modelos de ~27B con contexto largo y soporte de agentes, variantes "uncensored" para investigacion sobre alineamiento y seguridad, y despliegues multimodales. No obstante, el acceso es restringido (gated), requiere aceptar condiciones y la licencia es propietaria ("heabsy-model-license"), lo que limita su uso comercial sin revision legal previa. La ausencia de descargas y likes en el momento de la consulta sugiere un modelo muy reciente o de baja difusion.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de finetune no oficial sobre un modelo base de gran tamaño; por otro, advierte de que los datos disponibles son escasos (2 descargas, 0 likes, sin benchmarks publicados), por lo que cualquier evaluación de producción debe hacerse con cautela y verificación propia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tag qwen3_5); detalles internos no disponibles |
-| Parametros totales | 27.781.427.952 (~27,8B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el tag "long-context" sugiere contexto extendido, sin cifra confirmada) |
-| Tipos de cuantizacion | no disponible (solo se publican safetensors; sin GGUF/AWQ/GPTQ confirmados) |
+| Arquitectura | Transformer multimodal (familia qwen3_5, pipeline image-text-to-text) |
+| Parámetros totales | 27.781.427.952 (~27,8 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el modelo base declara soporte de contexto largo; el valor exacto no se especifica) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | en, multilingual |
-| Licencia | heabsy-model-license (licencia "other", propietaria) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Licencia | heabsy-model-license (license:other) |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.8-27B |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Tamaño del repo | 55,6 GB |
+| Librería | transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de la pertenencia a la familia Qwen3.5 (tag `qwen3_5`) y del pipeline image-text-to-text, que implica un codificador visual acoplado a un modelo de lenguaje. El modelo base es Qwen/Qwen3.8-27B, del que hereda la estructura, el tokenizador y las capacidades multimodales y de razonamiento. No se especifican el numero de capas, la dimension oculta, el mecanismo de atencion ni si emplea innovaciones como atencion lineal o decodificacion especulativa.
+El modelo es un finetune del Qwen/Qwen3.8-27B, por lo que hereda la arquitectura del modelo base de la familia qwen3_5, un transformer multimodal capaz de procesar entradas de imagen y texto (pipeline image-text-to-text). El número de parámetros totales confirmado por los safetensors es de 27.781.427.952. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni si se emplearon técnicas de RLHF o DPO en el finetune; la model card solo declara las etiquetas "uncensored", "abliterated", "reasoning", "tool-calling", "long-context" y "conversational".
 
-Tampoco se documentan los datos de entrenamiento del fine-tune: no hay informacion sobre el numero de tokens utilizados, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o abliteration (proyeccion de direcciones de rechazo). Los tags "uncensored", "abliterated" y "reasoning" indican la intencion del ajuste, pero no se aportan detalles metodologicos verificables. Se desconoce igualmente si el fine-tune preserva integramente las capacidades del modelo base o si introduce regresiones.
+La innovación declarada es la eliminación de los mecanismos de rechazo (abliteration) respecto al modelo base, manteniendo las capacidades de razonamiento, tool calling y contexto largo. No se documentan detalles técnicos del proceso de abliteration (capas intervenidas, direcciones de rechazo eliminadas, dataset utilizado) ni métricas de degradación respecto al original. Tampoco se especifica si el ajuste afectó a la torre de visión o solo al decodificador de texto.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base Qwen3.8-27B.
-- Razonamiento (tag "reasoning"), presumiblemente con modo de pensamiento extendido segun la convencion de la familia Qwen, aunque no se confirma el uso de etiquetas think.
-- Tool calling / function calling (tag "tool-calling").
-- Capacidades multimodales image-text-to-text: entrada de imagenes junto con texto.
-- Soporte de contexto largo (tag "long-context"), sin cifra confirmada.
-- Multilingue (tag "multilingual"), con ingles como idioma principal declarado.
-- Comportamiento "uncensored"/"abliterated": menor propension a rechazar peticiones, orientado a investigacion.
-- Uso potencial en agentes y razonamiento multi-paso, derivado del soporte de tool calling y razonamiento.
+- Generación de texto y conversación multi-turno (etiqueta "conversational").
+- Razonamiento explícito (etiqueta "reasoning"; la model card menciona etiquetas think, sin que se detalle su formato exacto).
+- Tool calling / function calling (etiqueta "tool-calling").
+- Procesamiento de imagen y texto (pipeline image-text-to-text), heredado del modelo base multimodal.
+- Soporte de contexto largo (etiqueta "long-context"; longitud exacta no disponible).
+- Capacidades multilingües (etiquetas "en" y "multilingual").
+- Respuestas sin censura ni rechazos aprendidos (etiqueta "uncensored"/"abliterated").
+- No se documentan capacidades de audio ni de agentes multi-paso más allá de lo que implica el tool calling.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: comparar las respuestas del modelo "uncensored" frente al Qwen3.8-27B original para estudiar como el ajuste afecta a los rechazos y a la calidad general, en entornos controlados.
-- Evaluacion de robustez de filtros: usar el modelo como generador adversarial para probar clasificadores de contenido y sistemas de moderacion en pipelines de investigacion.
-- Prototipado de asistentes multimodales: al ser image-text-to-text, permite construir demos que combinan descripcion de imagenes con dialogo multi-turno y contexto largo.
-- Agentes con tool calling en entornos de laboratorio: integrar el modelo en frameworks de agentes para probar planificacion multi-paso y llamadas a funciones, siempre en sandbox por la licencia restrictiva.
-- Generacion de codigo y texto tecnico en ingles: aprovechar las capacidades del modelo base para tareas de redaccion y programacion, verificando que el fine-tune no degrade la calidad.
-- Analisis de documentos extensos con imagenes: escenarios de contexto largo donde se combinan capturas, diagramas y texto, adecuado por la ventana extendida y la entrada multimodal.
-- Experimentacion con tecnicas de abliteration: servir como referencia practica para investigadores que estudian la eliminacion de direcciones de rechazo en modelos de ~27B.
+- Investigación sobre alineamiento y seguridad: el modelo permite estudiar cómo se comporta un LLM sin mecanismos de rechazo, comparándolo con el Qwen3.8-27B original para medir el efecto de la abliteration en sesgos y utilidad.
+- Evaluación de sesgos y robustez: útil para probar prompts adversariales y analizar qué contenidos genera un modelo sin censura, en entornos controlados de laboratorio.
+- Generación de código y razonamiento técnico: al conservar las capacidades del modelo base, puede emplearse en tareas de programación y resolución de problemas, con la advertencia de que no hay benchmarks que confirmen el rendimiento tras el finetune.
+- Asistente conversacional de dominio cerrado: en despliegues internos donde el operador asume la responsabilidad del contenido, puede gestionar diálogos multi-turno con contexto largo.
+- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite extraer y razonar sobre información de capturas, diagramas o documentos escaneados, siempre que se valide la calidad de la torre de visión tras el ajuste.
+- Tool calling en pipelines internos: integración en flujos que requieren llamadas a funciones (APIs, bases de datos) gracias a la etiqueta tool-calling heredada.
+- Experimentación con contexto largo: análisis de documentos extensos o historiales de conversación largos, sujeto a confirmar la ventana real soportada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales para este finetune, ni comparación con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 55-56 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 80 GB o mas para contexto largo.
-- Cuantizacion a 8 bits: alrededor de 28-30 GB de pesos; a 4 bits: alrededor de 14-16 GB, aunque no se publican pesos cuantizados oficiales.
-- GPU recomendadas: A100 80 GB, H100 80 GB o multiples GPU para precision completa; RTX 6000 Ada / L40S para cuantizaciones agresivas.
-- Consumer GPU: no cabe en precision completa en ninguna consumer; en 4 bits podria intentarse en RTX 4090 (24 GB) o RTX 3090 (24 GB), con contexto reducido y sin garantia por falta de GGUF oficial.
-- Opciones de despliegue: transformers (soporte declarado); vLLM, TGI, llama.cpp u Ollama no estan confirmados para este repositorio.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 55,6 GB solo para pesos (27,8 B × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 64-80 GB de VRAM.
+- GPU recomendadas para precisión completa: A100 80 GB, H100 80 GB, o múltiples GPU (por ejemplo, 2× A100 40 GB con tensor parallelism).
+- Cuantización: no se publican variantes GGUF/AWQ/GPTQ; para caber en GPU de consumo (RTX 4090 24 GB, RTX 3090 24 GB) sería necesario cuantizar a 4 bits (unos 14-16 GB), lo que requiere generar los pesos cuantizados a partir de los safetensors originales.
+- Opciones de despliegue: transformers (librería declarada); vLLM, TGI, llama.cpp u Ollama no están confirmados para este finetune y requerirían verificación.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| heabsy/Qwen3.8-27B-Uncensored | ~27,8B | no disponible | heabsy-model-license (propietaria, gated) | Hugging Face, acceso restringido |
-| Qwen/Qwen3.8-27B (base) | ~27,8B | no disponible | licencia del modelo base Qwen (consultar) | Hugging Face |
-| Otras variantes "uncensored" de la familia Qwen | variable | variable | variable (a menudo Apache 2.0 o similar) | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| heabsy/Qwen3.8-27B-Uncensored | ~27,8 B | no disponible | heabsy-model-license | Gated | Finetune uncensored/abliterated |
+| Qwen/Qwen3.8-27B (base) | ~27,8 B | no disponible en esta ficha | licencia del modelo base | Según el repo original | Modelo original alineado, con rechazos |
+| Otros finetunes uncensored de la familia Qwen | variable | variable | variable | variable | No se dispone de datos concretos verificables en la información proporcionada |
 
-No se dispone de datos de rendimiento comparado ni de especificaciones detalladas de las alternativas en la informacion proporcionada.
+No se dispone de información suficiente para comparar rendimiento numérico con alternativas; la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/"abliterated": mayor probabilidad de generar contenido ofensivo, ilegal o danino; no apto para produccion orientada al publico general sin moderacion adicional.
-- Riesgo elevado de alucinacion, agravado por la posible degradacion de la alineacion tras el fine-tune.
-- Licencia propietaria "heabsy-model-license": revisar condiciones antes de cualquier uso comercial; el acceso gated anade requisitos de aceptacion.
-- Idiomas: solo ingles y "multilingual" generico; el rendimiento en castellano no esta verificado y puede degradarse respecto al modelo base.
-- Longitud de contexto no confirmada: el tag "long-context" no aporta cifra; validar empiricamente antes de disenar pipelines.
-- Sin pesos cuantizados oficiales (GGUF, AWQ, GPTQ): el despliegue eficiente en consumer GPU requiere cuantizar manualmente.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de que el fine-tune preserve las capacidades del Qwen3.8-27B original.
-- Repositorio con 0 descargas y 0 likes: sin validacion por parte de la comunidad; tratar como experimental.
-- Posibles sesgos heredados del modelo base y del dataset de fine-tune, no documentados.
+- Modelo sin censura: puede generar contenido dañino, ilegal o sexualmente explícito; no es apto para aplicaciones de cara al público sin filtros adicionales.
+- Sin benchmarks: no hay evidencia publicada de que el finetune conserve las capacidades del modelo base; la abliteration puede degradar razonamiento y tool calling.
+- Sesgos: al eliminar los rechazos, es probable que afloren sesgos del dataset de entrenamiento con mayor facilidad; no se documentan evaluaciones de sesgo.
+- Alucinación: riesgo inherente a los LLM, no cuantificado para este finetune.
+- Licencia "heabsy-model-license": licencia personalizada no estándar; es imprescindible revisar sus términos antes de cualquier uso comercial, y además hereda las condiciones del modelo base Qwen.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el despliegue automatizado.
+- Idiomas: solo se declaran inglés y multilingüe de forma genérica; no hay evaluación por idioma, incluido el castellano.
+- Contexto: la longitud exacta no está documentada; no debe asumirse la del modelo base sin verificación.
+- Madurez: 2 descargas y 0 likes indican un modelo sin validación por la comunidad; no se recomienda en producción sin auditoría propia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/heabsy/Qwen3.8-27B-Uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

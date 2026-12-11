@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-GGUF es una cuantización GGUF en 4 bits (Q4_K_M) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario Tyne-kor. Se trata de un finetune de tipo "abliterated" o "heretic" en el que se han reducido drásticamente las negativas del modelo base a responder peticiones consideradas dañinas, manteniendo una divergencia KL baja respecto al original. El resultado se distribuye en formato GGUF para llama.cpp y motores compatibles, con el objetivo de que pueda ejecutarse en GPU de consumo combinadas con RAM del sistema.
+Qwen4-35B-A3B-Heretic-GGUF es una versión modificada del modelo multimodal Qwen4-35B-A3B de Alibaba, publicada por el usuario Tyne-kor. La modificación consiste en una reducción agresiva de los rechazos (refusals) mediante la técnica Heretic ARA, un procedimiento de abliteración basado en LoRA que elimina la tendencia del modelo a negarse a responder determinadas peticiones. El resultado se distribuye en formato GGUF con cuantización Q4_K_M para su uso en llama.cpp y motores compatibles.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35B de parámetros nominales y aproximadamente 3B activos por token, según la nomenclatura A3B. El repositorio declara 56.376.690.560 parámetros totales en safetensors, lo que sugiere que el recuento nominal no coincide con el real. Incorpora capacidades de visión (pipeline image-text-to-text), una tabla de n-gramas de 11,5 GB para decodificación especulativa y un drafter MTP separado.
+El modelo conserva la arquitectura MoE del original, con 56.376.690.560 parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (según la nomenclatura A3B). Incluye capacidades de visión (pipeline image-text-to-text) y un cabezal MTP (multi-token prediction) para decodificación especulativa, ambos distribuidos como archivos separados. El contexto de trabajo recomendado en la configuración de ejemplo es de 32.768 tokens.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo MoE grande con visión, una modificación deliberada para eliminar rechazos y un empaquetado GGUF con cuantización por tensor e imatrix propia, pensado para hardware heterogéneo. Es una pieza orientada a experimentación y despliegue local, no a producción sujeta a políticas de contenido estrictas.
+La relevancia de esta ficha radica en que el modelo está diseñado para ejecutarse en hardware de consumo: gracias a la arquitectura MoE y a la gestión de expertos en RAM del sistema, puede funcionar en GPUs de 8 a 24 GB de VRAM complementadas con memoria del sistema. La licencia Apache 2.0 facilita su uso comercial, aunque la modificación de rechazos introduce consideraciones éticas y de seguridad importantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con visión, GDN, hyper-connections y capa MTP; detalles completos no disponibles |
-| Parametros totales | 56.376.690.560 (safetensors); nominal 35B-A3B |
-| Parametros activos | Aproximadamente 3B por token (según nomenclatura A3B; cifra exacta no disponible) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de llama-server; máximo nativo no disponible |
-| Tipos de cuantizacion | Q4_K_M (principal), Q8_0 (drafter MTP y salida), IQ4_XS, Q4_K, Q5_K, Q6_K, IQ4_NL, BF16 y F16 (mmproj) según tensor |
-| Idiomas soportados | Inglés (en) y coreano (ko) declarados; cobertura multilingüe real no disponible |
+| Arquitectura | Transformer MoE (mixture of experts) con atención GDN, hyper-connections, shared expert, capa MTP y tabla n-gram; multimodal (visión-lenguaje) |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | aproximadamente 3.000 millones (nomenclatura A3B; dato no confirmado explícitamente en la model card) |
+| Longitud de contexto | 32.768 tokens en la configuración de ejemplo de llama-server (máximo nativo no disponible) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); tipos por tensor: IQ4_XS, Q4_K, Q5_K, Q6_K, Q8_0, BF16, IQ4_NL; incluye imatrix |
+| Idiomas soportados | inglés (en), coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp), dividido en dos partes más archivos separados para MTP, visión e imatrix |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 256 expertos enrutados por capa más un experto compartido, con proyecciones de atención, GDN (probablemente gated delta network o similar), hyper-connections y una capa MTP (multi-token prediction) para decodificación especulativa. El finetune Heretic modifica únicamente la proyección de salida de atención y el `down_proj` del experto compartido de cada capa; los 256 expertos enrutados, la tabla de n-gramas y la capa MTP permanecen intactos.
+El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos: 256 expertos enrutados por capa más un experto compartido, con 40 capas en total. Incorpora mecanismos destacables como atención GDN (gated delta network), hyper-connections, una capa MTP (multi-token prediction) para decodificación especulativa y una tabla n-gram de 11,5 GB que se mantiene en RAM. La variante multimodal añade un proyector de visión (mmproj) para entrada de imágenes.
 
-El proceso de reducción de rechazos se realizó con Heretic 2.1.0, usando ARA (LoRA de rango 50) y 100 ensayos de Optuna, seleccionando el ensayo 78. La evaluación de Heretic, medida sobre el modelo BF16 antes de cuantizar, muestra que las negativas ante 100 prompts dañinos cayeron de 88 a 5 (aproximadamente un 94% menos), con una divergencia KL de 0,0619 frente al original en 100 prompts inocuos. La conversión a GGUF se hizo con `convert_hf_to_gguf.py` de llama.cpp build b12987 y `llama-quantize` en Q4_K_M, con una imatrix propia calculada sobre 795 fragmentos de 512 tokens (prosa en inglés y coreano, código e instrucciones), 633 entradas.
+El proceso de modificación aplicado por Tyne-kor consistió en Heretic 2.1.0 con ARA (LoRA de rango 50), ejecutando 100 pruebas de Optuna y seleccionando la prueba 78. Se modificaron la proyección de salida de atención y el `down_proj` del experto compartido de cada capa, mientras que los 256 expertos enrutados, la tabla n-gram y la capa MTP permanecieron sin cambios. La LoRA se fusionó en los pesos BF16 originales y después se convirtió a GGUF con `convert_hf_to_gguf.py` (build b12987 de llama.cpp) y se cuantizó a Q4_K_M con `llama-quantize`. Se calculó una imatrix específica con 795 fragmentos de 512 tokens (prosa en inglés y coreano, código e instrucciones), con 633 entradas. Los tipos por tensor replican la distribución de `UD-Q4_K_M` de unsloth en los 912 tensores verificados, lo que garantiza compatibilidad con herramientas escritas para esos archivos.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y coreano.
-- Razonamiento con modo "thinking" configurable mediante `enable_thinking` y `reasoning_effort` (low, high, xhigh; por defecto high).
-- Comprensión de imágenes: pipeline image-text-to-text con mmproj F16 o BF16.
-- Codificación y matemáticas: capacidad esperable por herencia del modelo base, sin benchmarks publicados en esta ficha.
-- Decodificación especulativa mediante drafter MTP Q8_0 y tabla de n-gramas integrada.
-- API compatible con OpenAI en llama-server (`/v1`).
-- Sin rechazos en la gran mayoría de prompts dañinos según la evaluación de Heretic (5 de 100).
+- Generación de texto conversacional multi-turno con plantilla de chat compatible con OpenAI.
+- Razonamiento con modo thinking configurable: `enable_thinking` (booleano) y `reasoning_effort` con niveles `low`, `high` (por defecto) y `xhigh`.
+- Entrada de imágenes (vision-language) mediante el archivo mmproj, que debe activarse explícitamente con `--mmproj`.
+- Decodificación especulativa con el drafter MTP (`--spec-type draft-mtp`) cuando el modelo completo cabe en VRAM.
+- Soporte multilingüe limitado a inglés y coreano según los metadatos de la model card.
+- API compatible con OpenAI en el endpoint `/v1` de llama-server.
+- Reducción drástica de rechazos: de 88/100 a 5/100 en el conjunto de 100 prompts dañinos de Heretic (medido sobre BF16, no re-medido en el archivo de 4 bits).
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: el modelo reparte expertos y tabla de n-gramas entre VRAM y RAM del sistema, lo que permite ejecutarlo en equipos con 16-24 GB de VRAM y 32-48 GB de RAM.
-- Investigación sobre alineación y rechazos: permite estudiar el comportamiento de un modelo con las negativas reducidas manteniendo una KL baja respecto al original, útil para analizar sesgos de seguridad y mecanismos de refusal.
-- Asistente conversacional en inglés y coreano: suitable para prototipos de atención al cliente o asistentes internos donde el contenido no esté sujeto a filtros estrictos.
-- Procesamiento de documentos con imágenes: la modalidad visión permite extraer información de capturas, diagramas o formularios en flujos locales.
-- Generación de código en entornos de desarrollo: puede integrarse en pipelines locales con llama-server y API compatible con OpenAI, aunque sin benchmarks publicados que garanticen su calidad en HumanEval.
-- Evaluación comparativa de cuantizaciones: la estructura por tensor idéntica a la UD-Q4_K_M de unsloth facilita comparar el efecto de la cuantización y del finetune Heretic sobre el mismo modelo base.
-- Experimentación con decodificación especulativa: el drafter MTP y la tabla de n-gramas permiten medir aceleraciones en distintos hardware.
+- Despliegue local en estaciones de trabajo con GPU de consumo: el modelo puede ejecutarse en tarjetas de 8 a 24 GB de VRAM repartiendo expertos en RAM del sistema mediante `--fit` o `--n-cpu-moe`, lo que lo hace viable en equipos sin GPUs de数据中心.
+- Asistente conversacional sin filtros para investigación sobre alineación y seguridad: la reducción de rechazos permite estudiar el comportamiento del modelo ante peticiones que el original rechazaría, útil en entornos controlados de evaluación.
+- Procesamiento de documentos con imágenes: la capacidad de visión permite extraer y razonar sobre contenido de capturas, diagramas o páginas escaneadas en flujos de trabajo locales.
+- Generación de código y texto técnico en inglés y coreano: la imatrix incluye código e instrucciones, y el contexto de 32K permite manejar archivos y conversaciones de longitud media.
+- Prototipado de agentes con tool calling: la API compatible con OpenAI y la plantilla jinja permiten integrar el modelo en frameworks de agentes que esperan ese formato.
+- Inferencia con decodificación especulativa en equipos con VRAM suficiente: cuando el modelo completo cabe en GPU, el drafter MTP acelera la generación, adecuado para aplicaciones interactivas de baja latencia.
+- Evaluación comparativa de técnicas de abliteración: sirve como referencia para medir el impacto de Heretic ARA en calidad (KL 0.0619) y tasa de rechazo frente al modelo base.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Qwen4-35B-A3B | Este modelo |
 |---|---|---|
-| Negativas en 100 prompts dañinos de Heretic | 88 / 100 | 5 / 100 |
-| Divergencia KL frente al original en 100 prompts inocuos | 0 (por definición) | 0,0619 |
+| Rechazos en 100 prompts dañinos de Heretic (frases de rechazo, thinking cerrado) | 88 / 100 | 5 / 100 |
+| Divergencia KL respecto al original en 100 prompts inofensivos | 0 (por definición) | 0.0619 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible. El recuento de negativas no se volvió a medir sobre el archivo de 4 bits.
+No se han publicado otros resultados de benchmarks en la información disponible. El recuento de rechazos no se volvió a medir sobre el archivo cuantizado a 4 bits.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 40 GB en total entre VRAM y RAM para el conjunto Q4_K_M más tabla de n-gramas.
-- Puntos de partida orientativos (calculados, no medidos) para `--n-cpu-moe` con 40 capas: 8 GB VRAM → N≈36; 12 GB → N≈29; 16 GB → N≈21; 24 GB → N≈4; 32 GB o más → N=0.
-- RAM recomendada: 32 GB mínimo, 48 GB recomendado.
-- GPU compatibles: NVIDIA RTX 20/30/40/50, AMD, Apple Silicon y CPU. La versión NVFP4 del mismo finetune requiere RTX 50 (Blackwell).
-- Despliegue: llama.cpp build b12987 o superior; el motor Strata en versión 0.2.25 aún no soporta Qwen4 de forma nativa, aunque una compilación desde el PR #7774 leyó los archivos correctamente.
-- Aceleración: drafter MTP Q8_0 con `--spec-type draft-mtp` cuando el modelo completo cabe en VRAM.
-- Latencia y throughput: medidos en un NVIDIA GB10 (DGX Spark) con 17 de 23 preguntas y thinking desactivado; los datos concretos de la tabla de medición no están completos en la información disponible. En otros equipos los valores diferirán.
+- VRAM estimada: el modelo completo en Q4_K_M ocupa aproximadamente 23,7 GB (parte 1) más 11,5 GB de tabla n-gram (parte 2), con un total de unos 40 GB entre VRAM y RAM. El drafter MTP añade 2,0 GB y el proyector de visión unos 0,9 GB.
+- Puntos de partida orientativos para `--n-cpu-moe` (calculados, no medidos): 8 GB de VRAM con N≈36 capas de expertos en RAM; 12 GB con N≈29; 16 GB con N≈21; 24 GB con N≈4; 32 GB o más con N=0.
+- RAM del sistema: 32 GB o más, con 48 GB recomendados.
+- GPUs compatibles: NVIDIA RTX 20/30/40/50, AMD, Apple Silicon y CPU. La versión NVFP4 del mismo modelo requiere exclusivamente tarjetas RTX 50 (Blackwell), pero esta versión GGUF funciona en el resto.
+- Opciones de despliegue: llama.cpp build b12987 o superior (llama-server, llama-quantize), motor Strata desde la versión 0.2.26 (0.2.28 recomendada, con `strata scan PATH` para reconocer archivos existentes).
+- Latencia y throughput: no disponibles. La decodificación especulativa con MTP solo se activa cuando el modelo completo cabe en VRAM.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Heretic-GGUF (este) | 56,4B totales, ~3B activos | 32.768 en ejemplo | Apache 2.0 | GGUF Q4_K_M | Finetune sin rechazos, visión, MTP |
-| Qwen4-35B-A3B (base) | 56,4B totales, ~3B activos | No disponible | Apache 2.0 | Safetensors | Modelo original con rechazos estándar |
-| Qwen4-35B-A3B-NVFP4-Heretic-Basalt | 56,4B totales, ~3B activos | No disponible | Apache 2.0 | NVFP4 | Mismo finetune, solo RTX 50 |
-| UD-Q4_K_M de unsloth (Qwen4-35B-A3B) | 56,4B totales, ~3B activos | No disponible | Apache 2.0 | GGUF Q4_K_M | Cuantización de referencia con la misma estructura por tensor |
+| Qwen4-35B-A3B (base) | 56.376.690.560 | no disponible | Apache 2.0 | safetensors, GGUF | Modelo original con rechazos intactos (88/100); referencia de calidad |
+| Qwen4-35B-A3B-NVFP4-Heretic-Basalt (Tyne-kor) | 56.376.690.560 | no disponible | Apache 2.0 | NVFP4 | Misma modificación Heretic (prueba 78) pero solo para RTX 50 (Blackwell) |
+| Qwen4-35B-A3B-Heretic-GGUF (este modelo) | 56.376.690.560 | 32.768 (config. ejemplo) | Apache 2.0 | GGUF Q4_K_M | Compatible con RTX 20/30/40/50, AMD, Apple Silicon y CPU |
+
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo deliberadamente "uncensored": responde a un 95% de prompts dañinos según la evaluación de Heretic, lo que lo hace inadecuado para aplicaciones con requisitos de moderación o cumplimiento normativo.
-- Riesgo elevado de generar contenido dañino, sesgado o inexacto; no debe desplegarse en entornos públicos sin filtros adicionales.
-- Solo se declaran inglés y coreano; el rendimiento en castellano no está verificado y podría ser deficiente.
-- La evaluación de rechazos se hizo sobre BF16, no sobre el archivo Q4_K_M; el comportamiento real en 4 bits puede diferir.
-- No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados, por lo que la calidad general no está cuantificada.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir políticas de plataformas o normativas locales; la responsabilidad recae en el desplegador.
-- El modelo requiere hardware relativamente exigente (aproximadamente 40 GB entre VRAM y RAM) y llama.cpp b12987 o superior; versiones anteriores pueden no leer los archivos.
-- La tabla de n-gramas de 11,5 GB debe descargarse como segunda parte; algunas herramientas pueden no gestionarla correctamente.
-- El modo `reasoning_effort: "off"` entra en conflicto con el valor por defecto de llama-server y devuelve error.
+- La reducción de rechazos es intencionada: el modelo responderá a peticiones que el original rechazaría, lo que plantea riesgos de seguridad y requiere supervisión en producción.
+- El recuento de rechazos (5/100) se midió sobre BF16 antes de la cuantización; no se ha verificado en el archivo Q4_K_M.
+- La divergencia KL de 0.0619 indica que el modelo se desvía del original en prompts inofensivos, lo que puede afectar a la calidad en tareas generales.
+- Idiomas soportados limitados a inglés y coreano según la model card; el rendimiento en castellano no está documentado.
+- La tabla n-gram de 11,5 GB debe residir en RAM, lo que eleva el requisito de memoria del sistema.
+- La visión está desactivada por defecto y requiere cargar el archivo mmproj explícitamente.
+- `reasoning_effort: "off"` entra en conflicto con el valor por defecto de llama-server y devuelve error; debe usarse `enable_thinking: false` en su lugar.
+- La licencia Apache 2.0 permite uso comercial, pero la modificación de rechazos puede incumplir políticas de uso aceptable de plataformas o proveedores cloud.
+- El modelo se distribuye en dos partes que deben descargarse en la misma carpeta; llama.cpp localiza la parte 2 por el nombre del archivo.
+- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-Heretic-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión NVFP4 del mismo finetune: https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-NVFP4-Heretic-Basalt
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Versión NVFP4 del mismo modelo (prueba 78): https://huggingface.co/Tyne-kor/Qwen4-35B-A3B-NVFP4-Heretic-Basalt
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - Motor Strata: https://github.com/Niko1221/Strata
-- Pull request de soporte Qwen4 en Strata: https://github.com/Niko1221/Strata/pull/7774

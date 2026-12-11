@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Kartik-OSuncensored_32b (comercializado como KARTIK OS 32B) es una distribución en formato GGUF de un modelo conversacional de 32B parámetros derivado de la familia Qwen3. Lo publica el usuario KKartikos en Hugging Face y se presenta como un proyecto de un solo archivo (`KARTIK_OS_Model.gguf`, 15,97 GB) pensado para ejecución local con llama.cpp. No es un modelo entrenado desde cero: es una cuantización empaquetada de `huihui-ai/Qwen3-32B-abliterated`, que a su vez es una variante "abliterated" (con los mecanismos de rechazo suprimidos) de `Qwen/Qwen3-32B`.
+KARTIK OS 32B es una distribución en formato GGUF de un modelo conversacional de 32 000 millones de parámetros, publicada por KKartikos (Kartik Kamboj, organización KKartikos AI) bajo el identificador `KKartikos/Kartik-OSuncensored_32b`. No se trata de un modelo entrenado desde cero: es un empaquetado del modelo base `huihui-ai/Qwen3-32B-abliterated`, que a su vez deriva de la familia Qwen3 de Alibaba. El autor declara explícitamente que no ha creado los pesos subyacentes y que su aportación se limita al empaquetado, la documentación, la verificación, el arte gráfico y la identidad del runtime.
 
-El modelo resuelve el problema de desplegar un LLM de 32B en hardware propio sin necesidad de infraestructura de servido: un único archivo GGUF, compatible con llama.cpp y llama-cpp-python, con un notebook de arranque que detecta el entorno (Colab, Kaggle o local) y gestiona la descarga. La arquitectura interna es la de Qwen3 (identificada como `qwen3` en la cabecera GGUF), con 32.762.123.264 parámetros totales según los safetensors del modelo base.
+El modelo es denso, con 32,76 mil millones de parámetros totales y activos por token (no es MoE), arquitectura `qwen3` según la cabecera del GGUF y una longitud de contexto de 40 960 tokens. Se distribuye como un único archivo `KARTIK_OS_Model.gguf` de 15,97 GB, pensado para ejecutarse en local con llama.cpp o `llama-cpp-python`, sin depender de la Inference API de Hugging Face.
 
-Es relevante ahora por dos motivos: por un lado, ofrece una vía de bajo roce para probar un modelo de 32B en local; por otro, su naturaleza "abliterated" implica que las salvaguardas conversacionales han sido deliberadamente atenuadas, lo que condiciona fuertemente su uso en producción. La licencia es mixta: documentación bajo Apache-2.0 y pesos sujetos a un aviso de terceros que remite a los términos de los modelos upstream.
+Su relevancia es doble: por un lado, ofrece un modelo de 32B en un solo archivo fácil de desplegar en máquinas propias; por otro, la línea "abliterated" implica que se han eliminado o atenuado los mecanismos de rechazo del modelo original, lo que lo orienta a usos donde se requiere baja censura y conlleva implicaciones éticas y de licencia que conviene revisar antes de usarlo en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso tipo Qwen3 (identificada como `qwen3` en la cabecera GGUF) |
-| Parámetros totales | 32.762.123.264 (32,76B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Hasta 40.960 tokens según metadatos del GGUF |
-| Tipos de cuantización | GGUF cuantizado (el repo distribuye un único archivo de 15,97 GB; el nivel exacto de quant no se especifica en la información disponible) |
-| Idiomas soportados | No disponible (heredados del modelo base Qwen3, sin listado explícito en la model card) |
-| Licencia | Apache-2.0 con aviso de terceros (`apache-2.0-with-third-party-notice`); los pesos remiten a los términos de huihui-ai/Qwen3-32B-abliterated y Qwen/Qwen3-32B |
-| Formato de pesos | GGUF (`KARTIK_OS_Model.gguf`); el modelo base original usa safetensors |
+| Arquitectura | `qwen3` (transformer denso), según cabecera del GGUF |
+| Parametros totales | 32 762 123 264 (32,76 B) |
+| Parametros activos | 32,76 B (modelo denso, no MoE) |
+| Longitud de contexto | 40 960 tokens (según metadatos del GGUF) |
+| Tipos de cuantizacion | GGUF cuantizado (el repositorio distribuye un único archivo, `KARTIK_OS_Model.gguf`, de 15,97 GB); niveles concretos de cuantización no disponibles |
+| Idiomas soportados | no disponible (la model card no los detalla) |
+| Licencia | `apache-2.0-with-third-party-notice` (etiquetada como `other` en los tags) |
+| Formato de pesos | GGUF (runtime llama.cpp) |
+| Modelo base | `huihui-ai/Qwen3-32B-abliterated` |
+| Tamano del repositorio | 16,0 GB |
+| Descargas / likes | 1372 descargas, 2 likes |
+| Fecha de creacion / actualizacion | 2026-11-24 / 2026-12-09 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-32B: un transformer denso de 32,76B parámetros. Sobre esa base, `huihui-ai/Qwen3-32B-abliterated` aplica la técnica de "abliteration", que consiste en identificar y suprimir la dirección de activación asociada al rechazo en el espacio latente del modelo, de modo que el modelo deja de negarse a responder a determinadas peticiones. KKartikos no aporta información sobre un entrenamiento adicional propio: su contribución es el empaquetado en GGUF y la infraestructura de despliegue (notebook, guías de instalación y hardware).
+La arquitectura es la de Qwen3 en variante densa, identificada como `qwen3` en la cabecera del GGUF. Al ser un modelo denso, los 32,76 B de parámetros se emplean íntegramente en cada token generado, lo que determina directamente los requisitos de memoria y el coste de inferencia. No hay mezcla de expertos ni parámetros activos reducidos.
 
-No se dispone en la información proporcionada de datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo fases de RLHF o DPO en el modelo original. Tampoco se detalla la innovación técnica del Qwen3 base (por ejemplo, modos de razonamiento o decodificación) más allá de lo que hereda. La model card se limita a indicar el linaje y las instrucciones de uso con llama.cpp.
+No se dispone de información sobre el proceso de entrenamiento original (número de tokens, composición del dataset, fases de RLHF o DPO) en la documentación proporcionada; esos datos corresponderían a la model card de Qwen3-32B y a la del modelo intermedio `huihui-ai/Qwen3-32B-abliterated`, que no se incluyen aquí. La transformación "abliterated" consiste en una modificación de los pesos orientada a suprimir la dirección de rechazo del modelo, un procedimiento habitualmente realizado mediante edición de pesos y no mediante reentrenamiento completo. La model card de esta distribución no detalla la metodología exacta aplicada en ese paso.
+
+La aportación del publicador se centra en el empaquetado: un único archivo GGUF, un notebook que detecta el entorno (Kaggle, Colab o local), comprueba el tamaño del archivo descargado contra Hugging Face, planifica la memoria antes de cargar y abre una interfaz de chat sobre llama.cpp.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con un contexto declarado de hasta 40.960 tokens.
-- Razonamiento y respuesta a instrucciones heredados de Qwen3-32B, si bien la model card no detalla capacidades específicas.
-- Ejecución local mediante llama.cpp y llama-cpp-python, con offload total o parcial a GPU (`n_gpu_layers`).
-- Interfaz de chat integrada en el notebook distribuido (Colab, Kaggle o entorno local).
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y pipeline de text-generation.
-- Capacidades multilingües: no disponibles de forma explícita en la información; se asumen las del modelo base.
-- Capacidades de código, matemáticas, tool calling o visión: no documentadas en la model card de esta distribución.
-- Modo "sin censura" (abliterated): responde a peticiones que el modelo original rechazaría, por diseño.
+- Generación de texto conversacional multi-turno, con el formato de chat soportado por `create_chat_completion` de `llama-cpp-python`.
+- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3-32B.
+- Generación de código y tareas de matemáticas, como capacidades propias de la familia Qwen3 (no verificadas de forma específica en esta distribución).
+- Ejecución local completa en CPU o GPU mediante llama.cpp, sin dependencia de servicios en la nube.
+- Contexto largo de hasta 40 960 tokens, adecuado para documentos extensos o conversaciones prolongadas.
+- Comportamiento con menor tasa de rechazos debido a la modificación "abliterated" del modelo base.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito con etiquetas think para esta distribución concreta.
 
 ## Casos de uso
 
-- Chat local en estación de trabajo: cargar el GGUF con llama.cpp y mantener conversaciones multi-turno con contexto de hasta 40K tokens, aprovechando el offload a GPU para reducir latencia.
-- Prototipado rápido en Google Colab o Kaggle: el notebook incluido detecta el entorno, descarga solo el archivo elegido y abre una interfaz de chat, lo que permite evaluar el modelo sin montar infraestructura.
-- Experimentación en investigación sobre alineación y rechazo: al ser una variante abliterated, sirve para estudiar cómo cambia el comportamiento del modelo al suprimir la dirección de rechazo, comparándolo con Qwen3-32B original.
-- Generación de texto creativo sin filtros: escritura de ficción, guiones o contenido narrativo donde las salvaguardas del modelo base resultan limitantes, en un entorno controlado y local.
-- Asistente personal offline: despliegue en una máquina con ~20 GB de memoria disponible (según la guía del autor) para tareas de redacción, resumen y lluvia de ideas sin enviar datos a la nube.
-- Evaluación comparativa de cuantizaciones GGUF: usar el archivo como referencia para medir throughput y calidad frente a otras quants del mismo modelo base en hardware consumer.
-- Integración en pipelines de Python: mediante `llama_cpp.Llama` con `create_chat_completion`, se puede incorporar en scripts de procesamiento por lotes o herramientas internas.
+- Asistente conversacional local: el modelo puede mantener conversaciones multi-turno en una máquina propia gracias a sus 40 960 tokens de contexto y a su despliegue en un único archivo GGUF con llama.cpp, sin enviar datos a terceros.
+- Procesamiento de documentos largos: con 40 960 tokens de ventana se pueden resumir, extraer información o responder preguntas sobre contratos, informes o documentación técnica que no cabrían en modelos de 8K o 16K.
+- Generación de texto creativo sin filtros estrictos: la variante abliterated reduce los rechazos, lo que resulta útil en escritura de ficción, guiones o contenido donde los modelos alineados suelen negarse.
+- Laboratorio de investigación sobre alineación y censura: permite estudiar empíricamente las diferencias de comportamiento entre un modelo alineado y su versión abliterated, comparando respuestas ante los mismos prompts.
+- Entorno de desarrollo sin conectividad: al ejecutarse con llama.cpp en local, sirve como asistente de programación o de redacción en máquinas aisladas o con requisitos de confidencialidad.
+- Prototipado y evaluación de pipelines: el notebook incluido facilita probar el modelo en Kaggle o Colab con GPUs gratuitas o de alquiler antes de invertir en hardware propio.
+- Base para ajuste fino o experimentación: los pesos en GGUF no son el formato ideal para entrenamiento, pero el modelo base en safetensors (Qwen3-32B-abliterated) puede servir de punto de partida para adaptaciones posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor propone planificar ~20 GB (tamaño del archivo de 15,97 GB más un 25% de margen); no son cifras medidas en un dispositivo concreto.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, una GPU de 24 GB (RTX 3090, RTX 4090) permite offload completo con margen; A100/H100 de 40-80 GB dan holgura para contextos largos.
-- ¿Cabe en GPU consumer? Sí, en tarjetas de 24 GB con offload total; en GPUs de 12-16 GB requeriría offload parcial y apoyo en RAM del sistema.
-- Opciones de despliegue: llama.cpp (`llama-cli`), llama-cpp-python, y el notebook incluido para Colab/Kaggle. La Hosted Inference API no es aplicable a este repositorio solo-GGUF.
-- Latencia y throughput: no disponibles (no se han publicado mediciones).
+- VRAM estimada: el autor propone como regla de planificación el tamaño del archivo más un 25 % de margen, es decir, aproximadamente 20,0 GB para el archivo de 15,97 GB. Esta cifra no ha sido medida en un dispositivo concreto.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del modelo, una GPU de 24 GB (RTX 3090, RTX 4090) queda justa para el archivo completo con contexto moderado; una A100 de 40 GB o 80 GB, o una H100, permiten cargar el modelo con holgura y contextos más largos.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB o más, aunque con limitaciones de contexto y posible offload parcial. En GPUs de 16 GB o menos será necesario descargar capas a CPU (`-ngl` reducido), con la consiguiente pérdida de velocidad.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), `llama-cpp-python`, y cualquier frontend compatible con GGUF (por ejemplo, interfaces basadas en llama.cpp). La Inference API de Hugging Face no es aplicable a este repositorio, según el propio autor.
+- Latencia y throughput: no disponibles. Dependen del hardware, del número de capas descargadas a GPU y de la longitud de contexto configurada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---|---:|---|---|---|
-| Kartik-OSuncensored_32b | 32,76B | 40.960 | GGUF | Apache-2.0 con aviso de terceros | Variante abliterated empaquetada por KKartikos |
-| huihui-ai/Qwen3-32B-abliterated | 32,76B | No disponible | safetensors | Según upstream | Modelo base directo de esta distribución |
-| Qwen/Qwen3-32B | 32,76B | No disponible | safetensors | Apache-2.0 (Qwen) | Modelo original con salvaguardas intactas |
-| Orion 32B (KKartikos) | 32B | No disponible | GGUF | No disponible | Otra distribución GGUF del mismo autor para chat local |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| KARTIK OS 32B (esta ficha) | 32,76 B denso | 40 960 | GGUF | apache-2.0-with-third-party-notice | Distribución de un solo archivo, variante abliterated |
+| Qwen3-32B (original) | 32,8 B denso | hasta 32 768 en su versión base, ampliable según configuración | safetensors, GGUF | Apache 2.0 | Modelo alineado de referencia de la misma familia |
+| huihui-ai/Qwen3-32B-abliterated | 32,8 B denso | equivalente al base | safetensors | según modelo base | Modelo intermedio del que deriva esta distribución |
+| Modelos de ~30B de otras familias (p. ej., Llama 3.x 32B) | ~32 B denso | 128K en algunos casos | safetensors, GGUF | licencias comunitarias con restricciones | Alternativas de tamaño comparable; datos de rendimiento no comparados aquí |
 
-La comparación con alternativas de otros autores (por ejemplo, Llama 3.3 70B o Mistral Large) no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks que permitan una comparación cuantitativa de rendimiento entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": las salvaguardas de rechazo han sido suprimidas, por lo que puede generar contenido dañino, ofensivo o ilegal. No es apto para aplicaciones orientadas al público sin filtros adicionales.
-- Riesgo elevado de alucinación: no se documentan evaluaciones de fidelidad ni de tasas de error; al ser una variante modificada, el comportamiento puede desviarse del Qwen3 original.
-- Licencia compleja: los pesos están sujetos a un aviso de terceros que remite a los términos de huihui-ai y Qwen. Antes de redistribuir o usar comercialmente hay que revisar las condiciones upstream; la Apache-2.0 cubre solo la documentación del proyecto.
-- Idiomas soportados no declarados explícitamente: el rendimiento multilingüe no está verificado para esta distribución.
-- Nivel de cuantización no especificado: la model card no indica el tipo exacto de quant del GGUF, lo que dificulta estimar la pérdida de calidad frente al modelo base en safetensors.
-- Contexto de 40.960 tokens declarado en metadatos, pero el autor sugiere `-c 8192` en los ejemplos; usar el máximo requiere memoria adicional considerable.
-- Sin benchmarks publicados: no hay evidencia medida de rendimiento ni de calidad frente a alternativas.
-- Repositorio con pocas descargas (472) y likes (2): proyecto de nicho, sin garantías de mantenimiento ni soporte.
+- La variante "abliterated" suprime los mecanismos de rechazo del modelo original: puede generar contenido ofensivo, inseguro o inapropiado, y no debe desplegarse en aplicaciones orientadas al público sin filtros adicionales.
+- Riesgo de alucinación inherente a los modelos de lenguaje de esta escala; no se ha publicado ninguna evaluación específica de fidelidad para esta distribución.
+- La model card no detalla los idiomas soportados; el rendimiento multilingüe real no está verificado.
+- La licencia `apache-2.0-with-third-party-notice` implica obligaciones de atribución a terceros; conviene revisar el apartado de licencia del repositorio antes de un uso comercial.
+- El autor no ha creado los pesos originales y no ofrece garantías sobre el comportamiento del modelo base ni sobre la modificación abliterated.
+- El repositorio distribuye un único archivo GGUF; no se documentan niveles alternativos de cuantización en la información disponible, lo que limita el ajuste fino a hardware modesto.
+- Las cifras de memoria son estimaciones de planificación (tamaño del archivo + 25 %), no mediciones reales.
+- El modelo tiene solo 2 likes y 1372 descargas, lo que sugiere una validación comunitaria muy limitada.
+- No se documentan capacidades de tool calling ni de agentes para esta distribución, por lo que no debería asumirse su disponibilidad en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KKartikos/Kartik-OSuncensored_32b
 - Modelo base: https://huggingface.co/huihui-ai/Qwen3-32B-abliterated
-- Modelo original: https://huggingface.co/Qwen/Qwen3-32B
-- Notebook: https://huggingface.co/KKartikos/Kartik-OSuncensored_32b/blob/main/notebook.ipynb
-- Guía de instalación: docs/INSTALLATION.md (en el repositorio)
-- Guía de hardware: docs/HARDWARE.md (en el repositorio)
+- Notebook incluido: https://huggingface.co/KKartikos/Kartik-OSuncensored_32b/blob/main/notebook.ipynb
+- Guía de hardware del autor: https://huggingface.co/KKartikos/Kartik-OSuncensored_32b/blob/main/docs/HARDWARE.md
+- Apartado de licencia: https://huggingface.co/KKartikos/Kartik-OSuncensored_32b#license
 - Perfil del autor: https://huggingface.co/KKartikos
-- AI Hub Space: https://huggingface.co/spaces/KKartikos/Nhgygg
-- Otros modelos del autor: https://huggingface.co/KKartikos/JUPITER-UNCENSORED-7B-TO-110B-PLUS · https://huggingface.co/KKartikos/NEXORA-Next-80B · https://huggingface.co/KKartikos/OpenAI-ChatGPT-Orion-32B
+- Referencia arXiv citada en los tags (arxiv:2310.06825): https://arxiv.org/abs/2310.06825

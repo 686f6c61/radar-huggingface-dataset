@@ -2,83 +2,86 @@
 
 ## Resumen
 
-Este repositorio contiene una version cuantizada (INT4) de Gemma 3n E2B (instrucciones), preparada por AMD para su ejecucion en las NPU de los procesadores Ryzen AI mediante el software Ryzen AI Software (version RAI 1.9.0, paquete m_1.0.1_npu). El modelo original corresponde a la familia Gemma 3n de Google, una variante eficiente de Gemma 3 orientada a dispositivos de recursos limitados, con un tamano efectivo de unos 2 mil millones de parametros activos (E2B, "effective 2B").
+El modelo `amd/gemma-4-e2b-it-mobius-int4_rai_1.9.0_m_1.0.1_npu` es una distribucion optimizada de Gemma 4 E2B IT publicada por AMD para su plataforma Ryzen AI. Se trata de una version cuantizada a int4 y exportada a formato ONNX, empaquetada con el runtime RAI (Ryzen AI) en su version 1.9.0 y el perfil de modelo `m_1.0.1_npu`, disenada para ejecutarse sobre la NPU integrada en los procesadores AMD Ryzen AI. El modelo base es la variante instruct de Gemma 4 E2B, un modelo de lenguaje de Google orientado a generacion de texto y conversacion.
 
-El problema que resuelve esta publicacion es la ejecucion local de LLMs conversacionales en portatiles y equipos de sobremesa con NPU, evitando depender de la nube. El formato es ONNX, el pipeline es text-generation con caracter conversacional y el idioma principal es el ingles. Es relevante porque forma parte del ecosistema de modelos optimizados por AMD para Ryzen AI, y su acceso esta restringido (gated): es necesario aceptar las condiciones de la licencia Gemma en Hugging Face antes de descargarlo.
+La relevancia de esta publicacion es fundamentalmente de despliegue: no se trata de un modelo nuevo, sino de un artefacto listo para produccion en hardware de PC con aceleracion NPU. Esto permite ejecutar inferencia de un modelo Gemma 4 en equipos de consumo sin depender de GPU dedicada, algo poco habitual en el ecosistema open source, donde la mayoria de distribuciones optimizadas apuntan a CUDA o ROCm.
+
+La informacion disponible en la model card es limitada: se confirman el pipeline de text-generation, el soporte exclusivo de ingles, la licencia Apache 2.0 y un tamano de repositorio de 14 GB. No se publican detalles sobre arquitectura interna, numero de parametros, longitud de contexto ni resultados de benchmarks, por lo que esos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 3n (transformer eficiente para edge), variante E2B instruct |
-| Parametros totales | no disponible (la familia E2B ronda los 2 mil millones de parametros efectivos) |
+| Arquitectura | no disponible (modelo base: Gemma 4 E2B IT) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (optimizada para NPU de Ryzen AI) |
-| Idiomas soportados | Ingles (según tags del repositorio) |
-| Licencia | Gemma (con acceso restringido/gated en Hugging Face) |
-| Formato de pesos | ONNX (tamano del repositorio: 11,9 GB) |
+| Tipos de cuantizacion | int4 (cuantizacion del artefacto publicado) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (runtime Ryzen AI, perfil m_1.0.1_npu) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Gemma 3n E2B, es un transformer de la familia Gemma de Google disenado para despliegue en dispositivos con memoria limitada, empleando tecnicas de eficiencia que reducen la huella efectiva a unos 2 mil millones de parametros durante la inferencia. La version original es un modelo instruct, ajustado para seguir instrucciones y dialogo conversacional. Los detalles concretos del entrenamiento (tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion del repositorio.
+No se dispone de informacion sobre la arquitectura interna del modelo base Gemma 4 E2B IT en la documentacion proporcionada. Por el nombre del artefacto se deduce que el modelo original ha sido cuantizado a int4 y convertido a ONNX para su ejecucion en la NPU de AMD mediante el stack Ryzen AI (RAI 1.9.0). El sufijo `m_1.0.1_npu` identifica el perfil de modelo y el backend de ejecucion (NPU) empleados por el runtime.
 
-Esta publicacion no altera la arquitectura del modelo base: AMD aplica una cuantizacion a INT4 y lo empaqueta en formato ONNX para su aceleracion mediante la NPU de los procesadores Ryzen AI, en el marco de Ryzen AI Software 1.9.0 (paquete m_1.0.1_npu). Los detalles tecnicos del proceso de cuantizacion (calibracion, esquema de pesos y activaciones) no estan disponibles.
+Tampoco se detallan los datos de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si hubo fases de RLHF o DPO. Al ser una distribucion derivada de un modelo de Google, esas decisiones corresponden al modelo base y no se reproducen en esta ficha. La innovacion tecnica destacable aqui es el propio pipeline de despliegue: conversion a ONNX, cuantizacion int4 y empaquetado para NPU con un runtime especifico de AMD.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tags conversational).
-- Seguimiento de instrucciones (variante instruct, "-it").
-- Optimizado para inferencia local en NPU de Ryzen AI mediante ONNX Runtime.
-- Capacidades de razonamiento avanzado, codigo, matematicas o multimodalidad: no disponible en la informacion del repositorio (el modelo base Gemma 3n incorpora capacidades multimodales, pero no consta si estan habilitadas en esta version cuantizada).
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes: no disponible.
+- Generacion de texto y conversacion multi-turno en ingles (pipeline declarado: text-generation y conversational).
+- Formato instruct, adecuado para seguir instrucciones y mantener dialogos.
+- Ejecucion acelerada en NPU de procesadores AMD Ryzen AI mediante el runtime RAI.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
+- No se documenta capacidad de vision ni audio.
+- Multilingue: no, solo ingles segun los tags del repositorio.
+- No se documenta un modo de razonamiento extendido (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales: ejecucion de chatbot en portatiles con Ryzen AI sin conexion a la nube, aprovechando la NPU para inferencia eficiente y con privacidad de los datos del usuario.
-- Prototipado de aplicaciones edge: integracion en aplicaciones Windows mediante ONNX Runtime y Ryzen AI Software para validar experiencias de IA generativa en el cliente.
-- Resumen y redaccion de textos en ingles: asistencia de escritura offline en equipos de oficina sin enviar informacion sensible a servicios externos.
-- Clasificacion y extraccion de informacion en documentos: procesamiento local de texto en ingles con baja latencia gracias a la cuantizacion INT4.
-- Demostraciones y pruebas de hardware: evaluacion del rendimiento de la NPU de Ryzen AI con un modelo de referencia mantenido por el propio fabricante.
-- Integracion en software comercial empotrado: distribucion de una capacidad de LLM dentro de aplicaciones de escritorio, sujeto a los terminos de la licencia Gemma.
+- Asistentes locales en portatiles y mini-PC con Ryzen AI: el modelo se ejecuta en la NPU integrada, lo que permite ofrecer un asistente conversacional sin GPU dedicada y con menor consumo energetico que una ejecucion en CPU.
+- Procesamiento de texto en el puesto de trabajo con requisitos de privacidad: al correr en local sobre la NPU, los datos no salen del equipo, lo que encaja en entornos con politicas estrictas de confidencialidad.
+- Resumen y reescritura de documentos en ingles: tareas de generacion de texto de un solo turno o pocos turnos donde el formato instruct del modelo aporta valor directo.
+- Prototipado de aplicaciones de IA en hardware AMD: sirve como referencia para validar el stack Ryzen AI (RAI 1.9.0) antes de escalar a otros modelos o perfiles.
+- Generacion de respuestas en herramientas ofimaticas o de correo integradas en el sistema operativo, aprovechando la baja latencia de la NPU para sugerencias en tiempo real.
+- Filtrado y clasificacion de texto mediante generacion controlada en pipelines de ingesta de datos en ingles, siempre que el caso tolere la ausencia de tool calling documentado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Como referencia, el rendimiento depende de la generacion concreta de NPU (Ryzen AI 300 series, etc.) y de la version de Ryzen AI Software empleada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Procesador AMD Ryzen con NPU (Ryzen AI), compatible con Ryzen AI Software 1.9.0 (paquete m_1.0.1_npu).
-- Espacio en disco: aproximadamente 11,9 GB para el repositorio completo.
-- VRAM de NPU o memoria compartida estimada: no disponible, aunque un modelo INT4 de clase 2B suele ocupar del orden de 1,5-2,5 GB de pesos; el tamano del repositorio sugiere que se incluyen multiples ficheros o metadatos adicionales.
-- Software necesario: Ryzen AI Software (RAI 1.9.0), ONNX Runtime con soporte de ejecucion en NPU (Vitis AI Execution Provider).
-- No requiere GPU discreta: el despliegue objetivo es la NPU integrada; no consta compatibilidad con llama.cpp, Ollama, vLLM o TGI para este paquete ONNX especifico.
-- Latencia y throughput: no disponible.
+- Hardware objetivo: procesadores AMD Ryzen AI con NPU integrada; el artefacto esta empaquetado para el perfil `m_1.0.1_npu` del runtime RAI 1.9.0.
+- VRAM estimada: no disponible; al ejecutarse en NPU, el recurso relevante es la memoria compartida del sistema y la capacidad de la NPU, no la VRAM de una GPU.
+- GPU recomendadas: no aplica para este artefacto; esta orientado a NPU de AMD.
+- Compatibilidad con GPU de consumo: no documentada para este formato ONNX/NPU.
+- Opciones de despliegue: runtime Ryzen AI (RAI) 1.9.0 con backend NPU; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Tamano del repositorio: 14 GB, lo que condiciona el espacio en disco necesario para el despliegue.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Objetivo | Licencia |
-|---|---|---|---|---|
-| amd/gemma-4-e2b-it-mobius-int4 (este) | ~2B efectivos (E2B) | ONNX INT4 | NPU Ryzen AI | Gemma (gated) |
-| google/gemma-3n-E2B-it | ~2B efectivos | safetensors | GPU/CPU general | Gemma (gated) |
-| microsoft/Phi-3-mini-4k-instruct | 3,8B | safetensors / ONNX | CPU/GPU/NPU | MIT |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| amd/gemma-4-e2b-it-mobius-int4_rai_1.9.0_m_1.0.1_npu | no disponible | no disponible | ONNX (NPU) | apache-2.0 | gated en Hugging Face |
+| Modelo base Gemma 4 E2B IT | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Otras distribuciones ONNX de Gemma | no disponible | no disponible | ONNX | no disponible | no disponible |
 
-Comparado con el modelo original de Google, esta version de AMD ofrece la misma capacidad base pero empaquetada para NPU con cuantizacion INT4, a costa de una posible perdida de precision frente a los pesos originales. Frente a alternativas como Phi-3-mini, la principal diferencia es el ecosistema de despliegue: este modelo esta orientado exclusivamente a Ryzen AI Software.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones de la licencia Gemma en Hugging Face y, en su caso, cumplir los terminos de uso de Google para descargar el modelo.
-- Licencia Gemma: impone restricciones de uso (prohibiciones de determinadas aplicaciones, requisitos de atribucion y politica de uso aceptable); no es una licencia plenamente permisiva como MIT o Apache 2.0. Revisar los terminos antes de uso comercial.
-- Idioma: el repositorio indica soporte para ingles; el rendimiento en castellano u otros idiomas no esta verificado en la informacion disponible.
-- Cuantizacion INT4: puede degradar la calidad de generacion respecto al modelo original en FP16/BF16, especialmente en razonamiento complejo o matematicas.
-- Riesgo de alucinacion: inherente a los LLM; no consta que esta version incluya mitigaciones adicionales.
-- Dependencia de ecosistema: requiere Ryzen AI Software 1.9.0 y hardware compatible; no es portable a otras plataformas NPU o GPUs sin conversion adicional.
-- Sin benchmarks publicados: la calidad y el rendimiento reales deben validarse en el hardware de destino antes de pasar a produccion.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Idioma: solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Ausencia de benchmarks: no hay datos publicados de calidad, lo que impide estimar el riesgo de alucinacion o la robustez frente a alternativas.
+- Dependencia de hardware y runtime: el artefacto solo es utilizable con el stack Ryzen AI y una NPU compatible; no es portable a GPU o CPU convencionales sin conversion adicional.
+- Cuantizacion int4: puede degradar la calidad respecto al modelo original en tareas sensibles a precision, como matematicas o codigo.
+- Sin documentacion de tool calling ni agentes: no debe asumirse su uso en pipelines que requieran function calling.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma y las del acceso gated antes de desplegar en produccion.
+- Tamano de 14 GB en disco: requiere planificar almacenamiento y actualizaciones del runtime RAI.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/amd/gemma-4-e2b-it-mobius-int4_rai_1.9.0_m_1.0.1_npu
-- Modelo base de referencia (Google Gemma 3n E2B-it): https://huggingface.co/google/gemma-3n-E2B-it
-- Documentacion de Ryzen AI Software: https://ryzenai.docs.amd.com/
-- Otros enlaces (paper, blog de AMD, demo): no disponibles en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/amd/gemma-4-e2b-it-mobius-int4_rai_1.9.0_m_1.0.1_npu

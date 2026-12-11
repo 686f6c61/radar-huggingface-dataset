@@ -5,7 +5,7 @@
   "author": "BobClawblaw",
   "url": "https://huggingface.co/BobClawblaw/Ling-3.2-flash-EXL3-4bpw",
   "created_at": "2026-12-10T07:01:00.000Z",
-  "updated_at": "2026-12-10T07:18:18.000Z",
+  "updated_at": "2026-12-10T12:38:32.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 156395958832,
   "parameters_human": "156.40B",

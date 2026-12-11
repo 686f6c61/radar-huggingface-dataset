@@ -2,101 +2,122 @@
 
 ## Resumen
 
-Darwin-Prediction-Weather es un sistema de predicción meteorológica desarrollado por VIDRAFT (publicado bajo la organización FINAL-Bench en Hugging Face). No es un modelo meteorológico end-to-end al uso: combina un motor de pronóstico numérico global con un núcleo de decisión basado en el modelo de lenguaje Darwin-27B, que incorpora una cabeza de lectura calibrada ZTC sobre el backbone RSI. El repositorio contiene únicamente los pesos del núcleo de decisión, no el motor de pronóstico.
+Darwin-Prediction-Weather es un sistema de predicción meteorológica desarrollado por VIDRAFT (publicado bajo la organización FINAL-Bench) que combina un motor de pronóstico numérico global con un núcleo de decisión basado en el modelo Darwin-27B. Los pesos alojados en este repositorio corresponden al núcleo de decisión: un modelo de lenguaje de 25.624.600.064 parámetros (aproximadamente 25,6 mil millones) que aplica una lectura calibrada ZTC sobre la arquitectura backbone Darwin-27B-RSI. Dado un estado meteorológico y una pregunta tipada, el modelo devuelve una probabilidad calibrada para cada opción en un único paso hacia delante.
 
-El núcleo de decisión recibe un estado y una pregunta tipada, y devuelve en un único forward pass una probabilidad calibrada para cada opción de respuesta. En el contexto del sistema, transforma campos de pronóstico en decisiones operativas: autorizaciones de salida, superación de umbrales o probabilidades por categoría. Los pesos son idénticos a los de Darwin-27B-ZTC-v9.
+El modelo se construye sobre los checkpoints FINAL-Bench/Darwin-27B-ZTC-v9 y FINAL-Bench/Darwin-27B-RSI, y se ha afinado sobre el conjunto de datos VIDraft/Darwin-Prediction-Weather-WB2, vinculado al protocolo determinista de WeatherBench 2 (2020). Su función dentro del sistema es convertir campos de pronóstico en decisiones calibradas: autorización o denegación de operaciones (go/no-go), superación de umbrales y probabilidades por categoría.
 
-La relevancia del sistema radica en sus resultados sobre WeatherBench 2: según la model card, el motor de pronóstico registra el error más bajo en las 15 celdas evaluadas del protocolo determinista (2020), por delante de todos los modelos del marcador oficial. Los pesos del núcleo de decisión se distribuyen con licencia Apache 2.0, mientras que el dataset de pronósticos asociado usa CC BY-NC-SA 4.0.
+La relevancia actual del modelo radica en su integración en un sistema que, según la model card, registra el error más bajo en las 15 celdas evaluadas del protocolo determinista de WeatherBench 2 y encabeza una clasificación diaria verificada contra los modelos operativos de ECMWF, NOAA, JMA, ECCC y MET Norway en 24 ciudades. La licencia es cc-by-nc-4.0, lo que restringe el uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen 3.5, tag `qwen3_5_text`); núcleo de decisión con backbone RSI y cabeza de lectura calibrada ZTC |
-| Parametros totales | 25.624.600.064 (~25,6 mil millones) |
-| Parametros activos | no disponible |
+| Arquitectura | qwen3_5_text (transformer denso, según tag del repositorio); backbone Darwin-27B-RSI con lectura calibrada ZTC |
+| Parámetros totales | 25.624.600.064 (≈25,6 mil millones) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible en la información proporcionada (el repositorio contiene safetensors; existe una build GGUF de un modelo hermano de la familia, no de este checkpoint) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (pesos y código del núcleo de decisión); dataset de pronósticos CC BY-NC-SA 4.0 |
-| Formato de pesos | safetensors (`model-*.safetensors`, `readout.safetensors`) |
+| Licencia | cc-by-nc-4.0 (no comercial) |
+| Formato de pesos | safetensors |
+| Tamaño del repositorio | 51,3 GB |
+| Modelo base | FINAL-Bench/Darwin-27B-ZTC-v9, FINAL-Bench/Darwin-27B-RSI |
+| Dataset de ajuste | VIDraft/Darwin-Prediction-Weather-WB2 |
+| Descargas / likes | 542 / 46 |
+| Fecha de creación | 2026-11-13 |
 
 ## Arquitectura y entrenamiento
 
-El núcleo de decisión es un transformer de unos 25,6 mil millones de parámetros construido sobre el backbone Darwin-27B-RSI, con una cabeza de lectura ZTC calibrada. Su función no es generar texto libre, sino producir probabilidades calibradas por opción en un solo forward pass a partir de un estado y una pregunta tipada. El repositorio incluye además `engine_config.json`, que describe la configuración del motor de pronóstico: entradas, estrategias de fusión y la tabla de estrategia por variable y plazo de predicción seleccionada sobre datos de 2018.
+El repositorio se etiqueta con la arquitectura qwen3_5_text, lo que indica una familia de transformer denso de tipo Qwen 3.5 en su variante de texto. Sobre ese backbone, el sistema aplica el mecanismo ZTC (lectura calibrada) sobre el modelo Darwin-27B-RSI: en lugar de generar texto libre, el modelo produce una distribución de probabilidad calibrada sobre un conjunto finito de opciones tipadas en un solo paso hacia delante. Esta formulación convierte la predicción meteorológica en un problema de clasificación probabilística calibrada, adecuada para decisiones operativas con umbrales.
 
-El motor de pronóstico no es un modelo neuronal entrenado de novo, sino un sistema de post-procesado: para cada inicialización aplica corrección de sesgo por punto de rejilla y fusión ponderada por habilidad de pronósticos de entrada (media del ensemble GenCast, media del IFS ENS, GraphCast, Pangu-Weather, FuXi e IFS HRES, todos de los archivos públicos de WeatherBench 2), verificando contra ERA5. Los campos de corrección y los pesos de fusión usan únicamente datos cuya hora de verificación precede a la inicialización, y la estrategia por variable y plazo se seleccionó sobre 2018 y se congeló antes de la evaluación de 2020. No se documentan en la información disponible detalles sobre el volumen de tokens de entrenamiento del núcleo de decisión ni sobre etapas de RLHF o DPO.
+El ajuste se realiza sobre el dataset VIDraft/Darwin-Prediction-Weather-WB2, derivado del protocolo determinista de WeatherBench 2 (2020). La información disponible no detalla el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifican innovaciones adicionales como decodificación especulativa o atención lineal. El sistema completo empareja este núcleo de decisión con un motor de pronóstico numérico global que genera los campos de entrada.
 
 ## Capacidades
 
-- Decisión probabilística calibrada: devuelve una probabilidad por opción en un único forward pass (go/no-go, superación de umbral, categorías).
-- Conversión de campos de pronóstico meteorológico en decisiones operativas.
-- Razonamiento sobre estados y preguntas tipadas (question answering estructurado).
-- Generación de texto propia de un modelo de la familia Qwen 3.5 (según el tag `qwen3_5_text`), si bien la model card no detalla capacidades conversacionales.
-- Servicio mediante `ztc_server.py` y herramientas auxiliares en `autojev/`.
+- Predicción meteorológica probabilística: dado un estado y una pregunta tipada, devuelve una probabilidad calibrada por opción en un único paso hacia delante.
+- Decisiones operativas calibradas: autorización/denegación (go/no-go), superación de umbrales y probabilidades por categoría a partir de campos de pronóstico.
+- Pronóstico determinista dentro del sistema completo: la model card reporta el error más bajo en las 15 celdas evaluadas del protocolo WeatherBench 2 (2020).
+- Integración con el motor de pronóstico global del sistema Darwin-Prediction-Weather.
+- Evaluación continua: el sistema se puntúa a diario contra modelos operativos de ECMWF, NOAA, JMA, ECCC y MET Norway en 24 ciudades.
+- Cobertura de cuatro elementos meteorológicos según la model card (temperatura máxima diaria, temperatura mínima diaria y otros dos elementos no detallados en el extracto).
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible en la información proporcionada.
-- Cobertura multilingüe: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Predicción meteorológica global determinista: el motor de pronóstico genera campos globales a 1,5 grados con corrección de sesgo y fusión de ensembles; el núcleo de decisión permite explotar esos campos en flujos posteriores de decisión.
-- Autorizaciones operativas (go/no-go): dado un estado de pronóstico y una pregunta tipada, el modelo devuelve la probabilidad calibrada de que se cumpla una condición operativa, útil para planificación de vuelos, logística o eventos.
-- Evaluación de superación de umbrales: cálculo de probabilidad de que una variable (temperatura a 2 m, Z500, T850) supere un umbral crítico en un plazo dado, con calibración explícita.
-- Clasificación por categorías de riesgo: asignación de probabilidades a categorías (por ejemplo, niveles de alerta) a partir de los campos de pronóstico fusionados.
-- Investigación en verificación meteorológica: reproducción de los resultados de WeatherBench 2 con el dataset publicado y comparación con el marcador oficial.
-- Integración en pipelines de decisión automatizados: el servidor `ztc_server.py` permite desplegar el núcleo como servicio que consume estados y preguntas tipadas y devuelve probabilidades.
-- Análisis de incertidumbre en cadenas de pronóstico: combinación de la salida del motor (campos deterministas) con la lectura calibrada del núcleo para cuantificar riesgo en decisiones sensibles.
+- Predicción de temperatura máxima diaria: el modelo recibe los campos de pronóstico del motor global y devuelve la distribución calibrada de la temperatura máxima para una ciudad y horizonte dados, lo que permite generar avisos con probabilidad asociada en lugar de un valor puntual.
+- Decisiones go/no-go en operaciones sensibles al clima: en logística, construcción o eventos al aire libre, el núcleo devuelve la probabilidad calibrada de superar un umbral (por ejemplo, viento o precipitación) y permite automatizar la autorización o cancelación de una operación.
+- Gestión de umbrales de alerta meteorológica: dado un estado y una pregunta tipada sobre superación de umbral, el modelo produce la probabilidad de excedencia, adecuada para sistemas de alerta temprana que requieren calibración fiable.
+- Planificación energética: la probabilidad calibrada de temperaturas extremas o de condiciones de viento permite ajustar la previsión de demanda y la programación de generación renovable con incertidumbre cuantificada.
+- Agricultura de precisión: decisiones de riego, protección contra heladas o ventanas de cosecha a partir de probabilidades de superación de umbral por categoría, con horizontes de 1 a 7 días.
+- Evaluación comparativa de sistemas meteorológicos: el modelo sirve como núcleo de decisión en pipelines de verificación diaria contra ERA5 y modelos operativos, tal como hace la clasificación pública del proyecto.
+- Investigación en calibración probabilística: el mecanismo ZTC sobre un backbone de 25,6 mil millones de parámetros es un caso de estudio para convertir un LLM en un clasificador calibrado de dominio específico.
 
 ## Benchmarks y rendimiento
 
-Resultados del motor de pronóstico en WeatherBench 2 (RMSE frente a ERA5, global, ponderado por latitud, 1,5 grados, 2020, 702 inicializaciones). La model card indica que el sistema obtiene el error más bajo en las 15 celdas evaluadas del protocolo determinista.
+La model card reporta resultados del sistema completo (motor de pronóstico más núcleo de decisión), no del checkpoint aislado. Los datos corresponden a la clasificación diaria contra ERA5, 24 ciudades, año 2026 verificado hasta 2026-11-07, para temperatura máxima diaria a 7 días (4.848 pronósticos verificados):
 
-| Variable | 1 d | 3 d | 5 d | 7 d | 10 d |
-|---|---|---|---|---|---|
-| Temperatura a 2 m [K] | 0,468 | 0,743 | 1,107 | 1,531 | 1,984 |
-| Mejor del marcador oficial | 0,488 | 0,786 | 1,125 | 1,552 | 2,022 |
-| Z500 [m²/s²] | 33,7 | 108,5 | 240,6 | 400,3 | 595,4 |
-| Mejor del marcador oficial | 36,8 | 113,8 | 250,7 | 415,1 | 606,5 |
-| T850 [K] | 0,503 | 0,901 | 1,406 | 2,000 | 2,699 |
-| Mejor del marcador oficial | 0,518 | 0,922 | 1,435 | 2,041 | 2,737 |
+| Puesto | Modelo | Proveedor | Tipo | RMSE [°C] |
+|---|---|---|---|---|
+| 1 | Darwin-Prediction-Weather | VIDRAFT | IA | 2,09 |
+| 2 | ECMWF AIFS | ECMWF | IA | 2,41 |
+| 3 | AIGFS | NOAA NCEP | IA | 2,81 |
+| 4 | ECMWF IFS | ECMWF | Física (supercomputador) | 2,84 |
+| 5 | MET Nordic / IFS | MET Norway | Física (supercomputador) | 2,95 |
+| 6 | JMA GSM | JMA | Física (supercomputador) | 3,11 |
+| 7 | GEM | ECCC | Física (supercomputador) | 3,20 |
+| 8 | GFS | NOAA NCEP | Física (supercomputador) | 3,21 |
 
-Los mejores valores del marcador oficial corresponden a WeatherMesh4 (de 1 a 7 días) y a la media del ensemble GenCast (10 días). No se han publicado resultados de benchmarks del núcleo de decisión (Darwin-27B-ZTC-v9) en la información disponible.
+Error por horizonte para temperatura máxima diaria (RMSE frente a ERA5, 24 ciudades, 2026 hasta 2026-11-07; entre paréntesis, el siguiente modelo, ECMWF AIFS en todas las celdas):
+
+| Elemento | 1 día | 3 días | 5 días | 7 días |
+|---|---|---|---|---|
+| Temperatura máxima diaria [°C] | 0,84 (1,35) | 1,17 (1,59) | 1,59 (1,90) | 2,09 (2,41) |
+
+Según la model card, el sistema es número 1 en las 35 celdas de periodo y horizonte, en 141 de las 168 celdas de ciudad y horizonte para temperatura máxima, y en los cuatro elementos a todos los horizontes. No se han publicado resultados de benchmarks del checkpoint aislado (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; con ~25,6 mil millones de parámetros, en FP16 se requerirían aproximadamente 51 GB de pesos, y en BF16/FP16 con overhead de activaciones y KV cache conviene prever más de 60 GB.
-- GPU recomendadas: no especificadas por el autor; por tamaño, un despliegue en FP16 encaja en A100 80 GB o H100 80 GB.
-- GPU de consumo: no cabe en tarjetas de 24 GB (RTX 4090) en FP16; requeriría cuantización (no documentada) para reducir por debajo de ese umbral.
-- Opciones de despliegue: el repositorio incluye `ztc_server.py` para servir el núcleo de decisión; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: con 25,6 mil millones de parámetros en safetensors de precisión completa (51,3 GB de repositorio), la inferencia en FP16 requiere aproximadamente 51 GB de VRAM solo para pesos, más memoria para activaciones y KV cache.
+- Cuantización: en 8 bits se estiman unos 26 GB de VRAM; en 4 bits, unos 13-14 GB. No se proporcionan cuantizaciones oficiales para este checkpoint.
+- GPU recomendadas: para FP16, A100 80 GB, H100 80 GB o H200; para 8 bits, A100 40 GB o L40S 48 GB; para 4 bits, RTX 4090 24 GB o RTX 6000 Ada 48 GB.
+- GPU de consumo: cabe en RTX 4090 (24 GB) solo con cuantización de 4 bits; en RTX 3090 (24 GB) en las mismas condiciones.
+- Opciones de despliegue: al ser un transformer de la familia Qwen 3.5 en safetensors, es compatible con vLLM, TGI, llama.cpp y Ollama previa conversión a GGUF. No se confirma soporte oficial en la información disponible.
+- Latencia y throughput: no disponibles. El diseño de lectura calibrada en un único paso hacia delante sugiere baja latencia por consulta, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (WB2) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Darwin-Prediction-Weather (núcleo) | ~25,6 B | no disponible | Mejor RMSE en las 15 celdas evaluadas según el autor | Apache 2.0 (pesos); CC BY-NC-SA 4.0 (dataset) | Hugging Face |
-| WeatherMesh4 | no disponible | no disponible | Mejor del marcador oficial de 1 a 7 días | no disponible | no disponible |
-| GenCast (media del ensemble) | no disponible | no disponible | Mejor del marcador oficial a 10 días | no disponible | no disponible |
-| GraphCast | no disponible | no disponible | Entrada del motor de fusión | no disponible | no disponible |
+| Darwin-Prediction-Weather (núcleo de decisión) | 25,6 mil millones | no disponible | Transformer con lectura calibrada ZTC para decisiones meteorológicas | cc-by-nc-4.0 | Hugging Face |
+| ECMWF AIFS | no disponible | no disponible | Modelo de IA para pronóstico meteorológico global | no disponible | Operativo en ECMWF |
+| NOAA AIGFS | no disponible | no disponible | Modelo de IA para pronóstico meteorológico global | no disponible | Operativo en NOAA NCEP |
+| ECMWF IFS | no disponible | no disponible | Modelo físico en supercomputador | no disponible | Operativo en ECMWF |
 
-La comparación se limita al rendimiento del motor de pronóstico; no hay datos públicos en la información proporcionada sobre parámetros ni contexto de los modelos meteorológicos alternativos, ya que operan sobre rejillas y no sobre texto.
+La comparación directa de parámetros y contexto no es posible porque los modelos meteorológicos operativos no publican esas especificaciones en la información disponible. La comparación relevante es de rendimiento: en la clasificación de la model card, Darwin-Prediction-Weather obtiene 2,09 °C de RMSE frente a 2,41 °C de ECMWF AIFS y 2,84 °C de ECMWF IFS en temperatura máxima diaria a 7 días.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene únicamente los pesos del núcleo de decisión; el motor de pronóstico no se distribuye con los pesos y su reproducción depende de los archivos públicos de WeatherBench 2 y de `engine_config.json`.
-- La evaluación se realizó sobre 2020 con 702 inicializaciones y resolución de 1,5 grados; no se documentan evaluaciones en otros años, resoluciones o regímenes climáticos.
-- La estrategia de fusión se seleccionó sobre datos de 2018 y se congeló antes de 2020; su robustez fuera de ese período no está documentada.
-- El dataset de pronósticos tiene licencia CC BY-NC-SA 4.0, lo que restringe el uso comercial de los datos aunque los pesos sean Apache 2.0.
-- Los pronósticos de entrada pertenecen a sus proveedores originales y están sujetos a sus licencias.
-- No se documentan sesgos, tasas de alucinación ni comportamiento del núcleo de decisión fuera del dominio meteorológico.
-- No se especifican idiomas soportados, longitud de contexto ni opciones de cuantización, lo que limita la planificación de despliegues en producción.
-- El modelo tiene 0 descargas y 2 likes en el momento de la consulta; es un artefacto reciente sin validación independiente más allá de la sumisión al marcador de WeatherBench 2.
+- Licencia cc-by-nc-4.0: prohíbe el uso comercial. Cualquier despliegue en producción con fines lucrativos requiere licencia adicional del titular.
+- El checkpoint es un núcleo de decisión, no un generador de pronósticos: necesita los campos de un motor de pronóstico numérico global para funcionar. Usarlo de forma aislada como modelo de lenguaje no es su propósito.
+- Los benchmarks reportados corresponden al sistema completo, no al checkpoint aislado; no deben atribuirse solo a estos pesos.
+- No se dispone de información sobre sesgos, tasas de alucinación o comportamiento fuera del dominio meteorológico.
+- Idiomas soportados no disponibles; no se garantiza un comportamiento multilingüe.
+- Longitud de contexto no disponible, lo que limita la planificación de despliegues con entradas largas.
+- La verificación de la clasificación se basa en ERA5 y en datos de Open-Meteo; la cobertura se limita a 24 ciudades y a los elementos reportados.
+- No se detallan los datos de entrenamiento (tokens, composición, RLHF/DPO), lo que dificulta evaluar la robustez fuera de la distribución del dataset WB2.
+- El repositorio es grande (51,3 GB) y la inferencia en precisión completa exige hardware de centro de datos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-Prediction-Weather
-- Modelo base (ZTC): https://huggingface.co/FINAL-Bench/Darwin-27B-ZTC-v9
-- Modelo base (RSI): https://huggingface.co/FINAL-Bench/Darwin-27B-RSI
-- Dataset de pronósticos: https://huggingface.co/datasets/VIDraft/Darwin-Prediction-Weather-WB2
-- Sumisión al marcador de WeatherBench 2: https://github.com/google-research/weatherbench2/issues/320
+- Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-Prediction-Weather
+- Modelo base ZTC: https://huggingface.co/FINAL-Bench/Darwin-27B-ZTC-v9
+- Modelo base RSI: https://huggingface.co/FINAL-Bench/Darwin-27B-RSI
+- Dataset de ajuste: https://huggingface.co/datasets/VIDraft/Darwin-Prediction-Weather-WB2
+- Clasificación global de modelos meteorológicos: https://huggingface.co/spaces/FINAL-Bench/Weather-Model-Leaderboard
+- Modelo hermano con build GGUF (referencia de la familia): https://huggingface.co/FINAL-Bench/POCKET-Darwin-35B-ZTC-ColdWeight
+- Modelo hermano Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
+- Datos meteorológicos Open-Meteo: https://open-meteo.com/
+- RainViewer (radar de lluvia): https://www.rainviewer.com/

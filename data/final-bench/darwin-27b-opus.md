@@ -1,86 +1,99 @@
 # FINAL-Bench/Darwin-27B-Opus
 
 ## Resumen
-Darwin-27B-Opus es un modelo de lenguaje de 27.781.427.952 parámetros desarrollado por FINAL-Bench, publicado en Hugging Face bajo licencia Apache 2.0. Se presenta como un modelo multimodal de tipo image-text-to-text, construido sobre la arquitectura Qwen3.5 (`qwen3_5`), orientado a razonamiento con modo de pensamiento explícito (`thinking`) y capacidades de generación de texto conversacional. El modelo emplea una técnica de fusión evolutiva de pesos (`evolutionary-merge`, `darwin-v6`) guiada por métricas de resonancia magnética (`mri-guided`) y combinación DARE-TIES, según los identificadores declarados por el autor.
 
-Su relevancia inmediata radica en que combina un tamaño medio-grande (27,8B) con ventana de contexto y capacidades multimodales heredadas de la familia Qwen3.5, lo que lo sitúa en una franja atractiva para despliegues en una sola GPU de 80 GB o en configuraciones multi-GPU más modestas. El autor declara un resultado de 86,9 de accuracy en GPQA Diamond, un dato llamativo para su tamaño, aunque no verificado de forma independiente (`verified: false`).
+Darwin-27B-Opus es un modelo de lenguaje de 27.781 millones de parámetros desarrollado por FINAL-Bench, construido sobre la familia Qwen 3.5 (tag `qwen3_5`) y distribuido bajo licencia Apache 2.0. Se presenta como un modelo orientado a razonamiento, con soporte de modo thinking (etiquetas think) y capacidades multimodales de entrada imagen-texto, según declara su pipeline `image-text-to-text`. El modelo se distribuye en formato safetensors para la librería transformers y su acceso está restringido (gated) en Hugging Face.
 
-El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El repositorio ocupa 55,6 GB en formato safetensors.
+La propuesta técnica del modelo no es un entrenamiento desde cero, sino una fusión evolutiva de pesos (evolutionary merge) guiada por información de MRI, combinando técnicas DARE-TIES. Los tags de la model card mencionan conceptos como `darwin-v6`, `mri-guided`, `hybrid-vigor`, `proto-agi` y `vidraft`, que describen el pipeline de merge y las variantes internas del autor. Es relevante para desarrolladores que siguen técnicas de model merging como alternativa a los pipelines clásicos de SFT/RLHF, aunque la documentación pública disponible es escasa.
+
+El modelo declara soporte multilingüe (inglés, coreano, japonés, chino y multilingüe general) y compatibilidad con endpoints, además de despliegue en Azure. Con apenas 2 descargas y 51 likes en el momento de la consulta, se trata de un lanzamiento reciente con muy poca validación comunitaria independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basada en Qwen3.5 (`qwen3_5`), image-text-to-text |
-| Parametros totales | 27.781.427.952 (27,8B) |
+| Arquitectura | Transformer basada en Qwen 3.5 (tag `qwen3_5`), con fusión evolutiva de pesos (DARE-TIES, guiada por MRI); detalles internos no disponibles |
+| Parametros totales | 27.781.427.952 (27,78 mil millones) |
 | Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en safetensors; no se listan GGUF ni otras variantes) |
-| Idiomas soportados | en, ko, ja, zh, multilingual |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo solo en safetensors; no se listan GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | en, ko, ja, zh, multilingual (la model card también menciona ar) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
+| Tamano del repo | 55,6 GB |
+| Acceso | restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Libreria / pipeline | transformers, text-generation (entrada imagen-texto) |
 
 ## Arquitectura y entrenamiento
-El modelo se declara sobre la arquitectura `qwen3_5`, esto es, un transformer multimodal que procesa entradas de imagen y texto y genera texto. Los tags del repositorio indican un proceso de construcción mediante fusión evolutiva de pesos: `darwin-v6`, `evolutionary-merge`, `mri-guided` y `dare-ties`. DARE-TIES es una técnica conocida de fusión de modelos que poda deltas de pesos y resuelve conflictos de signo entre modelos fusionados; `mri-guided` sugiere una selección de capas o componentes guiada por métricas internas, y `evolutionary-merge` apunta a una búsqueda evolutiva de hiperparámetros de fusión. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-Los tags incluyen referencias a cuatro arXiv (`2501.00823`, `2311.03099`, `2403.06412`, `2311.12022`, `2605.14386`), que probablemente corresponden a los trabajos metodológicos citados por el autor (fusión de modelos, DARE, etc.), aunque no se detalla su correspondencia exacta en la información proporcionada. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+La información disponible no detalla la arquitectura interna más allá de la base Qwen 3.5 y del pipeline de fusión. Los tags indican `evolutionary-merge`, `mri-guided`, `dare-ties` y `darwin-v6`: se trata, por tanto, de un modelo derivado por combinación de pesos de otros modelos, con una estrategia de fusión evolutiva guiada por métricas de representación (MRI) y la técnica DARE-TIES para el merge de tensores. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO.
+
+El modelo referencia cinco artículos en arXiv (2501.00823, 2311.03099, 2403.06412, 2311.12022 y 2605.14386), presumiblemente relacionados con las técnicas de merge, DARE, TIES y evaluación. No hay información pública sobre innovaciones propias de decodificación (decodificación especulativa, atención lineal, etc.) más allá de las etiquetas de razonamiento con etiquetas think.
 
 ## Capacidades
-- Generación de texto conversacional multi-turno.
-- Razonamiento con modo de pensamiento explícito (`thinking`).
-- Procesamiento de imagen y texto (image-text-to-text): descripción de imágenes, VQA y tareas combinadas visión-lenguaje.
-- Capacidades multilingües declaradas en inglés, coreano, japonés y chino, además de etiqueta genérica `multilingual`.
-- Se declara compatibilidad con endpoints (`endpoints_compatible`) y despliegue en Azure (`deploy:azure`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada más allá del modo `thinking`.
+
+- Generación de texto conversacional y razonamiento con modo thinking (etiquetas think).
+- Entrada multimodal imagen-texto según el pipeline declarado (`image-text-to-text`).
+- Soporte multilingüe: inglés, coreano, japonés, chino y multilingüe general; la model card menciona también árabe.
+- Capacidades de razonamiento orientadas a preguntas de conocimiento avanzado (resultados declarados en GPQA Diamond).
+- Compatibilidad con endpoints y despliegue en Azure (tags `endpoints_compatible`, `deploy:azure`).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta explícitamente).
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
-- Asistencia conversacional con contexto multimodal: el modelo puede recibir capturas de pantalla o imágenes junto con texto para resolver dudas técnicas, gracias a su pipeline image-text-to-text.
-- Análisis de documentos con imágenes: extracción y razonamiento sobre diagramas, tablas escaneadas o gráficos en flujos de investigación, aprovechando el modo `thinking` para justificar conclusiones.
-- Razonamiento científico asistido: con 86,9 de accuracy declarado en GPQA Diamond, es adecuado para prototipos de tutoría o verificación de razonamientos de nivel posgrado en física, química y biología.
-- Generación de código y explicaciones técnicas: aunque no se documenta benchmark de código, el tamaño de 27,8B y la base Qwen3.5 permiten su uso en asistentes de programación con explicación paso a paso.
-- Despliegue en infraestructura Azure: los tags `deploy:azure` y `endpoints_compatible` lo hacen apto para servicios gestionados en la nube de Microsoft con endpoints compatibles con la API de transformers.
-- Investigación en fusión de modelos: al ser un modelo construido por `evolutionary-merge` y DARE-TIES, sirve como caso de estudio reproducible para quienes investigan model merging y evaluación de modelos fusionados.
-- Atención al cliente multilingüe (en/ko/ja/zh): útil para empresas con base de usuarios en Asia Oriental y público angloparlante.
+
+- Asistente de razonamiento técnico: usar el modo thinking para resolver preguntas de dominio científico o de ingeniería donde se requiere justificar el razonamiento paso a paso, aprovechando los resultados declarados en GPQA Diamond.
+- Análisis de documentación con imágenes: al aceptar entrada imagen-texto, puede emplearse para extraer y razonar sobre diagramas, capturas o figuras junto a texto en flujos de soporte técnico.
+- Atención al cliente multilingüe: con soporte declarado de inglés, coreano, japonés y chino, es adecuado para bases de usuarios de Asia Oriental y mercados internacionales.
+- Generación de documentación técnica: redacción y resumen de textos largos en varios idiomas, integrable vía transformers en pipelines internos.
+- Prototipado de investigación en model merging: sirve como referencia para estudiar el efecto de fusiones evolutivas DARE-TIES guiadas por MRI frente a checkpoints base.
+- Despliegue en Azure: al declarar compatibilidad con endpoints y despliegue en Azure, puede integrarse en arquitecturas empresariales que ya operan en esa nube.
+- Evaluación comparativa de razonamiento: útil como baseline en suites internas de QA de conocimiento, dado su resultado declarado en GPQA Diamond.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Valor | Verificado |
-|---|---|---|---|
-| GPQA Diamond | Accuracy | 86,9 | No (declarado por el autor) |
+Resultados declarados por el autor del modelo (no verificados de forma independiente):
 
-No se han publicado otros resultados de benchmarks en la información disponible. El dato de GPQA Diamond procede del `model-index` de la model card y no está verificado de forma independiente, por lo que debe tratarse con cautela.
+| Benchmark | Tarea | Métrica | Valor |
+|---|---|---|---|
+| GPQA Diamond | Question answering | Accuracy | 86,9 |
+
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 55,6 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda una GPU de 80 GB (A100 80GB, H100 80GB) o varias GPUs.
-- En cuantización de 8 bits: alrededor de 28 GB de pesos, viable en una RTX 4090 de 24 GB solo con cuantización de 4 bits u offloading parcial.
-- En cuantización de 4 bits (si se generan pesos GGUF/AWQ, no disponibles oficialmente): aproximadamente 14-16 GB de pesos, cabe en RTX 4090, RTX 4080 y GPUs de 16-24 GB, con margen limitado para contexto largo.
-- GPU recomendadas: A100 80GB, H100 80GB, H200; consumer viable en RTX 4090 (24 GB) solo con cuantización agresiva.
-- Opciones de despliegue: transformers (librería declarada), endpoints compatibles y Azure. No se confirman soportes de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponible en la información proporcionada.
+
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 55-56 GB de pesos, más overhead de activaciones y KV cache; se recomienda al menos 80 GB de VRAM para contexto amplio.
+- GPU recomendadas: A100 80 GB, H100 80 GB, H200 o GPUs con ≥80 GB para FP16. Para cuantizaciones de 8 bits o 4 bits (si el usuario las genera por su cuenta, ya que no se distribuyen oficialmente) podría caber en 2×RTX 4090 (48 GB) o en una RTX 6000 Ada (48 GB) con cuantización agresiva.
+- ¿Cabe en GPU de consumo? En FP16 no cabe en una sola GPU de consumo; en cuantización 4 bits generada localmente podría ajustarse en una RTX 4090 de 24 GB, con margen limitado para contexto.
+- Opciones de despliegue: transformers (soporte nativo declarado), endpoints compatibles y Azure. vLLM, llama.cpp, Ollama o TGI no se mencionan en la información disponible; la ausencia de GGUF oficial limita el uso directo en llama.cpp/Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Benchmark destacado |
+| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| Darwin-27B-Opus | 27,8B | no disponible | Apache 2.0 | Gated | GPQA Diamond 86,9 (no verificado) |
-| Qwen3 (familia base, referencia) | variable (p. ej., 32B) | hasta 128K en configuraciones habituales | Apache 2.0 | Abierto | no disponible en esta ficha |
-| Gemma 3 27B | 27B | 128K (según documentación pública) | Gemma Terms | Abierto | no disponible en esta ficha |
-| Mistral Small 3 (24B) | 24B | 32K-128K según versión | Apache 2.0 | Abierto | no disponible en esta ficha |
+| Darwin-27B-Opus | 27,78 B | no disponible | Apache 2.0 | Gated | Fusión evolutiva sobre Qwen 3.5; GPQA Diamond 86,9 declarado |
+| Qwen 2.5 32B (referencia de la familia) | 32,5 B | 128K (según versión) | Apache 2.0 (mayoría de variantes) | Abierto | Base ampliamente validada; sin datos de GPQA comparables en esta ficha |
+| Gemma 2 27B | 27 B | 8K | Gemma license | Abierto con condiciones | Tamaño comparable; sin multimodalidad nativa |
+| Mistral Small 3 (24B) | 24 B | 32K | Apache 2.0 | Abierto | Tamaño similar; sin datos comparables de GPQA en esta ficha |
 
-Los datos de los modelos comparables no provienen necesariamente de la información suministrada para esta ficha y deben verificarse en sus fuentes originales; se incluyen como referencia de categoría. Darwin-27B-Opus no dispone de comparativas publicadas por el autor.
+La comparativa se limita a parámetros, contexto y licencia: no hay datos públicos suficientes para comparar rendimiento de forma rigurosa con Darwin-27B-Opus.
 
 ## Limitaciones y advertencias
-- El único benchmark declarado (GPQA Diamond, 86,9) no está verificado de forma independiente y procede del propio autor; conviene tratarlo con escepticismo.
-- No se documentan el contexto máximo, la composición del dataset de entrenamiento ni detalles de alineación (RLHF/DPO), lo que dificulta evaluar riesgos de sesgo y alucinación.
-- Riesgo de alucinación inherente a modelos generativos de este tamaño; el modo `thinking` no garantiza corrección factual.
-- Idiomas declarados limitados a en, ko, ja, zh y etiqueta genérica multilingual; no se garantiza calidad en castellano.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que complica la reproducibilidad y la auditoría por terceros.
-- Al tratarse de un modelo fusionado (`evolutionary-merge`, DARE-TIES) y no de un entrenamiento desde cero, puede heredar sesgos y comportamientos de los modelos de origen, no documentados.
-- Licencia Apache 2.0 permite uso comercial, pero el carácter gated añade condiciones de acceso que deben revisarse antes de producción.
-- No se dispone de pesos GGUF, AWQ ni GPTQ oficiales, lo que limita el despliegue en hardware consumer sin trabajo adicional de cuantización.
+
+- Resultados de benchmarks declarados por el autor y marcados como no verificados; no deben tomarse como referencia independiente.
+- Documentación técnica muy escasa: no se especifican datos de entrenamiento, contexto máximo, ni detalles del pipeline de merge más allá de los tags.
+- Modelo gated: requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización en CI/CD.
+- Al ser una fusión de pesos, puede heredar sesgos y comportamientos de los modelos base, no documentados en la información disponible.
+- Riesgo de alucinación no cuantificado; no hay evaluaciones de robustez ni de tasa de alucinación publicadas.
+- Idiomas declarados limitados (en, ko, ja, zh, multilingüe, ar mencionado); el rendimiento en castellano no está documentado.
+- Sin cuantizaciones oficiales (GGUF, AWQ, GPTQ) publicadas, lo que dificulta el despliegue en hardware de consumo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los modelos base fusionados, no detalladas en la información disponible.
+- Advertencia sobre etiquetas think: si se integra en producción, hay que gestionar el parseo de las etiquetas think en las respuestas.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-27B-Opus
 - arXiv 2501.00823: https://arxiv.org/abs/2501.00823
 - arXiv 2311.03099: https://arxiv.org/abs/2311.03099

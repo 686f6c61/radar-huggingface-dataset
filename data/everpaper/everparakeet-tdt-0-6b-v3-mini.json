@@ -100,31 +100,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - DoctorD1501/JAVMovieScraper: Scrape XBMC and Kodi …",
-      "url": "https://github.com/DoctorD1501/JAVMovieScraper",
-      "snippet": "JAVMovieScraper is a Java Swing program to scrape English Kodi metadata for Japanese Adult Videos (JAV) are searched on: …"
-    },
-    {
-      "title": "Jellyfin.Plugin.ThePornDB - GitHub",
-      "url": "https://github.com/ThePornDatabase/Jellyfin.Plugin.ThePornDB",
-      "snippet": "Jellyfin/Emby Metadata Provider. Contribute to ThePornDatabase/Jellyfin.Plugin.ThePornDB development by creating an account on …"
-    },
-    {
-      "title": "Japanese Subtitles · GitHub",
-      "url": "https://gist.github.com/tatsumoto-ren/78ba4e5b7c53c7ed2c987015fa05cc2b",
-      "snippet": "Oct 16, 2026 · A large repository of japanese subtitles that is updated reasonably often and has a clean design.| The most popular …"
-    },
-    {
-      "title": "JavDB top 250 movies list. [Updated on 2025/08] · GitHub",
-      "url": "https://gist.github.com/MuYouGuanX/9e65d375fbba48515bda78a175b5209f",
-      "snippet": "Aug 15, 2025 · JavDB top 250 movies list. [Updated on 2025/08]. GitHub Gist: instantly share code, notes, and snippets."
-    },
-    {
-      "title": "Download GitHub Desktop",
-      "url": "https://desktop.github.com/download/",
-      "snippet": "Simple collaboration from your desktop Download GitHub Desktop Focus on what matters instead of fighting with Git. Whether you're …"
-    }
-  ]
+  "sources": []
 }

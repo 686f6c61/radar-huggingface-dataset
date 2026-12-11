@@ -2,119 +2,103 @@
 
 ## Resumen
 
-POCKET-27B-Pi-GGUF es una cuantización GGUF de un modelo de lenguaje de 27.000 millones de parámetros especializado en tareas de agente de programación (coding agent). Lo desarrolla FINAL-Bench a partir de Qwen/Qwen3.8-27B y de un ajuste posterior denominado harness-hub/Qwen3.8-27B-pi-adapted, orientado al arnés de agente pi (earendil-works/pi). El modelo está pensado para leer repositorios, ejecutar comandos, comprobar tests y completar tareas de ingeniería de software de forma autónoma en una sola GPU de estación de trabajo.
+POCKET-27B-Pi-GGUF es una cuantización GGUF del modelo Qwen3.8-27B, adaptada específicamente para tareas de agente de programación y publicada por FINAL-Bench. El modelo parte de `harness-hub/Qwen3.8-27B-pi-adapted`, una variante del Qwen3.8-27B afinada para el agente de código pi, y se distribuye en dos builds cuantizados (Q4_K_M y Q6_K) con el adaptador de código fusionado en los pesos, de modo que cualquier runtime GGUF lo carga como un modelo normal sin adaptadores adicionales.
 
-La propuesta diferencial es que el adaptador de programación está fusionado en los pesos, de modo que cualquier runtime GGUF (llama.cpp, Ollama, Llama.app) lo carga como un modelo normal sin adaptadores en tiempo de servicio. Se distribuye en dos builds: Q4_K_M (16,5 GB) y Q6_K (22,1 GB), con licencia Apache 2.0 y soporte declarado de inglés y coreano.
+La propuesta central es empaquetar un agente de código de 27B en un único fichero que cabe en una GPU de 24 GB (16,5 GB en Q4_K_M) sin sacrificar capacidad de resolución de tareas. Según la model card, en Terminal-Bench 2.1 el build Q4_K_M resuelve el 58,3% de 48 tareas frente al 39,6% del Qwen3.8-27B original y el 43,8% del modelo pi a precisión completa, con un presupuesto de 100 pasos y una hora por tarea.
 
-Su relevancia actual radica en el rendimiento medido en Terminal-Bench 2.1: el build Q4_K_M resuelve el 58,3 % de 48 tareas frente al 39,6 % del Qwen3.8-27B original, con un tamaño de fichero 3,3 veces menor que el modelo pi a precisión completa. Está diseñado para ejecución local y privada, sin API ni coste por token.
+El modelo tiene 26.895.998.464 parámetros (unos 26,9B), licencia Apache 2.0, y está orientado a ejecución local y on-device en flujos de trabajo de agente autónomo con acceso a terminal, ejecución de comandos y verificación de tests.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer (derivada de Qwen3.8-27B; detalles de atención no disponibles) |
-| Parámetros totales | 26.895.998.464 (≈26,9 B) |
-| Parámetros activos | no disponible (no se declara MoE) |
+| Parámetros totales | 26.895.998.464 (~26,9B) |
+| Parámetros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M, Q6_K |
-| Idiomas soportados | inglés (en), coreano (ko) |
+| Tipos de cuantización | Q4_K_M y Q6_K (GGUF) |
+| Idiomas soportados | en, ko |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-27B, un transformer denso de aproximadamente 26,9 B de parámetros, y aplica sobre él un ajuste posterior (Qwen3.8-27B-pi-adapted) orientado al arnés de agente pi, con etiquetas que apuntan a entrenamiento para tool calling, agentes y tareas de tipo SWE-bench y Terminal-Bench. El resultado se cuantiza a GGUF en dos variantes, Q4_K_M y Q6_K, con el adaptador de codificación fusionado en los pesos.
+El modelo es una cuantización de `harness-hub/Qwen3.8-27B-pi-adapted`, que a su vez deriva de `Qwen/Qwen3.8-27B`. La model card no detalla la arquitectura interna (configuración de atención, número de capas, cabezas o uso de atención lineal), solo confirma que se trata de un transformer de 27B con adaptador de código fusionado en los pesos. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la variante pi.
 
-No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF o DPO. Tampoco se detallan innovaciones de arquitectura más allá de la herencia del modelo base. La model card sí indica que ambos builds son reproducibles: reconstruir desde las mismas entradas produce el mismo SHA-256.
+La innovación destacable no está en la arquitectura sino en el pipeline de cuantización: los builds son reproducibles (mismo SHA-256 al reconstruir desde las mismas entradas) y el adaptador de código queda integrado, eliminando la necesidad de cargar un LoRA o adaptador en tiempo de servicio. La model card reporta que el build Q4_K_M iguala o supera al Q6_K en la misma batería de tareas (39 frente a 39 en 62 tareas head-to-head), lo que sugiere que la cuantización Q4_K_M preserva la capacidad de agente del modelo.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento general, heredados del modelo base Qwen3.8-27B.
-- Programación y tareas de agente de código: lectura de repositorio, ejecución de comandos, verificación de tests y finalización de tareas.
-- Tool calling / function calling, con etiquetas explícitas de soporte en el modelo.
-- Operación como agente multi-paso bajo el arnés pi, con presupuesto de pasos (hasta 100 turnos en las evaluaciones).
-- Ejecución local y on-device sin API externa.
-- Capacidades multilingües limitadas a inglés y coreano según la model card.
-- Modo de pensamiento (thinking) desactivable: las evaluaciones se realizaron con thinking off.
+- Generación de texto conversacional y razonamiento general.
+- Programación y tareas de agente de código: lectura de repositorio, ejecución de comandos, comprobación de tests y finalización de tareas.
+- Tool calling y function calling (etiqueta `tool-calling` en la model card).
+- Soporte de agentes multi-paso con presupuesto de pasos configurable (el harness pi usa un límite de 100 pasos).
+- Integración con el agente pi y con Terminal-Bench 2.1 y SWE-Bench (según etiquetas).
+- Capacidades multilingües limitadas a inglés y coreano.
+- Ejecución local sin API ni facturación por token.
 
 ## Casos de uso
 
-- Agente de programación autónomo en local: con el arnés pi, el modelo lee un repositorio, ejecuta comandos en terminal, comprueba tests y cierra la tarea; el build Q4_K_M cabe en una GPU de 24 GB y resuelve el 58,3 % de las tareas de Terminal-Bench 2.1 en una hora por tarea.
-- Reparación de bugs y tareas de tipo SWE-bench: el ajuste específico para resolución de issues y su bajo número de turnos por tarea (mediana de 15 frente a 36,5 del modelo no ajustado) reducen el coste en tokens y tiempo por trabajo.
-- Integración en pipelines de CI/CD: al soportar tool calling y ejecución de comandos, puede conectarse a un runner para proponer parches y validarlos ejecutando la suite de tests antes de abrir una pull request.
-- Asistencia de código con privacidad de datos: al ejecutarse íntegramente en la máquina del desarrollador, el código no sale del entorno, lo que encaja en organizaciones con requisitos de confidencialidad.
-- Despliegue en estación de trabajo única: el fichero Q4_K_M de 16,5 GB permite servir el modelo en una sola GPU consumer de gama alta o profesional sin infraestructura de clúster.
-- Automatización de tareas de terminal y scripting: su entrenamiento orientado a Terminal-Bench lo hace adecuado para agentes que operan shells, gestionan ficheros y encadenan comandos con verificación de resultados.
-- Prototipado de agentes de código en investigación: al ser Apache 2.0 y reproducible por SHA-256, sirve como base para experimentos comparables de agentes y evaluación de cuantizaciones.
+- Agente de código autónomo en local: el modelo lee el repositorio, ejecuta comandos en terminal, comprueba tests y cierra la tarea dentro del harness pi, sin enviar código a servicios externos.
+- Reparación de bugs en CI/CD: se puede integrar en un pipeline que lance el modelo contra un fallo de test y genere un parche verificado, aprovechando su capacidad de ejecutar comandos y validar resultados.
+- Asistente de terminal para desarrolladores: con tool calling y acceso a shell, puede resolver tareas de administración de sistemas y scripting sobre una estación de trabajo con GPU de 24 GB.
+- Automatización de tareas de mantenimiento de repositorios: actualización de dependencias, refactors acotados y generación de tests, con verificación en el mismo bucle de agente.
+- Evaluación y benchmarking de agentes: sirve como referencia local para comparar harnesses (pi, Terminal-Bench) sin depender de APIs de terceros.
+- Despliegue on-device en estaciones de trabajo: al caber en 16,5 GB, permite ejecutar un agente de 27B en una única GPU consumer de gama alta, útil para entornos con requisitos de privacidad.
+- Prototipado de agentes con tool calling: el soporte de function calling y el formato GGUF facilitan iterar con llama.cpp y Ollama antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-Resultados en Terminal-Bench 2.1 (una tentativa por tarea, thinking off, presupuesto de 100 pasos y una hora por tarea, arnés pi, temperatura 0,8, top-p 1,0, misma GPU con ocho sesiones paralelas):
+Resultados en Terminal-Bench 2.1 reportados en la model card (una tentativa por tarea, thinking off, presupuesto de 100 pasos y una hora por tarea, harness pi, temperatura 0,8, top-p 1,0, misma GPU y 48 tareas comunes):
 
-| Build | Tamaño | Tareas resueltas (mismas 48) | Puntuación |
+| Build | Tamaño | Tareas resueltas | Score |
 |---|---|---|---|
-| POCKET-27B-Pi Q4_K_M | 16,5 GB | 28 | 58,3 % |
-| POCKET-27B-Pi Q6_K | 22,1 GB | 27 | 56,3 % |
-| Qwen3.8-27B-pi-adapted, precisión completa | 53,8 GB | 21 | 43,8 % |
-| Qwen3.8-27B original (POCKET-27B) | 22,4 GB | 19 | 39,6 % |
+| POCKET-27B-Pi Q4_K_M | 16,5 GB | 28 | 58,3% |
+| POCKET-27B-Pi Q6_K | 22,1 GB | 27 | 56,3% |
+| Qwen3.8-27B-pi-adapted, precisión completa | 53,8 GB | 21 | 43,8% |
+| Qwen3.8-27B original (POCKET-27B) | 22,4 GB | 19 | 39,6% |
 
-Comparaciones cara a cara:
-
-| Comparación | Tareas | Resultado |
-|---|---|---|
-| Q4_K_M frente al original a precisión completa | 50 | 30 frente a 23 |
-| Q6_K frente al original a precisión completa | 50 | 29 frente a 23 |
-| Q6_K frente a POCKET-27B | 50 | 29 frente a 19 |
-| Q4_K_M frente a POCKET-27B | 49 | 29 frente a 19 |
-| Q4_K_M frente a Q6_K | 62 | 39 frente a 39 |
-
-Trabajo por tarea (Q6_K, mismas 50 tareas):
-
-| Métrica | POCKET-27B-Pi | POCKET-27B |
-|---|---|---|
-| Turnos medianos del agente | 15 | 36,5 |
-| Ejecuciones que alcanzan el tope de 100 turnos | 0 | 14 |
-
-No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K.
+Datos adicionales de la model card: Q4_K_M y Q6_K resuelven 39 y 39 tareas en 62 tareas head-to-head; el modelo usa una mediana de 15 turnos por tarea frente a 36,5 de POCKET-27B; ninguna de sus 50 ejecuciones alcanzó el límite de 100 turnos (POCKET-27B lo alcanzó 14 veces). El Q6_K reporta 57 tokens por segundo en una RTX PRO 6000. No se han publicado resultados de MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 16,5 GB para Q4_K_M y 22,1 GB para Q6_K, más overhead de contexto y KV cache.
-- Q4_K_M recomendado para una única GPU de 24 GB; Q6_K para GPUs de 32 GB o superiores.
-- Throughput declarado: 57 tokens por segundo para Q6_K en una RTX PRO 6000.
-- Cabe en GPU consumer de gama alta: el Q4_K_M encaja en tarjetas de 24 GB (por ejemplo, RTX 3090 o RTX 4090), tal como sugiere la discusión encontrada en Reddit sobre el modelo hermano POCKET-26B.
-- Opciones de despliegue: llama.cpp, Llama.app en macOS, Ollama y cualquier runtime GGUF compatible; endpoints compatibles según las etiquetas del repositorio.
-- Latencia: no disponible más allá del dato de throughput del Q6_K; la model card indica que el build pequeño corre más rápido en la misma GPU y termina más trabajos dentro del límite de tiempo.
+- VRAM estimada: ~17-18 GB para Q4_K_M (fichero de 16,5 GB más overhead de contexto) y ~23-24 GB para Q6_K (fichero de 22,1 GB).
+- GPU recomendadas: una GPU de 24 GB para Q4_K_M (RTX 4090, RTX 3090, A10, L4); 32 GB o más para Q6_K (RTX PRO 6000, A100 40 GB, H100).
+- Cabe en GPU consumer: sí, Q4_K_M en RTX 4090/3090 de 24 GB; Q6_K requiere 32 GB.
+- Opciones de despliegue: llama.cpp, Llama.app en macOS, Ollama y cualquier runtime compatible con GGUF.
+- Latencia y throughput: 57 tokens/s para Q6_K en RTX PRO 6000 según la model card; no se especifican cifras para Q4_K_M ni para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (Terminal-Bench 2.1) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Terminal-Bench 2.1 | Licencia | Formato |
 |---|---|---|---|---|---|
-| POCKET-27B-Pi Q4_K_M | ≈26,9 B | no disponible | 58,3 % (28/48) | Apache 2.0 | GGUF, Hugging Face |
-| Qwen3.8-27B original (POCKET-27B) | ≈26,9 B | no disponible | 39,6 % (19/48) | Apache 2.0 (según modelo base) | GGUF, Hugging Face |
-| Qwen3.8-27B-pi-adapted a precisión completa | ≈26,9 B | no disponible | 43,8 % (21/48) | Apache 2.0 (según modelo base) | Pesos completos, Hugging Face |
+| POCKET-27B-Pi Q4_K_M | ~26,9B | no disponible | 58,3% (48 tareas) | Apache 2.0 | GGUF |
+| Qwen3.8-27B-pi-adapted (precisión completa) | ~26,9B | no disponible | 43,8% (48 tareas) | Apache 2.0 (base) | safetensors |
+| Qwen3.8-27B original | ~26,9B | no disponible | 39,6% (48 tareas) | Apache 2.0 | safetensors |
+| POCKET-27B (original cuantizado) | ~26,9B | no disponible | 39,6% (48 tareas) | Apache 2.0 | GGUF |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+La comparativa se limita a las variantes del mismo modelo base reportadas por el autor; no se dispone de datos de benchmarks frente a otros modelos de agente de código de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo se declaran inglés y coreano; el rendimiento en castellano no está documentado.
-- Longitud de contexto no especificada, lo que impide planificar tareas con repositorios muy grandes sin pruebas previas.
-- Riesgo de alucinación inherente a los modelos de lenguaje; en tareas de código puede generar parches o comandos incorrectos, por lo que conviene validar con tests.
-- Sesgos: no se documentan sesgos conocidos en la información disponible.
-- Los resultados de Terminal-Bench 2.1 se obtuvieron con una tentativa por tarea y un límite de una hora; el rendimiento en producción con otras configuraciones puede diferir.
-- Las evaluaciones se hicieron con thinking off; el comportamiento con modo de pensamiento activado no está documentado.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base Qwen3.8-27B para uso comercial.
-- El repositorio registra 0 descargas en el momento de la consulta, por lo que la validación por parte de la comunidad es todavía escasa.
-- La cuantización Q4_K_M introduce pérdida de precisión; aunque en las pruebas igualó a Q6_K (39 frente a 39 en 62 tareas), en otros dominios puede degradarse.
+- Idiomas: solo inglés y coreano; el rendimiento en castellano no está documentado y probablemente sea inferior.
+- Contexto: la longitud de contexto no se especifica en la model card; conviene verificarla antes de usarlo con repositorios grandes.
+- Alucinación: como todo modelo generativo, puede inventar APIs, rutas o resultados de comandos; el bucle de agente con verificación de tests mitiga pero no elimina el riesgo.
+- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad en la información disponible.
+- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3.8-27B y del adaptador pi.
+- Los benchmarks son del propio autor, con un harness y una configuración concretos (thinking off, temperatura 0,8, 100 pasos, una hora por tarea); los resultados pueden no transferirse a otros harnesses o presupuestos.
+- La cuantización Q4_K_M puede degradar tareas que requieran precisión numérica fina, aunque en las pruebas reportadas no pierde frente a Q6_K.
+- El modelo está especializado en código y agente; su utilidad en tareas generales de razonamiento o conversación no está evaluada en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FINAL-Bench/POCKET-27B-Pi-GGUF
+- Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/POCKET-27B-Pi-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Modelo pi adaptado: https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted
-- Arnés pi: https://github.com/earendil-works/pi
-- Modelo hermano POCKET-26B: https://huggingface.co/FINAL-Bench/POCKET-26B-GGUF
-- Modelo insignia POCKET-Darwin-180B: https://huggingface.co/FINAL-Bench/POCKET-Darwin-180B-GGUF
-- Modelo POCKET-35B: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF
-- Discusión en Reddit: https://www.reddit.com/r/SillyTavernAI/comments/1xfysog/honestly_im_stuck_trying_to_find_a_good_llm_for/
+- Modelo adaptado pi: https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted
+- Agente pi: https://github.com/earendil-works/pi
+- POCKET-27B (original cuantizado): https://huggingface.co/FINAL-Bench/POCKET-27B-GGUF
+- POCKET-35B: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF
+- POCKET-26B: https://huggingface.co/FINAL-Bench/POCKET-26B-GGUF
+- POCKET-Darwin-180B: https://huggingface.co/FINAL-Bench/POCKET-Darwin-180B-GGUF
+- Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
+- Assets de prensa (gráficas de benchmarks): https://huggingface.co/datasets/VIDraft/press-assets

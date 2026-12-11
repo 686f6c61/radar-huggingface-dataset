@@ -2,90 +2,102 @@
 
 ## Resumen
 
-VocalRender es un modelo de síntesis de voz cantada (SVS, singing voice synthesis) desarrollado por pymaster, diseñado para composición musical en entornos reales. A diferencia de los sistemas SVS tradicionales que requieren duraciones a nivel de fonema o referencias acústicas alineadas temporalmente, VocalRender genera audio de canto a 48 kHz directamente a partir de partituras simbólicas: letras, alturas MIDI, valores de nota y tempo. Combina una representación intercalada letra-nota, un Audio VAE que codifica el canto como latentes acústicos continuos y un modelo de difusión autorregresivo que genera la secuencia de latentes por parches.
+VocalRender es un modelo de síntesis de voz cantada (singing voice synthesis, SVS) desarrollado por el usuario pymaster, construido como un ajuste fino del modelo base openbmb/VoxCPM2. Su particularidad es que es "score-native": sintetiza canto a 48 kHz directamente a partir de letra, alturas MIDI, valores de nota simbólicos y tempo, sin necesidad de predictor de duraciones ni de referencia acústica alineada temporalmente. Emplea una representación intercalada de letra y notas, latentes acústicos continuos y un modelo de difusión autorregresivo.
 
-El modelo está basado en openbmb/VoxCPM2 y se publica bajo licencia Apache 2.0. El repositorio incluye dos variantes con la misma arquitectura y número de parámetros: VocalRender, entrenada sobre el dataset abierto CrawlSinger-OS (más de 2.300 horas), y VocalRender-Pro, entrenada sobre CrawlSinger (más de 5.600 horas de canto real). Cada checkpoint ocupa aproximadamente 9,5 GB. Su relevancia actual radica en su enfoque "score-native": los compositores pueden trabajar con formatos familiares como ABC notation o MusicXML sin necesidad de conocimientos de aprendizaje automático, y el modelo renderiza la interpretación vocal. El checkpoint liberado funciona mejor con chino mandarín y una única melodía vocal monofónica.
+El modelo resuelve el problema de convertir una partitura simbólica (ABC notation o MusicXML) en una interpretación cantada realista, con control fino sobre melodía, ritmo y timbre vocal. Es relevante para el ámbito de la composición asistida y la producción musical porque elimina pasos intermedios habituales en pipelines SVS clásicos y permite flujos de trabajo directos desde software de notación como MuseScore.
+
+El repositorio incluye dos variantes con la misma arquitectura e inicialización: VocalRender (entrenada sobre CrawlSinger-OS, más de 2.300 horas) y VocalRender-Pro (entrenada sobre CrawlSinger, más de 5.600 horas de canto real interno). El checkpoint liberado funciona mejor con mandarín y melodía vocal monofónica. La licencia es CC BY-NC-SA 4.0, lo que restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion autorregresivo con Audio VAE y representacion intercalada letra-nota |
+| Arquitectura | Representación intercalada letra-nota + Audio VAE + difusión autorregresiva |
 | Parametros totales | no disponible |
-| Parametros activos | no aplicable (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | zh (chino mandarin) |
-| Licencia | Apache 2.0 |
+| Idiomas soportados | chino (mandarín) |
+| Licencia | CC BY-NC-SA 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-VocalRender combina tres componentes. Primero, una representación intercalada letra-nota que serializa el tempo (BPM) seguido de cada sílaba lírica con sus pares asociados de (altura, valor de nota), preservando la alineación letra-nota y soportando melismas. Segundo, un Audio VAE que codifica el canto como latentes acústicos continuos compactos. Tercero, un modelo de difusión autorregresivo que genera la secuencia de latentes por parches y decide cuándo detenerse; el decodificador del VAE convierte el resultado en forma de onda.
+VocalRender combina tres componentes. Primero, una representación score-native que serializa el BPM seguido de cada sílaba de la letra y sus pares asociados (pitch, valor de nota), preservando la alineación letra-nota y permitiendo melismas. Segundo, un Audio VAE que representa el canto como latentes acústicos continuos compactos. Tercero, un modelo de difusión autorregresivo que genera la secuencia de latentes parche a parche y decide cuándo detenerse; el decodificador del VAE renderiza la onda final a 48 kHz.
 
-El entrenamiento de la variante estándar utiliza CrawlSinger-OS (más de 2.300 horas) con un preentrenamiento sintético de 40.000 pasos seguido de un ajuste fino con datos reales de 20.000 pasos. VocalRender-Pro se entrena sobre CrawlSinger (más de 5.600 horas de canto real) durante 160.000 pasos. Ambas variantes comparten la misma arquitectura, número de parámetros e inicialización del modelo base VoxCPM2; solo difieren en el corpus y el calendario de entrenamiento. El modelo no requiere duraciones a nivel de fonema, predictor de duración explícito ni referencia acústica alineada temporalmente.
+El entrenamiento parte de una inicialización sobre un modelo base preentrenado en habla (openbmb/VoxCPM2). La variante VocalRender usa el corpus CrawlSinger-OS (más de 2.300 horas) con un preentrenamiento sintético de 40.000 pasos seguido de un ajuste fino con datos reales de 20.000 pasos. La variante VocalRender-Pro emplea CrawlSinger (más de 5.600 horas de canto real interno) durante 160.000 pasos. El modelo no requiere predictor explícito de duraciones ni referencia acústica alineada en el tiempo, lo que constituye su principal innovación frente a pipelines SVS convencionales.
 
 ## Capacidades
 
-- Síntesis de voz cantada a 48 kHz a partir de partituras simbólicas (letras, alturas MIDI, valores de nota y tempo).
-- Importación de formatos de partitura estándar: ABC notation y MusicXML (desde MuseScore u otro software de notación).
-- Soporte de melismas: una sílaba puede continuar a través de múltiples notas.
-- Clonación de timbre vocal a partir de una referencia de 2-8 segundos de canto limpio sin acompañamiento; el clip no necesita ser de la misma canción.
-- Representación de silencios y respiraciones mediante el token SP.
-- Entrada manual de notas con pitch MIDI (60 = C4, 0 = silencio).
-- Generación de canto en chino mandarín con melodía vocal monofónica.
-- No requiere duraciones fonémicas ni referencia acústica alineada temporalmente.
+- Síntesis de voz cantada a 48 kHz condicionada por partitura simbólica.
+- Entrada desde ABC notation y MusicXML, además de edición manual de notas.
+- Control de letra, altura MIDI, duración de nota, tempo y rango de compases.
+- Soporte de melisma mediante notas adicionales asociadas a una misma sílaba.
+- Referencia de voz de 2 a 8 segundos para transferir color vocal.
+- Gestión de silencios y respiraciones mediante el token `SP`.
+- Interpretación de acordes en ABC como etiquetas de acompañamiento ignoradas.
+- Detección y notificación de pasajes no soportados en lugar de adivinar.
+- Capacidad multilingüe limitada al chino mandarín en el checkpoint liberado.
 
 ## Casos de uso
 
-- Prototipado rápido de maquetas vocales: un compositor escribe una melodía en ABC notation o MusicXML, añade letras en chino y obtiene una interpretación cantada sin necesidad de un cantante real, lo que acelera la iteración creativa.
-- Demo de voces para producción musical: productores evalúan cómo suena una melodía con diferentes timbres vocales seleccionando distintas voces de referencia de 2-8 segundos, útil para decidir el registro vocal antes de una grabación profesional.
-- Creación de jingles e intros para contenido audiovisual: creadores de vídeos cortos o podcasts generan voces cantadas para segmentos musicales sin contratar cantantes, reduciendo costes de producción.
-- Herramienta educativa de teoría musical: estudiantes de composición escuchan cómo se interpretan sus partituras con letras, comprendiendo la relación entre notación simbólica y resultado sonoro.
-- Prototipado de bandas sonoras para videojuegos: desarrolladores indie generan versiones preliminares de canciones y prueban diferentes líneas melódicas antes de grabar con vocalistas profesionales.
-- Investigación en síntesis de voz cantada: investigadores usan VocalRender como punto de partida para experimentos de SVS, aprovechando el dataset abierto CrawlSinger-OS, el código fuente publicado y la demo online para reproducir resultados.
+- Composición asistida en software de notación: el músico exporta MusicXML desde MuseScore y obtiene una maqueta cantada sin salir del flujo de trabajo, gracias a la importación directa de letra y notas alineadas.
+- Previsualización rápida de melodías vocales: un compositor introduce ABC notation y escucha cómo suena la línea vocal con una referencia de timbre, acelerando la iteración creativa.
+- Producción de demos para pitch a intérpretes: se genera una guía vocal con la letra y melodía exactas para que un cantante humano la aprenda antes de la grabación definitiva.
+- Prototipado de arreglos corales monofónicos: seleccionando una parte vocal monofónica de una partitura de conjunto, se renderiza cada línea por separado para evaluar el equilibrio.
+- Investigación en síntesis de voz cantada: el modelo sirve como referencia reproducible al incluir dataset abierto (CrawlSinger-OS), código y pesos, permitiendo comparaciones controladas.
+- Educación musical y análisis: se puede escuchar una partitura escrita para verificar intervalos, ritmo y prosodia de la letra cantada en mandarín.
+- Generación de material para doblaje cantado: con una referencia de voz de 2 a 8 segundos se puede aproximar el timbre de un intérprete concreto, siempre que se cuente con permiso de uso.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en el paper comparan las dos variantes del modelo:
-
 | Metrica | VocalRender | VocalRender-Pro |
 |---|---|---|
-| WER (Opencpop) | 4,44 | 3,88 |
-| Similitud de locutor (Opencpop) | 0,922 | 0,929 |
-| WER (CrawlSinger-Eval) | 4,52 | 4,45 |
-| Similitud de locutor (CrawlSinger-Eval) | 0,919 | 0,926 |
-| MS-MOS (seguimiento de partitura) | 2,96 | 2,71 |
+| MS-MOS | 2,96 | 2,71 |
+| WER en Opencpop | 4,44 | 3,88 |
+| Similitud de hablante en Opencpop | 0,922 | 0,929 |
+| WER en CrawlSinger-Eval | 4,52 | 4,45 |
+| Similitud de hablante en CrawlSinger-Eval | 0,919 | 0,926 |
 
-VocalRender-Pro mejora la inteligibilidad, la similitud de locutor, la naturalidad y la robustez ante datos fuera de distribución, mientras que VocalRender obtiene una puntuación MS-MOS más alta en seguimiento de partitura, posiblemente por anotaciones más fiables en su subconjunto de ajuste fino. No se han publicado comparaciones cuantitativas con otros modelos SVS en la información disponible.
+Los datos proceden de la model card y del paper asociado. VocalRender obtiene mejor puntuación subjetiva de seguimiento de partitura (MS-MOS 2,96 frente a 2,71), mientras que VocalRender-Pro mejora inteligibilidad, similitud de hablante, naturalidad y robustez fuera de dominio, atribuido al mayor volumen de canto real y a la mayor cobertura de cantantes.
 
 ## Requisitos de hardware
 
-- Cada checkpoint (VocalRender o VocalRender-Pro) ocupa aproximadamente 9,5 GB en disco, lo que sugiere una VRAM mínima de 16-24 GB para inferencia en precisión fp16 (estimación basada en el tamaño del checkpoint; no se han publicado requisitos oficiales).
-- El repositorio completo pesa 18,7 GB e incluye ambas variantes, el AudioVAE, la configuración del modelo y el tokenizador SVS extendido.
-- GPUs recomendadas: RTX 4090 (24 GB), A100 (40-80 GB) o superiores; no se ha confirmado el funcionamiento en GPUs de menor VRAM.
-- No se han publicado benchmarks de latencia ni throughput en la información disponible.
-- Para despliegue, el repositorio de GitHub incluye instrucciones de instalación con `uv sync` y scripts de inferencia; no se mencionan integraciones con vLLM, llama.cpp u Ollama, al tratarse de un modelo de audio y no de texto.
+- Tamaño del checkpoint: aproximadamente 9,5 GB por variante, lo que implica al menos 10-12 GB de VRAM para cargar los pesos en precisión nativa.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del checkpoint, se requiere una GPU con 12 GB o superior.
+- GPU recomendadas: no disponibles de forma oficial; por tamaño, encajan A100, H100, RTX 4090 y RTX 3090.
+- ¿Cabe en GPU de consumo? Probablemente en RTX 4090 (24 GB) y RTX 3090 (24 GB); en GPUs de 12 GB puede requerir cuantización, no documentada.
+- Opciones de despliegue: el repositorio oficial usa `uv sync` y scripts de inferencia propios; también existe una demo en Hugging Face Spaces. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos cuantitativos comparativos con otros modelos SVS en la información proporcionada. El modelo base es openbmb/VoxCPM2, del que hereda la inicialización y la arquitectura de partida. Existen otros sistemas SVS en el espacio, como DiffSinger (basado en difusión, código abierto) o ACE-Step (comercial), pero no se publican comparaciones directas con VocalRender en la documentación disponible. La principal diferenciación de VocalRender frente a estos sistemas es su naturaleza "score-native": no requiere duraciones fonémicas ni referencias acústicas alineadas, y acepta formatos de partitura estándar directamente.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VocalRender | SVS score-native (difusión autorregresiva + VAE) | no disponible | no disponible | CC BY-NC-SA 4.0 | Hugging Face, GitHub, demo |
+| openbmb/VoxCPM2 | TTS (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas SVS open source (p. ej. DiffSinger, NNSVS) | SVS con predictor de duraciones | variable | no aplica | variable | Repositorios públicos |
+
+La comparación cuantitativa con alternativas concretas no está disponible en la información proporcionada. VocalRender se diferencia por prescindir de predictor de duraciones y de referencia acústica alineada, y por operar a 48 kHz.
 
 ## Limitaciones y advertencias
 
-- El checkpoint liberado funciona mejor con chino mandarín y una única melodía vocal monofónica; no soporta acordes simultáneos ni partituras polifónicas completas.
-- Los nombres de acordes en ABC (como "C" o "G7") se tratan como etiquetas de acompañamiento y se ignoran.
-- Para partituras de piano o conjuntos, es necesario seleccionar una parte vocal o melódica monofónica; el modelo informa de pasajes no soportados en lugar de adivinar qué nota debe cantarse.
-- La referencia de voz debe ser un clip de 2-8 segundos de canto limpio sin acompañamiento, y el usuario debe tener permiso para utilizarlo.
-- El modelo no compone melodías ni arregla acompañamientos: es un renderizador de partituras, no un compositor automático.
-- No se han documentado sesgos específicos, pero al entrenarse principalmente con datos en chino mandarín, el rendimiento en otros idiomas no está garantizado.
-- El número exacto de parámetros no se ha publicado, lo que dificulta estimar con precisión los requisitos de memoria y cómputo.
+- Solo soporta chino mandarín en el checkpoint liberado; otros idiomas no están cubiertos.
+- Diseñado para melodía vocal monofónica; no admite notas simultáneas ni arreglos polifónicos.
+- Los acordes en ABC se ignoran como etiquetas de acompañamiento; no se sintetiza acompañamiento.
+- No compone melodía ni arregla acompañamiento: es un renderizador de partitura, no un compositor automático.
+- La licencia CC BY-NC-SA 4.0 prohíbe el uso comercial y exige compartir bajo la misma licencia las obras derivadas.
+- Riesgo de alucinación acústica en pasajes ambiguos o con letra mal alineada; el modelo notifica pasajes no soportados, pero no garantiza corrección musical.
+- La variante Pro mejora inteligibilidad y similitud, pero reduce la puntuación subjetiva de seguimiento de partitura.
+- Sesgos de timbre y pronunciación derivados del corpus de entrenamiento (cantantes y estilos concretos), no cuantificados en la información disponible.
+- Uso de referencias de voz requiere permiso explícito del intérprete original; riesgo de suplantación vocal.
+- No se documentan cuantizaciones oficiales ni soporte para servidores de inferencia estándar, lo que complica el despliegue en producción.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/pymaster/VocalRender)
-- [Paper (arXiv:2607.27768)](https://arxiv.org/abs/2607.27768)
-- [Codigo y documentacion (GitHub)](https://github.com/pymaster17/VocalRender)
-- [Demo de inferencia online](https://huggingface.co/spaces/pymaster/VocalRender-demo)
-- [Dataset de entrenamiento CrawlSinger-OS](https://huggingface.co/datasets/pymaster/CrawlSinger-OS)
-- [Pagina de demos de audio](https://pymaster17.github.io/VocalRender/)
+- Hugging Face: https://huggingface.co/pymaster/VocalRender
+- Paper: https://arxiv.org/abs/2607.27768
+- Código y documentación: https://github.com/pymaster17/VocalRender
+- Demo de inferencia: https://huggingface.co/spaces/pymaster/VocalRender-demo
+- Dataset de entrenamiento: https://huggingface.co/datasets/pymaster/CrawlSinger-OS
+- Modelo base: https://huggingface.co/openbmb/VoxCPM2

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Patent-Instruct-LLaMA-Pro-GGUF",
+  "slug": "mradermacher-patent-instruct-llama-pro-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Patent-Instruct-LLaMA-Pro-GGUF",
+  "created_at": "2024-12-23T14:03:56.000Z",
+  "updated_at": "2026-12-10T20:47:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "merge",
+    "mergekit",
+    "arcee-ai/Patent-Instruct-7b",
+    "TencentARC/LLaMA-Pro-8B-Instruct",
+    "en",
+    "base_model:arcee-ai/Patent-Instruct-LLaMA-Pro",
+    "base_model:quantized:arcee-ai/Patent-Instruct-LLaMA-Pro",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 72,
+  "trending_score": 0,
+  "parameters": 8357482496,
+  "parameters_human": "8.36B",
+  "storage_bytes": 73799107072,
+  "storage_human": "73.8 GB",
+  "context_length": 4096,
+  "base_model": "arcee-ai/Patent-Instruct-LLaMA-Pro",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

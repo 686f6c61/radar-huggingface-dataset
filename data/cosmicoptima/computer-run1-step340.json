@@ -44,31 +44,5 @@
   "renamed_to": "cosmicoptima/computer-9",
   "renamed_at": "2026-11-13T05:07:56.852Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Food, Non-food, Wine and Recipes | Lidl GB",
-      "url": "https://www.lidl.co.uk/",
-      "snippet": "Explore our range of high quality fresh food & product offers. Enjoy great prices & latest deals in store. Shop today & use your Lidl …"
-    },
-    {
-      "title": "Store Finder - Lidl GB",
-      "url": "https://www.lidl.co.uk/c/store-finder/s10023098",
-      "snippet": "Store Finder & Opening Hours Pop your postcode into the box and click your nearest store to see opening times and all the offers …"
-    },
-    {
-      "title": "Middle of Lidl",
-      "url": "https://www.lidl.co.uk/c/middle-of-lidl/s10054469",
-      "snippet": "Middle of Lidl Offers Cruise along our Middle of Lidl aisle for household kit that you never knew you needed. From gardening …"
-    },
-    {
-      "title": "Online Leaflets | View Latest Deals & Offers | Lidl GB",
-      "url": "https://www.lidl.co.uk/c/online-leaflets/s10023175",
-      "snippet": "Discover great deals & offers with our online leaflets at Lidl GB. Save big on groceries, household items, and more. Shop today and …"
-    },
-    {
-      "title": "Lidl Careers",
-      "url": "https://careers.lidl.co.uk/",
-      "snippet": "Find out more about the jobs and careers at Lidl - in the stores and warehouses as well as in the head office."
-    }
-  ]
+  "sources": []
 }

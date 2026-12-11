@@ -2,99 +2,98 @@
 
 ## Resumen
 
-king2-image-full es un modelo de generación de imágenes a partir de texto publicado por el usuario RASHID778 en Hugging Face. El repositorio se distribuye bajo la librería diffusers con la etiqueta `diffusers:StableDiffusionXLPipeline`, lo que indica que está pensado para cargarse con la clase de pipeline SDXL de la librería, y contiene pesos en formato safetensors y ONNX, además de ser compatible con endpoints. El tamaño del repositorio es de 20,5 GB, coherente con un modelo de la familia SDXL con varias copias de los pesos en distintos formatos.
+KING2-IMAGE-FULL es un checkpoint completo de Stable Diffusion XL (SDXL) publicado por el usuario RASHID778 en Hugging Face. Se trata de un modelo de generación de imágenes texto-a-imagen obtenido al fusionar (merge) una LoRA denominada "King2" dentro de los pesos del UNet de SDXL Base 1.0, con un factor de escala de 1.0. El resultado es un pipeline autónomo que no requiere cargar ningún adaptador LoRA externo en tiempo de inferencia.
 
-Se trata de un modelo de difusión latente texto-a-imagen, es decir, la misma categoría que Stable Diffusion XL, aunque no se dispone de información sobre su arquitectura interna exacta, el dataset de entrenamiento, el número de parámetros ni el proceso de ajuste. El repositorio no incluye model card descriptiva, no declara licencia ni idiomas soportados, y en el momento de la consulta acumula 0 descargas y 0 likes, por lo que no existe validación por parte de la comunidad.
+El modelo resuelve un problema práctico de despliegue: en lugar de distribuir una LoRA separada que debe combinarse con el modelo base en cada carga, el autor entrega un único repositorio de 25,7 GB con todos los componentes en fp16 y formato safetensors (UNet, dos text encoders y VAE). La arquitectura subyacente es la de SDXL: un UNet de difusión con atención cruzada sobre dos text encoders (CLIP ViT-L y OpenCLIP ViT-bigG), más un VAE para decodificar latentes a píxeles.
 
-Su relevancia actual es limitada y de carácter exploratorio: puede resultar de interés para quien quiera inspeccionar un pipeline SDXL empaquetado también en ONNX para despliegue sin PyTorch, pero la ausencia de documentación, licencia y benchmarks lo sitúan en un estado de madurez muy inferior al de las alternativas consolidadas del ecosistema de difusión.
+Es relevante para quienes necesitan reproducir un estilo visual concreto sin gestionar capas adicionales, y para pipelines que exigen checkpoints autocontenidos. La licencia es OpenRAIL++ (CreativeML OpenRAIL-M), heredada del modelo base de Stability AI.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible; las etiquetas del repositorio apuntan a `StableDiffusionXLPipeline` (difusión latente tipo SDXL) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no se especifica el límite de tokens de prompt) |
-| Tipos de cuantización | no disponible (el repositorio contiene safetensors y ONNX; no se detallan precisiones) |
-| Idiomas soportados | no disponible (los prompts de texto dependen de los codificadores del modelo base, sin confirmar) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors y ONNX |
-| Tarea | texto a imagen (text-to-image) |
-| Librería | diffusers |
-| Tamaño del repositorio | 20,5 GB |
-| Autor | RASHID778 |
-| Fecha de creación | 21 de septiembre de 2026 |
-| Última actualización | 21 de septiembre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Stable Diffusion XL (UNet de difusion + doble text encoder CLIP + VAE) |
+| Parametros totales | no disponible (repo de 25,7 GB; UNet fp16 de 5,14 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen; sin ventana de contexto textual) |
+| Tipos de cuantizacion | fp16 (pesos publicados); no se documentan otras variantes |
+| Idiomas soportados | en, ar (segun tags y model card) |
+| Licencia | openrail++ (CreativeML OpenRAIL-M, heredada de SDXL Base 1.0) |
+| Formato de pesos | safetensors (fp16) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna, el proceso de entrenamiento ni los datos utilizados. La única evidencia disponible es la etiqueta `diffusers:StableDiffusionXLPipeline`, que sitúa al modelo en la familia de pipelines SDXL de la librería diffusers: un esquema de difusión latente con un U-Net como red de denoising y dos codificadores de texto (habitualmente CLIP ViT-L y OpenCLIP ViT-bigG) más un VAE para decodificar el espacio latente a píxeles. Esta descripción corresponde al comportamiento esperado de la clase de pipeline, no a una confirmación de que el modelo siga exactamente esa topología.
+El modelo es un checkpoint SDXL completo. El UNet contiene 1.680 claves, todas ellas fusionadas con la LoRA King2, sin capas `base_layer` residuales ni archivos LoRA externos. Los text encoders (0,25 GB y 1,39 GB) y el VAE (0,33 GB) se distribuyen en fp16-safe, empleando el VAE `sdxl-vae-fp16-fix` de @madebyollin para evitar artefactos numéricos en precisión media.
 
-Tampoco hay información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo ajuste fino supervisado, aprendizaje por refuerzo o destilación, ni sobre innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal. El tamaño del repositorio, 20,5 GB, sugiere que se distribuyen varias copias de los pesos (por ejemplo, safetensors y ONNX en paralelo) o variantes adicionales, pero se trata de una inferencia a partir del tamaño, no de un dato documentado.
+No se documenta el proceso de entrenamiento de la LoRA original (número de pasos, tokens, composición del dataset `RASHID778/king2-image-dataset`, ni si hubo regularización). La operación descrita es exclusivamente de fusión: la LoRA se integra en los pesos del UNet a escala 1.0. No hay información sobre RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de difusión.
 
 ## Capacidades
 
-- Generación de imágenes a partir de descripciones textuales, mediante la clase de pipeline SDXL de diffusers.
-- Compatibilidad declarada con endpoints de inferencia (`endpoints_compatible`), lo que permitiría exponerlo como servicio gestionado.
-- Ejecución en formatos alternativos a PyTorch gracias a los pesos ONNX incluidos, útil para despliegues con ONNX Runtime.
-- Carga estándar en el ecosistema diffusers, con las operaciones habituales de dicha librería (schedulers, guidance scale, pasos de inferencia, semillas).
-- Soporte de tool calling / function calling: no aplica (modelo generativo de imágenes, no de texto conversacional).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingües: no disponible; no se documenta el comportamiento con prompts en distintos idiomas.
-- Edición de imagen (img2img), inpainting, ControlNet, modo "thinking", visión o audio: no disponible, no se documenta ninguna capacidad más allá de texto a imagen.
+- Generación de imágenes texto-a-imagen con estética "King2" integrada en los pesos.
+- Soporte de prompts en inglés y árabe (escenas descritas en árabe funcionan; el texto renderizado dentro de la imagen no).
+- Control mediante negative prompt (el autor recomienda `blurry, low quality, distorted, ugly, bad anatomy, watermark, text, signature`).
+- Parámetros de inferencia configurables: `num_inference_steps` (28 en los ejemplos), `guidance_scale` (7.5), resolución 512–768 px.
+- Compatible con `DiffusionPipeline` de diffusers y con `enable_attention_slicing()` / `enable_model_cpu_offload()` para GPUs con poca VRAM.
+- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo.
 
 ## Casos de uso
 
-- Generación de ilustraciones para campañas de marketing: el modelo puede producir imágenes a partir de briefs textuales para prototipar conceptos visuales antes de encargar arte final; la utilidad real depende de la calidad final, que no está validada por benchmarks ni por usuarios.
-- Creación de assets conceptuales para videojuegos: serviría para explorar paletas, personajes o entornos mediante prompts, integrado en un pipeline de diffusers que genere lotes con semillas fijas para reproducibilidad.
-- Prototipado de maquetas y material editorial: generación de imágenes de apoyo para blogs o informes técnicos, siempre que la licencia final permita el uso comercial, algo que hoy no puede confirmarse.
-- Generación sintética de datasets: creación de imágenes de relleno para pruebas de pipelines de visión por computador, con la advertencia de que un modelo sin documentar puede introducir sesgos difíciles de caracterizar en los datos resultantes.
-- Despliegue local sin dependencia de PyTorch: gracias a los pesos ONNX, puede integrarse en entornos donde solo se dispone de ONNX Runtime, por ejemplo aplicaciones de escritorio o servicios con requisitos estrictos de dependencias.
-- Base para ajuste fino o entrenamiento de LoRA: al cargarse con `StableDiffusionXLPipeline`, puede servir como punto de partida para adaptaciones con DreamBooth o LoRA, siempre que se aclare antes la licencia del modelo original.
-- Servicio de generación de imágenes vía API: la etiqueta `endpoints_compatible` sugiere que puede desplegarse como endpoint de inferencia gestionado, útil para equipos que quieran exponer generación de imágenes internamente sin mantener la infraestructura de GPU.
-- Pruebas de integración y CI para pipelines de difusión: usar el modelo como carga de prueba en tests que verifiquen la correcta carga del pipeline, la compatibilidad de formatos y el rendimiento del sistema de inferencia.
+- Generación de arte conceptual con estilo propio: el modelo produce imágenes con la estética King2 sin necesidad de cargar una LoRA aparte, útil en estudios que quieren un checkpoint reproducible y versionado.
+- Prototipado rápido de ilustraciones: con 28 pasos y 768×768 se obtienen resultados en una T4, lo que permite iterar sobre prompts en entornos de GPU modestas.
+- Despliegue en endpoints serverless: al ser un checkpoint autocontenido, simplifica la configuración de contenedores y evita la gestión de adaptadores externos.
+- Creación de material promocional o de ambientación (palacios, escenas épicas) con prompts en inglés o árabe, aprovechando la cobertura bilingüe declarada.
+- Integración en pipelines de diffusers existentes: al exponer la interfaz `StableDiffusionXLPipeline`, se puede sustituir el modelo base por este sin reescribir el código.
+- Experimentación con negative prompts y escalas de guiado para controlar calidad y composición, dado que el autor documenta valores de referencia (guidance 7.5, 28 pasos).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas objetivas (FID, CLIP score, evaluación de preferencia humana) ni comparaciones con modelos de referencia, y la búsqueda web realizada no devolvió documentación técnica asociada al modelo.
+El autor publica métricas de validación propias (no benchmarks estándar como FID o CLIP score) medidas en una GPU T4 con fp16:
+
+| Metrica | EN1 | EN2 | Interpretacion |
+|---|---|---|---|
+| MAE fusionado vs base | 26,88 | 36,24 | Diferencia estilística clara frente a SDXL base |
+| MAE fusionado vs base+LoRA | 1,73 | 1,02 | Prácticamente idéntico a la LoRA separada |
+| Tiempo de carga | 96 s | — | Carga directa desde Hugging Face |
+| VRAM pico | 7,05 GB | — | Cabe en T4 de 16 GB |
+
+No se han publicado resultados de benchmarks estándar (FID, CLIP score, evaluaciones humanas) en la información disponible.
 
 ## Requisitos de hardware
 
-No hay datos oficiales de requisitos. Las siguientes estimaciones son orientativas, derivadas del comportamiento típico de un pipeline de la familia SDXL a 1024x1024 píxeles, y no de una medición sobre este modelo concreto:
-
-- VRAM estimada en fp16 para 1024x1024: en torno a 8-12 GB entre U-Net, codificadores de texto y VAE, dependiendo del scheduler y del tamaño de lote.
-- VRAM estimada con cuantizaciones de 8 bits: aproximadamente 6-8 GB, si el modelo admite dichas variantes (no confirmado).
-- GPU recomendadas: NVIDIA A100, H100 o L40S para inferencia por lotes con alta concurrencia; RTX 4090, RTX 4080 o RTX 3090 para uso individual.
-- GPU de consumo: previsiblemente compatible con tarjetas de 12 GB o más (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090), aunque no hay confirmación de que los pesos incluidos tengan el tamaño esperado.
-- Opciones de despliegue: diffusers con PyTorch, ONNX Runtime aprovechando los pesos ONNX del repositorio, y potencialmente servidores compatibles con endpoints. No se confirma soporte de llama.cpp, Ollama o TGI, que no son herramientas orientadas a difusión de imágenes.
-- Latencia y throughput: no disponibles. Dependerán del número de pasos de inferencia, la resolución, el scheduler y la GPU utilizada, ninguno de los cuales está documentado.
+- VRAM estimada: ~7 GB para inferencia a 768×768 en fp16 (dato del autor).
+- GPU recomendadas: NVIDIA T4 (16 GB) validada por el autor; A100, H100 o RTX 4090 para mayor throughput; RTX 3090/4080 también suficientes por VRAM.
+- Cabe en GPUs de consumo con al menos 8 GB, aunque con atención por slicing o offload de CPU para margen.
+- Opciones de despliegue: diffusers (`DiffusionPipeline`), con soporte de `enable_attention_slicing()` y `enable_model_cpu_offload()`; no se documenta compatibilidad con vLLM, llama.cpp ni Ollama (no aplicables a difusión).
+- Latencia y throughput: no disponibles más allá del tiempo de carga (96 s) y la VRAM pico.
 
 ## Comparativa con modelos similares
 
-Los datos de la columna de king2-image-full son "no disponible" porque el repositorio no los publica. Los valores de las alternativas corresponden a su documentación pública y se incluyen como referencia de categoría; no implican ninguna medición sobre este modelo.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KING2-IMAGE-FULL | no disponible (repo 25,7 GB) | no aplica | MAE 1,02–1,73 vs LoRA equivalente | openrail++ | Hugging Face (5 descargas) |
+| stabilityai/stable-diffusion-xl-base-1.0 | ~3,5 B (UNet+encoders) | no aplica | Referencia base | openrail++ | Hugging Face, ampliamente usado |
+| RASHID778/king2-image (LoRA) | no disponible | no aplica | Requiere cargar junto al base | openrail++ | Hugging Face |
+| Otras SDXL fine-tuned (p. ej. derivados comunitarios) | ~3,5 B | no aplica | Variable | openrail++ | Hugging Face |
 
-| Modelo | Parámetros | Resolución típica | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| king2-image-full | no disponible | no disponible | no disponible | Hugging Face, 0 descargas |
-| Stable Diffusion XL base 1.0 | 3,5 mil millones (U-Net y codificadores de texto) | 1024x1024 | CreativeML OpenRAIL++-M | Ampliamente distribuido, extensa comunidad |
-| Stable Diffusion 1.5 | 0,86 mil millones (U-Net) | 512x512 | CreativeML OpenRAIL-M | Muy extendido, ecosistema maduro |
-| FLUX.1-dev | 12 mil millones | hasta 1024 y superiores | no comercial | Distribuido por Black Forest Labs, comunidad activa |
+La comparación con modelos de lenguaje no aplica; los alternativos naturales son otros checkpoints SDXL o la propia LoRA King2 combinada con el base.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia: no puede asumirse que el uso comercial esté permitido. Cualquier despliegue en producción requiere aclarar previamente los términos legales con el autor.
-- Ausencia total de model card: no hay información sobre datos de entrenamiento, sesgos conocidos ni comportamientos indeseados, lo que dificulta cualquier evaluación de riesgos.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar contenido anatómicamente incorrecto, texto ilegible dentro de la imagen o elementos inconsistentes con el prompt, sin que exista documentación sobre su frecuencia.
-- Sesgos potenciales: al desconocerse el dataset, no puede evaluarse la representación de géneros, etnias, culturas o profesiones. Es previsible que herede los sesgos del modelo base sobre el que se haya ajustado, que también se desconoce.
-- Sin validación comunitaria: 0 descargas y 0 likes implican que no hay informes de terceros sobre calidad, estabilidad o seguridad del contenido generado.
-- Fecha de publicación inusual: el repositorio figura como creado el 21 de septiembre de 2026, posterior a la fecha de consulta habitual de referencias, lo que añade incertidumbre sobre su procedencia y mantenimiento.
-- Idiomas no documentados: se desconoce si los prompts funcionan igual de bien en castellano que en inglés, algo relevante si se pretende usar en productos dirigidos a público hispanohablante.
-- Idoneidad para producción limitada: sin licencia, sin benchmarks, sin model card y con un pipeline que puede requerir adaptaciones manuales, se recomienda tratar este repositorio como material de experimentación y no como componente crítico de un sistema en producción.
+- Resolución: el autor indica que el rango óptimo es 512–768 px; por encima de 1024 px pueden aparecer recortes o artefactos.
+- Texto árabe renderizado: el modelo hereda el comportamiento de SDXL y no genera palabras árabes legibles dentro de la imagen, aunque los prompts en árabe funcionen para describir escenas.
+- Sesgos: no se documentan evaluaciones de sesgo; al derivar de SDXL, arrastra los sesgos del dataset de entrenamiento original de Stability AI.
+- Alucinación visual: como todo modelo de difusión, puede producir anatomías incorrectas, texto ilegible o composiciones incoherentes, especialmente con prompts ambiguos.
+- Licencia: OpenRAIL++ con restricciones de uso; las condiciones del modelo base de Stability AI siguen aplicando y deben revisarse antes de uso comercial.
+- Adopción mínima: 5 descargas y 0 likes en el momento de la consulta; no hay validación independiente de la calidad más allá de las métricas del autor.
+- Mantenimiento: autor individual, sin garantías de soporte ni actualizaciones.
+- Documentación incompleta: no se detallan parámetros totales, dataset de entrenamiento de la LoRA ni metodología de fusión más allá de la escala 1.0.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/RASHID778/king2-image-full
-- Paper, repositorio de código, blog o demo oficial: no disponible.
-- La búsqueda web realizada no devolvió resultados relevantes sobre este modelo; los enlaces obtenidos correspondían a páginas generales de Microsoft y no guardan relación con el repositorio.
+- Modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- Licencia del modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/blob/main/LICENSE.md
+- LoRA King2: https://huggingface.co/RASHID778/king2-image
+- Dataset: https://huggingface.co/datasets/RASHID778/king2-image-dataset
+- VAE fp16-safe: https://huggingface.co/madebyollin/sdxl-vae-fp16-fix
+- Informe de test del autor: https://huggingface.co/RASHID778/king2-image-full/blob/main/test/test_report.json

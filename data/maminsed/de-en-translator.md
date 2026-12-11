@@ -2,85 +2,99 @@
 
 ## Resumen
 
-`maminsed/de-en-translator` es un modelo de traduccion automatica aleman-ingles publicado en Hugging Face por el usuario maminsed. Se trata de una implementacion propia de la arquitectura Transformer encoder-decoder descrita en el articulo "Attention Is All You Need" (Vaswani et al., 2017), entrenada desde cero en PyTorch para la direccion de traduccion de aleman (de) a ingles (en). El repositorio tiene un tamano de 0,4 GB, lo que sugiere un modelo de dimensiones moderadas, aunque el autor no especifica el numero exacto de parametros.
+`maminsed/de-en-translator` es un modelo de traduccion automatica aleman-ingles desarrollado por el usuario maminsed y publicado en Hugging Face. Se trata de un transformer encoder-decoder implementado en PyTorch y entrenado desde cero siguiendo la arquitectura original de "Attention Is All You Need", sin partir de un modelo preentrenado multilingue. El repositorio incluye dos variantes de pesos: una entrenada sobre el split de entrenamiento de WMT14 y otra sobre el de IWSLT17.
 
-El modelo se ha entrenado con los splits de entrenamiento y validacion de dos corpus de traduccion de referencia: WMT14 (de-en) e IWSLT17 (de-en). La model card esta marcada como trabajo en curso ("WIP") en las secciones de evaluacion, uso y demo, por lo que no se publican resultados de benchmarks ni instrucciones de inferencia detalladas.
+El modelo resuelve una tarea acotada y bien definida: traduccion unidireccional de aleman a ingles. Es relevante como referencia didactica y como ejemplo reproducible de pipeline completo (tokenizacion SentencePiece, entrenamiento, evaluacion y optimizaciones de inferencia), mas que como alternativa a sistemas de traduccion neuronales de gran escala.
 
-Su relevancia es limitada en el panorama actual: se trata de un modelo de traduccion neuronal clasico, sin las capacidades multimodales, de razonamiento o de tool calling de los modelos generativos contemporaneos. Resulta util como referencia educativa o como base para experimentacion con arquitecturas Transformer en traduccion, pero no como solucion de produccion sin una evaluacion previa por parte del usuario.
+La informacion publicada no detalla el numero de parametros, la longitud de contexto ni la composicion exacta del dataset. El tamano del repositorio es de 0,9 GB, lo que sugiere unos cientos de millones de parametros en funcion del formato de los pesos, pero este dato no se confirma en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (estilo "Attention Is All You Need") |
+| Arquitectura | Transformer encoder-decoder (PyTorch, basado en "Attention Is All You Need") |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | aleman (de), ingles (en) |
+| Tipos de cuantizacion | no disponible (pesos en `model.pt`, sin versiones GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | aleman (de) como origen, ingles (en) como destino |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (checkpoint nativo; no se especifica safetensors ni GGUF) |
+| Formato de pesos | PyTorch (`model.pt`), configuracion en `config.json`, tokenizador SentencePiece (`bpe.model`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Transformer original de Vaswani et al. (2017): un encoder y un decoder apilados con mecanismos de atencion multi-cabeza y capas feed-forward, implementados en PyTorch. La model card no detalla el numero de capas, dimensiones del modelo, numero de cabezas de atencion ni la dimension de los embeddings, por lo que no es posible reconstruir la configuracion exacta a partir de la informacion disponible.
+El modelo sigue la arquitectura transformer encoder-decoder clasica con atencion multi-cabeza, tal como se describe en el paper "Attention Is All You Need". La tokenizacion se realiza con SentencePiece (modelo BPE), y el entrenamiento se hizo desde cero, sin inicializacion a partir de pesos preentrenados. El autor publica dos checkpoints independientes: uno entrenado con el split de entrenamiento de WMT14 (aleman-ingles) y otro con el de IWSLT17, usando en cada caso el split de validacion correspondiente para el ajuste.
 
-En cuanto a los datos, el autor indica que se utilizaron los splits de entrenamiento de WMT14 (de-en) e IWSLT17 (de-en) para el entrenamiento, y los splits de validacion de ambos corpus para la validacion. No se especifica el numero total de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de aumento de datos. Tampoco se documenta el uso de RLHF, DPO ni ningun proceso de alineacion posterior; se trata, por tanto, de un modelo entrenado presumiblemente con aprendizaje supervisado estandar (cross-entropy sobre pares de traduccion). No se mencionan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal u otras variantes.
+No se especifican en la model card el numero de tokens de entrenamiento, la composicion exacta del corpus, la dimension del modelo (capas, dimension oculta, cabezas de atencion) ni si se aplicaron tecnicas de regularizacion como label smoothing, dropout o decodificacion especulativa. El autor menciona en el blog asociado "experimentos y optimizaciones de inferencia", pero los detalles tecnicos no se reproducen en la informacion disponible.
 
 ## Capacidades
 
-- Traduccion de texto de aleman a ingles (direccion unica de-en).
-- Generacion de texto condicionada a la secuencia de entrada en aleman.
+- Traduccion unidireccional de aleman a ingles, tanto en el dominio de WMT14 (noticias) como en el de IWSLT17 (dialogo oral transcrito).
+- Generacion de texto condicionada a la secuencia fuente mediante decodificacion autorregresiva.
+- Tokenizacion subword con SentencePiece, lo que permite manejar vocabulario abierto y palabras compuestas del aleman.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada exclusivamente al par de-en; no hay indicios de otros idiomas.
-- No dispone de modo de razonamiento (thinking mode), vision, audio ni capacidades multimodales.
-- No se documentan capacidades de codigo, matematicas ni instrucciones generales.
+- No se documenta capacidad multilingue mas alla del par aleman-ingles.
+- No se documenta modo de razonamiento (thinking mode), vision ni audio.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica de aleman a ingles: el modelo puede emplearse para pre-traducir manuales o articulos tecnicos escritos en aleman, con revision humana posterior, dado que el corpus de entrenamiento (WMT14) incluye texto de dominio general y noticias.
-- Localizacion de contenido web: traduccion de paginas o articulos de aleman a ingles como primer paso en un flujo de localizacion, siempre que se valide la calidad en el dominio concreto.
-- Investigacion academica en traduccion automatica: sirve como linea base reproducible para comparar con modelos Transformer preentrenados o con arquitecturas mas recientes, al estar entrenado con corpus estandar (WMT14, IWSLT17).
-- Experimentacion educativa: util para cursos o talleres sobre implementacion de Transformers en PyTorch, ya que el codigo y los pesos estan disponibles bajo licencia MIT.
-- Generacion de pares de traduccion sinteticos: puede usarse para aumentar datasets de de-en en dominios donde falten ejemplos, con la cautela de que las traducciones generadas deben filtrarse.
-- Prototipado rapido de pipelines de traduccion: al ser un modelo pequeno (0,4 GB), puede integrarse en entornos con recursos limitados para pruebas de concepto, aunque requiere validacion de calidad antes de cualquier uso real.
+- Traduccion de documentacion tecnica alemana a ingles: el checkpoint WMT14 esta entrenado sobre un corpus de noticias, por lo que se desenvuelve mejor con prosa formal y textos informativos que con genero conversacional.
+- Preprocesado de corpus para investigacion en NLP: util para generar traducciones de referencia o aumentar datos en experimentos de bajo presupuesto, dado que el modelo es pequeno y se ejecuta en hardware modesto.
+- Prototipado de pipelines de traduccion en entornos academicos: al ser un transformer desde cero con licencia MIT, sirve como linea base reproducible para comparar tecnicas de tokenizacion o decodificacion.
+- Traduccion de subtitulos o transcripciones de conversaciones: el checkpoint IWSLT17 esta entrenado sobre dialogo oral, lo que lo hace mas adecuado para ese registro que el de WMT14.
+- Educacion y divulgacion: el repositorio incluye notebook de evaluacion y blog con experimentos, lo que facilita usarlo como material didactico sobre arquitecturas encoder-decoder.
+- Traduccion por lotes en local sin dependencia de APIs: el modelo puede ejecutarse en CPU o GPU consumer para volumenes moderados, con coste cero por token.
+- Integracion en herramientas internas de traduccion asistida: con la licencia MIT, se puede incorporar en productos comerciales sin restricciones de uso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "Evaluation: WIP..." en la seccion de evaluacion, por lo que no existen cifras de BLEU, MMLU, HumanEval ni de ninguna otra metrica.
+Resultados declarados por el autor en el `model-index` de la model card (no verificados de forma independiente, `verified: false`). La metrica es SacreBLEU sobre el split de test.
+
+| Checkpoint | Dataset de evaluacion | SacreBLEU |
+|---|---|---|
+| WMT14 | IWSLT17 (test) | 33,74 |
+| WMT14 | WMT14 (test) | 18,93 |
+| IWSLT17 | IWSLT17 (test) | 30,91 |
+| IWSLT17 | WMT14 (test) | 28,49 |
+
+Los resultados muestran una caida notable al evaluar cada checkpoint fuera de su dominio de entrenamiento, coherente con el caracter especializado de cada variante. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible, lo cual es esperable dado que el modelo solo realiza traduccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el tamano del repositorio (0,4 GB) sugiere que el modelo puede cargarse en GPU consumer con al menos 2-4 GB de VRAM, aunque esta estimacion no esta confirmada por el autor.
-- GPU recomendadas: no disponible. Por el tamano del checkpoint, es probable que quepa en GPUs consumer como RTX 3060, RTX 4060 o superiores, pero no hay datos oficiales.
-- Cabe en GPU consumer: probablemente si, dado el tamano del repositorio, pero sin confirmacion del autor.
-- Opciones de despliegue: no se documentan; al ser un checkpoint PyTorch nativo, requeriria cargarlo con PyTorch y ejecutar inferencia manualmente. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con un repositorio de 0,9 GB y pesos en `model.pt`, es plausible que el modelo quepa en GPUs consumer con 4-8 GB de VRAM en precision FP32, aunque esta estimacion no esta confirmada por el autor.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM deberia ser suficiente para inferencia; para entrenamiento se recomienda una GPU con 16 GB o mas (por ejemplo, RTX 4090, A100).
+- Cabe en GPU consumer: probablemente si, en tarjetas como RTX 3060, RTX 4060 o superiores, aunque no hay confirmacion oficial.
+- Opciones de despliegue: el autor proporciona un repositorio propio (`train.py`, `evaluation.ipynb`) y un Space de demostracion en Hugging Face. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que los pesos no estan en formato GGUF ni en formato transformers estandar.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| maminsed/de-en-translator | no disponible | no disponible | de, en | MIT | Hugging Face |
-| Helsinki-NLP/opus-mt-de-en | no disponible en la informacion proporcionada | no disponible | de, en | no disponible en la informacion proporcionada | Hugging Face |
-| Facebook/M2M-100 (variante de-en) | no disponible en la informacion proporcionada | no disponible | multilingue | no disponible en la informacion proporcionada | Hugging Face |
+| maminsed/de-en-translator | no disponible | no disponible | Transformer encoder-decoder desde cero, un par de idiomas | MIT | Hugging Face, pesos PyTorch |
+| Helsinki-NLP/opus-mt-de-en | ~77 M | ~512 tokens | Transformer Marian, entrenado sobre OPUS | CC-BY-4.0 | Hugging Face, transformers |
+| facebook/nllb-200-distilled-600M | 600 M | 1024 tokens | Transformer multilingue, 200 idiomas | CC-BY-NC-4.0 | Hugging Face, transformers |
+| google-t5/t5-base | 220 M | 512 tokens | Encoder-decoder text-to-text | Apache 2.0 | Hugging Face, transformers |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a aspectos de disponibilidad y licencia. Cualquier afirmacion sobre calidad relativa requeriria una evaluacion empirica que no se ha publicado.
+La comparativa se basa en caracteristicas publicas de modelos de traduccion de proposito general; no se dispone de resultados de benchmarks comparables entre estos modelos y `de-en-translator` en la informacion proporcionada. La principal diferencia es que este modelo se entreno desde cero y no esta integrado en el ecosistema `transformers`, lo que limita su interoperabilidad frente a alternativas como OPUS-MT o NLLB.
 
 ## Limitaciones y advertencias
 
-- La model card esta incompleta: las secciones de evaluacion, uso y demo estan marcadas como "WIP", lo que impide conocer el rendimiento real del modelo.
-- No se documentan sesgos conocidos, pero al entrenarse con WMT14 e IWSLT17 (corpus de noticias y dialogo), es probable que herede sesgos de genero, culturales y de dominio presentes en esos datos.
-- Riesgo de alucinacion: como todo modelo generativo de traduccion, puede producir traducciones fluidas pero incorrectas, especialmente en frases largas o dominios alejados del corpus de entrenamiento.
-- Limitacion de contexto: se desconoce la longitud maxima de secuencia soportada; no se recomienda su uso con textos largos sin validacion previa.
-- Restriccion de idioma: solo traduce de aleman a ingles; no soporta la direccion inversa ni otros pares linguisticos.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias sobre la calidad ni sobre el cumplimiento normativo en aplicaciones sensibles.
-- Para produccion: no hay evidencia de evaluacion, no se documenta el proceso de entrenamiento completo ni la configuracion de hiperparametros, y no se proporcionan instrucciones de uso; se recomienda tratar el modelo como experimental.
+- Solo traduce de aleman a ingles; no soporta la direccion inversa ni otros pares de idiomas.
+- El modelo se entreno desde cero y sin preentrenamiento multilingue, por lo que su calidad en dominios fuera de WMT14 e IWSLT17 (por ejemplo, texto juridico, medico o tecnico muy especializado) es incierta.
+- Los resultados de SacreBLEU declarados no estan verificados de forma independiente (`verified: false`).
+- Riesgo de alucinacion y de traducciones literales o incorrectas en frases largas o con estructuras complejas, comun en modelos entrenados con corpus limitados.
+- No se documenta la longitud maxima de contexto, lo que puede provocar truncamientos silenciosos en entradas largas.
+- La integracion requiere clonar el repositorio del autor y ajustar rutas manualmente; no es compatible de forma nativa con `transformers`, `vLLM` ni `llama.cpp`.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre la calidad ni sobre el cumplimiento de derechos de los corpus de entrenamiento (WMT14 e IWSLT17 tienen sus propias condiciones de uso).
+- No se documentan sesgos especificos, pero al entrenarse sobre noticias y dialogo, puede reflejar sesgos de genero, culturales o geograficos presentes en esos corpus.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/maminsed/de-en-translator
-- Paper de referencia de la arquitectura: Vaswani et al., "Attention Is All You Need" (2017), https://arxiv.org/abs/1706.03762
+- Modelo en Hugging Face: https://huggingface.co/maminsed/de-en-translator
+- Repositorio del proyecto en GitHub: https://github.com/maminsed/Attention-is-All-You-Need
+- Blog del autor: https://medium.com/@maminsed/building-a-german-to-english-transformer-in-pytorch-experiments-and-inference-optimizations-8840a53fd706
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/maminsed/de-en-translator-space
 - Dataset WMT14: https://huggingface.co/datasets/wmt/wmt14
 - Dataset IWSLT17: https://huggingface.co/datasets/IWSLT/iwslt2017

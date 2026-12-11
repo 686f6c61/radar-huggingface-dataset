@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El modelo `ronke21/rlcl-Qwen2.5-1.5B-Instruct-math-s123` es un ajuste fino del modelo base Qwen2.5-1.5B-Instruct, publicado por el usuario ronke21 en Hugging Face. Por los tags asociados (`rlcl`, `forgetting`, `lora-merged`), se trata de un experimento de investigación centrado en el olvido catastrófico (catastrophic forgetting) durante el ajuste fino supervisado, probablemente aplicando una técnica de regularización o currículo de aprendizaje (RLCL) sobre datos matemáticos, con la semilla 123. Los pesos resultantes de LoRA se han fusionado en el modelo base, generando un checkpoint completo de tipo safetensors.
+El modelo `ronke21/rlcl-Qwen2.5-1.5B-Instruct-math-s123` es un ajuste fino del modelo Qwen2.5-1.5B-Instruct, publicado por el usuario ronke21 en Hugging Face. Se trata de un experimento de investigación centrado en técnicas de aprendizaje continuo, concretamente en mitigar el olvido catastrófico mediante RLCL (Reinforcement Learning with Continual Learning, o una variante de aprendizaje por refuerzo con regularización continua, dependiendo de la interpretación del acrónimo). El sufijo "math-s123" sugiere que el ajuste se ha realizado sobre una tarea o conjunto de datos de matemáticas, con una semilla o configuración "s123".
 
-El modelo conserva la arquitectura transformer decoder-only de Qwen2.5-1.5B-Instruct, con 1.543.714.304 parámetros totales y un tamaño de repositorio de 3,1 GB (compatible con pesos en bf16/fp16). Al derivar del Qwen2.5-1.5B-Instruct, hereda el tokenizador, la ventana de contexto y las capacidades conversacionales del modelo original, aunque el ajuste específico sobre matemáticas puede haber alterado su comportamiento general.
+El modelo conserva la arquitectura Qwen2 de 1.500 millones de parámetros (1.543.714.304 exactos según los pesos en safetensors) y un tamaño de repositorio de 3,1 GB, lo que indica pesos en precisión completa (probablemente bf16). Los tags incluyen `lora-merged`, lo que indica que el ajuste se realizó mediante LoRA y posteriormente se fusionó con el modelo base, y `forgetting`, que confirma que el objetivo del experimento es estudiar y mitigar el olvido de capacidades previas tras el ajuste.
 
-Su relevancia es limitada y de nicho: no es un modelo de producción, sino un artefacto de investigación con 0 descargas y 0 likes en el momento de la consulta, acceso restringido (gated) y sin licencia declarada. Resulta útil como referencia para estudiar técnicas de mitigación del olvido catastrófico en modelos pequeños, pero no se recomienda su uso directo en entornos productivos sin una evaluación exhaustiva previa.
+La relevancia de este modelo es principalmente académica: sirve como artefacto reproducible para investigar cómo el ajuste fino en dominios específicos (matemáticas) afecta a las capacidades generales del modelo base. No obstante, su acceso está restringido (gated), requiere aceptar condiciones en Hugging Face y cuenta con solo 2 descargas y 0 likes en el momento de redactar esta ficha, lo que lo sitúa como un experimento de nicho sin validación comunitaria amplia.
 
 ## Especificaciones tecnicas
 
@@ -14,78 +14,76 @@ Su relevancia es limitada y de nicho: no es un modelo de producción, sino un ar
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero no se confirma para este ajuste) |
-| Tipos de cuantizacion | No disponible (el repo contiene safetensors; no se publican versiones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponibles (heredados del modelo base: principalmente ingles y chino, con soporte multilingue parcial) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (transformers) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, probablemente bf16) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only con atención causal, normalización RMSNorm, activación SwiGLU y atención con GQA (grouped-query attention). El modelo parte de un checkpoint preentrenado e instruido por Qwen, sobre el que se aplica un ajuste fino supervisado con LoRA (según el tag `lora-merged`), posteriormente fusionado en los pesos base. El tag `rlcl` sugiere el uso de una técnica de regularización o currículo de aprendizaje (posiblemente "Reinforcement Learning with Curriculum Learning" o similar) orientada a mitigar el olvido catastrófico, y `forgetting` confirma que el objetivo del experimento es estudiar precisamente ese fenómeno.
+La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only denso con atención causal estándar, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). El modelo base fue entrenado por Alibaba Qwen con un corpus multilingüe y posteriormente alineado mediante instrucciones y preferencias. Sobre esta base, el autor aplicó un ajuste fino supervisado o por refuerzo (según el acrónimo RLCL) utilizando LoRA, que después fusionó en los pesos finales (`lora-merged`).
 
-El ajuste se ha realizado sobre datos de matemáticas (tag `math`), con la semilla 123. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, el uso de RLHF/DPO adicional ni hiperparámetros del ajuste. Tampoco se documentan innovaciones técnicas más allá de la fusión de LoRA y el posible esquema RLCL. Al ser un experimento de un autor individual sin paper asociado, la trazabilidad metodológica es mínima.
+El tag `forgetting` indica que el entrenamiento se diseñó explícitamente para medir o mitigar el olvido catastrófico: es decir, se busca que el modelo mejore en matemáticas sin degradar sus capacidades conversacionales y de razonamiento general. El sufijo `math-s123` apunta a un conjunto de datos o configuración de matemáticas con una semilla concreta (123). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO adicionales. Tampoco se documentan innovaciones técnicas más allá de la fusión de LoRA y el enfoque de aprendizaje continuo.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Razonamiento matemático y resolución de problemas aritméticos y algebraicos, presumiblemente reforzado por el ajuste específico.
-- Generación de código básico y explicaciones técnicas, en línea con las capacidades del modelo base.
-- Soporte de tool calling / function calling: no confirmado para este ajuste, aunque el modelo base Qwen2.5 lo soporta.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas tras el ajuste.
-- Capacidades multilingües: no documentadas; se espera un subconjunto de las del modelo base.
-- No se documentan modos especiales como thinking mode, visión o audio.
+- Razonamiento matemático reforzado mediante el ajuste fino específico en el dominio `math`.
+- Razonamiento general y respuesta a instrucciones, presumiblemente preservado gracias al objetivo de mitigación del olvido.
+- Soporte de tool calling / function calling: no confirmado en la información disponible, aunque el modelo base Qwen2.5 lo soporta de forma nativa.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente para este ajuste.
+- Capacidades multilingües: no disponibles en la ficha (el modelo base soporta varios idiomas, pero no se detalla para este ajuste).
+- Capacidad especial: el propio diseño orientado a aprendizaje continuo y mitigación del olvido es la característica diferencial frente al modelo base.
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico: el modelo sirve como artefacto de referencia para comparar cómo un ajuste fino matemático afecta al rendimiento general del Qwen2.5-1.5B-Instruct en tareas no matemáticas.
-- Evaluación de técnicas de fusión LoRA: útil para estudiar el impacto de fusionar adaptadores LoRA en un modelo pequeño y su efecto en la estabilidad de los pesos.
-- Reproducción de experimentos académicos: con la semilla 123 y el tag `rlcl`, permite intentar reproducir resultados de mitigación de olvido en entornos controlados.
-- Prototipado educativo de ajuste fino: adecuado para cursos o tutoriales que muestren el pipeline completo de SFT + LoRA + merge en modelos de 1,5B.
-- Pruebas de regresión en pipelines de evaluación: puede integrarse como checkpoint de control en suites que midan degradación de capacidades tras ajustes especializados.
-- Experimentos de alineación y currículo: el tag `rlcl` sugiere su uso en estudios sobre ordenación de datos y regularización durante el entrenamiento.
-- No se recomienda su uso en atención al cliente, generación de código en producción ni aplicaciones comerciales sin una evaluación previa, dada la ausencia de licencia y documentación.
+- Investigación en olvido catastrófico: el modelo sirve como artefacto de comparación para medir cuánto se degradan las capacidades generales tras un ajuste fino en matemáticas, usando el modelo base como referencia.
+- Evaluación de técnicas de aprendizaje continuo: permite reproducir experimentos con LoRA fusionado y comparar curvas de rendimiento en tareas de matemáticas frente a tareas generales.
+- Generación de soluciones matemáticas paso a paso: adecuado para prototipos de tutores automáticos o asistentes de resolución de problemas, dado el ajuste específico en el dominio.
+- Fine-tuning posterior como punto de partida: al ser un modelo pequeño (1,5B), puede usarse como base para nuevos ajustes en entornos con recursos limitados, aprovechando que ya incorpora una fusión LoRA.
+- Despliegue en entornos con restricciones de memoria: con 1,5B parámetros, cabe en GPUs de consumo (por ejemplo, RTX 3060 de 12 GB en bf16 o cuantizado en 4 bits), lo que facilita experimentación local.
+- Estudio de la composición de LoRA y su fusión: útil para analizar cómo la fusión de adaptadores afecta a los pesos y al comportamiento del modelo en tareas específicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, unos 4-5 GB para contextos cortos.
-- VRAM estimada en cuantización de 8 bits: alrededor de 2 GB de pesos; en 4 bits, alrededor de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para bf16 (RTX 3060, RTX 4060, RTX 4090, A10, L4). Para cuantización 4/8 bits, cabe en GPUs de 4 GB o incluso en CPU.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 8 GB, RTX 4090 24 GB y similares.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (tag `text-generation-inference`), vLLM, llama.cpp y Ollama si se generan pesos GGUF (no publicados en el repo).
-- Latencia y throughput: no disponibles; al ser un modelo de 1,5B, se espera un throughput alto en GPUs modernas, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en bf16: aproximadamente 3,1 GB solo para pesos, más overhead de activaciones y caché KV (estimación típica de 4-6 GB para contextos moderados).
+- VRAM estimada en cuantización 4 bits: aproximadamente 1-1,5 GB para pesos, más overhead (2-3 GB en total).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100, H100; cualquier GPU con al menos 6 GB de VRAM puede ejecutar el modelo en bf16 con contexto corto.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4070 y superiores.
+- Opciones de despliegue: transformers (nativo), vLLM, llama.cpp (previa conversión a GGUF), Ollama (previa conversión), TGI (text-generation-inference, dado el tag `text-generation-inference`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| ronke21/rlcl-Qwen2.5-1.5B-Instruct-math-s123 | 1,54B | No disponible | No disponible | Gated en HF | Ajuste experimental con LoRA fusionado |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Publico en HF | Modelo base, instruido y multilingue |
-| Qwen/Qwen2.5-Math-1.5B-Instruct | 1,54B | 4.096 tokens (tipico en variantes math) | Apache 2.0 | Publico en HF | Especializado en matematicas por Qwen |
-| HuggingFaceTB/SmolLM2-1.7B-Instruct | 1,7B | 8.192 tokens | Apache 2.0 | Publico en HF | Alternativa pequena instruida |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ronke21/rlcl-Qwen2.5-1.5B-Instruct-math-s123 | 1,54B | no disponible | no disponible | Gated en HF |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Pública en HF |
+| Qwen/Qwen2.5-Math-1.5B-Instruct | 1,54B | 4.096 tokens (según variante) | Apache 2.0 | Pública en HF |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24B | 128.000 tokens | Llama 3.2 Community License | Pública en HF |
+
+La comparación directa más relevante es con el modelo base Qwen2.5-1.5B-Instruct, del que este ajuste hereda arquitectura y pesos iniciales, y con Qwen2.5-Math-1.5B-Instruct, que es la variante oficial de Alibaba orientada a matemáticas. El modelo de ronke21 se diferencia por su enfoque experimental en olvido catastrófico y por su licencia no especificada y acceso restringido, lo que limita su uso en producción frente a las alternativas oficiales.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribución; el acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Sin documentación de entrenamiento: no se especifican dataset, hiperparámetros, número de tokens ni metodología RLCL, lo que impide evaluar la reproducibilidad.
-- Riesgo de olvido catastrófico: el propio tag `forgetting` indica que el ajuste puede haber degradado capacidades generales del modelo base (conversación, código, multilingüe).
-- Riesgo de alucinación: como todo modelo de 1,5B, tiende a inventar hechos, especialmente en dominios fuera de las matemáticas.
-- Idiomas no documentados: no se confirma el soporte multilingüe real tras el ajuste; puede haber regresión en idiomas distintos del inglés.
-- Contexto no confirmado: no se garantiza que mantenga los 32.768 tokens del modelo base; el ajuste podría haber alterado el comportamiento en contextos largos.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora en matemáticas ni de degradación en otras tareas.
-- 0 descargas y 0 likes: sin validación por parte de la comunidad; no se recomienda su uso en producción sin evaluación propia.
-- Modelo de nicho: pensado para investigación, no para despliegues comerciales ni aplicaciones críticas.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede bloquear pipelines automatizados.
+- Licencia no disponible: no se puede confirmar si permite uso comercial; se debe contactar con el autor antes de cualquier despliegue productivo.
+- Idiomas soportados no documentados: no se garantiza un rendimiento multilingüe más allá de lo que herede del modelo base.
+- Riesgo de olvido catastrófico residual: pese al tag `forgetting`, no hay benchmarks publicados que confirmen que las capacidades generales se han preservado; el ajuste en matemáticas puede haber degradado otras tareas.
+- Riesgo de alucinación: inherente a los modelos de 1,5B parámetros, especialmente en razonamiento matemático complejo y contextos largos.
+- Sesgos conocidos: no documentados; se heredan los del modelo base Qwen2.5, que no se detallan en esta ficha.
+- Sin validación comunitaria: 2 descargas y 0 likes indican que el modelo no ha sido evaluado por terceros; no se recomienda su uso en producción sin una evaluación propia.
+- Longitud de contexto no confirmada: aunque el modelo base soporta 32.768 tokens, no se especifica si el ajuste preserva esa ventana.
+- Fecha de creación futura (2026-11-27): la metadata indica una fecha posterior a la actual, lo que puede indicar un error de registro o un artefacto de la plataforma; conviene verificar la integridad del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-1.5B-Instruct-math-s123
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Paper Qwen2.5 (arXiv): https://arxiv.org/abs/2412.15115
-- Documentación de transformers: https://huggingface.co/docs/transformers
-- Text Generation Inference: https://huggingface.co/docs/text-generation-inference
+- Variante oficial matemática: https://huggingface.co/Qwen/Qwen2.5-Math-1.5B-Instruct

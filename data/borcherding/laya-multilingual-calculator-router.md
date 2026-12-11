@@ -2,119 +2,105 @@
 
 ## Resumen
 
-Laya multilingual calculator router es un modelo de decisión de 321.908.998 parámetros (unos 322 M) desarrollado por el usuario Borcherding y afinado a partir del checkpoint `multilingual` de `convaiinnovations/laya`. No es un modelo generativo: es un clasificador que responde una única pregunta antes de cada paso de un agente, es decir, si el siguiente paso requiere un cálculo (aritmética, porcentajes, conversión de unidades o divisas, matemáticas de fechas, estadística o código que opere con números) y, además, puntúa cuánto trabajo de cálculo implica ese paso en una escala de 0 a 2 (nada, trivial o trabajo real).
+Laya multilingual calculator router es un modelo de clasificación de texto especializado, desarrollado por Borcherding, que responde una única pregunta antes de cada paso de un agente: si el siguiente paso requiere un cálculo. Además de la decisión binaria, asigna una puntuación de dificultad del cálculo (ninguno, trivial, trabajo real). Se trata de un fine-tune del checkpoint `multilingual` de `convaiinnovations/laya`, entrenado con la API de decisiones de Unsloth (`FastDecisionModel`) sobre el dataset `Borcherding/calculator-routing`.
 
-El problema que resuelve es concreto y muy habitual en pipelines de agentes: los modelos base tienden a responder "sí" ante cualquier mensaje que contenga un número, lo que provoca llamadas innecesarias a la herramienta de calculadora o al intérprete de código. Según la model card, el Laya base acierta un 0,52 en la tarea de detección, mientras que este ajuste alcanza 0,89 sobre el mismo conjunto de test retenido de 1.200 filas. La mejora se concentra en los casos negativos (identificadores, versiones, totales ya devueltos por una herramienta o texto que habla de dinero sin operar con él), que pasan de 0,31 a 0,95 de exactitud.
+El modelo resuelve un problema concreto en pipelines de agentes: enrutar correctamente el uso de herramientas numéricas (calculadora, código, conversión de unidades) y evitar llamadas innecesarias cuando el mensaje solo contiene números como identificadores, versiones o totales ya devueltos por otra herramienta. El modelo base tendía a responder "sí" ante casi cualquier mensaje con cifras; este fine-tune corrige ese sesgo y alcanza una precisión global de 0,89 en el split de test frente al 0,52 del modelo base.
 
-Es relevante por su tamaño reducido (repo de 0,7 GB, entrenamiento con 1,59 GB de VRAM pico en una GPU de gama de entrada), su licencia Apache 2.0 y su enfoque multilingüe en inglés, alemán, español y francés, lo que lo hace desplegable como componente de enrutado de bajo coste dentro de un agente mayor. El ajuste se realizó con Unsloth y `FastDecisionModel` sobre el dataset `Borcherding/calculator-routing`.
+Técnicamente es un modelo de aproximadamente 322 millones de parámetros con licencia Apache 2.0, soporte para inglés, alemán, español y francés, y formato de pesos safetensors. No es un modelo generativo de propósito general: es un componente de decisión de baja latencia pensado para integrarse en el bucle de razonamiento de un agente (lo que el autor denomina "system-one").
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `convaiinnovations/laya`, checkpoint `multilingual`; el LoRA se fusiona en el encoder tras el entrenamiento) |
-| Parametros totales | 321.908.998 (aproximadamente 322 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible de forma explicita; el repo se distribuye en safetensors. Por tamano, caben FP32 (aproximadamente 1,29 GB), FP16/BF16 (aproximadamente 0,64 GB), INT8 (aproximadamente 0,32 GB) e INT4 (aproximadamente 0,16 GB) |
-| Idiomas soportados | ingles (en), aleman (de), espanol (es), frances (fr) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 0,7 GB) |
-| Libreria | laya |
-| Tarea (pipeline) | text-classification (decision tipada, tipo `noul` y `score`) |
-| Dataset de ajuste | Borcherding/calculator-routing |
-| Modelo base | convaiinnovations/laya (subcarpeta `multilingual`) |
+| Arquitectura | Encoder basado en Laya (fine-tune del checkpoint `multilingual` de `convaiinnovations/laya`); no se detalla la arquitectura interna en la informacion disponible |
+| Parametros totales | 321.908.998 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; el entrenamiento se hizo con LoRA r 64 fusionado en el encoder) |
+| Idiomas soportados | Ingles, aleman, espanol, frances |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Laya. Los unicos datos tecnicos explicitos son que se parte de `convaiinnovations/laya` en su checkpoint multilingue y que el ajuste se realiza mediante LoRA que posteriormente se fusiona en el encoder, lo que indica una arquitectura de tipo encoder sobre la que se aplican cabezas de decision tipadas. El modelo no genera texto libre: expone decisiones estructuradas mediante la libreria `laya` (`from laya.agent import Agent`), con dos preguntas por paso: `needs_calculation` (tipo `noul`, que devuelve la probabilidad de que el paso requiera calculo) y `difficulty` (tipo `score`, de 0 a 2, con los criterios `none`, `trivial, done in your head` y `real working`).
+El modelo parte del checkpoint `multilingual` de Laya y se especializa mediante un fine-tune con LoRA de rango 64, alpha 64 y dropout 0, que se fusiona en el encoder tras el entrenamiento. El entrenamiento se realizó con `FastDecisionModel` de Unsloth sobre 6.000 filas de entrenamiento que generan 12.000 decisiones, durante 750 pasos (2 épocas), con batch 8 y acumulación de gradiente 2, learning rate 8e-4 con decaimiento coseno, optimizador AdamW y semilla 3407. El proceso completo tardó 585 segundos (0,8 s por paso) con un pico de 1,59 GB de VRAM en una AMD Radeon RX 6500 XT, y la pérdida pasó de 0,84 en el primer paso a 0,30 en el último.
 
-El entrenamiento uso 6.000 filas de entrenamiento que generan 12.000 decisiones, con LoRA de rango 64, alpha 64 y dropout 0, fusionado en el encoder tras el ajuste. Se ejecutaron 750 pasos (2 epocas) con batch 8 y acumulacion de gradiente 2, learning rate 8e-4 con schedule coseno, optimizador AdamW y semilla 3407. El proceso completo duro 585 segundos (0,8 s por paso) con un pico de 1,59 GB de VRAM en una AMD Radeon RX 6500 XT, y la perdida bajo de 0,84 en el primer paso a 0,30 en el ultimo. Tras el entrenamiento, `FastDecisionModel.calibrate` ajusto las temperaturas de probabilidad sobre el split de test; segun el autor, esto no altera la exactitud pero invalida el ECE de test (0,12 a 0,14) como metrica limpia de validacion. El script `train.py` del repositorio reproduce el proceso con `python train.py <dataset_dir> 750 <out_dir>`.
+La innovación principal no está en la arquitectura sino en el paradigma de uso: el modelo se consulta con dos preguntas tipadas (`needs_calculation` de tipo `noul` y `difficulty` de tipo `score` con criterios none/trivial/real working) formuladas con un texto exacto, y devuelve una probabilidad y una puntuación de 0 a 2. Tras el entrenamiento se aplicó una calibración de temperaturas de probabilidad sobre el split de test (`FastDecisionModel.calibrate`), lo que no altera la precisión pero invalida el ECE de test como medida limpia de generalización (0,12 a 0,14).
 
 ## Capacidades
 
-- Clasificacion binaria de intencion de calculo: estima la probabilidad de que el siguiente paso de un agente requiera producir un numero mediante computo (aritmetica, porcentajes, conversion de unidades o divisas, matematicas de fechas, estadistica o codigo que opere con numeros).
-- Distincion entre uso numerico y mencion numerica: descarta identificadores de pedido, versiones de software, numeros usados como nombres y totales ya devueltos por una herramienta.
-- Puntuacion de dificultad de calculo: devuelve un `score` de 0 a 2 que separa operaciones mentales triviales de trabajo real (varios pasos, numeros grandes o incomodos, o una formula).
-- Decisiones tipadas con esquema: las preguntas se formulan con un tipo (`noul`, `score`) e instrucciones en lenguaje natural, y las respuestas se devuelven como estructura de diccionario.
-- Integracion como "system one": funciona como primer paso rapido de un agente antes de invocar una herramienta (`calculator`, `web_search`, `code`) o de continuar el razonamiento.
-- Multilingue en en, de, es y fr.
-- Soporte de tool calling / function calling: no aplica, el modelo no llama herramientas; su funcion es decidir si otra capa debe llamarlas.
-- Soporte de agentes y razonamiento multi-paso: si, como componente de enrutado dentro de un bucle de agente.
-- Capacidades especiales: no dispone de modo thinking, vision ni audio.
+- Clasificación binaria de necesidad de cálculo (`needs_calculation`) con salida de probabilidad calibrada.
+- Puntuación de dificultad del cálculo en tres niveles: none, trivial y real working.
+- Enrutamiento de herramientas en agentes: distingue cuándo invocar calculadora, código o búsqueda web frente a cuándo no hacerlo.
+- Multilingüe en inglés, alemán, español y francés.
+- Reconocimiento de contextos donde los números no implican cálculo: identificadores, versiones de software, totales ya devueltos por herramientas, escritura o explicación de temas matemáticos y código sin operaciones numéricas.
+- Integración mediante la librería `laya` (`laya.agent.Agent`), con soporte de dispositivo CUDA.
+- No soporta generación de texto libre, tool calling genérico ni razonamiento multi-paso por sí mismo: es un componente de decisión dentro de un agente mayor.
 
 ## Casos de uso
 
-- Enrutado de herramientas en agentes: antes de cada paso, el modelo decide si hay que invocar la calculadora o el interprete de codigo; al evitar llamadas innecesarias en pasos con numeros de identificacion o totales ya calculados, reduce coste y latencia del bucle completo.
-- Planificacion de viajes y presupuestos: en el ejemplo de la propia model card, con precios de dos alojamientos y una peticion de "reserva el mas barato para 4 noches y dime el total", el modelo identifica correctamente que el paso exige multiplicacion y suma y activa la calculadora.
-- Escalado de esfuerzo computacional: el `score` de dificultad de 0 a 2 permite que el agente resuelva calculos triviales en el propio modelo grande y derive a herramienta solo los que implican varios pasos, numeros incomodos o formulas.
-- Atencion al cliente con facturacion: en conversaciones multi-turno sobre importes, descuentos o conversion de divisa en espanol, aleman, ingles o frances, filtra que turnos requieren calculo real frente a los que solo citan cifras ya emitidas.
-- Auditoria y etiquetado de trazas de agentes: procesar logs de conversaciones y marcar retroactivamente que pasos requirieron computo numerico, util para analizar donde fallan los agentes o para curar datos de entrenamiento.
-- Control de calidad previo en sistemas de preguntas y respuestas financieras: clasificar la consulta entrante para decidir si se enruta a un motor de calculo financiero, a un buscador de datos o a respuesta directa.
-- Enrutado en asistentes de documentacion tecnica con numeros: el modelo fue entrenado especificamente para no confundir versiones, identificadores y unidades de almacenamiento con operaciones aritmeticas, aunque en este dominio presenta fallos documentados (vease la seccion de limitaciones).
-- Reduccion de consumo en despliegues de agentes a gran escala: con 322 M de parametros y menos de 2 GB de VRAM en entrenamiento, se puede ejecutar en el mismo host que el modelo principal, incluso en CPU, para filtrar pasos antes de gastar tokens del modelo grande.
+- Enrutamiento de calculadora en agentes de viajes: ante un mensaje como "reserva la opción más barata para 4 noches", el modelo detecta que hay un cálculo de total y activa la herramienta de calculadora en lugar de dejar que el LLM improvise la aritmética.
+- Evitar llamadas innecesarias a herramientas numéricas: cuando el mensaje contiene un ID de pedido, un número de versión o un total ya devuelto por una búsqueda, el router responde "no" y ahorra latencia y coste de tokens.
+- Conversión de unidades y divisas en asistentes de compras: el modelo identifica pasos de conversión (por ejemplo, euros por noche a total de estancia) y los marca como trabajo real, derivando a código o calculadora.
+- Control de flujo en agentes de atención al cliente: clasificar cada turno antes de decidir si se necesita una herramienta de cómputo, estadística o fechas, reduciendo el número de herramientas invocadas por conversación.
+- Filtrado previo en pipelines de código: distinguir entre pasos que requieren ejecutar código con operaciones numéricas y pasos de código sin números, para decidir si se lanza un intérprete.
+- Componente de evaluación de dificultad para planificación de agentes: usar la puntuación 0-2 para decidir si un paso se resuelve en el propio LLM (trivial) o requiere delegación a una herramienta (real working).
+- Enrutamiento multilingüe en asistentes europeos: al cubrir inglés, alemán, español y francés, puede desplegarse en un mismo pipeline para usuarios de esos cuatro idiomas sin modelos separados.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor sobre el split de test retenido de 1.200 filas (600 por clase), con plantillas, nombres y entidades no vistos en entrenamiento:
+Resultados del split de test (1.200 filas, 600 por clase), con plantillas, nombres y entidades no vistos en entrenamiento:
 
 | `needs_calculation` | Laya base | Este modelo |
 |---|---|---|
-| Exactitud global | 0,52 | 0,89 |
-| Pasos que requieren calculo (600) | 0,74 | 0,84 |
-| Pasos que no requieren calculo (600) | 0,31 | 0,95 |
+| Precisión global | 0,52 | 0,89 |
+| Pasos que requieren cálculo (600) | 0,74 | 0,84 |
+| Pasos que no lo requieren (600) | 0,31 | 0,95 |
 
-| Ambas preguntas juntas | Laya base | Este modelo |
-|---|---|---|
-| Exactitud (FastDecisionModel.evaluate) | 0,32 | 0,88 |
+Precisión por familia en casos problemáticos:
 
-Resultados por familia en el conjunto retenido:
-
-| Familia | Filas de test | Laya base | Modelo ajustado | Frase retenida |
+| Familia | Filas de test | Base | Ajustado | Frase retenida |
 |---|---|---|---|---|
-| `tech` | 44 | 0,89 | 0,00 | How much VRAM do the weights of a 3B model take at 8-bit? |
-| `estimate` | 54 | 0,46 | 0,43 | About how many pages is a 297k word book? |
-| `conversion` | 47 | 0,72 | 0,53 | How many cups is 296.7 ml? |
-| `lookup` (sin calculo) | 51 | 0,47 | 0,75 | How much does a PS5 Slim cost right now? |
+| `tech` | 44 | 0,89 | 0,00 | ¿Cuánta VRAM ocupan los pesos de un modelo 3B a 8 bits? |
+| `estimate` | 54 | 0,46 | 0,43 | ¿Cuántas páginas son unas 297.000 palabras? |
+| `conversion` | 47 | 0,72 | 0,53 | ¿Cuántas tazas son 296,7 ml? |
+| `lookup` (sin cálculo) | 51 | 0,47 | 0,75 | ¿Cuánto cuesta una PS5 Slim ahora? |
 
-Segun el autor, el modelo ajustado obtiene 1,0 en las familias `identifiers`, `handoff_nocalc`, `writing`, `explain` y `code_no_numbers`. La calibracion de temperaturas se ajusto sobre el propio test, por lo que el ECE reportado (0,12 a 0,14) no es una medida limpia sobre datos no vistos. Medicion realizada el 2026-10-07 en una AMD Radeon RX 6500 XT (Windows 11, ROCm 7.14, torch 2.11.0+rocm7.14) a traves del `laya.agent.Agent` servido por la API de decisiones de Unsloth Studio. No hay resultados publicados de MMLU, HumanEval, GSM8K ni otros benchmarks generalistas en la informacion disponible.
+Con ambas preguntas juntas: precisión 0,32 en el modelo base y 0,88 en el ajustado (`FastDecisionModel.evaluate`). Medición realizada el 2026-10-07 en una AMD Radeon RX 6500 XT (Windows 11, ROCm 7.14, torch 2.11.0+rocm7.14). El ECE de test (0,12 a 0,14) no es una medida limpia por la calibración posterior sobre ese mismo split.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia estimada: aproximadamente 1,29 GB en FP32, 0,64 GB en FP16/BF16, 0,32 GB en INT8 y 0,16 GB en INT4 (estimacion por numero de parametros; el autor no publica cifras de inferencia).
-- VRAM de entrenamiento medida: 1,59 GB de pico en una AMD Radeon RX 6500 XT con ROCm 7.14, con LoRA de rango 64 fusionado posteriormente.
-- GPU recomendadas: cualquier GPU con 4 GB o mas sirve para el modelo en precision completa; cabe en una RX 6500 XT, GTX 1650, RTX 3050/3060, RTX 4090, A100 o H100 sin problema (en estas ultimas el modelo es un componente auxiliar, no el consumidor principal). Tambien es viable en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquiera, incluidas las de gama de entrada con 4 GB, y en CPU.
-- Opciones de despliegue: la via documentada es la libreria `laya` con `Agent("Borcherding/laya-multilingual-calculator-router", device="cuda")` y pesos safetensors. No hay informacion disponible sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI para este modelo.
-- Latencia y throughput: no disponible. Como referencia de coste de entrenamiento, 0,8 segundos por paso con batch 8 y acumulacion 2 en la GPU citada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 322 millones de parámetros en safetensors, el repo ocupa 0,7 GB, por lo que la inferencia en fp16 requiere aproximadamente 0,7 GB de pesos más overhead de activaciones.
+- El entrenamiento del fine-tune consumió 1,59 GB de VRAM de pico en una AMD Radeon RX 6500 XT, lo que da una referencia del orden de magnitud del modelo.
+- Cabe en GPU de consumo: la propia model card reporta ejecución en una RX 6500 XT (GPU de gama de entrada con 4 GB de VRAM). Cualquier GPU consumer con 4 GB o más debería ser suficiente.
+- GPU de datacenter (A100, H100) no son necesarias para este tamaño; se usarían solo para servir muchas peticiones concurrentes.
+- Opciones de despliegue: la librería `laya` con `laya.agent.Agent` (soporte CUDA); no se documentan en la información disponible integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El entrenamiento reporta 0,8 s por paso, pero no hay datos de inferencia publicados.
 
 ## Comparativa con modelos similares
 
-No hay informacion disponible sobre modelos comparables de enrutado de decisiones de la misma categoria. La unica comparacion documentada es contra el propio modelo base:
-
-| Modelo | Parametros | Contexto | Exactitud en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Borcherding/laya-multilingual-calculator-router | 321.908.998 | no disponible | 0,89 (needs_calculation) / 0,88 (ambas preguntas) | apache-2.0 | Hugging Face |
-| convaiinnovations/laya (checkpoint `multilingual`) | no disponible | no disponible | 0,52 (needs_calculation) / 0,32 (ambas preguntas) | no disponible | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Laya multilingual calculator router | 321,9 M | No disponible | Router de decisión (cálculo sí/no + dificultad) | Apache 2.0 | Hugging Face (3 descargas) |
+| Laya base (`convaiinnovations/laya`, checkpoint multilingual) | No disponible | No disponible | Modelo de decisión base, sin especializar | No disponible en la información | Hugging Face |
+| Clasificadores de enrutamiento genéricos (p. ej. modelos tipo BERT de clasificación) | Variable | Variable | Clasificación de intención | Variable | Hugging Face |
+
+No se dispone de datos de benchmarks de modelos comparables de la misma categoría en la información proporcionada; la única comparación cuantitativa disponible es contra el modelo base, incluida en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Falsos negativos en conversion con factor implicito: el modelo lee estructuras del tipo "cuanto / cuantos X es Y" con un factor que no aparece en el mensaje como una consulta de busqueda y no como un calculo. La familia `tech` cae de 0,89 en el modelo base a 0,00 en el ajustado en la frase retenida sobre VRAM en 8 bits; `conversion` baja de 0,72 a 0,53 y `estimate` de 0,46 a 0,43.
-- Falsos positivos en consultas de precio: la familia `lookup` (que no requiere calculo) se queda en 0,75, es decir, una de cada cuatro consultas de precio en tiempo real se clasifica de forma incorrecta.
-- Dependencia de la formulacion: el autor indica que las preguntas deben formularse con la redaccion exacta del entrenamiento; parafrasear las instrucciones puede degradar el resultado.
-- Alcance limitado a cuatro idiomas (en, de, es, fr). No hay informacion sobre otros idiomas.
-- No es un modelo generativo: no produce texto ni resuelve el calculo, solo decide si hace falta y cuanto esfuerzo implica. No debe usarse como sustituto de una calculadora o de un interprete de codigo.
-- Riesgo de alucinacion: no aplica en el sentido generativo (no inventa hechos), pero si existe riesgo de clasificacion erronea, que en un agente se traduce en no calcular algo que lo requeria.
-- Calibracion no limpia: las temperaturas de probabilidad se ajustaron sobre el split de test, por lo que las probabilidades devueltas pueden estar optimizadas en exceso para ese conjunto y no generalizar a trafico real.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y conservacion del aviso de licencia; conviene verificar la licencia del modelo base `convaiinnovations/laya`, no disponible en la informacion proporcionada.
-- Traccion nula: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en octubre de 2026. No hay evidencia de uso en produccion por terceros.
-- Para produccion, el propio autor recomienda tratar con cautela el lado "no" en las familias con factor implicito, o anadir esas formulaciones y volver a afinar.
+- Falla de forma sistemática en pasos de cálculo con factor implícito: interpreta "¿cuánto/cuántos X es Y?" como una consulta (lookup) en lugar de un cálculo. En la familia `tech` la precisión cae a 0,00 en la frase retenida y en `conversion` a 0,53. Si el agente recibe ese tipo de pasos, hay que tratar con cautela la respuesta "no" o reentrenar con esas formulaciones.
+- El modelo solo responde a las dos preguntas con el texto exacto de entrenamiento; cambiar la redacción de las instrucciones puede degradar el rendimiento.
+- Las probabilidades están calibradas sobre el split de test, por lo que las métricas de calibración (ECE) no son una estimación limpia de generalización.
+- Es un clasificador de decisión, no un generador: no produce texto, no razona de forma autónoma y no debe usarse como sustituto de un LLM en tareas generativas.
+- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de falsos negativos en la detección de cálculo, que pueden propagarse a errores en el agente si se confía ciegamente en la decisión.
+- Sesgos conocidos: no documentados en la información disponible; el dataset de entrenamiento es sintético (`Borcherding/calculator-routing`) y puede no cubrir la distribución real de mensajes de producción.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base `convaiinnovations/laya` debe verificarse por separado en cuanto a sus propios términos.
+- El modelo tiene muy poca tracción (3 descargas, 1 like) y fue creado en octubre de 2026; no hay evidencia de uso en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Borcherding/laya-multilingual-calculator-router
-- Dataset de ajuste: https://huggingface.co/datasets/Borcherding/calculator-routing
+- Dataset de entrenamiento: https://huggingface.co/datasets/Borcherding/calculator-routing
 - Modelo base: https://huggingface.co/convaiinnovations/laya
-- Unsloth (framework de entrenamiento): https://github.com/unslothai/unsloth
-- Resultados de busqueda web: no se han encontrado enlaces relevantes; los resultados devueltos no guardan relacion con el modelo.
+- Unsloth (herramienta de entrenamiento): https://github.com/unslothai/unsloth

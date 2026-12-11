@@ -5,7 +5,7 @@
   "author": "AdrienBrault",
   "url": "https://huggingface.co/AdrienBrault/Qwen4-35B-A3B-NVFP4A16-4o6-FP8-15-24",
   "created_at": "2026-12-08T17:51:56.000Z",
-  "updated_at": "2026-12-08T21:39:56.000Z",
+  "updated_at": "2026-12-11T01:36:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": 44743666323,
   "parameters_human": "44.74B",

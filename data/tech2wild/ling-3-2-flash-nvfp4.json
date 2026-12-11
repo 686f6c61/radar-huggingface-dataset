@@ -51,21 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Download WhatsApp",
-      "url": "https://www.whatsapp.com/download",
-      "snippet": "Download WhatsApp on your mobile device, tablet or desktop and stay connected with reliable private messaging and calling. …Read more"
-    },
-    {
-      "title": "WhatsApp | Secure and Reliable Free Private Messaging and Calling",
-      "url": "https://www.whatsapp.com/",
-      "snippet": "Use WhatsApp Messenger to stay in touch with friends and family. WhatsApp is free and offers simple, secure, reliable messaging …Read more"
-    },
-    {
-      "title": "WhatsApp - Apps on Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.whatsapp&hl=en",
-      "snippet": "WhatsApp from Meta is a FREE messaging and video calling app. It’s used by over 2B people in more than 180 countries. It’s simple, …Read more"
-    }
-  ]
+  "sources": []
 }

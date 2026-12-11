@@ -5,7 +5,7 @@
   "author": "Koliziym",
   "url": "https://huggingface.co/Koliziym/MimiAI",
   "created_at": "2026-12-03T17:42:31.000Z",
-  "updated_at": "2026-12-06T10:04:06.000Z",
+  "updated_at": "2026-12-10T11:37:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -14,18 +14,18 @@
     "ru"
   ],
   "tags": [
-    "llama.cpp",
     "gguf",
+    "llama.cpp",
     "russian",
-    "text-generation",
+    "conversational",
+    "testing",
     "ru",
     "license:apache-2.0",
     "endpoints_compatible",
-    "region:us",
-    "conversational"
+    "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 36,
+  "downloads_30d": 38,
   "trending_score": 0,
   "parameters": 109529856,
   "parameters_human": "109.5M",

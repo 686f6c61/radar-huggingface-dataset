@@ -2,100 +2,96 @@
 
 ## Resumen
 
-SmolVLA + GeCO on LIBERO-Goal es un checkpoint de politica vision-language-action (VLA) para robótica de manipulacion, publicado por el usuario herooooooooo como reproduccion publica del metodo GeCO (Generative Control as Optimization, arXiv 2603.17834) sobre el modelo base lerobot/smolvla_base. El modelo parte de SmolVLA, un VLA de 450 millones de parametros compuesto por un backbone vision-language SmolVLM2 congelado y un experto de acciones de 100 millones de parametros entrenado con flow matching, y lo reentrena sobre las 428 demostraciones del conjunto LIBERO-Goal.
+SmolVLA + GeCO sobre LIBERO-Goal es un checkpoint de política visión-lenguaje-acción (VLA) desarrollado por el usuario `herooooooooo` como parte de una reproducción pública del artículo "Generative Control as Optimization" (GeCO). Se trata de un ajuste fino de `lerobot/smolvla_base` (450 millones de parámetros) sobre las 428 demostraciones de entrenamiento del benchmark LIBERO-Goal, sustituyendo el objetivo estándar de flow matching por el flow matching independiente del tiempo que propone GeCO. El modelo genera trozos de acción (action chunks) de 50 pasos y, además, devuelve de forma gratuita una puntuación de novedad por llamada de planificación.
 
-La innovacion principal no es la politica en si, sino el objetivo de entrenamiento: en lugar del flow matching estandar, se entrena al experto de acciones con el flow matching incondicional en tiempo de GeCO, de forma que las acciones expertas son ceros del campo vectorial aprendido. Esto permite obtener, de forma gratuita en cada llamada de planificacion, la norma del campo en el punto de parada de la optimizacion, que actua como puntuacion de novedad y, por tanto, como alarma de fuera de distribucion (OOD) sin red auxiliar, ensemble ni muestreo repetido.
+La relevancia del checkpoint es doble. Por un lado, demuestra que el objetivo de GeCO es viable sobre una arquitectura VLA real y pequeña, alcanzando un 97 % de éxito en LIBERO-Goal frente al 87 % de la misma receta con flow matching estándar. Por otro, la norma del campo de acción en el punto de parada de la optimización funciona como detector de fuera de distribución (OOD) sin red auxiliar, ensemble ni muestreo repetido: AUROC de 0,917 en LIBERO-Spatial frente a 0,854 del baseline.
 
-El checkpoint es relevante porque demuestra que un VLA pequeno (450 M de parametros) puede alcanzar un 97 % de exito en LIBERO-Goal y, a la vez, reportar cuando la escena es desconocida (AUROC 0,917 en LIBERO-Spatial), una capacidad critica para despliegues roboticos reales donde la seguridad depende de detectar situaciones no vistas durante el entrenamiento.
+El modelo está pensado para investigación en robótica y evaluación de detección OOD, no para despliegue comercial en producción. Requiere el código de reproducción del autor (parche sobre LeRobot 0.7), no funciona con el pipeline estándar de SmolVLA de LeRobot y su licencia Apache 2.0 permite reutilización con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA: backbone SmolVLM2 (congelado) + experto de acciones flow matching (100 M, entrenado) |
+| Arquitectura | VLA basada en SmolVLA: backbone SmolVLM2 congelado + experto de acción flow-matching de 100M (objetivo GeCO) |
 | Parametros totales | 450.046.176 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de accion robotica, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones GGUF publicadas) |
+| Idiomas soportados | no disponible (modelo de acción robótica; el backbone es SmolVLM2) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria lerobot) |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de SmolVLA: un backbone vision-language SmolVLM2 congelado que procesa las observaciones visuales y el estado del robot, y un experto de acciones de 100 M de parametros que genera chunks de 50 acciones mediante flow matching. En este checkpoint, el experto se entrena con el objetivo GeCO en lugar del flow matching estandar: recibe un chunk ruidoso x = gamma * a + (1 - gamma) * epsilon con un tiempo fijo t = 0, y se le entrena para que las acciones expertas sean ceros de su campo vectorial. Las 25 dimensiones de accion de relleno se mantienen a cero tanto en entrenamiento como en inferencia para evitar que el padding filtre el nivel de ruido.
+El modelo parte de `lerobot/smolvla_base`: un backbone de visión-lenguaje SmolVLM2 congelado (unos 350M de parámetros) más un experto de acción de 100M entrenado con flow matching. El ajuste fino sustituye el objetivo estándar por el de GeCO: el experto recibe un chunk ruidoso con un tiempo de entrada fijo (t = 0) y se entrena para que las acciones expertas sean ceros de su campo vectorial. Las 25 dimensiones de acción de relleno se mantienen a cero tanto en entrenamiento como en inferencia, ya que de lo contrario filtrarían el nivel de ruido a un modelo que debe inferirlo.
 
-El entrenamiento se realizo durante 10.000 pasos con batch de 16 (aproximadamente 3 epocas de LIBERO-Goal), semilla 1000, optimizador AdamW con tasa de aprendizaje 1e-4 y los valores por defecto de SmolVLA en LeRobot, en una unica RTX 4090 de 16 GB. La normalizacion de estado y accion usa exclusivamente las estadisticas de las 428 episodios de entrenamiento de LIBERO-Goal, evitando la fuga de la suite OOD (LIBERO-Spatial) que ocurre con la normalizacion por defecto de LeRobot. En inferencia se aplican 10 pasos de optimizacion a <- a - eta_k * f(a) con los tamanos de paso del paper (0,25 decayendo geometricamente hasta 0,02), ejecutando 10 de las 50 acciones predichas por llamada. La puntuacion OOD es la norma del campo sobre las 7 dimensiones reales de accion del chunk completo, calculada una vez por llamada de planificacion.
+El entrenamiento se realizó durante 10.000 pasos con batch de 16 (unas 3 épocas de LIBERO-Goal), semilla 1000, AdamW a 1e-4 con los valores por defecto de SmolVLA de LeRobot, en una única RTX 4090 de 16 GB. La normalización de estados y acciones usa únicamente las 428 episodios de LIBERO-Goal, evitando la fuga del conjunto OOD (LIBERO-Spatial) que produce la normalización por defecto de LeRobot. En inferencia se aplican 10 pasos de optimización con los tamaños de paso del artículo (0,25 decayendo geométricamente hasta 0,02) y se ejecutan 10 de las 50 acciones predichas por llamada.
 
 ## Capacidades
 
-- Generacion de chunks de accion para control robotico de manipulacion (50 acciones predichas, 10 ejecutadas por llamada).
-- Percepcion visual mediante el backbone SmolVLM2 (procesa imagenes de camara del entorno).
-- Deteccion de fuera de distribucion (OOD) integrada: cada llamada de planificacion devuelve una puntuacion de novedad sin coste adicional.
-- Razonamiento multi-paso implicito a traves de la optimizacion iterativa del campo de acciones (10 pasos de refinamiento).
-- Ejecucion de tareas de LIBERO-Goal (manipulacion con objetivos especificos) con un 97 % de exito en evaluacion cerrada.
-- No soporta tool calling, function calling ni capacidades de texto general; es un modelo de accion, no un asistente conversacional.
-- Capacidades multilingues: no aplicables (no procesa lenguaje natural como salida).
+- Generación de acciones robóticas en formato de chunk de 50 pasos a partir de observaciones visuales e instrucciones en lenguaje natural.
+- Control de manipulación de brazos robóticos en entornos tipo LIBERO (mesa con objetos).
+- Detección de fuera de distribución por llamada de planificación: la norma del campo de acción en el punto de parada (score GeCO) es pequeña en escenas familiares y grande en escenas no vistas.
+- Integración con el ecosistema LeRobot mediante un parche que reemplaza el sampler y el objetivo de entrenamiento de SmolVLA.
+- Soporte de evaluación cerrada con las suites de LIBERO (Goal, Spatial) mediante el script `eval_variant.py` del autor.
+- No soporta tool calling, agentes multi-paso ni capacidades de audio; el backbone es de visión-lenguaje pero el modelo está especializado en acción.
 
 ## Casos de uso
 
-- Deteccion de escenas desconocidas en produccion robotica: la norma del campo actua como alarma OOD; con un umbral de 4,40 se conservan el 90 % de las llamadas en distribucion, permitiendo parar o derivar a un supervisor cuando el robot encuentra layouts no vistos.
-- Manipulacion de objetos con objetivos concretos en entornos tipo mesa: el modelo ejecuta tareas de LIBERO-Goal (por ejemplo, colocar objetos en posiciones objetivo) con un 97 % de exito, adecuado para prototipos de laboratorio.
-- Investigacion en reproduccion de metodos: sirve como referencia reproducible del metodo GeCO sobre un VLA, con codigo, trazas de agente y logs de entrenamiento publicados.
-- Evaluacion comparativa de objetivos de entrenamiento: permite comparar GeCO frente a flow matching estandar en la misma receta (AUROC 0,917 frente a 0,854; exito 97 % frente a 87 %).
-- Sistemas de seguridad robotica: la puntuacion OOD por llamada puede integrarse en un bucle de control que frene o solicite intervencion humana ante escenas novedosas.
-- Docencia y formacion en VLA: el modelo, de solo 450 M de parametros y entrenable en una RTX 4090, es adecuado para cursos y talleres sobre vision-language-action y flow matching.
-- Prototipado rapido de politicas de manipulacion: al partir de smolvla_base y requerir solo 10.000 pasos de ajuste fino, permite iterar sobre nuevas tareas con recursos modestos.
+- Evaluación de detección OOD en robótica: usar el score GeCO (norma del campo) como alarma cuando el robot se enfrenta a layouts o instrucciones no vistas, sin entrenar un detector adicional. El umbral de 4,40 conserva el 90 % de llamadas in-distribution en la evaluación del autor.
+- Reproducción de resultados académicos: validar la Tabla 5 del artículo GeCO sobre una VLA pequeña y comparar con el baseline de flow matching estándar usando el mismo seed y escenas de inicio emparejadas.
+- Investigación en objetivos de entrenamiento para VLA: servir de punto de partida para experimentar con flow matching independiente del tiempo en lugar del condicionado por t, manteniendo el resto de la receta de SmolVLA.
+- Prototipado de políticas de manipulación de bajo coste: con 450M de parámetros y entrenamiento en una RTX 4090, es viable iterar sobre datos propios de demostraciones de mesa antes de escalar a modelos mayores.
+- Filtrado de datos en pipelines de aprendizaje por imitación: usar el score de OOD para descartar episodios de demostración que se alejan de la distribución de entrenamiento antes de reentrenar.
+- Benchmarking de robustez: comparar la tasa de éxito y el AUROC de este checkpoint contra otras variantes de SmolVLA sobre LIBERO-Spatial para estudiar la transferencia entre suites.
 
 ## Benchmarks y rendimiento
 
-Resultados en LIBERO en bucle cerrado, 100 episodios por suite. Entrenado en LIBERO-Goal (en distribucion); LIBERO-Spatial es fuera de distribucion. AUROC sobre llamadas de planificacion, 20 llamadas muestreadas por episodio, intervalo bootstrap del 95 % sobre episodios.
+Resultados del autor en LIBERO, evaluación cerrada, 100 episodios por suite. AUROC sobre llamadas de planificación, 20 muestreadas por episodio, intervalo bootstrap del 95 % sobre episodios.
 
-| Metrica | Este modelo (GeCO) | Flow matching estandar | Paper, tabla 5 |
+| Metrica | Este modelo (GeCO) | Flow matching estándar | Articulo, Tabla 5 |
 |---|---|---|---|
-| AUROC OOD (puntuacion cruda por llamada) | 0,917 [0,894; 0,934] | 0,854 [0,822; 0,882] | 0,93 (GeCO) frente a 0,53 (baseline) |
-| Llamadas OOD marcadas conservando el 90 % de llamadas ID | 69,9 % | 53,8 % | 82,4-84,0 % |
-| Exito en LIBERO-Goal | 97 % | 87 % | no disponible |
-| Exito en LIBERO-Spatial | 0 % | 0 % | no disponible |
+| AUROC OOD (score crudo por llamada) | 0,917 [0,894; 0,934] | 0,854 [0,822; 0,882] | 0,93 (GeCO) vs 0,53 (baseline) |
+| Llamadas OOD marcadas reteniendo el 90 % de ID | 69,9 % | 53,8 % | 82,4-84,0 % |
+| Éxito en LIBERO-Goal | 97 % | 87 % | no disponible |
+| Éxito en LIBERO-Spatial | 0 % | 0 % | no disponible |
 
-La diferencia de AUROC pareada sobre las mismas escenas iniciales es de +0,063 [+0,033; +0,095] para esta semilla. Con los filtros en linea del paper (media movil o leaky bucket sobre los 10 pasos de refinamiento, umbrales calibrados para conservar el 90 % de llamadas ID), el AUROC por llamada alcanza 0,98-0,99 y se marcan el 95-97 % de llamadas OOD, pero en ese punto de operacion aproximadamente el 40 % de los episodios ID se detendrian al menos una vez. En LIBERO-Goal la puntuacion mediana fue de 2,65 por llamada y en LIBERO-Spatial de 5,33; el umbral de 4,40 conservo el 90 % de llamadas de LIBERO-Goal en la evaluacion del autor.
+Diferencia emparejada GeCO menos baseline en AUROC: +0,063 [+0,033; +0,095] para esta semilla. Con los filtros online del artículo (media móvil o leaky bucket sobre los 10 pasos de refinamiento, umbrales calibrados para retener el 90 % de llamadas ID) el AUROC por llamada alcanza 0,98-0,99 y se marcan el 95-97 % de llamadas OOD, pero en ese punto de operación cerca del 40 % de episodios ID se detendrían al menos una vez. Score mediano por llamada: 2,65 en LIBERO-Goal retenido y 5,33 en LIBERO-Spatial.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el entrenamiento cupo en una RTX 4090 de 16 GB con batch 16; la inferencia en precision completa requiere aproximadamente 2-3 GB para los 450 M de parametros, mas el estado del entorno y las imagenes de 256x256.
-- GPU recomendadas: RTX 4090 (usada en el entrenamiento), A100 y H100 para despliegues de mayor throughput; cualquier GPU consumer con al menos 8 GB deberia bastar para inferencia.
-- Cabe en GPU consumer: si, incluida la RTX 4090 y previsiblemente GPUs de gama media con 8 GB o mas.
-- Opciones de despliegue: LeRobot 0.7.0 con el parche GeCO del repositorio de reproduccion (el sampler no es el estandar, por lo que no funciona con el pipeline de SmolVLA sin parchear); torch 2.11.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el entrenamiento cupo en una RTX 4090 de 16 GB con batch 16; la inferencia con batch 1 requiere bastante menos, aunque el autor no publica la cifra exacta.
+- GPU recomendadas: RTX 4090 (validada por el autor), A100 o H100 para evaluación con batch mayor o varias suites en paralelo.
+- Cabe en GPU de consumo: sí, al menos en RTX 4090; no hay datos para GPUs de 8 GB.
+- Opciones de despliegue: LeRobot 0.7.0 con el parche GeCO del autor (obligatorio); no es compatible con el pipeline estándar de SmolVLA ni con llama.cpp, Ollama, vLLM o TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles. La inferencia implica 10 pasos de optimización por llamada de planificación, lo que multiplica el coste frente a un sampler de un solo paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Exito LIBERO-Goal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Éxito LIBERO-Goal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (SmolVLA + GeCO) | 450 M | no disponible | 97 % | Apache 2.0 | Hugging Face (lerobot) |
-| SmolVLA base (lerobot/smolvla_base) | 450 M | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Flow matching estandar (misma receta) | 450 M | no disponible | 87 % | Apache 2.0 | no disponible (variante de reproduccion) |
-
-No se dispone de datos de otros VLA comparables (por ejemplo, OpenVLA o pi0) en la informacion proporcionada; la comparacion se limita a las variantes de la misma receta evaluadas en la model card.
+| Este modelo (SmolVLA + GeCO) | 450M | no disponible | 97 % | Apache 2.0 | Hugging Face |
+| `lerobot/smolvla_base` | 450M | no disponible | no disponible (modelo base sin ajuste a LIBERO) | Apache 2.0 | Hugging Face |
+| Misma receta con flow matching estándar | 450M | no disponible | 87 % | Apache 2.0 | no publicada como checkpoint |
+| Artículo GeCO (Tabla 5, VLA del paper) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Un unico seed de entrenamiento para este modelo con estadisticas solo de Goal; la variabilidad entre semillas no esta caracterizada en la informacion disponible.
-- El exito en LIBERO-Spatial es del 0 %: el modelo no generaliza a layouts e instrucciones no vistos, aunque si los detecta como OOD.
-- El umbral OOD de 4,40 es una recomendacion del autor; la escala de la puntuacion depende del tamano del chunk y de la escena, por lo que debe recalibrarse sobre datos en distribucion propios.
-- En el punto de operacion con filtros en linea (AUROC 0,98-0,99), aproximadamente el 40 % de los episodios ID se detendrian al menos una vez, lo que puede degradar la disponibilidad en produccion.
-- Requiere el codigo de reproduccion y un parche sobre LeRobot 0.7.0; no es compatible con el pipeline estandar de SmolVLA sin modificaciones.
-- Riesgo de alucinacion: no aplica en el sentido de texto, pero el modelo puede generar acciones incorrectas en escenas novedosas sin que la puntuacion OOD las marque siempre.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base smolvla_base y las dependencias deben verificarse por separado.
-- Modelo de investigacion con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion externa.
+- El éxito en LIBERO-Spatial es del 0 %: el modelo no generaliza a layouts e instrucciones no vistos, aunque su detector OOD sí los señala.
+- El score GeCO depende de la escala: el umbral de 4,40 está calibrado sobre la evaluación del autor y debe recalibrarse con datos in-distribution propios, ya que la magnitud depende del tamaño del chunk y de la escena.
+- Los filtros online que elevan el AUROC a 0,98-0,99 detienen al menos una vez cerca del 40 % de episodios in-distribution, lo que limita su uso en producción sin ajuste fino del punto de operación.
+- Requiere el código de reproducción del autor y LeRobot 0.7.0 con torch 2.11; no funciona con el pipeline estándar de SmolVLA ni con herramientas de inferencia genéricas.
+- Resultados de una sola semilla (1000) y de una reproducción independiente, no de los autores originales del artículo; las cifras pueden no replicarse exactamente.
+- Riesgo de alucinación en el sentido de acciones plausibles pero incorrectas en escenas novedosas: el modelo ejecuta la política aprendida sin verificación externa.
+- Sesgos: el dataset LIBERO-Goal está acotado a tareas de mesa con objetos concretos; el modelo hereda las limitaciones de diversidad visual y de instrucciones de ese conjunto.
+- Licencia Apache 2.0 permite uso comercial, pero el checkpoint se distribuye sin garantías y el autor no documenta un proceso de validación en entornos reales.
+- No hay información sobre cuantizaciones, latencia ni consumo de VRAM en inferencia, lo que dificulta planificar despliegues en hardware distinto al validado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/herooooooooo/smolvla-geco-libero-goal
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Paper GeCO: https://arxiv.org/abs/2603.17834
-- Space de reproduccion: https://huggingface.co/spaces/herooooooooo/repro-generative-control-as-optimization
-- Traza del agente: https://huggingface.co/datasets/herooooooooo/repro-generative-control-as-optimization-trace
-- Codigo: https://github.com/KevorkSulahian/behavior-vla-from-first-principles
+- Space de reproducción: https://huggingface.co/spaces/herooooooooo/repro-generative-control-as-optimization
+- Traza del agente (dataset): https://huggingface.co/datasets/herooooooooo/repro-generative-control-as-optimization-trace
+- Artículo GeCO: https://arxiv.org/abs/2603.17834
 - Dataset LIBERO: https://huggingface.co/datasets/HuggingFaceVLA/libero

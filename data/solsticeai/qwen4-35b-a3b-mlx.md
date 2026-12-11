@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MLX es una colección de cuantizaciones en formato MLX del modelo multimodal Qwen/Qwen4-35B-A3B, desarrollado por el equipo Qwen y cuantizado por SolsticeAI. Se trata de un modelo de mezcla de expertos (MoE) con capacidades de visión y texto (pipeline image-text-to-text), pensado para su ejecución en hardware Apple Silicon mediante la librería MLX y el paquete mlx-vlm.
+Qwen4-35B-A3B-MLX es una colección de cuantizaciones en formato MLX del modelo multimodal Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen y adaptado para Apple Silicon por SolsticeAI. El modelo base es un transformer de tipo mezcla de expertos (MoE) con capacidades de visión y lenguaje, pensado para tareas de image-text-to-text, y esta ficha recoge exclusivamente las versiones cuantizadas publicadas por SolsticeAI.
 
-El repositorio distribuye cinco carpetas independientes, una por anchura de bits (3, 4, 5, 6 y 8 bits), cada una con un checkpoint completo y autocontenido que incluye pesos, configuración, tokenizer, plantilla de chat y ficheros de procesador. La cuantización es afín con tamaño de grupo 64. El modelo base mantiene la licencia Apache-2.0.
+El repositorio ofrece seis carpetas independientes con cuantizaciones afines de 3, 4, 5, 6 y 8 bits (group size 64) más tres variantes de precisión mixta oQe con la cabeza MTP preservada. Cada carpeta es un checkpoint autocontenido que incluye pesos, configuración, tokenizador, plantilla de chat y ficheros de procesador, lo que simplifica el despliegue en entornos MLX.
 
-La relevancia de esta ficha radica en que permite ejecutar localmente un MoE multimodal de gran tamaño en equipos Apple Silicon sin depender de GPUs NVIDIA, a costa de requerir mlx-vlm con soporte para la arquitectura qwen4_moe (mlx-lm no la soporta). No se han publicado resultados de calidad de generación ni de divergencia KL para estas cuantizaciones.
+Su relevancia es doble: por un lado, permite ejecutar un modelo MoE multimodal de 35B parámetros totales en hardware Apple Silicon con huellas de peso que van de 25,2 GB (3 bits) a 62 GB (oQ8e); por otro, el autor documenta el proceso de construcción de las variantes oQe en Linux con CUDA, incluyendo un port del kernel de refinado a `mx.fast.cuda_kernel`, lo que resulta útil para reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (qwen4_moe), transformer con torre de visión; incluye tabla n-gram/engram |
-| Parametros totales | 35B (según denominación del modelo base) |
-| Parametros activos | 3B (según denominación A3B del modelo base) |
+| Arquitectura | Transformer MoE multimodal (qwen4_moe) con torre de visión y cabeza MTP |
+| Parametros totales | 35B (según nombre del modelo base) |
+| Parametros activos | 3B (según nombre del modelo base, A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Afín 3, 4, 5, 6 y 8 bits, group size 64 (MLX); routers y gates de expertos compartidos en 8 bits; torre de visión en BF16 |
+| Tipos de cuantizacion | affine 3/4/5/6/8-bit gs64; oQ3.5e, oQ5e, oQ6e, oQ8e (precisión mixta con imatrix) |
 | Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (5 variantes: 3bit 25,2 GB / 4bit 32,1 GB / 5bit 39,1 GB / 6bit 46,0 GB / 8bit 59,9 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), múltiples shards por carpeta |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con componentes multimodales: una torre de visión que procesa imágenes y un modelo de lenguaje que incluye una tabla n-gram/engram. La cuantización realizada por SolsticeAI afecta al modelo de lenguaje completo (incluida la tabla engram, cuantizada con el mismo modo que el resto), mientras que los routers y las puertas de expertos compartidos se mantienen en 8 bits por defecto de mlx-vlm y la torre de visión permanece en BF16. Cada carpeta conserva los 3263 tensores del layout BF16 original, excluyendo los tensores MTP.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35B parámetros totales y 3B activos por token, e incorpora una torre de visión para el procesamiento de imágenes dentro de un pipeline image-text-to-text. La model card de la cuantización menciona explícitamente la presencia de una tabla n-gram/engram cuantizada junto con los pesos del modelo de lenguaje, así como enrutadores y compuertas de expertos compartidos que `mlx-vlm` mantiene por defecto en 8 bits. La torre de visión permanece en BF16 en todas las carpetas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. Tampoco se incluye un drafter MTP: el soporte de decodificación especulativa en MLX está en pausa por parte del autor, por lo que estas carpetas son únicamente modelos base sin decodificación especulativa habilitada.
+Las cuantizaciones planas (3bit a 8bit) conservan los 3263 tensores del layout BF16 original, excluyendo los tensores MTP, y no incluyen drafter de decodificación especulativa. Las variantes oQe, en cambio, preservan la cabeza MTP (`preserve_mtp`) y emplean el esquema oQ de oMLX con redondeo ponderado por imatrix, refit de escalas por mínimos cuadrados ponderados y refinado de códigos por Hessiano; los bits se asignan según sensibilidad medida por capa y la tabla n-gram se cuantiza con su propia política (mínimo 4 bits). Estas variantes se construyeron en Linux con CUDA, portando el kernel de refinado de Metal a `mx.fast.cuda_kernel` y validándolo byte a byte contra una implementación de referencia.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y comprensión de imágenes (image-text-to-text).
-- Razonamiento multimodal: entrada conjunta de imagen y texto.
-- Procesamiento multilingüe limitado a inglés y chino.
-- Soporte de plantilla de chat incluida en cada checkpoint.
-- Arquitectura MoE con activación de 3B parámetros, orientada a eficiencia en inferencia.
-- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
-- No se documenta modo thinking, audio ni otras capacidades especiales.
+- Generación de texto y razonamiento en inglés y chino.
+- Procesamiento multimodal image-text-to-text mediante torre de visión en BF16.
+- Generación de código, verificada en las pruebas de humo de las variantes oQe con fragmentos de Fibonacci correctos.
+- Capacidad de respuesta a preguntas factuales sencillas (por ejemplo, capitales), comprobada en los smoke tests.
+- Soporte de decodificación especulativa únicamente en las carpetas oQe, que conservan la cabeza MTP.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente en la información disponible.
+- No se documentan capacidades de audio.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: cargar la carpeta de 4 bits (32,1 GB) con mlx-vlm permite ejecutar un MoE multimodal de 35B en equipos con memoria unificada suficiente, sin GPU NVIDIA.
-- Análisis de documentos con imágenes: el pipeline image-text-to-text permite extraer y describir contenido de capturas, diagramas o páginas escaneadas en flujos de trabajo locales.
-- Prototipado de asistentes visuales en inglés o chino: la plantilla de chat incluida facilita conversaciones multi-turno con entrada de imagen.
-- Investigación en cuantización: las cinco variantes permiten comparar el efecto de la anchura de bits sobre la calidad en un mismo modelo base.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente vía MLX, los datos no salen del equipo.
-- Evaluación de arquitecturas MoE multimodales: útil para estudiar el comportamiento de routers y expertos compartidos en 8 bits frente al resto cuantizado.
-- Integración en pipelines de experimentación con Python: la API load/generate de mlx-vlm permite incorporar el modelo en scripts de investigación.
+- Inferencia local en Apple Silicon: las carpetas de 3 y 4 bits (25,2 GB y 32,1 GB) permiten ejecutar un MoE multimodal en equipos con memoria unificada de 32-64 GB usando `mlx-vlm`.
+- Análisis de imágenes con descripción textual: la torre de visión en BF16 y el pipeline image-text-to-text permiten tareas de captioning o VQA en inglés y chino sin salir del ecosistema MLX.
+- Prototipado de asistentes conversacionales: la plantilla de chat incluida en cada carpeta facilita integrar el modelo en aplicaciones de diálogo multi-turno mediante `mlx_vlm.generate`.
+- Evaluación de cuantizaciones: las seis carpetas permiten comparar calidad frente a tamaño de pesos (de 25,2 GB a 62 GB) para decidir el compromiso adecuado en un despliegue concreto.
+- Investigación en decodificación especulativa: las variantes oQe con cabeza MTP preservada sirven para experimentar con speculative decoding en MLX, aunque el soporte MTP está en pausa según el autor.
+- Reproducibilidad de pipelines de cuantización: los scripts y logs en `reproduce/oq-linux-cuda/` permiten replicar la construcción de cuantizaciones oQe en Linux con CUDA.
+- Despliegue en herramientas tipo oMLX: las carpetas oQe requieren Trust Remote Code y un runtime con soporte Qwen4, como oMLX, para cargar el tokenizador incluido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no existen resultados de calidad de generación ni de KLD para estas cuantizaciones MLX.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las carpetas planas 3bit-8bit no tienen resultados de calidad de generación ni KLD, y que las variantes oQe tienen el KLD frente a BF16 pendiente. Los únicos datos de validación son pruebas de humo cualitativas (respuestas correctas a capitales y fragmentos de Fibonacci correctos).
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon con MLX; no está pensado para CUDA.
-- VRAM/memoria unificada estimada según carpeta: 3bit ~25,2 GB, 4bit ~32,1 GB, 5bit ~39,1 GB, 6bit ~46,0 GB, 8bit ~59,9 GB (más overhead de ejecución).
-- La variante de 4 bits requiere al menos ~32 GB de memoria unificada; la de 8 bits exige equipos de gama alta (64 GB o más).
-- Despliegue mediante mlx-vlm (obligatorio, con soporte qwen4_moe); mlx-lm no soporta esta arquitectura.
-- Herramientas que cargan desde la raíz del repo (LM Studio, oMLX) no encontrarán los pesos: hay que descargar la subcarpeta y abrirla como directorio local.
+- VRAM/memoria unificada estimada según tamaño de pesos: 25,2 GB (3bit), 32,1 GB (4bit), 39,1 GB (5bit), 46,0 GB (6bit), 59,9 GB (8bit), 31,83 GB (oQ3.5e), 41,86 GB (oQ5e), 48,72 GB (oQ6e) y 62,05 GB (oQ8e).
+- Hardware objetivo: Apple Silicon con MLX; el autor no documenta GPU NVIDIA para inferencia, solo para la construcción de las variantes oQe.
+- Encaje en GPU de consumo: no confirmado; el formato MLX está orientado a memoria unificada de Apple, no a VRAM discreta.
+- Despliegue: `mlx-vlm` con soporte `qwen4_moe` (obligatorio; `mlx-lm` no soporta esta arquitectura). Las variantes oQe requieren un runtime con soporte Qwen4 y Trust Remote Code, como oMLX. LM Studio y oMLX no localizan pesos en subcarpetas del repo; hay que descargar la carpeta concreta y abrirla como directorio local.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MLX (este) | 35B totales / 3B activos | no disponible | MLX safetensors (3-8 bits) | Apache-2.0 | Solo Apple Silicon, vía mlx-vlm |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | BF16 | Apache-2.0 | Modelo original sin cuantizar |
-| SolsticeAI/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | GGUF (llama.cpp) | Apache-2.0 | Misma familia, formato para llama.cpp |
+| Qwen4-35B-A3B-MLX (esta ficha) | 35B totales / 3B activos | no disponible | apache-2.0 | MLX safetensors, 3-8 bit y oQe | Cuantizaciones para Apple Silicon con visión |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | apache-2.0 | safetensors BF16 | Modelo original del equipo Qwen |
+| Qwen4-35B-A3B-GGUF (SolsticeAI) | 35B totales / 3B activos | no disponible | apache-2.0 | GGUF | Mismo modelo en formato GGUF, citado en el banner del repo |
 
 No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés y chino: no hay soporte declarado de castellano.
-- No se han publicado evaluaciones de calidad de las cuantizaciones; el degradado por cuantización es desconocido.
-- Riesgo de alucinación inherente al modelo base; no cuantificado en esta distribución.
-- Sin drafter MTP: no hay decodificación especulativa disponible en estas carpetas.
-- Dependencia estricta de mlx-vlm con soporte qwen4_moe; mlx-lm no sirve.
-- Los pesos están en subcarpetas: apuntar herramientas a la raíz del repo falla.
-- Excluye tensores MTP respecto al layout BF16 original.
+- Idiomas limitados a inglés y chino; no se documenta soporte de castellano.
+- No hay resultados de KLD ni de calidad de generación para las carpetas planas 3bit-8bit; el autor lo indica explícitamente.
+- Las carpetas planas no incluyen drafter MTP, por lo que no habilitan decodificación especulativa; el soporte MTP en MLX está en pausa según el autor.
+- Las variantes oQe requieren Trust Remote Code y un runtime específico (oMLX), lo que añade superficie de riesgo y dependencias.
+- `mlx-lm` no soporta la arquitectura `qwen4_moe`; usar la herramienta equivocada impide la carga.
+- Herramientas que cargan desde la raíz del repo (LM Studio, oMLX) no encuentran los pesos en subcarpetas; es necesario descargar la carpeta concreta.
+- Riesgo de alucinación no cuantificado; los smoke tests muestran respuestas correctas pero no evalúan robustez.
+- Sesgos conocidos: no documentados en la información disponible.
 - Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
-- Longitud de contexto no documentada: precaución en casos de uso con contexto largo.
+- El repositorio ocupa 387,3 GB en total; descargar solo la carpeta necesaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión GGUF: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-GGUF
-- Repositorio de recetas: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-GGUF/tree/main/reproduce/formats
-- X: https://x.com/TheSolsticeAI
-- Discord: https://discord.gg/rhE9zdKyE4
-- GitHub: https://github.com/Solstice-Labs
-- Sitio web: https://solsticeai.ml
+- Variante GGUF del mismo autor: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-GGUF
+- Repositorio oMLX (oQ): https://github.com/jundot/omlx
+- Scripts de reproducción oQe en Linux/CUDA: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-MLX/tree/main/reproduce/oq-linux-cuda
+- Banner del proyecto: https://huggingface.co/SolsticeAI/Qwen4-35B-A3B-GGUF/resolve/main/banner-16x9.jpg

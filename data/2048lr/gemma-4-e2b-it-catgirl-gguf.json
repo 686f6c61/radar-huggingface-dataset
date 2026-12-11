@@ -5,7 +5,7 @@
   "author": "2048lr",
   "url": "https://huggingface.co/2048lr/gemma-4-E2B-it-catgirl-GGUF",
   "created_at": "2026-12-08T07:53:23.000Z",
-  "updated_at": "2026-12-09T15:35:05.000Z",
+  "updated_at": "2026-12-10T16:42:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 314,
+  "downloads_30d": 1685,
   "trending_score": 0,
   "parameters": 4628569635,
   "parameters_human": "4.63B",

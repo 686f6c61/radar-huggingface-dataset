@@ -2,96 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-Basalt es una distribución cuantizada del modelo Qwen4-35B-A3B-Unbound, desarrollado por nokeep labs. Se trata de un modelo de lenguaje multimodal (image-text-to-text) de arquitectura MoE con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, derivado de los pesos BF16 oficiales de Qwen4-35B-A3B-Unbound y empaquetado en un único fichero autocontenido de formato `.basalt` para GPU NVIDIA Blackwell (arquitectura `sm_120`).
+Qwen4-35B-A3B-Unbound-Basalt es una distribucion cuantizada del modelo Qwen4-35B-A3B-Unbound, una variante "abliterated" y sin censura del Qwen4-35B-A3B de Alibaba, publicada por nokeep labs (nokeepai) en Hugging Face. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, derivado de los pesos BF16 oficiales y empaquetado en formato Basalt para GPUs NVIDIA Blackwell (sm_120).
 
-La versión Basalt aplica cuantización NVFP4 a los expertos enrutados, mantiene las matrices de atención, GDN y expertos compartidos en Q6_K e int8, y conserva los routers e indexadores en BF16. Incluye además la torre de visión, el drafter MTP nativo de Qwen (versión `1207`) y el drafter DFlash 2 de RadixArk para decodificación especulativa. El modelo es una variante "abliterated" y "uncensored", es decir, sin la capa de rechazo del modelo original.
+El repositorio que nos ocupa no contiene los pesos en un formato convencional, sino un fichero autocontenido `.basalt` de 34,38 GB (PLE en `IQ4_NL`) o 44,62 GB (PLE en `Q8_0`), con expertos enrutados en NVFP4 (4,5 bits por peso), matrices densas en int8, cabeza de salida en int8 y hyper-connections en FP8. Incluye torre de vision en BF16, el drafter MTP nativo `1207` de Qwen y el drafter DFlash 2 de RadixArk para decodificacion especulativa.
 
-Su relevancia actual radica en que permite ejecutar un MoE de 35B con visión y contexto de hasta 1M de tokens en una sola GPU Blackwell de 32 GB (o 16 GB con desbordamiento a RAM del sistema), algo que con los pesos BF16 requeriría 96 GB o más de VRAM. La licencia es Apache-2.0.
+Su relevancia actual radica en que permite ejecutar un MoE de 35B con contexto de hasta 1M de tokens en una sola GPU Blackwell de 32 GB (o de 16 GB con desbordamiento de expertos a RAM del sistema), manteniendo capacidades multimodales (imagen y video) y tool calling. La licencia es Apache 2.0, aunque el modelo ha sido modificado para eliminar las capas de rechazo, lo que implica riesgos de seguridad relevantes para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4), multimodal con torre de visión, MTP y GDN |
-| Parametros totales | 35B (aproximado por el nombre del modelo) |
-| Parametros activos | 3B (aproximado por el nombre del modelo, MoE) |
-| Longitud de contexto | hasta 1M tokens (según model card); 65.536 tokens en el ejemplo de arranque |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), Q6_K + int8 (atención, GDN, expertos compartidos), BF16 (routers e indexadores); disponible también BF16 y GGUF en repos hermanos |
-| Idiomas soportados | multilingüe (18 idiomas mencionados en el contexto del fix de Hanzi); lista exacta no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (fichero único autocontenido, 18 secciones); BF16 y GGUF en repos hermanos |
+| Arquitectura | Transformer MoE (mezcla de expertos) con atencion GDN/QSA y hyper-connections |
+| Parametros totales | 35B (aproximado, segun nombre del modelo) |
+| Parametros activos | A3B (aproximadamente 3B activos por token) |
+| Longitud de contexto | Hasta 1M tokens (paridad de codigo y razonamiento a 1M segun model card); `--max-context 65536` en el ejemplo de arranque |
+| Tipos de cuantizacion | NVFP4 (expertos), int8 (densas, cabeza), FP8 E4M3 (hyper-connections), PLE en `IQ4_NL` o `Q8_0` |
+| Idiomas soportados | No disponible (la model card menciona correccion multilingue en 18 idiomas, sin listado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.basalt` (formato propietario de Basalt, 20 secciones); repositorios hermanos en BF16, FP8, NVFP4 ModelOpt, GGUF, Strata y MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y unos 3B activos, con atención, capas GDN (probablemente un mecanismo de atención lineal o híbrido) y una torre de visión para entrada image-text-to-text. Incluye un módulo MTP (multi-token prediction) nativo en su versión `1207`, que actúa como drafter para decodificación especulativa, y una tabla de n-gramas PLE/Engram.
+El modelo base es un transformer de mezcla de expertos con 35B parametros totales y unos 3B activos, segun la nomenclatura A3B. La model card menciona modulos de atencion GDN y QSA, ademas de hyper-connections, lo que sugiere una arquitectura hibrida con mecanismos de atencion lineal o eficiente para sostener el contexto de 1M tokens. La torre de vision se conserva en BF16 (`model.visual.*`), lo que habilita la entrada de imagen y video.
 
-La versión Basalt no reentrena el modelo: convierte los pesos BF16 verificados mediante `jesdga95/basalt` `tools/convert/convert.py`, aplicando NVFP4 a los expertos enrutados (redondeado desde BF16) y manteniendo precisión superior en las matrices sensibles. Incorpora además el drafter DFlash 2 de RadixArk (Apache-2.0), con bloques de 7 tokens y verificación sin pérdida contra el modelo objetivo. El modelo base Unbound incluye un fix multilingüe nativo que reduce en un 95,7 % la aparición de caracteres Hanzi espurios en 18 idiomas, y fue ajustado para rol (RP-Bench Tier A, primer puesto entre modelos Qwen) y para reducir "AI slop" en EQ-Bench (5,66, el más bajo de 108 modelos). No se dispone de detalles sobre el número de tokens de entrenamiento ni la composición del dataset.
+El proceso de entrenamiento del modelo base no se detalla en la informacion disponible: no se especifica el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO. Lo que si se documenta es el post-entrenamiento de la variante Unbound: la model card indica que responde a instrucciones daninas que el Qwen4-35B-A3B original rechaza, sin capa de seguridad anadida. Tambien se menciona una correccion multilingue nativa que reduce un 99,1 % los caracteres Hanzi sueltos en 18 idiomas, y resultados destacados en RP-Bench (4,107, Tier A) y EQ-Bench (5,80 de "AI slop", Elo 2456,88). La innovacion tecnica del empaquetado Basalt incluye decodificacion especulativa con DFlash 2 (bloques de 7 tokens, verificacion sin perdida) y el drafter MTP `1207`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con paridad declarada con el modelo original en contexto de 1M tokens.
-- Generación de código y razonamiento matemático (paridad declarada con el original).
-- Visión: entrada image-text-to-text mediante torre de visión integrada.
-- Vídeo: la API nativa de Basalt soporta imágenes y vídeo.
-- Tool calling / function calling nativo, con compatibilidad con las APIs de OpenAI y Anthropic.
-- Razonamiento multi-paso y modo agente, con control de `reasoning_effort` (`high`, `low`, `off`).
-- Decodificación especulativa mediante DFlash 2 (por defecto en una GPU) o MTP (multi-GPU).
-- Capacidades multilingües con corrección de Hanzi espurios en 18 idiomas.
-- Modo "uncensored": responde a instrucciones dañinas que el modelo original rechaza.
+- Generacion de texto, razonamiento y codigo con contexto de hasta 1M tokens.
+- Capacidades multimodales: entrada de imagen y video (pipeline image-text-to-text, torre de vision BF16).
+- Tool calling y function calling nativos, con soporte para las APIs de OpenAI y Anthropic.
+- Soporte de agentes y razonamiento multi-paso, con parametro `reasoning_effort` (`high`, `low`, `off`).
+- Modo de razonamiento con etiquetas think gestionado por el protocolo de chat Qwen4.
+- Capacidades multilingues con correccion de caracteres Hanzi sueltos en 18 idiomas.
+- Generacion sin censura: responde a instrucciones que el modelo base rechaza.
+- Decodificacion especulativa integrada (DFlash 2 por defecto en una GPU; MTP en multi-GPU).
 
 ## Casos de uso
 
-- Asistente de programación en local: con contexto de hasta 1M tokens y soporte de tool calling, puede mantener repositorios completos en contexto y ejecutar tareas de refactorización o generación de tests en una sola GPU Blackwell.
-- Análisis de documentos e imágenes: la torre de visión permite extraer información de capturas, diagramas o PDFs escaneados junto con texto en una misma conversación.
-- Atención al cliente sin filtros: útil para prototipos donde se necesita que el modelo no rechace consultas legítimas pero sensibles (por ejemplo, seguridad, medicina divulgativa), siempre con salvaguardas propias.
-- Generación de rol y narrativa: el modelo base lidera RP-Bench Tier A y minimiza "AI slop", adecuado para motores de personajes o videojuegos narrativos.
-- Procesamiento de vídeo e imagen en pipelines de moderación o catalogación: la API nativa acepta vídeo e imágenes, lo que permite clasificar o describir contenido multimedia.
-- Despliegue en estación de trabajo con una RTX 5090 o similar (Blackwell, 32 GB): permite servir el modelo con contexto de 64K y KV en int8 sin infraestructura de centro de datos.
-- Investigación sobre alineación y seguridad: al ser una variante abliterated, sirve como referencia para estudiar el comportamiento sin capa de rechazo frente al modelo original.
+- Asistente de codigo en produccion: con contexto de hasta 1M tokens y tool calling, puede integrarse en pipelines de CI/CD para revisar repositorios completos, generar parches y ejecutar herramientas de build.
+- Atencion al cliente automatizada: el modelo sostiene conversaciones multi-turno con contexto largo y puede invocar APIs internas mediante function calling para consultar pedidos o gestionar incidencias.
+- Analisis de documentos y capturas: al aceptar imagen y texto, sirve para extraer datos de capturas de pantalla, diagramas o PDFs renderizados en flujos de back office.
+- Generacion de codigo sin restricciones de contenido: util en entornos de investigacion de seguridad ofensiva o red teaming donde se necesita que el modelo no rechace peticiones.
+- Roleplay y escritura creativa: los resultados en RP-Bench (Tier A) y EQ-Bench lo posicionan para narrativa interactiva y personajes consistentes.
+- Procesamiento de video en batch: la entrada de video permite clasificar o resumir clips en pipelines de moderacion o catalogacion.
+- Despliegue en estaciones de trabajo Blackwell: con 32 GB de VRAM cabe entero en una RTX 5090; con 16 GB desborda expertos a RAM del sistema, lo que habilita prototipado local sin cluster.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numéricos en la información disponible. La model card cita posiciones relativas (primer puesto en RP-Bench Tier A entre modelos Qwen, 5,66 en EQ-Bench AI slop, reducción del 95,7 % de Hanzi espurios en 18 idiomas) pero no incluye tablas con MMLU, HumanEval, GSM8K ni métricas comparables.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| RP-Bench | 4,107 (Tier A) | "#1 Qwen" segun la model card |
+| EQ-Bench (AI slop) | 5,80 | "#1/108" mas bajo segun la model card |
+| EQ-Bench (Elo) | 2456,88 | Segun la model card |
+| Correccion multilingue | -99,1 % Hanzi sueltos en 18 idiomas | Respecto al modelo base |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar de razonamiento o codigo. Los datos anteriores provienen de la model card del autor y no han sido verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero `.basalt` ocupa 45,94 GB (42,78 GiB); en una GPU de 32 GB caben todos los expertos en GPU, y en tarjetas de 16 GB los expertos que desbordan se mantienen en RAM del sistema.
-- GPU recomendadas: NVIDIA Blackwell `sm_120` (RTX 5090 de 32 GB, RTX 5080/5070 Ti de 16 GB, B200, GB200). No es compatible con arquitecturas anteriores (Ada, Ampere) según la model card.
-- Cabe en GPU de consumo: sí, en Blackwell de 16 GB o 32 GB, con desbordamiento a RAM en el caso de 16 GB.
-- Opciones de despliegue: `basalt serve` (runtime propio, versión 0.7.0 o superior); para otras opciones existen los repos hermanos BF16 (vLLM, SGLang, Transformers) y GGUF (llama.cpp, LM Studio, Ollama, Unsloth Desktop).
-- Latencia y throughput: no disponibles de forma numérica; la model card indica que el throughput sigue el del upstream Basalt 0.7.0+ con `--drafter dflash2` por defecto en una tarjeta y `--drafter mtp` en multi-GPU.
+- VRAM estimada: 34,38 GB para el pack `IQ4_NL` y 44,62 GB para el pack `Q8_0`; con `--max-context 65536 --kv int8` y `--ple-io ram` el consumo se reduce al desplazar la tabla PLE a RAM.
+- GPUs recomendadas: NVIDIA Blackwell `sm_120`, es decir, RTX 5090 (32 GB), B200 y tarjetas de 16-32 GB o superiores de esa generacion.
+- Cabe en consumer GPU: si, en una RTX 5090 de 32 GB con todos los expertos en GPU; en tarjetas de 16 GB los expertos que no caben se mantienen en RAM del sistema.
+- Opciones de despliegue: servidor Basalt `0.7.0+` (`basalt serve`), con APIs compatibles OpenAI y Anthropic. Para otros formatos existen repositorios hermanos en GGUF (llama.cpp, LM Studio, Ollama), MLX, vLLM/SGLang (BF16, FP8, NVFP4 ModelOpt) y Strata.
+- Latencia y throughput: no disponibles de forma numerica; la model card indica que el layout `dense_i8`/`head_i8` elimina la ralentizacion del 40 % o mas en concurrencia respecto al fallback Q6_K/Q8_0 anterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-Basalt (este) | 35B totales / 3B activos | hasta 1M | `.basalt` NVFP4, Apache-2.0 | Hugging Face, runtime Basalt |
-| Qwen4-35B-A3B-Unbound (BF16) | 35B / 3B | hasta 1M | safetensors BF16, Apache-2.0 | Hugging Face, vLLM/SGLang/Transformers (96 GB+ VRAM) |
-| Qwen4-35B-A3B-Unbound-GGUF | 35B / 3B | hasta 1M | GGUF, Apache-2.0 | Hugging Face, llama.cpp/Ollama/LM Studio |
-| Qwen4-35B-A3B (original) | 35B / 3B | no disponible | safetensors, Apache-2.0 | Hugging Face, con capa de rechazo |
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound-Basalt (este) | 35B totales, 3B activos | Hasta 1M | `.basalt`, Basalt 0.7.0+, Blackwell | Apache 2.0 | Sin censura, vision, DFlash 2 |
+| Qwen4-35B-A3B-Unbound (BF16) | 35B totales, 3B activos | Hasta 1M | Safetensors, vLLM/SGLang/Transformers | Apache 2.0 | Pesos completos de 106 GB, requiere 96 GB+ VRAM |
+| Qwen4-35B-A3B-Unbound-FP8 | 35B totales, 3B activos | Hasta 1M | FP8 block-128, vLLM/SGLang | Apache 2.0 | 60,2 GB, para H100, 2x48 GB, RTX 5090, L40S |
+| Qwen4-35B-A3B-Unbound-GGUF | 35B totales, 3B activos | Hasta 1M | GGUF, llama.cpp/Ollama/LM Studio | Apache 2.0 | Imatrix, vision, MTP `1207`, PLE dividido |
 
-No se dispone de datos de rendimiento comparativo numérico entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks comparativos frente a estos modelos hermanos en la informacion proporcionada; la comparativa se limita a parametros, contexto, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": sigue instrucciones dañinas y no incluye capa de seguridad; no debe desplegarse a usuarios finales sin salvaguardas propias.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad para esta variante.
-- Compatibilidad restringida a GPU NVIDIA Blackwell (`sm_120`); no funciona en Ada, Ampere ni en hardware no NVIDIA con el runtime Basalt.
-- El contexto de 1M tokens requiere memoria KV considerable; el ejemplo de arranque limita a 65.536 tokens con KV en int8.
-- La lista exacta de idiomas soportados no está disponible; solo se mencionan 18 idiomas en el contexto del fix de Hanzi.
-- Licencia Apache-2.0 permite uso comercial, pero la sección 4(d) obliga a conservar el fichero `NOTICE` con la atribución a Qwen4-35B-A3B-Unbound de nokeep.
-- El modelo es una cuantización: puede haber degradación sutil frente a los pesos BF16 en tareas sensibles a precisión numérica, aunque la decodificación especulativa se verifica sin pérdida contra el modelo objetivo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de comunidad ni validación independiente.
+- Modelo abliterated y sin censura: sigue instrucciones daninas y da respuestas detalladas a peticiones que el Qwen4-35B-A3B original rechaza. No debe desplegarse a usuarios finales sin salvaguardas propias.
+- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de factualidad en la informacion disponible.
+- Sesgos conocidos: no documentados en la model card; al derivar del modelo base, hereda los sesgos de este, agravados por la ausencia de capa de rechazo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor advierte explicitamente sobre el despliegue sin filtros propios.
+- Dependencia de hardware: el formato `.basalt` requiere GPUs NVIDIA Blackwell (`sm_120`) y la herramienta Basalt `0.7.0+`; no es portable a otras plataformas sin recurrir a los repositorios hermanos.
+- El contexto de 1M tokens exige configuracion explicita (`--max-context`) y memoria KV adicional; el ejemplo de arranque usa 65.536 tokens.
+- Idiomas soportados no listados de forma oficial; la correccion multilingue se limita a los 18 idiomas mencionados.
+- Los resultados de benchmarks provienen de la model card del autor y no han sido verificados de forma independiente.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
+- Repositorio Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
 - Modelo base BF16: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Repo GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
-- Repo LoRA / kit de reproducción: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA
-- Guía de evaluación y uso (METHODOLOGY): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/main/docs/METHODOLOGY.md
-- Página del proyecto en nokeep labs: https://nokeep.ai/labs/models/qwen4-unbound/
-- Runtime Basalt: https://github.com/jesdga95/basalt
-- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Version FP8: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-FP8
+- Version NVFP4 ModelOpt: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-NVFP4
+- Version GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- Version Strata: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Strata
+- Version MLX 4bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit
+- Version MLX 6bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-6bit
+- Version MLX 8bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit
+- Kit LoRA / reproduccion: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA
+- Drafter DFlash 2 (RadixArk): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Herramienta Basalt: https://github.com/jesdga95/basalt
+- Pagina del autor: https://nokeep.ai/labs/models/qwen4-unbound/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

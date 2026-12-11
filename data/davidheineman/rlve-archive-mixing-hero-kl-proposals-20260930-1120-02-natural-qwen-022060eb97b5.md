@@ -2,89 +2,87 @@
 
 ## Resumen
 
-RLVE archive mixing-hero kl-proposals 02-natural-qwen es un checkpoint archivado de un entrenamiento completado, publicado por el usuario davidheineman en Hugging Face. No se trata de un modelo lanzado como producto, sino de un artefacto de investigacion: la model card lo describe explicitamente como "Archived checkpoint" procedente de una ruta de scratch (`runs/mixing-hero-kl-proposals-20260930-112004/resumable/02-natural-qwen`), con formato `hf-safetensors` y ultimo paso de entrenamiento registrado en 999. El repositorio conserva el estado final de una ejecucion, identificada con el run ID de Weights & Biases `24fc5022`.
+El modelo identificado como `davidheineman/rlve-archive-mixing-hero-kl-proposals-20260930-1120-02-natural-qwen-022060eb97b5` es un checkpoint archivado de un experimento de investigación en el marco del proyecto RLVE (Reinforcement Learning with Verifiable Environments, según la nomenclatura de los tags). No se trata de un modelo publicado para uso general, sino de una instantánea intermedia de un proceso de entrenamiento, preservada tal cual para reproducibilidad y auditoría. El autor es `davidheineman`, y el repositorio contiene 1.543.714.304 parámetros reales en formato safetensors, lo que lo sitúa en la categoría de modelos de aproximadamente 1.500 millones de parámetros.
 
-El modelo tiene 1.543.714.304 parametros reales (segun los pesos safetensors), lo que lo situa en la franja de 1,5 B, y su tag de arquitectura es `qwen2`, es decir, un transformer decoder-only de la familia Qwen2. La nomenclatura del run ("rlve", "kl-proposals", "mixing-hero") sugiere un proceso de ajuste por aprendizaje por refuerzo con propuestas y penalizacion KL, aunque la model card no documenta ni el algoritmo exacto, ni el dataset, ni los hiperparametros, por lo que cualquier afirmacion al respecto queda fuera de lo verificable.
+La nomenclatura del repositorio indica que proviene de un grupo de experimentos denominado `runs/mixing-hero-kl-proposals-20260930-112004/resumable/02-natural-qwen`, con un step de checkpoint 999 y un identificador de ejecución de W&B (`24fc5022`). El tag `qwen2` sugiere que la arquitectura base es la de la familia Qwen2, aunque la model card no confirma explícitamente el modelo original sobre el que se ha hecho el ajuste. La relevancia de este artefacto es limitada para el público general: su valor es principalmente de trazabilidad para el equipo que realizó el experimento.
 
-Su relevancia es limitada y de nicho: sirve como evidencia reproducible de un experimento de entrenamiento, no como modelo listo para produccion. Con 0 descargas y 0 likes en el momento de la consulta, la licencia no declarada y la ausencia total de documentacion de contexto, idiomas o evaluacion, debe tratarse como un checkpoint de investigacion sujeto a inspeccion directa del autor.
+Al tratarse de un checkpoint archivado con solo 5 descargas y sin pipeline declarado, no debe considerarse un modelo listo para producción. La model card no aporta información sobre idiomas, licencia ni datos de entrenamiento, y la información disponible es insuficiente para evaluar sus capacidades reales más allá de la arquitectura inferida.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only, segun tag del repositorio) |
-| Parametros totales | 1.543.714.304 (1,54 B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (inferida de la etiqueta `qwen2`; no confirmada en la model card) |
+| Parámetros totales | 1.543.714.304 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio publica pesos safetensors sin cuantizar) |
+| Tipos de cuantización | no disponible (el repo contiene safetensors en precisión original) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (checkpoint `hf-safetensors`) |
+| Formato de pesos | safetensors (formato `hf-safetensors` según la model card) |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion estructural disponible es el tag `qwen2`, que apunta a la familia de transformers decoder-only de Qwen2 con normalizacion RMSNorm, atencion con RoPE y proyecciones QKV con sesgo. No se dispone de la configuracion concreta (`config.json` no se detalla en la informacion proporcionada): numero de capas, dimension oculta, cabezas de atencion, vocabulario ni longitud de contexto. Tampoco se especifica si el tokenizador es el estandar de Qwen2 o uno propio del experimento.
+La única información arquitectónica fiable es la etiqueta `qwen2`, que apunta a un transformer decoder-only con atención causal, típico de la familia Qwen2. El número real de parámetros (1.543.714.304) es coherente con un modelo de la gama de 1.5B, aunque no se especifica la configuración exacta de capas, dimensión oculta ni número de cabezas de atención. La model card no describe la arquitectura de forma explícita.
 
-Respecto al entrenamiento, la model card solo aporta metadatos de trazabilidad: ruta de scratch original, paso final 999, formato de checkpoint e ID de run de W&B. Los tags `rlve` y `scratch-archive`, junto con el nombre del directorio (`mixing-hero-kl-proposals`), indican que se trata de un run de investigacion con componentes de propuestas y penalizacion KL, probablemente dentro de un esquema de aprendizaje por refuerzo, pero no hay documentacion de tokens de entrenamiento, composicion del dataset, fases de SFT/RLHF/DPO ni innovaciones tecnicas descritas. Para checkpoints distribuidos de Megatron, el repositorio contiene un directorio `checkpoint/` con el estado exacto guardado, lo que sugiere un pipeline de entrenamiento tipo Megatron-LM.
+Respecto al entrenamiento, el checkpoint corresponde al step 999 de un experimento de RLVE (aprendizaje por refuerzo con entornos verificables), dentro de un grupo de ejecuciones centrado en "mixing hero KL proposals". No se detalla el número de tokens, la composición del dataset ni si hubo fases de SFT, RLHF o DPO previas. La model card menciona que los checkpoints distribuidos conservan el estado del optimizador y del generador de números aleatorios cuando está presente, y que para reanudar el entrenamiento debe restaurarse el directorio `checkpoint/` completo. No se describen innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable por tratarse de un modelo de la familia Qwen2 de 1,5 B, pero no verificada ni documentada en la informacion disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible; no se documenta plantilla de chat ni formato de herramientas.
+- Generación de texto autoregresiva, heredada de la arquitectura base Qwen2 (no verificada en este checkpoint).
+- Razonamiento y matemáticas: no disponible; no hay evaluación publicada para este checkpoint.
+- Generación de código: no disponible; no se confirma en la model card.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (campo de idiomas vacio).
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el repositorio solo contiene pesos de lenguaje segun los tags.
-- Reproducibilidad de entrenamiento: el checkpoint sirve para reanudar o auditar el run original, no como modelo de inferencia documentado.
+- Capacidades multilingües: no disponible; no se declaran idiomas.
+- Modo thinking, visión o audio: no disponible.
+- Reanudación de entrenamiento: el checkpoint conserva estado de optimizador y RNG cuando está presente, lo que permite continuar el entrenamiento desde el step 999.
 
 ## Casos de uso
 
-- Auditoria de experimentos de RL: cargar el checkpoint junto al run `24fc5022` de W&B para reproducir curvas de recompensa y analizar el efecto de las propuestas con penalizacion KL en el paso 999.
-- Investigacion sobre mezcla de politicas: dado el nombre `mixing-hero-kl-proposals`, el checkpoint puede emplearse como punto de partida para estudiar estrategias de mezcla de politicas o de datos en experimentos de alineamiento a pequena escala.
-- Punto de partida para fine-tuning academico: con 1,54 B de parametros, el modelo cabe en una GPU de gama alta y permite experimentar con SFT o DPO sobre una base ya entrenada por refuerzo.
-- Baseline en estudios comparativos de checkpoints: util como muestra intermedia en una secuencia de checkpoints (`02-natural-qwen`) para medir deriva de comportamiento entre fases de entrenamiento.
-- Reproducibilidad de pipelines Megatron: el directorio `checkpoint/` preserva el estado exacto, lo que permite validar conversiones entre formato Megatron distribuido y safetensors de Hugging Face.
-- Docencia y formacion en tecnicas de RL para LLM: sirve como ejemplo tangible de artefacto intermedio en un ciclo de entrenamiento con recompensas, siempre que el autor aporte la documentacion del dataset y del entorno.
+- Reproducibilidad de experimentos: restaurar el directorio `checkpoint/` completo y reanudar el entrenamiento RLVE desde el step 999 para verificar resultados del grupo `mixing-hero-kl-proposals`.
+- Auditoría de linaje de modelos: comparar este checkpoint con otras instantáneas del mismo grupo de ejecuciones para trazar la evolución del entrenamiento.
+- Investigación en RL con entornos verificables: usar el checkpoint como punto de partida para estudiar el efecto de las propuestas KL en la política aprendida.
+- Análisis de estados de optimizador: inspeccionar el estado guardado para estudiar la dinámica de entrenamiento en experimentos de RL.
+- Docencia y formación interna: servir como ejemplo de estructura de checkpoint archivado en formato `hf-safetensors` con metadatos de W&B.
+- Depuración de pipelines de exportación: validar que la exportación a Hugging Face conserva configuración, tokenizer y estado de entrenamiento de forma consistente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ningun otro conjunto, y el repositorio no registra descargas ni validaciones por parte de terceros.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16/fp16: aproximadamente 3,1 GB para los pesos (el repositorio ocupa 3,1 GB), mas overhead de activaciones y cache KV, tipicamente 4-6 GB en total para contextos moderados.
-- VRAM estimada cuantizado: alrededor de 1,6 GB en int8 y 0,9-1,1 GB en cuantizacion de 4 bits, si se generan versiones GGUF/AWQ/GPTQ (no publicadas en el repositorio).
-- GPU recomendadas: cualquier GPU consumer moderna con 8 GB o mas (RTX 3060, RTX 4060, RTX 4090) es suficiente para inferencia en precision completa o cuantizada; A100/H100 no son necesarias salvo entrenamiento o servicio de alto throughput.
-- Encaje en GPU consumer: si, en la practica totalidad de GPU con 8 GB o mas, y en GPUs integradas o Apple Silicon con memoria unificada de 8-16 GB mediante llama.cpp.
-- Opciones de despliegue: dado que solo se publican safetensors sin tokenizador documentado, seria necesario confirmar la compatibilidad con transformers, vLLM, TGI, llama.cpp u Ollama antes de usarlo. No se aportan configuraciones de servicio validadas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3,1 GB solo para pesos (1,54B parámetros × 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 4 y 6 GB según longitud de contexto.
+- VRAM estimada en cuantización de 8 bits: en torno a 1,6 GB para pesos; en 4 bits, alrededor de 0,8 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) para FP16; A100 o H100 no son necesarias para este tamaño.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 12 GB y superiores, aunque no se ha verificado con este checkpoint concreto.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM o TGI requerirían conversión previa desde safetensors; no se confirma que el checkpoint sea compatible con dichos motores sin validación.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La comparativa se realiza por franja de tamano (aproximadamente 1-1,5 B), pero los datos del modelo evaluado no estan documentados, por lo que la mayoria de celdas quedan como no disponibles. Las referencias de los modelos alternativos son de conocimiento general y no proceden de la informacion proporcionada.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| rlve-archive-mixing-hero-kl-proposals 02-natural-qwen | 1,54 B | no disponible | no disponible | Checkpoint archivado, 0 descargas |
-| Qwen2.5-1.5B (referencia general) | 1,5 B | 32k (ampliable) | Apache-2.0 | Pesos y model card completos en Hugging Face |
-| Llama 3.2 1B (referencia general) | 1,2 B | 128k | Licencia comunitaria Llama 3.2 | Pesos y model card completos en Hugging Face |
-| TinyLlama 1.1B (referencia general) | 1,1 B | 2k | Apache-2.0 | Pesos y model card completos en Hugging Face |
+| Este checkpoint (rlve-archive) | 1,54B | no disponible | no disponible | 5 descargas, sin pipeline |
+| Qwen2-1.5B (modelo base probable) | 1,54B | 32.768 tokens (según versión) | Apache 2.0 (según versión) | Amplia, en Hugging Face |
+| Qwen2.5-1.5B | 1,54B | 32.768 tokens (según versión) | Apache 2.0 (según versión) | Amplia, en Hugging Face |
+| SmolLM2-1.7B | 1,7B | 8.192 tokens | Apache 2.0 | Amplia, en Hugging Face |
 
-No se dispone de datos de rendimiento del checkpoint evaluado que permitan una comparacion cuantitativa.
+La comparación con Qwen2-1.5B y Qwen2.5-1.5B es tentativa: la etiqueta `qwen2` sugiere esa base, pero la model card no lo confirma. Los datos de contexto y licencia de los modelos comparados corresponden a sus versiones publicadas y no deben atribuirse a este checkpoint.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card funcional: sin pipeline declarado, sin idiomas, sin licencia y sin ejemplos de uso, no es posible determinar el uso permitido del modelo.
-- Licencia no declarada: la falta de licencia explicita impide asumir derechos de uso comercial; en ausencia de terminos, la postura prudente es tratar el checkpoint como no apto para produccion.
-- Riesgo de alucinacion: no evaluado ni documentado; al tratarse de un checkpoint intermedio de un proceso de RL, su calibracion puede diferir notablemente de la de un modelo publicado tras alineamiento final.
-- Sesgos: no evaluados. El dataset de entrenamiento no esta documentado, por lo que no puede descartarse la presencia de sesgos de dominio, idioma o contenido.
-- Contexto e idioma: la longitud de contexto y el reparto linguistico son desconocidos; cualquier uso en produccion requeriria una caracterizacion previa.
-- Checkpoint no final de producto: el paso 999 corresponde a un run experimental con nomenclatura de investigacion (`mixing-hero-kl-proposals`), no a una version estable.
-- Compatibilidad tecnica incierta: no se documentan tokenizador, plantilla de chat ni configuracion de generacion, lo que puede provocar fallos al cargar el modelo con herramientas estandar.
-- Riesgo de obsolescencia o retirada: los repositorios de archivo de scratch pueden eliminarse o quedar sin mantenimiento.
+- Es un checkpoint intermedio de investigación (step 999), no un modelo final ajustado para uso general; su calidad conversacional no está verificada.
+- No se declara licencia, lo que impide determinar si su uso comercial está permitido; debe tratarse como no apto para producción hasta aclararlo con el autor.
+- No se declaran idiomas soportados; no hay garantía de comportamiento multilingüe.
+- Riesgo de alucinación y sesgos: no evaluado en la información disponible.
+- La model card advierte de que el estado del optimizador y del RNG solo se conserva si estaba presente en el momento del guardado; la reanudación requiere restaurar el directorio `checkpoint/` completo.
+- El repositorio tiene 5 descargas y 0 likes, sin pipeline declarado; no hay evidencia de validación por parte de la comunidad.
+- Los metadatos de W&B y de linaje local se conservan en la fuente original, no en el repo de Hugging Face, lo que limita la auditoría desde el propio repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/davidheineman/rlve-archive-mixing-hero-kl-proposals-20260930-1120-02-natural-qwen-022060eb97b5
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/davidheineman/rlve-archive-mixing-hero-kl-proposals-20260930-1120-02-natural-qwen-022060eb97b5
+- Repositorio del autor en Hugging Face: https://huggingface.co/davidheineman
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.

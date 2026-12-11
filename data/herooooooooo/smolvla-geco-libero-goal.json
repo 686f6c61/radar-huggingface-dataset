@@ -52,16 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SmolVLA: A vision-language-action model for affordable and efficient ...",
-      "url": "http://go/v1/ARyPdwej_Svuaxcf9AFgFWXypq_7qbeOY0hkDqOAgVd519Y1Fkcgl-3_7YcsyHjo9pq4LUgSg0BN5x2_3x27ZNU09R85muF6w87ft0KlkUhFgeBVdkd-8ERmAGMA4gSJmJOChaNkSM2BkI25GS9mzSnsbojQk2eYG28xoOSEwF9ooA3RMJjBjZySeyBEm5uPK1QHsBQH",
-      "snippet": "LIBERO tasks correspond to different settings (e.g., spatial, object, goal, long-horizon); Meta-World tasks reflect different difficulty levels."
-    },
-    {
-      "title": "SmolVLA: A Vision-Language-Action Model for Affordable and Efficient ...",
-      "url": "http://go/v1/ARyPdwej_Svuaxcf9AFgFWXypq_7qbeOY0hkDqOAgkLnVYX1sX7CheTJDDPGE1_lzeYnq8fNmkpKnHaZ-uAqk7iRZeUXx0X_tzIFgQPq7-tYdavSfIym7DC64fxcoA2uZVBJFKZzlBaQlHleduf62u0hmQ3mlLRvGO0_jgtJUTxD9YWg2kIg0K-HQqXx4yrcxicA",
-      "snippet": "Benchmark | Policy (# Params) | VLA Pt. | Success Rate (%) — Simulation LIBERO | Spatial | Object | Goal | Long | Avg."
-    }
-  ]
+  "sources": []
 }

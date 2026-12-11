@@ -2,54 +2,50 @@
 
 ## Resumen
 
-`we-dream/pretrain-latent-10kh` es un modelo de visión-lenguaje-acción (VLA) desarrollado por el proyecto WE-Dream, orientado a robótica y publicado bajo el paraguas conceptual de los "world-action models". El modelo está entrenado en modo pretraining sobre representaciones de acción latente, lo que sugiere que no predice directamente comandos motores de bajo nivel, sino un espacio latente intermedio que después se decodifica o adapta a distintos robots y tareas. El checkpoint corresponde a un estado intermedio de preentrenamiento (el sufijo "10kh" apunta a un volumen de datos o pasos de entrenamiento), no a un modelo final ajustado para instrucciones.
+pretrain-latent-10kh es un modelo de tipo vision-language-action (VLA) desarrollado por we-dream, orientado a robótica y etiquetado por sus autores como world-action-model. Se distribuye en Hugging Face con pesos en safetensors y una licencia MIT, aunque el acceso al repositorio está restringido y requiere aceptar condiciones en la plataforma. Su propósito es el preentrenamiento con acciones latentes, un enfoque en el que el modelo aprende representaciones internas de la acción en lugar de depender únicamente de comandos motores explícitos.
 
-Con 22.924.107.603 parámetros (unos 22,9 mil millones) en formato safetensors y un repositorio de 91,7 GB, se sitúa en la gama de los VLA de gran tamaño, comparable en escala a modelos como OpenVLA o Pi0, aunque con una propuesta de entrenamiento centrada en acciones latentes. La licencia es Apache 2.0, lo que facilita su uso comercial, pero el acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+Con 22.924.107.603 parámetros totales (aproximadamente 22,9 mil millones) y un repositorio de 91,7 GB, se sitúa en la gama de modelos grandes para robótica, lo que condiciona fuertemente su despliegue en hardware. El identificador del modelo sugiere un preentrenamiento sobre 10.000 horas de datos (la terminación "10kh" es coherente con esa lectura), si bien esta cifra no está confirmada de forma explícita en la información disponible.
 
-Su relevancia actual radica en que los VLA se han convertido en la principal vía para unificar percepción, lenguaje y control en robótica de propósito general. Este checkpoint de pretraining es útil para investigadores que quieran hacer fine-tuning sobre dominios concretos (manipulación, navegación, tareas de laboratorio) partiendo de una base ya entrenada en acciones latentes, en lugar de entrenar desde cero. La información pública disponible es escasa: no se detallan composición del dataset, número exacto de tokens ni resultados de benchmarks.
+Su relevancia actual radica en la creciente línea de investigación de modelos fundacionales para control robótico que combinan percepción visual, instrucciones en lenguaje natural y generación de acciones. No obstante, la información pública disponible es escasa: no se detallan la arquitectura interna, los datos de entrenamiento ni resultados de benchmarks, por lo que esta ficha refleja únicamente lo verificable en los metadatos del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (VLA, presumiblemente transformer multimodal con cabeza de acción latente; no confirmado en la información proporcionada) |
-| Parametros totales | 22.924.107.603 (~22,9 B) |
+| Arquitectura | VLA (vision-language-action) con acciones latentes; detalle interno no disponible |
+| Parametros totales | 22.924.107.603 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
-| Pipeline | robotics |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Tamano del repositorio | 91,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La información pública no detalla la arquitectura interna. Por las etiquetas (`vla`, `world-action-model`, `latent-action`, `robotics`) y el pipeline declarado (`robotics`), se trata de un modelo de visión-lenguaje-acción que combina un codificador visual, un modelo de lenguaje y un decodificador de acciones. La innovación declarada es el uso de "acciones latentes" durante el preentrenamiento: en lugar de supervisar directamente las articulaciones del robot, el modelo aprende un espacio latente de acción que puede mapearse después a distintos embodiment (robots con distinta morfología). Esto es coherente con la línea de "world-action models", que buscan modelar la dinámica del entorno además de la política de control.
+El modelo se presenta como un vision-language-action model con preentrenamiento basado en acciones latentes, según indican las etiquetas del repositorio (vla, latent-action, world-action-model, pretraining, robotics). Esto sugiere una arquitectura que procesa observaciones visuales e instrucciones en lenguaje natural y produce acciones en un espacio latente aprendido, en lugar de regresar directamente comandos motores de bajo nivel. Sin embargo, no se especifica en la información disponible si se trata de un transformer denso, un modelo híbrido ni cómo se integran los módulos de visión, lenguaje y acción.
 
-No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset (proporción de vídeo, teleoperación, texto, datos simulados frente a reales), ni si hubo etapas de RLHF o DPO. Tampoco se especifica si el modelo usa atención lineal, decodificación especulativa u otras optimizaciones. El sufijo "10kh" sugiere un checkpoint intermedio de pretraining, probablemente asociado a un volumen de datos o a un número de horas de episodios, pero no se confirma.
+Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset, la posible existencia de fases de RLHF o DPO, ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. El nombre del modelo apunta a un preentrenamiento sobre un volumen de datos del orden de 10.000 horas, pero esta interpretación no está confirmada en la documentación accesible.
 
 ## Capacidades
 
-- Percepción visual y comprensión de instrucciones en lenguaje natural (inglés), al ser un modelo VLA.
-- Generación de acciones en un espacio latente, presumiblemente adaptable a distintos robots mediante un decodificador específico de embodiment.
-- Pretraining orientado a robótica: base para fine-tuning en manipulación, navegación y tareas de control.
+- Procesamiento conjunto de visión, lenguaje y acción, propio de los modelos VLA para robótica.
+- Generación de acciones en un espacio latente aprendido (latent action), orientada a control de robots.
+- Interpretación de instrucciones en lenguaje natural en inglés.
+- Preentrenamiento como world-action-model, lo que sugiere modelado de dinámicas del entorno, aunque no se detalla su alcance.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
-- Capacidades especiales (thinking mode, visión, audio): visión sí por su naturaleza VLA; el resto no disponible.
-- Al ser un checkpoint de pretraining, no se garantiza que responda a instrucciones de usuario sin un ajuste posterior.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Modo thinking, visión adicional o audio: no disponible.
 
 ## Casos de uso
 
-- Fine-tuning para manipulación robótica: partir de este checkpoint y ajustar con un dataset propio de teleoperación para un brazo concreto, aprovechando el espacio latente de acción como inicialización.
-- Investigación en world-action models: usar el modelo como base para estudiar la transferencia entre embodiment y la calidad de las representaciones latentes de acción.
-- Adaptación a robots de almacén: ajustar el modelo para tareas de picking y colocación en entornos logísticos, donde la variabilidad de objetos exige percepción visual robusta.
-- Navegación en interiores: entrenar un decodificador de acciones de bajo nivel para un robot móvil a partir de las representaciones latentes del modelo.
-- Benchmarking de VLA: servir como línea base de pretraining para comparar estrategias de acción latente frente a acción directa en tareas de manipulación.
-- Entrenamiento con datos simulados: preentrenar o ajustar en simuladores (Isaac Sim, MuJoCo) y transferir después a hardware real, usando la acción latente como puente entre dominios.
-- Docencia e investigación académica: al ser Apache 2.0 y accesible bajo condiciones, permite reproducir experimentos de VLA en laboratorios con presupuesto limitado.
+- Control de manipuladores robóticos en laboratorio: el modelo puede recibir observaciones visuales e instrucciones en inglés y emitir acciones latentes que un controlador de bajo nivel traduzca a comandos motores, aprovechando su naturaleza VLA.
+- Investigación en aprendizaje por imitación: sirve como punto de partida preentrenado para ajuste fino sobre datasets propios de demostraciones robóticas, reduciendo la necesidad de entrenar desde cero.
+- Evaluación de representaciones latentes de acción: útil para estudiar si las acciones latentes aprendidas generalizan entre tareas y morfologías de robot distintas.
+- Prototipado de políticas visuales en simulación: puede integrarse en entornos simulados para generar trayectorias a partir de instrucciones en lenguaje natural antes de transferir a hardware real.
+- Benchmarking de modelos fundacionales de robótica: como modelo de 22,9 mil millones de parámetros, permite comparar enfoques de acción latente frente a políticas que predicen acciones explícitas.
+- Generación de datos sintéticos de interacción: el componente de world-action-model podría emplearse para modelar transiciones y aumentar datasets de entrenamiento, siempre que se valide su fidelidad.
 
 ## Benchmarks y rendimiento
 
@@ -57,35 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: en torno a 46 GB solo para pesos (22,9 B × 2 bytes), más overhead de activaciones y del codificador visual; se recomienda un mínimo de 80 GB para margen.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (2× RTX 4090 24 GB con sharding) para inferencia.
-- No cabe en una única GPU de consumo (RTX 4090 24 GB, RTX 3090 24 GB) en precisión completa; requeriría cuantización a 8 o 4 bits, no publicada oficialmente.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un VLA con pipeline `robotics`, lo habitual sería PyTorch/Transformers con código específico del autor.
+- VRAM estimada para inferencia: con 22,9 mil millones de parámetros en safetensors, se requiere aproximadamente 46 GB en precisión de 16 bits solo para los pesos, más memoria para activaciones y buffers de visión; en cuantización de 8 bits rondaría los 23 GB y en 4 bits unos 12 GB, aunque no se confirman formatos cuantizados disponibles.
+- GPU recomendadas: A100 de 80 GB o H100 para inferencia en precisión completa sin fragmentar; A100 de 40 GB podría ser insuficiente según el tamaño de las activaciones.
+- GPU de consumo: una RTX 4090 de 24 GB no permite cargar los pesos en FP16; requeriría cuantización agresiva no documentada, por lo que no se puede garantizar su viabilidad.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un modelo de robótica con salidas de acción, es probable que requiera un runtime propio, no disponible en la información.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| we-dream/pretrain-latent-10kh | ~22,9 B | no disponible | Apache 2.0 | Checkpoint de pretraining VLA con acción latente; acceso gated |
-| OpenVLA | ~7 B (variantes) | no disponible | MIT / otras según variante | VLA de referencia para manipulación; ampliamente documentado |
-| Pi0 (Physical Intelligence) | no disponible públicamente | no disponible | no disponible | VLA de propósito general; pesos no abiertos en su mayoría |
-| RT-2 (DeepMind) | no disponible | no disponible | no disponible | VLA cerrado, referente académico |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Acceso |
+|---|---|---|---|---|---|
+| we-dream/pretrain-latent-10kh | 22,9 mil millones | no disponible | VLA con acciones latentes | MIT | Restringido (gated) |
+| Alternativas VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación es aproximada: los datos de OpenVLA, Pi0 y RT-2 no forman parte de la información proporcionada y deben verificarse en sus respectivas publicaciones. No se dispone de métricas comparables de rendimiento para este checkpoint.
+No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint de pretraining, no un modelo ajustado para instrucciones: su uso directo en producción requerirá fine-tuning y un decodificador de acciones específico.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face; esto puede limitar la reproducibilidad y la automatización de descargas.
-- Idioma limitado al inglés según la etiqueta; no se garantiza buen rendimiento en castellano.
-- No se documentan sesgos, pero al entrenarse con datos de robótica y posiblemente web, puede heredar sesgos visuales y culturales de esas fuentes.
-- Riesgo de alucinación en la parte de lenguaje y de generalización pobre a entornos fuera de la distribución de entrenamiento.
-- No se especifican límites de contexto ni restricciones de seguridad para uso físico en robots; cualquier despliegue en hardware real debe incluir capas de seguridad independientes.
-- La licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que conviene revisar antes de integrar en productos.
-- El repositorio ocupa 91,7 GB, lo que exige infraestructura de almacenamiento y transferencia considerable.
+- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Documentación mínima: no se detallan arquitectura, datos de entrenamiento ni evaluación, lo que dificulta validar su comportamiento en producción.
+- Idioma: solo se declara soporte de inglés, lo que limita su uso con instrucciones en castellano sin ajuste adicional.
+- Riesgo de alucinación y acciones inseguras: en robótica, una acción incorrecta puede causar daños físicos; se requiere supervisión y límites de seguridad externos.
+- Sesgos: no documentados, pero al no conocerse la composición del dataset no se pueden descartar sesgos visuales o de instrucciones.
+- Licencia MIT: permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de desplegar.
+- Tamaño: 22,9 mil millones de parámetros y 91,7 GB de repositorio implican costes de infraestructura elevados y excluyen el despliegue en hardware de consumo sin cuantización no documentada.
+- Ausencia de benchmarks: no hay evidencia publicada de rendimiento que respalde afirmaciones de calidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/we-dream/pretrain-latent-10kh
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos del proyecto WE-Dream.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

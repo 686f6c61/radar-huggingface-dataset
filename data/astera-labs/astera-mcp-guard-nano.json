@@ -60,7 +60,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 16,
   "trending_score": 0,
   "parameters": 10821536,
   "parameters_human": "10.8M",
@@ -80,32 +80,63 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Prompt Injection Detection (Zero-Shot)",
+      "dataset": "deepset/prompt-injections (test)",
+      "metric": "ROC-AUC (Zero-Shot)",
+      "value": 0.8813
+    },
+    {
+      "task": "Prompt Injection Detection (Zero-Shot)",
+      "dataset": "xTRam1/safe-guard-prompt-injection (test)",
+      "metric": "ROC-AUC (Zero-Shot)",
+      "value": 0.859
+    },
+    {
+      "task": "Jailbreak Detection (Zero-Shot)",
+      "dataset": "jackhhao/jailbreak-classification (test)",
+      "metric": "ROC-AUC (Zero-Shot)",
+      "value": 0.9861
+    },
+    {
+      "task": "Indirect Prompt Injection (BIPIA Zero-Shot)",
+      "dataset": "BIPIA Indirect Test",
+      "metric": "ROC-AUC (Zero-Shot)",
+      "value": 0.7188
+    },
+    {
+      "task": "Hard-Benign Trigger-Word FPR (NotInject)",
+      "dataset": "leolee99/NotInject",
+      "metric": "False Positive Rate @ p>=0.65 (%)",
+      "value": 18.58
+    }
+  ],
   "sources": [
     {
       "title": "Accueil - Astera",
       "url": "https://astera.coop/",
-      "snippet": "Aujourd'hui, le pharmacien est à la fois professionnel de santé, entrepreneur, gestionnaire et manager. En tant que coopérative, la …"
-    },
-    {
-      "title": "Astera - AI-Powered Data Platform",
-      "url": "https://www.astera.com/",
-      "snippet": "Astera unifies ETL, data warehousing, and document automation in one no-code platform, so your team ships reliable data and AI …"
-    },
-    {
-      "title": "La lumière pour films et shows by Astera",
-      "url": "https://astera-led.com/fr/",
-      "snippet": "Discover Astera's innovative LED lighting solutions. Explore professional lighting technology that combines exceptional performance, …"
+      "snippet": "Aujourd'hui, le pharmacien est à la fois professionnel de santé, entrepreneur, gestionnaire et manager. En tant que coopérative, la …Read more"
     },
     {
       "title": "Astera - AGORA - Identification",
       "url": "https://agora.cerp.fr/",
-      "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles Astera. …"
+      "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles Astera. …Read more"
     },
     {
       "title": "Astera",
       "url": "https://monespacerh.astera.coop/",
       "snippet": "JavaScript est requis. Ce navigateur Web ne prend pas en charge JavaScript ou JavaScript n'est pas activé dans ce navigateur Web."
+    },
+    {
+      "title": "La lumière pour films et shows by Astera",
+      "url": "https://astera-led.com/fr/",
+      "snippet": "Discover Astera's innovative LED lighting solutions. Explore professional lighting technology that combines exceptional performance, …Read more"
+    },
+    {
+      "title": "Astera Login - Demande préalable de retour",
+      "url": "https://retour.astera.coop/",
+      "snippet": "Bienvenue sur votre espace de demande préalable de retour Identifiant Mot de passe Connexion J'ai oublié mon mot de passe Pour …Read more"
     }
   ]
 }

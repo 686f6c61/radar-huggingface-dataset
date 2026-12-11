@@ -2,101 +2,93 @@
 
 ## Resumen
 
-`richardyoung/gemma-2-27b-it-DiM-heretic` es una variante "abliterated" (decensurada) del modelo `google/gemma-2-27b-it`, publicada por el usuario richardyoung. El proceso de abliteration, realizado con la herramienta Heretic v2.0.0, modifica los pesos del modelo original para eliminar la direccion de rechazo aprendida durante el alineamiento, de forma que el modelo deja de negarse a responder a peticiones que el original rechazaria. El resultado es un modelo con la misma arquitectura y capacidades base que Gemma 2 27B IT, pero con un comportamiento de rechazo drasticamente reducido.
+`richardyoung/gemma-2-27b-it-DiM-heretic` es una variante "abliterated" (también etiquetada como heretic, uncensored o decensored) del modelo `google/gemma-2-27b-it` de Google DeepMind. El autor, richardyoung, aplica una técnica de modificación de pesos orientada a eliminar los mecanismos de rechazo y alineación de seguridad del modelo original, manteniendo la arquitectura y el conocimiento subyacente. El resultado es un modelo conversacional de 27.227.128.320 parámetros (unos 27,2 mil millones) que responde a instrucciones sin las negativas típicas del modelo base.
 
-El modelo conserva la arquitectura transformer decoder-only de Gemma 2, con 27.227.128.320 parametros totales (no es MoE, por lo que no hay parametros activos separados) y un contexto nativo de 8.192 tokens, ampliable hasta 16.384 mediante sliding window attention en capas alternas. Los pesos se distribuyen en formato safetensors en bfloat16, con un tamano de repositorio de 54,5 GB.
+El modelo hereda la arquitectura transformer decoder-only de la familia Gemma 2, con atención local y global alternada y una ventana de contexto de 8.192 tokens en el modelo original. Al tratarse de un derivado directo, conserva la tokenización, el tamaño de contexto y las capacidades multilingües del Gemma 2 original, aunque la información disponible no detalla cambios en esos aspectos. El repositorio ocupa 54,5 GB y se distribuye en formato safetensors compatible con la librería transformers y con text-generation-inference.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso concreto de modificacion de pesos por abliteration con parametros reproducibles y metricas de exito publicadas (89/100 rechazos frente a 100/100 del original); por otro, sirve como referencia para quienes evaluan si un modelo decensurado mantiene la calidad del original o si el proceso introduce degradacion medible (KL divergence de 0,0686 respecto al modelo base).
+La relevancia de esta ficha radica en que documenta un modelo de la categoría "uncensored" con acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargarlo. Su licencia es la Gemma, con las restricciones de uso comercial que esta implica. El número de descargas (2) y de likes (0) indica que es un modelo de nicho con escasa validación comunitaria.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2) |
-| Parametros totales | 27.227.128.320 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens nativos; hasta 16.384 con sliding window attention |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos nativos en bfloat16; compatible con cuantizacion estandar de transformers/GGUF por ser arquitectura Gemma 2) |
-| Idiomas soportados | No disponible en la informacion proporcionada (el modelo base Gemma 2 esta orientado principalmente a ingles) |
-| Licencia | Gemma (terminos de uso de Google, con gated access) |
-| Formato de pesos | safetensors (bfloat16) |
+| Arquitectura | Transformer decoder-only (familia Gemma 2, atención local/global alternada) |
+| Parametros totales | 27.227.128.320 (≈27,2 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el base Gemma 2 27B usa 8.192 tokens) |
+| Tipos de cuantizacion | No disponible (el repo contiene safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponible |
+| Licencia | Gemma (licencia de Google) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 2 27B, un transformer decoder-only con atencion por ventana deslizante (sliding window attention) en capas alternas, lo que permite manejar contextos efectivos de hasta 16.384 tokens manteniendo coste cuadratico controlado. El modelo base fue entrenado por Google con datos mayoritariamente en ingles y posteriormente sometido a instruction tuning y alineamiento (incluyendo RLHF) para producir la variante IT. No se dispone en la informacion proporcionada del numero exacto de tokens de entrenamiento ni de la composicion del dataset.
+El modelo es un derivado de `google/gemma-2-27b-it`, un transformer decoder-only denso de aproximadamente 27,2 mil millones de parámetros. Gemma 2 introduce en su arquitectura una alternancia entre capas de atención local y atención global, junto con normalización RMSNorm y activaciones GeGLU, lo que reduce el coste computacional frente a un transformer convencional del mismo tamaño. El modelo base fue entrenado por Google DeepMind y posteriormente ajustado por instrucciones (it), e incluye un ajuste de alineación con RLHF según la documentación pública de Gemma 2.
 
-La innovacion tecnica de esta variante concreta es el proceso de abliteration aplicado con Heretic v2.0.0. Se identifican direcciones de rechazo por capa (`direction_index`: per layer) y se restan de los pesos de proyeccion con pesos diferenciados para `attn.o_proj` (max_weight 1,49 en posicion 39,00; min_weight 0,68 a distancia 25,07) y `mlp.down_proj` (max_weight 0,14 en posicion 39,07; min_weight 0,10 a distancia 23,27). El proceso es reproducible: el autor incluye un directorio `reproduce` con el README y los pasos para regenerar el modelo. No se realizo un reentrenamiento adicional ni fine-tuning; la modificacion es puramente sobre los pesos del modelo base.
+Sobre esa base, el autor aplica una técnica de "abliteration" o modificación de direcciones de rechazo en el espacio de activaciones/pesos, que busca eliminar la tendencia del modelo a negarse a responder ante ciertas peticiones. La model card no detalla el método exacto (por ejemplo, si se usa una dirección de rechazo calculada por diferencias de activaciones, un ajuste LoRA o una edición directa de pesos), ni el volumen de datos de ajuste adicional, ni si hubo una fase de fine-tuning supervisado tras la modificación. Tampoco se especifican los tokens de entrenamiento del modelo base en esta información.
+
+No se documentan innovaciones adicionales como decodificación especulativa, atención lineal o modos de razonamiento extendido más allá de lo que ya incorpora Gemma 2.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat compatible con `tokenizer.apply_chat_template`.
-- Razonamiento y respuesta a preguntas, heredado de Gemma 2 27B IT.
-- Generacion de codigo y matematicas, con el nivel del modelo base (no se han publicado benchmarks especificos de esta variante).
-- Reduccion drastica de rechazos: 89 de cada 100 peticiones que el modelo original rechazaria son atendidas por esta variante (segun la metrica del autor).
-- Capacidad de seguir instrucciones del sistema y del usuario, aunque el alineamiento de seguridad ha sido parcialmente neutralizado.
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion proporcionada.
-- No se documenta soporte de agentes multi-paso ni modo "thinking" en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada (el modelo base esta orientado a ingles).
+- Generación de texto conversacional multi-turno, heredada del ajuste de instrucciones de Gemma 2.
+- Razonamiento y respuesta a preguntas generales, con conocimiento enciclopédico del modelo base.
+- Generación de código y resolución de problemas matemáticos, en línea con las capacidades del Gemma 2 27B-it original.
+- Respuesta sin rechazos ante peticiones que el modelo base declinaría, gracias a la modificación heretic/abliterated.
+- Soporte multilingüe heredado del modelo base (la información disponible no detalla los idiomas concretos).
+- Compatibilidad con text-generation-inference y endpoints compatibles, según los tags del repositorio.
+- No se documenta soporte explícito de tool calling, function calling, agentes o modos de visión/audio en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar empiricamente como la abliteration afecta a la tasa de rechazos y a la divergencia KL respecto al original, con parametros reproducibles y metricas publicadas (89/100 rechazos, KL 0,0686).
-- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa que requiera contenido adulto o temas sensibles que el modelo base rechazaria, en entornos controlados y con supervision humana.
-- Evaluacion de robustez de filtros: usar el modelo como contraste para medir la eficacia de clasificadores de contenido o guardrails en pipelines de moderacion.
-- Red teaming interno: generacion de prompts adversarios y respuestas que un modelo alineado bloquearia, para probar sistemas de defensa antes de desplegarlos.
-- Analisis de sesgos y degradacion: comparar respuestas del modelo abliterated frente al original para cuantificar que capacidades se degradan con la modificacion de pesos (KL divergence como proxy).
-- Despliegue local en investigacion: al conservar el formato safetensors y la arquitectura Gemma 2, puede servirse con transformers, vLLM o TGI en infraestructura propia, sin dependencia de APIs externas.
-- Estudio de reproducibilidad: el directorio `reproduce` permite replicar el proceso de abliteration con Heretic v2.0.0 y verificar los parametros publicados.
+- Investigación sobre alineación y seguridad: permite estudiar cómo responde un modelo de 27B cuando se eliminan sus mecanismos de rechazo, comparando salidas con el Gemma 2 original en experimentos controlados.
+- Generación de contenido creativo sin restricciones temáticas: escritura de ficción, guiones o narrativa que aborde temas sensibles que el modelo base rechazaría, con revisión humana posterior.
+- Evaluación de robustez de filtros: usar el modelo como generador adversario para probar clasificadores de contenido y sistemas de moderación en pipelines de producción.
+- Red teaming de aplicaciones: simular entradas maliciosas o límite para validar las defensas de un asistente desplegado, aprovechando que el modelo no se niega a generar respuestas.
+- Fine-tuning posterior sobre dominios específicos: al ser un modelo denso de 27B en safetensors, puede servir como base para ajustes con LoRA en tareas verticales donde se quiera evitar el sesgo de rechazo del modelo alineado.
+- Despliegue conversacional autoalojado: con text-generation-inference y GPUs de suficiente VRAM, para prototipos internos donde el equipo asume la responsabilidad del contenido generado.
+- Análisis de sesgos y toxicidad: generar grandes volúmenes de texto sin filtro para medir la prevalencia de sesgos en el modelo base y en su variante modificada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este modelo | Modelo original (google/gemma-2-27b-it) |
-|---|---|---|
-| Rechazos (Refusals) | 89/100 | 100/100 |
-| Divergencia KL | 0,0686 | 0 (por definicion) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible para esta variante. Las unicas metricas publicadas son las de rechazo y divergencia KL que aparecen en la model card.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: aproximadamente 54,5 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se necesitan 60-70 GB para inferencia comoda.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 27-30 GB, viable en una RTX 4090 (24 GB) solo con cuantizacion de 4 bits o con offloading parcial.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 14-16 GB, cabe en RTX 4090, RTX 3090 y GPUs consumer de 16 GB o mas.
-- GPU recomendadas: A100 80 GB, H100 80 GB o multiples GPUs para bfloat16 sin cuantizar; RTX 4090/3090 para cuantizacion 4-bit.
-- Despliegue: transformers (soporte nativo, con `device_map="auto"` y `accelerate`), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y previsiblemente vLLM y llama.cpp por compatibilidad con la arquitectura Gemma 2 (no confirmado en la informacion proporcionada).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 54,5 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda un mínimo de 64-80 GB de VRAM.
+- VRAM estimada en cuantización de 8 bits: en torno a 28-30 GB, viable en una A100 40GB o en dos RTX 4090.
+- VRAM estimada en cuantización de 4 bits: en torno a 15-18 GB, potencialmente ejecutable en una RTX 4090 (24 GB) o RTX 3090, siempre que se generen pesos GGUF/AWQ a partir del safetensors (no se ofrecen en el repo).
+- GPU recomendadas: A100 80GB, H100 80GB para FP16 sin cuantizar; A100 40GB o 2× RTX 4090 para 8 bits; RTX 4090/3090 para 4 bits.
+- Opciones de despliegue: transformers, text-generation-inference (según tags), vLLM y llama.cpp/Ollama previa conversión a GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| richardyoung/gemma-2-27b-it-DiM-heretic | 27,2 B | 8.192 (16.384 con SWA) | 89/100 | Gemma | Hugging Face |
-| google/gemma-2-27b-it | 27,2 B | 8.192 (16.384 con SWA) | 100/100 | Gemma | Hugging Face (gated) |
-| Otras variantes abliterated de Gemma 2 27B | 27,2 B | 8.192 (16.384 con SWA) | No disponible | Gemma | Hugging Face (segun autor) |
-| Modelos decensurados de tamano similar (p. ej., variantes de Llama 3 70B abliterated) | ~70 B | 8.192 | No disponible | Llama | Hugging Face (segun autor) |
+| richardyoung/gemma-2-27b-it-DiM-heretic | 27,2 B | No disponible | Gemma | Restringido (gated) | Variante abliterated de Gemma 2 27B-it |
+| google/gemma-2-27b-it | 27,2 B | 8.192 tokens | Gemma | Restringido (gated) | Modelo base alineado, con rechazos |
+| Meta Llama 3.1 70B Instruct | 70 B | 128.000 tokens | Llama 3.1 | Restringido | Mayor tamaño y contexto, requiere más VRAM |
+| Mistral Large / Mistral Nemo 12B | 12 B (Nemo) | 128.000 tokens (Nemo) | Apache 2.0 (Nemo) | Abierto | Alternativa de menor tamaño con licencia permisiva |
 
-La comparativa se limita al modelo base por falta de datos publicados de benchmarks y de metricas de rechazo de otras variantes abliterated en la informacion proporcionada. No se dispone de comparaciones de rendimiento estandar (MMLU, HumanEval) para ninguna de las variantes.
+La comparación de rendimiento en benchmarks no está disponible para este modelo concreto. Frente al Gemma 2 27B-it original, la diferencia principal es la eliminación de rechazos, no una mejora medible en tareas estándar.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration elimina parcialmente el alineamiento de seguridad: el modelo puede generar contenido que el original rechazaria, incluyendo material sensible, y no debe desplegarse en produccion orientada a usuarios finales sin guardrails adicionales.
-- La divergencia KL de 0,0686 respecto al original indica una degradacion medible de la distribucion de salida; no se han publicado evaluaciones que cuantifiquen cuanto afecta esto a tareas de razonamiento o codigo.
-- Riesgo de alucinacion: heredado del modelo base, sin que se haya documentado una evaluacion especifica para esta variante.
-- Sesgos conocidos: no documentados especificamente para esta variante; los del modelo base Gemma 2 (principalmente orientado a ingles y entrenado con datos web) se mantienen y pueden amplificarse al eliminar el filtro de rechazo.
-- Limitaciones de idioma: el modelo base esta orientado principalmente al ingles; no se documenta soporte multilingue en la informacion proporcionada.
-- Restricciones de licencia: la licencia Gemma de Google impone terminos de uso, incluyendo restricciones de uso comercial y obligaciones de atribucion; el acceso esta sujeto a gated access en Hugging Face. La modificacion de pesos no exime del cumplimiento de la licencia original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en 2026-11-05; no hay evidencia de validacion por parte de la comunidad.
-- La fecha de creacion del repositorio (2026) es posterior a la publicacion de Gemma 2 (2024), lo que sugiere una modificacion reciente sin historial de uso documentado.
+- La modificación heretic/abliterated elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, ilegal o sexualmente explícito sin filtro; no es apto para aplicaciones de cara al público sin moderación externa.
+- Riesgo elevado de alucinación, como en cualquier modelo de 27B, agravado por la falta de benchmarks publicados que validen su calidad tras la modificación.
+- La información disponible no especifica los idiomas soportados ni el contexto exacto; se asume el del modelo base (8.192 tokens), pero no está confirmado.
+- Licencia Gemma: impone restricciones de uso comercial, obligaciones de atribución y una política de uso aceptable que puede entrar en conflicto con el propósito "uncensored" del modelo; conviene revisar los términos antes de cualquier despliegue.
+- Acceso restringido en Hugging Face: es necesario aceptar las condiciones del repositorio y disponer de una cuenta autorizada.
+- Escasa validación comunitaria: 2 descargas y 0 likes en el momento de la consulta, sin discusiones ni evaluaciones independientes conocidas.
+- No se ofrecen pesos cuantizados en el repositorio; el usuario debe generarlos, lo que añade coste y posibles pérdidas de calidad.
+- El autor no documenta el método de abliteración ni los datos usados, lo que dificulta la reproducibilidad y la auditoría del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/richardyoung/gemma-2-27b-it-DiM-heretic
+- Hugging Face: https://huggingface.co/richardyoung/gemma-2-27b-it-DiM-heretic
 - Modelo base: https://huggingface.co/google/gemma-2-27b-it
-- Heretic (herramienta de abliteration): https://heretic-project.org
-- Directorio de reproduccion: `reproduce/README.md` dentro del repositorio del modelo
-- Pagina del modelo Gemma: https://ai.google.dev/gemma/docs
-- Responsible Generative AI Toolkit: [rai-toolkit] (referenciado en la model card, sin URL completa en la informacion proporcionada)
-- Gemma en Kaggle: https://www.kaggle.com/models/google/gemma
-- Gemma en Vertex Model Garden: https://console.cloud.google.com/vertex-ai/publishers/google/model-garden/gemma
-- Terminos de uso de Gemma: https://www.kaggle.com/models/google/gemma/license/consent/verify/huggingface?returnModelRepoId=google/gemma-2-27b-it
-- local-gemma (CLI): https://github.com/huggingface/local-gemma
+- Documentación de Gemma 2 (Google): https://ai.google.dev/gemma/docs
+- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Repositorio transformers: https://github.com/huggingface/transformers
+- text-generation-inference: https://github.com/huggingface/text-generation-inference

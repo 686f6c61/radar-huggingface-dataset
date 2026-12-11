@@ -5,7 +5,7 @@
   "author": "FINAL-Bench",
   "url": "https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF",
   "created_at": "2026-07-22T22:24:56.000Z",
-  "updated_at": "2026-12-09T07:38:44.000Z",
+  "updated_at": "2026-12-10T04:19:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "imatrix"
   ],
   "likes": 94,
-  "downloads_30d": 7142,
+  "downloads_30d": 7953,
   "trending_score": 0,
   "parameters": 34660610688,
   "parameters_human": "34.66B",

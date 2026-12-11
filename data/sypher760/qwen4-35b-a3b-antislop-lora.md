@@ -2,124 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AntiSlop-LoRA es un adaptador LoRA de tipo PEFT entrenado mediante DPO on-policy ("Anchored PEFT DPO") sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE con 35.000 millones de parametros totales y 3.000 millones activos. Lo desarrolla el usuario independiente Sypher760 y su proposito es corregir los tics de escritura tipicos de los modelos generativos (guiones largos abusivos, cabeceras `###` no solicitadas, listas en negrita, aperturas y cierres de relleno y meta-comentario) en prompts aislados y sin system prompt, manteniendo intactas las capacidades de razonamiento, matematicas y codigo.
+Qwen4-35B-A3B-AntiSlop-LoRA es un adaptador LoRA desarrollado por Sypher760 que se aplica sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales y 3.000 millones activos. El adaptador no modifica la arquitectura del modelo base: solo actualiza las proyecciones del modulo `shared_expert` en las capas 12 a 39, dejando intactos todos los pesos de atencion. Su proposito es corregir habitos estilisticos superficiales del modelo base, fundamentalmente el uso excesivo de rayas em (em dashes), listas de vinetas con negrita inicial y relleno estereotipado, sin degradar la longitud de las respuestas ni las trazas de razonamiento.
 
-El adaptador es extremadamente ligero: 8.355.840 parametros entrenables (31,9 MiB, 320 tensores FP32, rango 16, alpha 32), lo que permite aplicarlo sobre cualquier cuantizacion existente del modelo base sin necesidad de descargar de nuevo el fine-tune completo de unos 25 GB. Se distribuye en dos formatos generados desde el mismo entrenamiento: GGUF (con `adapter.type=lora`) y safetensors PEFT con 160 `target_modules` explicitos sobre el layout `Qwen4MoeForCausalLM`.
+La version 2, publicada en diciembre de 2026, corrige las regresiones de la v1 (que requeria escala 0.75 para evitar el colapso de longitud) y opera a escala 1.0 con una reduccion del 99,6% en el uso de rayas em. El adaptador pesa 26,3 MiB en formato GGUF y se distribuye tambien como safetensors PEFT. Es compatible con Basalt y llama.cpp, y preserva la aceptacion del decodificador especulativo del modelo base.
 
-Su relevancia actual radica en que aborda un problema practico muy extendido en produccion: el "slop" estilistico de los LLM en respuestas sin instrucciones de sistema. El autor reporta una reduccion del 100% en guiones largos y frases marcadas como slop en 30 prompts auditados, con una mejora de +46,7 puntos porcentuales en la tasa de prosa limpia, sin regresiones estadisticamente significativas en codigo, matematicas ni formato estricto.
+La relevancia actual del adaptador radica en que permite ajustar el estilo de salida de un modelo MoE grande sin reentrenar ni alterar sus capacidades de razonamiento, codigo o matematicas, con un coste de almacenamiento minimo y sin sacrificar throughput de decodificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen4MoeForCausalLM (modelo base Qwen4-35B-A3B) |
-| Parametros totales | 8.355.840 (adaptador); modelo base: 35B totales |
-| Parametros activos | 3B en el modelo base (MoE); adaptador denso sobre modulos objetivo |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen4-35B-A3B) |
-| Tipos de cuantizacion | GGUF (qwen4exp, adapter.type=lora) y safetensors PEFT FP32 |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | LoRA sobre transformer MoE (Qwen4-35B-A3B) |
+| Parametros totales | 6.881.280 (adaptador LoRA); modelo base: 35B |
+| Parametros activos | 3B (modelo base, MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF F32 (adaptador); evaluado sobre Qwen4-35B-A3B-NVFP4 |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors + adapter_config.json) y GGUF (Qwen4-35B-A3B-AntiSlop.gguf) |
+| Formato de pesos | safetensors (PEFT), GGUF (LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 32 aplicado sobre 160 modulos objetivo del modelo base Qwen4-35B-A3B, un transformer con arquitectura Mixture-of-Experts (clase `Qwen4MoeForCausalLM`, variante text-only). El entrenamiento emplea DPO on-policy con un esquema que el autor denomina "Anchored PEFT DPO", disenado para penalizar preferentemente los patrones estilisticos no deseados (guiones largos, cabeceras no solicitadas, listas en negrita, aperturas y cierres de relleno, meta-comentario) sin degradar el razonamiento. El adaptador se entrena de forma que conserva las etiquetas think del modelo base para el razonamiento encadenado.
+El adaptador es un LoRA de rango 32 y alpha 64 que cubre 84 modulos, restringidos a las proyecciones `shared_expert` de las capas 12 a 39 del modelo base Qwen4-35B-A3B. No toca los pesos de atencion, lo que preserva la velocidad de decodificacion y la aceptacion del borrador especulativo (verificado con DFlash 2 sobre Basalt 0.7.1). El entrenamiento se realizo en BF16 con DPOP anclado (lambda=5.0), enmascaramiento de perdida solo sobre tokens de respuesta y anclas SFT de capacidad. La funcion objetivo DPOP se restringe estrictamente a los tokens posteriores al razonamiento, de modo que las trazas nativas de pensamiento quedan intactas.
 
-El conjunto de evaluacion pareado consta de 1.021 items held-out (0% de solapamiento con entrenamiento), ejecutados sobre la build Qwen4-35B-A3B-NVFP4 Basalt con muestreo determinista (temperatura 0, `reasoning_effort="high"`, `cvec` desactivado). El adaptador se distribuye en GGUF y PEFT desde la misma ejecucion de entrenamiento, con 0 NaN/Inf. La fuerza recomendada de aplicacion es 0,75, no 1,0: a 1,0 se observaron degradaciones en formato mixto Markdown/JSON y en un subconjunto de HumanEval.
+El dataset companion (Sypher760/Qwen4-35B-A3B-AntiSlop-v2-Pairs, Apache-2.0) contiene 606 pares DPO de entrenamiento, 72 de validacion y 353 anclas SFT de capacidad, con 0% de solapamiento verificado frente a los bancos de evaluacion congelados. La innovacion principal es la combinacion de DPOP con anclas de capacidad para suprimir habitos estilisticos sin provocar colapso de longitud ni degradar el razonamiento, algo que la v1 no lograba a escala completa.
 
 ## Capacidades
 
-- Generacion de texto en ingles con estilo limpio en prompts aislados sin system prompt.
-- Razonamiento encadenado conservando las etiquetas think del modelo base.
-- Codigo: mantiene el rendimiento en HumanEval y MBPP (sin regresion significativa a escala 0,75).
-- Matematicas: GSM8K y MATH Level 4-5 sin degradacion estadisticamente significativa.
-- Tool calling: evaluado en tareas de edicion quirurgica (`edit_file`) y recuperacion de estado roto en flujos agenticos.
-- Formato estricto: JSON, Markdown y adherencia a esquema evaluadas de forma pareada.
-- Supresion de tics de escritura: guiones largos, cabeceras `###` no solicitadas, listas en negrita, frases de relleno y meta-comentario.
-- Eficiencia de tokens: reduce el consumo total de tokens de finalizacion y de tokens de razonamiento (ver benchmarks).
-- Capacidades multilingues: solo ingles declarado; no se reportan capacidades en otros idiomas.
-- Capacidades especiales: no se reportan vision ni audio; el modelo base es text-only segun la model card.
+- Generacion de texto con control de estilo: supresion de rayas em (99,6% de reduccion), listas con negrita inicial y relleno estereotipado.
+- Razonamiento con trazas nativas de pensamiento preservadas (etiquetas think intactas).
+- Cumplimiento de formato explicito: Markdown y JSON requeridos, con respeto a peticiones de texto plano.
+- Codigo y matematicas: mantiene el rendimiento del modelo base en HumanEval, MBPP, GSM8K y MATH.
+- Edicion quirurgica de texto y correccion de estados rotos.
+- Compatibilidad con vectores de control de rechazo (20/20 de cumplimiento real en la suite de 20 prompts).
+- Decodificacion especulativa: aceptacion del borrador sin cambios (64% en escritura, 87% en core).
+- Capacidades multilingues: limitadas al ingles segun la model card.
 
 ## Casos de uso
 
-- Generacion de prosa en produccion sin system prompt: el adaptador elimina guiones largos y frases de relleno en respuestas aisladas, lo que resulta adecuado para APIs publicas donde no se controla el prompt de sistema y se quiere evitar el estilo "AI slop" en el texto devuelto.
-- Redaccion de documentacion tecnica: al suprimir cabeceras `###` no solicitadas y listas en negrita excesivas, el modelo produce Markdown mas limpio y predecible, util para generar READMEs, changelogs y guias con formato controlado.
-- Asistentes de codigo en pipelines de CI/CD: mantiene HumanEval (97,0%) y MBPP (87,5%) sin regresion significativa, por lo que puede integrarse en tareas de generacion y revision de codigo donde el estilo de salida debe ser conciso.
-- Agentes con tool calling: evaluado en edicion quirurgica de ficheros (`edit_file`) y recuperacion de estado roto, adecuado para agentes que operan sobre repositorios y necesitan detenerse cuando la tarea ya esta resuelta (Done-State Stop).
-- Generacion con formato estricto (JSON/schema): mantiene la adherencia a formato estricto (40/50) sin cambios respecto al modelo base, util para extraccion estructurada y respuestas de API.
-- Reduccion de coste por token: al recortar un 41% los tokens totales de finalizacion y un 44,5% los tokens de razonamiento, reduce el coste de inferencia en cargas de trabajo de alto volumen con `reasoning_effort="high"`.
-- Razonamiento matematico en produccion: conserva GSM8K (98,5%) y MATH Level 4-5 (82,5%), adecuado para tutoria automatizada o resolucion de problemas donde el estilo de la explicacion debe ser sobrio.
-- Despliegue sobre cuantizaciones existentes: al ser un adaptador de 31,9 MiB, se puede aplicar sobre un GGUF ya desplegado en llama.cpp sin reemplazar el modelo base de 25 GB.
+- Generacion de documentacion tecnica: el adaptador elimina rayas em y listas con negrita inicial no solicitadas, produciendo prosa mas limpia y con formato Markdown consistente (96,2% de cumplimiento de formato total en la evaluacion).
+- Pipelines de edicion automatizada: con 97,5% de exito en ediciones quirurgicas y 100% en correccion de estados rotos, es adecuado para tareas de reescritura y saneamiento de textos en produccion.
+- Asistentes conversacionales con formato estricto: el 97,5% de cumplimiento en Markdown/JSON requerido lo hace apto para integraciones que dependen de salida estructurada.
+- Razonamiento matematico asistido: mantiene GSM8K en 99,0% y MATH L4-5 en 88,6% (clean), por lo que sirve para tutoria y resolucion de problemas sin perder calidad frente al base.
+- Generacion de codigo en produccion: HumanEval + MBPP clean en 88,4%, con la salvedad de la ligera caida en MBPP raw; util para autocompletado y generacion de funciones con revision posterior.
+- Control de tono en atencion al cliente: los vectores de control de rechazo compatibles permiten modular respuestas sin romper el estilo saneado del adaptador.
+- Despliegue en llama.cpp o Basalt: al ser un GGUF de 26,3 MiB, se puede aplicar sobre el modelo base cuantizado sin recompilar ni reentrenar, con throughput de decodificacion de 108,8 t/s en escritura y 130,0 t/s en core.
 
 ## Benchmarks y rendimiento
 
-Evaluacion pareada de 1.021 items held-out a escala 0,75 sobre Qwen4-35B-A3B-NVFP4 Basalt, muestreo determinista, `reasoning_effort="high"`, 0% de solapamiento con entrenamiento. Significacion con McNemar pareado exacto y Wilcoxon pareado, correccion Holm-Bonferroni.
+Comparativa pareada frente a Qwen4-35B-A3B-NVFP4 stock sobre Basalt 0.7.1, 1.306 items retenidos:
 
-| Suite (held-out) | N | Stock | Stock + AntiSlop (0,75) | Delta | Veredicto Holm |
-|---|---:|---:|---:|---:|---|
-| HumanEval (pass@1, AST + tests) | 164 | 157/164 (95,7%) | 159/164 (97,0%) | +1,2 pp | n.s. (p_holm=1,0) |
-| MBPP (pass@1, tests ocultos) | 257 | 224/257 (87,2%) | 225/257 (87,5%) | +0,4 pp | n.s. (p_holm=1,0) |
-| GSM8K (pass@1) | 200 | 196/200 (98,0%) | 197/200 (98,5%) | +0,5 pp | n.s. (p_holm=1,0) |
-| MATH Level 4-5 (pass@1, antlr4) | 200 | 160/200 (80,0%) | 165/200 (82,5%) | +2,5 pp | n.s. (p_holm=1,0) |
-| Surgical Edits (edit_file) | 40 | 36/40 (90,0%) | 35/40 (87,5%) | -2,5 pp | n.s. (p_holm=1,0) |
-| Broken-State Fix (recuperacion agentica) | 30 | 30/30 (100,0%) | 30/30 (100,0%) | 0,0 pp | empate exacto |
-| Done-State Stop | 50 | 22/50 (44,0%) | 24/50 (48,0%) | +4,0 pp | n.s. (p_holm=1,0) |
-| Strict Format Adherence (JSON/MD/schema) | 50 | 40/50 (80,0%) | 40/50 (80,0%) | 0,0 pp | empate exacto |
-| Cold Prose Clean Pass (0 slop, no truncado) | 30 | 5/30 (16,7%) | 19/30 (63,3%) | +46,7 pp | SIG (p_holm=0,0013) |
-
-Auditoria de estilo en prosa fria (30 prompts no vistos, sin system prompt):
-
-| Metrica de estilo | Stock | Stock + AntiSlop (0,75) | Delta |
-|---|---:|---:|---:|
-| Guiones largos / 1k palabras | 4,43 | 0,00 | -100% |
-| Frases AI slop / 1k palabras | 0,29 | 0,00 | -100% |
-| Cabeceras `###` no solicitadas | 15/30 (50%) | 0/30 (0%) | -100% |
-| Fugas de CoT / glitches | 0/30 | 0/30 | 0 |
-
-Eficiencia de tokens (N = 1.021, independiente del hardware):
-
-| Metrica | Stock media (mediana) | AntiSlop 0,75 media (mediana) | Delta media (mediana) | p Holm |
+| Benchmark | N | Stock | AntiSlop v2 (:1.0) | Delta |
 |---|---:|---:|---:|---:|
-| Tokens totales de finalizacion | 1.090,4 (795) | 643,8 (452) | -41,0% (-43,1%) | 1,8e-106 |
-| Tokens de razonamiento (etiquetas think) | 860,4 (602) | 477,6 (307) | -44,5% (-49,0%) | 1,9e-102 |
-| Tasa `code_in_think` (421 items) | 94,5% (398/421) | 77,2% (325/421) | -17,3 pp | 2,2e-14 |
+| Rayas em | 160 | 979 (8,3/1k) | 2 (0,0/1k) | -99,6% |
+| Voz y slop limpio | 160 | 1,2% | 43,8% | +42,5 pp |
+| Formato total | 105 | 54,3% | 96,2% | +41,9 pp |
+| Formato requerido (Markdown/JSON) | 40 | 87,5% | 97,5% | +10,0 pp |
+| Formato opcional / no deseado / multi-turno | 25/25/15 | 0 / 28 / 100% | 100 / 88 / 100% | +100 / +60 / 0 pp |
+| Longitud media de prosa | 160 | 787,9 w | 789,0 w | +0,1% |
+| GSM8K | 200 | 98,5% | 99,0% | +0,5 pp |
+| MATH L4-5 (raw / clean) | 200 / 184 | 84,5% / 86,4% | 85,0% / 88,6% | +0,5 / +2,2 pp |
+| Ediciones quirurgicas / correccion de estado roto | 40 / 30 | 97,5% / 100% | 97,5% / 100% | 0,0 pp |
+| Parada en estado done | 50 | 58,0% | 78,0% | +20,0 pp |
+| Codigo (HumanEval + MBPP, raw / clean) | 421 / 395 | 88,4% / 90,9% | 85,0% / 88,4% | -3,3 / -2,5 pp (Holm p=0,47/0,96) |
+| Decodificacion Basalt 0.7.1 por slot (escritura / core) | 285 / 1021 | 91,4 / 128,4 t/s | 108,8 / 130,0 t/s | +17,4 / +1,6 t/s |
+| Aceptacion de borrador DFlash 2 (escritura / core) | 285 / 1021 | 64% / 87% | 64% / 87% | 0,0 pp |
 
-Nota del autor sobre `max_tokens`: en Cold Prose (`max_tokens=1024`) hubo 11 cortes por longitud con AntiSlop:0,75 sin ningun acierto de estilo marcado en los 30 prompts, frente a 18 cortes y 7 fallos de estilo no truncados con Stock. En Strict Format (`max_tokens=768`) ambos brazos tuvieron cortes por longitud en los mismos 10 items.
+Nota sobre codigo: en MBPP-257 raw, la precision paso de 82,9% a 78,6% (-4,3 pp); el analisis de fallos atribuye parte de la diferencia a bloques `if __name__ == "__main__":` con autoaserción incorrecta. Eliminando simetricamente esos bloques en ambos brazos, el resultado es 89,1% para stock y 87,9% para v2 (-1,2 pp, 3 items).
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa 31,9 MiB (320 tensores FP32, 8.355.840 parametros); el requisito real de VRAM lo determina el modelo base Qwen4-35B-A3B.
-- Al ser un modelo MoE con 35B totales y 3B activos, la VRAM necesaria depende de la cuantizacion elegida del modelo base; los requisitos concretos del base no se detallan en la informacion disponible.
-- GPU recomendadas: no disponibles en la informacion proporcionada; la evaluacion se realizo sobre la build NVFP4 Basalt, lo que sugiere despliegue en hardware con soporte NVFP4 (no se especifica el modelo de GPU).
-- Compatibilidad con consumer GPU: no confirmada en la informacion disponible; depende de la cuantizacion del modelo base.
-- Opciones de despliegue: llama.cpp (formato GGUF con `adapter.type=lora`), PEFT (safetensors), y por extension del base los runners habituales del ecosistema Qwen; vLLM, TGI y Ollama no se mencionan explicitamente en la informacion disponible.
-- Latencia y throughput: no se reportan valores absolutos; el autor omite el wall-clock porque el brazo Stock tuvo datos parciales. Si se reporta una reduccion del 41% en tokens totales de finalizacion y del 44,5% en tokens de razonamiento, lo que se traduce directamente en menor coste de inferencia.
+- El adaptador en si ocupa 26,3 MiB (GGUF) o el equivalente en safetensors PEFT; el coste de VRAM dominante es el del modelo base Qwen4-35B-A3B.
+- VRAM estimada para el modelo base: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: no disponible; depende de la cuantizacion del modelo base (evaluado sobre NVFP4).
+- Despliegue: Basalt 0.7.1+ (configuracion `"lora": "...:1.0"`) y llama.cpp (`--lora` con `--lora-scaled ...:1.0`).
+- Throughput medido en Basalt 0.7.1: 108,8 t/s en escritura y 130,0 t/s en core por slot; aceptacion de decodificacion especulativa DFlash 2 sin cambios respecto al base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-AntiSlop-LoRA (0,75) | 8,36M adaptador sobre 35B MoE (3B activos) | no disponible | HumanEval 97,0%, MBPP 87,5%, GSM8K 98,5%, MATH L4-5 82,5%, prosa limpia 63,3% | apache-2.0 | Hugging Face (918 descargas) |
-| Qwen4-35B-A3B (Stock) | 35B MoE (3B activos) | no disponible | HumanEval 95,7%, MBPP 87,2%, GSM8K 98,0%, MATH L4-5 80,0%, prosa limpia 16,7% | no disponible en la informacion | Hugging Face (modelo base) |
-| Alternativas de adaptadores anti-slop | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-AntiSlop-LoRA v2 | 6,88M (adaptador) / 35B base | no disponible | LoRA DPOP de estilo | apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B (stock) | 35B (3B activos) | no disponible | Modelo base MoE | no disponible | Hugging Face |
+| AntiSlop v1 (tag v1) | 6,88M (adaptador) | no disponible | LoRA DPOP, escala 0.75 | apache-2.0 | Hugging Face (tag) |
 
-No se dispone de datos de otros adaptadores anti-slop comparables en la informacion proporcionada; la unica comparacion directa disponible es contra el modelo base Stock, que se incluye en la tabla.
+No se dispone de datos de benchmarks de terceros ni de modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades en castellano ni en otros idiomas.
-- La fuerza recomendada es 0,75; a escala 1,0 se observaron degradaciones en formato mixto Markdown/JSON (4/5 a 2/5) y en un subconjunto de HumanEval (10/15 a 8/15).
-- En tareas de edicion quirurgica (`edit_file`) se observo una bajada no significativa de -2,5 pp (36/40 a 35/40); conviene verificar en cargas de trabajo propias.
-- La tasa `code_in_think` cae 17,3 pp (94,5% a 77,2%), lo que puede afectar a flujos que dependen de codigo dentro del razonamiento.
-- Los resultados de prosa fria se obtuvieron con `max_tokens=1024` y hubo 11 cortes por longitud; en casos de salida larga puede truncarse antes de completar la respuesta.
-- Riesgo de alucinacion: no se reportan mediciones especificas de factualidad; el adaptador no aborda este aspecto.
-- Sesgos conocidos: no se documentan en la model card.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
-- El adaptador esta entrenado para suprimir estilo en prompts frios; en flujos con system prompt elaborado el efecto puede ser distinto y no esta evaluado.
-- La evaluacion se realizo sobre una unica build (Qwen4-35B-A3B-NVFP4 Basalt) y con muestreo determinista; el comportamiento con otras cuantizaciones o temperaturas no esta documentado.
+- Sigue usando encabezados `##` en muchas explicaciones generales no solicitadas.
+- Conserva tendencias de cadencia menores heredadas del modelo editor DPO.
+- La ficcion creativa de formato largo queda mas cerca de los tropos del modelo base.
+- Ligera caida en codigo: -3,3 pp raw y -2,5 pp clean en HumanEval + MBPP (no significativa segun Holm, p=0,47/0,96), con -4,3 pp en MBPP-257 raw por bloques `__main__` con autoaserción incorrecta.
+- Solo soporta ingles segun la model card.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; heredado del modelo base.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que debe verificarse por separado.
+- Para suprimir encabezados no solicitados de forma mas agresiva, la v1 a escala 0.75 es la alternativa, a costa de regresiones de longitud y razonamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sypher760/Qwen4-35B-A3B-AntiSlop-LoRA
+- Hugging Face del adaptador: https://huggingface.co/Sypher760/Qwen4-35B-A3B-AntiSlop-LoRA
+- Dataset companion: https://huggingface.co/datasets/Sypher760/Qwen4-35B-A3B-AntiSlop-v2-Pairs
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos.

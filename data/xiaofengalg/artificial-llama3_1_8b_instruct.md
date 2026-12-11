@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Artificial-llama3_1_8B_instruct es un ajuste fino (fine-tuning) del modelo Meta Llama 3.1 8B Instruct, publicado por el usuario XiaofengAlg en Hugging Face. El modelo parte de los pesos oficiales de Meta y se ha especializado mediante entrenamiento supervisado sobre dos conjuntos de datos de instrucciones de dominio industrial: BAAI/IndustryInstruction y BAAI/IndustryInstruction_Artificial-Intelligence. Los tags del repositorio indican que el objetivo es cubrir tareas del ambito de la inteligencia artificial y del machine learning como dominio sectorial, siguiendo el patron de los modelos IndustryInstruction publicados por BAAI.
+Artificial-llama3_1_8B_instruct es un ajuste fino (fine-tuning) supervisado del modelo meta-llama/Meta-Llama-3.1-8B-Instruct, publicado por el usuario XiaofengAlg en Hugging Face. El modelo está especializado en el dominio de la inteligencia artificial: sus etiquetas indican que se ha entrenado con datasets de instrucciones del sector (BAAI/IndustryInstruction_Artificial-Intelligence y BAAI/IndustryInstruction) y con la herramienta Llama-Factory, con el objetivo de mejorar el comportamiento conversacional en preguntas técnicas sobre IA y machine learning.
 
-Arquitectonicamente hereda intacta la estructura del Llama 3.1 8B Instruct: un transformer decoder-only denso de 8.030.261.248 parametros, con atencion por grupos (GQA) y una ventana de contexto nativa de 128.000 tokens en la version original de Meta. El ajuste fino no modifica el tamano ni la arquitectura, solo los pesos, por lo que conserva las capacidades generales del modelo base y anade un sesgo hacia terminologia y tareas del sector de la IA.
+Se trata, por tanto, de un modelo de lenguaje de tipo transformer decoder-only con 8.030.261.248 parámetros, derivado directamente de la arquitectura Llama 3.1, que hereda la ventana de contexto de 128.000 tokens del modelo base. Su propuesta de valor es acotada: ofrecer respuestas más alineadas con terminología y convenciones del dominio de la IA que el modelo instruct genérico, manteniendo el soporte bilingüe chino-inglés.
 
-La relevancia de esta ficha es limitada pero ilustrativa: se trata de un modelo derivado de bajo perfil (0 descargas en el momento de la consulta, 1 like), con acceso restringido, y del que el autor no ha publicado model card, datos de evaluacion ni detalles del proceso de entrenamiento. Resulta util como ejemplo de especializacion vertical sobre Llama 3.1 y como recordatorio de que los derivados comunitarios requieren verificacion propia antes de usarse en produccion.
+La relevancia de esta ficha es limitada en términos de adopción: el repositorio acumula apenas 2 descargas y 1 like desde su creación en septiembre de 2024, y el acceso está restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de descargar los pesos. No se dispone de model card pública con detalles de entrenamiento, benchmarks ni hiperparámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3.1), con GQA y RoPE |
+| Arquitectura | Transformer decoder-only (Llama 3.1), ajuste fino con Llama-Factory |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama 3.1 8B Instruct; no confirmada de forma explicita por el autor) |
-| Tipos de cuantizacion | no disponible en el repositorio; al ser compatible con la arquitectura Llama 3.1 admite GGUF, AWQ, GPTQ y bitsandbytes mediante herramientas externas |
-| Idiomas soportados | no disponibles de forma explicita; el modelo base soporta oficialmente 8 idiomas (ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
-| Licencia | Llama 3.1 Community License |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama 3.1 8B Instruct) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; al ser safetensors en fp16/bf16 es compatible con cuantizacion posterior (GGUF, AWQ, GPTQ) mediante herramientas externas |
+| Idiomas soportados | Chino (zh) e ingles (en), segun las etiquetas del repositorio |
+| Licencia | Llama 3.1 Community License (license:llama3.1) |
 | Formato de pesos | safetensors |
 | Tamano del repositorio | 16,1 GB |
-| Acceso | restringido (gated); requiere aceptar condiciones en Hugging Face |
+| Libreria | transformers |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
 | Modelo base | meta-llama/Meta-Llama-3.1-8B-Instruct |
-| Datasets de ajuste | BAAI/IndustryInstruction, BAAI/IndustryInstruction_Artificial-Intelligence |
+| Pipeline | text-generation |
+| Compatibilidad | endpoints_compatible, text-generation-inference |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning del Llama 3.1 8B Instruct original. La arquitectura subyacente es un transformer decoder-only con 32 capas, atencion por grupos (Grouped Query Attention) con 8 cabezas KV y 32 cabezas de consulta, embeddings rotatorios (RoPE) y una funcion de activacion SwiGLU. El modelo base fue entrenado por Meta con aproximadamente 15 billones de tokens y posteriormente alineado mediante SFT, RLHF y DPO. El ajuste fino de XiaofengAlg parte de esos pesos ya alineados.
+El modelo es un ajuste fino del Llama 3.1 8B Instruct original, que emplea una arquitectura transformer decoder-only con atención por grupos (GQA), RoPE y activación SwiGLU, tal como se define en la familia Llama 3.1. El fine-tuning se realizó con Llama-Factory, un framework de entrenamiento ampliamente utilizado que soporta SFT, DPO y otras variantes; las etiquetas del repositorio apuntan a un ajuste supervisado (SFT) sobre datasets de instrucciones del dominio de la inteligencia artificial (BAAI/IndustryInstruction_Artificial-Intelligence y BAAI/IndustryInstruction).
 
-El autor no ha documentado el proceso de entrenamiento: no se especifican el numero de tokens de ajuste, la composicion exacta del dataset, la hiperparametrizacion, el uso de LoRA frente a full fine-tuning, ni si se aplico alguna fase de alineacion adicional. Los datasets referenciados (BAAI/IndustryInstruction y su variante de IA) son colecciones de instrucciones de dominio industrial publicadas por BAAI, lo que sugiere un entrenamiento supervisado orientado a tareas sectoriales. No hay informacion sobre innovaciones tecnicas adicionales ni sobre el pipeline de datos.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset, la existencia de RLHF/DPO adicional o los hiperparámetros utilizados. Tampoco se documentan innovaciones técnicas propias: el modelo hereda las características del base, incluyendo el tokenizador de Llama 3.1 (vocabulario de 128.256 tokens) y la ventana de contexto de 128.000 tokens. La única modificación reseñable es la especialización de dominio mediante instrucciones del sector de la IA.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Llama 3.1 8B Instruct.
-- Generacion de codigo y resolucion de problemas matematicos de complejidad media, como el modelo base.
-- Comprension y generacion de contenido especializado en el dominio de la inteligencia artificial y el machine learning, presumiblemente reforzado por el dataset IndustryInstruction_Artificial-Intelligence.
-- Soporte de tool calling y function calling, heredado del modelo base (formato de plantilla de Llama 3.1).
-- Capacidad de razonamiento multi-paso y uso en pipelines de agentes, limitada por el tamano de 8B parametros.
-- Multilingue: se heredan los 8 idiomas oficiales del modelo base, aunque el fine-tuning puede haber degradado el rendimiento en idiomas distintos del chino o el ingles.
-- Capacidad de seguir instrucciones en formato chat mediante la plantilla de Llama 3.1.
-- No se ha documentado soporte de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Generación de texto conversacional en chino e inglés, con especialización en terminología de inteligencia artificial y machine learning.
+- Razonamiento técnico sobre conceptos de IA: arquitecturas, algoritmos, métricas, pipelines de entrenamiento y despliegue.
+- Generación de código y explicaciones de código, heredada del modelo base Llama 3.1 Instruct.
+- Soporte de tool calling / function calling, heredado del formato de plantilla de Llama 3.1 Instruct.
+- Capacidad de razonamiento multi-paso y uso como agente, limitada por la calidad del ajuste fino de dominio.
+- Respuestas a instrucciones de tipo industrial/vertical (industry-instruction) dentro del ámbito de la IA.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Asistente interno de documentacion tecnica de IA: el modelo puede responder preguntas sobre conceptos de machine learning, arquitecturas y herramientas usando el vocabulario especializado del dataset de ajuste, con un contexto de hasta 128.000 tokens para ingerir manuales completos.
-- Clasificacion y etiquetado de textos tecnicos del sector: dado su ajuste sobre IndustryInstruction, es adecuado para categorizar articulos, papers o tickets segun taxonomias de IA, con coste de inferencia bajo al ser un modelo de 8B.
-- Generacion de resumenes de articulos cientificos y blogs tecnicos: la ventana de contexto larga permite procesar documentos extensos en una sola pasada sin troceado.
-- Prototipado rapido de chatbots de soporte para productos de IA: al ser un modelo pequeno y con plantilla de chat estandar, se puede desplegar en una sola GPU y servir como base para pruebas de concepto antes de escalar a modelos mayores.
-- Extraccion de entidades y estructuras en textos de dominio: combinado con tool calling, puede transformar descripciones tecnicas en JSON estructurado para alimentar pipelines de datos.
-- Generacion de preguntas y respuestas sinteticas para evaluacion de sistemas: util para crear datasets de test en el ambito de la IA a partir de documentacion existente.
-- Traduccion tecnica asistida entre ingles y espanol en contextos de documentacion de software, con la advertencia de que el fine-tuning puede haber reducido la calidad multilingue respecto al modelo base.
+- Asistente técnico especializado en IA: el modelo puede responder consultas sobre arquitecturas de redes neuronales, técnicas de entrenamiento y métricas, usando su ajuste de dominio para reducir respuestas genéricas.
+- Soporte a desarrolladores en documentación interna: integrado en un chatbot corporativo que responda preguntas sobre frameworks de ML, con contexto de hasta 128.000 tokens para incluir documentación extensa.
+- Generación y revisión de código de machine learning: puede producir scripts de entrenamiento o inferencia y explicar errores comunes, aprovechando la herencia de Llama 3.1 Instruct.
+- Enriquecimiento de datasets de instrucciones: uso como generador de pares pregunta-respuesta en el dominio de la IA para aumentar corpus de entrenamiento.
+- Tutoría educativa en cursos de IA: conversaciones multi-turno con contexto largo para explicar conceptos de forma progresiva a estudiantes.
+- Prototipado rápido de pipelines de agentes: al ser compatible con text-generation-inference y endpoints compatibles, puede desplegarse como backend de agentes que invoquen herramientas externas.
+- Localización de contenido técnico chino-inglés: traducción y adaptación de material divulgativo sobre IA entre ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye evaluaciones en la model card ni en el repositorio, y no hay datos que permitan comparar el rendimiento del ajuste fino con el modelo base. Cualquier cifra de rendimiento debe obtenerse mediante evaluacion propia sobre el modelo descargado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB de pesos mas overhead de KV cache; se recomienda un minimo de 18-20 GB para contextos moderados.
-- VRAM en cuantizacion de 8 bits: alrededor de 9-10 GB, viable en GPUs consumer de gama alta.
-- VRAM en cuantizacion de 4 bits (GGUF Q4_K_M o AWQ): aproximadamente 5-6 GB, cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores.
-- GPUs recomendadas para produccion: A100 40/80 GB, H100, L40S o A10G para servir con vLLM o TGI en FP16.
-- GPUs consumer compatibles: RTX 3090, RTX 4090 (24 GB) en FP16; RTX 4060 Ti 16 GB o RTX 3060 12 GB en cuantizacion de 4-8 bits.
-- Opciones de despliegue: vLLM, Text Generation Inference (TGI), llama.cpp, Ollama, LM Studio y transformers con bitsandbytes.
-- Latencia y throughput: no disponibles; al ser un modelo de 8B, en una RTX 4090 en 4 bits se pueden esperar decenas de tokens por segundo, y en A100 en FP16 con vLLM cientos de tokens por segundo agregados, pero son estimaciones genericas no verificadas para este ajuste concreto.
-- Nota: el acceso esta restringido en Hugging Face, por lo que es necesario autenticarse con un token y aceptar las condiciones antes de descargar los pesos.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 16 GB solo para pesos, más overhead de KV cache; se recomienda al menos 20-24 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB; en 4 bits (GGUF Q4_K_M o AWQ): en torno a 5-6 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en producción con contexto largo; L40S o RTX A6000 para entornos de 48 GB.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en fp16 con contexto limitado, y en RTX 3090/4080 o superiores usando cuantización de 8 o 4 bits.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp/Ollama (tras conversión a GGUF), y endpoints compatibles con la API de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Especializacion |
 |---|---|---|---|---|---|
-| XiaofengAlg/Artificial-llama3_1_8B_instruct | 8,03 B | 128.000 (heredado) | Llama 3.1 Community | Restringido | Fine-tuning sectorial sin evaluacion publicada |
-| meta-llama/Meta-Llama-3.1-8B-Instruct | 8,03 B | 128.000 | Llama 3.1 Community | Restringido | Modelo base oficial, con benchmarks publicados por Meta |
-| Qwen2.5-7B-Instruct | 7,6 B | 128.000 | Apache 2.0 | Abierto | Alternativa abierta con buen rendimiento multilingue y en codigo |
-| Mistral-7B-Instruct-v0.3 | 7,2 B | 32.000 | Apache 2.0 | Abierto | Menor contexto, licencia mas permisiva |
+| XiaofengAlg/Artificial-llama3_1_8B_instruct | 8,03 B | 128.000 | Llama 3.1 Community | Gated | Dominio IA (fine-tuning) |
+| meta-llama/Meta-Llama-3.1-8B-Instruct | 8,03 B | 128.000 | Llama 3.1 Community | Gated | Generalista |
+| Qwen/Qwen2.5-7B-Instruct | 7,6 B | 128.000 | Apache 2.0 (mayoría de variantes) | Abierto | Generalista multilingüe |
+| mistralai/Mistral-7B-Instruct-v0.3 | 7,2 B | 32.000 | Apache 2.0 | Abierto | Generalista |
 
-La comparacion directa con el modelo base es la mas informativa: este ajuste parte de Llama 3.1 8B Instruct y solo anade especializacion de dominio, por lo que en tareas generales deberia comportarse de forma similar o ligeramente inferior, y en tareas del sector de la IA podria mejorar si el dataset de ajuste es de calidad. Frente a Qwen2.5-7B-Instruct o Mistral-7B-Instruct-v0.3, la diferencia principal es la licencia: Llama 3.1 impone restricciones adicionales para uso comercial a gran escala, mientras que las alternativas Apache 2.0 son mas permisivas.
+La comparación se basa en datos públicos de los modelos alternativos; no hay benchmarks del modelo de XiaofengAlg que permitan comparar rendimiento real. Frente al Llama 3.1 8B Instruct original, la única diferencia documentada es el ajuste fino de dominio; frente a Qwen2.5-7B y Mistral-7B, la ventaja potencial es la especialización en IA, pero la licencia Llama 3.1 y el acceso restringido reducen su atractivo para uso comercial sin revisión legal.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card, no se describen los datos de entrenamiento, no hay evaluaciones y no se especifica el proceso de ajuste. Esto impide verificar la calidad del fine-tuning.
-- Riesgo de sobreajuste al dominio: al entrenarse sobre datasets de instrucciones industriales, el modelo puede degradar su rendimiento en tareas generales o conversacionales respecto al Llama 3.1 8B Instruct original.
-- Riesgo de alucinacion: como cualquier modelo de 8B, puede generar informacion tecnica incorrecta con apariencia de veracidad, especialmente en temas especializados de IA donde el dataset de ajuste puede contener imprecisiones.
-- Sesgos desconocidos: no se ha documentado ninguna evaluacion de sesgos; se heredan los sesgos del modelo base y se anaden los del dataset de ajuste, sin analisis publico.
-- Limitaciones multilingues: el ajuste probablemente se realizo sobre datos en chino e ingles (los datasets de BAAI suelen estar en chino), lo que puede degradar el rendimiento en espanol y otros idiomas respecto al modelo base.
-- Restricciones de licencia: la Llama 3.1 Community License exige el cumplimiento de la politica de uso aceptable de Meta, incluye clausulas de atribucion y limita el uso comercial a gran escala (mas de 700 millones de usuarios mensuales requiere licencia adicional de Meta).
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que anade friccion a la integracion en pipelines automatizados.
-- Baja madurez del proyecto: 0 descargas y 1 like en el momento de la consulta, sin issues ni discusiones publicas que permitan evaluar la fiabilidad del autor.
-- No apto para produccion sin evaluacion previa: dado que no hay benchmarks, cualquier despliegue en produccion debe ir precedido de una evaluacion propia sobre el caso de uso concreto.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face y disponer de cuenta para descargar los pesos.
+- Licencia Llama 3.1 Community: impone restricciones de uso comercial, obligaciones de atribución y cláusulas de uso aceptable; requiere revisión legal antes de producción.
+- Riesgo de alucinación heredado del modelo base, especialmente en preguntas técnicas muy específicas donde el ajuste de dominio puede no cubrir el tema.
+- Sesgos potenciales del corpus de instrucciones de BAAI, cuya composición no está documentada en la información disponible.
+- Idiomas limitados a chino e inglés según las etiquetas; el rendimiento en castellano no está verificado y probablemente sea inferior al del modelo base.
+- Sin model card detallada: no hay información sobre hiperparámetros, número de tokens de entrenamiento ni evaluación, lo que dificulta estimar la calidad real del ajuste.
+- Adopción muy baja (2 descargas, 1 like): no hay evidencia de uso en producción ni reportes de la comunidad.
+- El tamaño del repositorio (16,1 GB) sugiere pesos en fp16/bf16; no se incluyen versiones cuantizadas listas para usar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/XiaofengAlg/Artificial-llama3_1_8B_instruct
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct
-- Dataset BAAI/IndustryInstruction: https://huggingface.co/datasets/BAAI/IndustryInstruction
-- Dataset BAAI/IndustryInstruction_Artificial-Intelligence: https://huggingface.co/datasets/BAAI/IndustryInstruction_Artificial-Intelligence
+- Dataset de instrucciones de IA: https://huggingface.co/datasets/BAAI/IndustryInstruction_Artificial-Intelligence
+- Dataset de instrucciones industrial: https://huggingface.co/datasets/BAAI/IndustryInstruction
+- Framework de entrenamiento Llama-Factory: https://github.com/hiyouga/LLaMA-Factory
 - Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/
-- Blog oficial de Llama 3.1 de Meta: https://ai.meta.com/blog/meta-llama-3-1/

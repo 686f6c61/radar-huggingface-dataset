@@ -2,50 +2,51 @@
 
 ## Resumen
 
-MedSliM (Medical Slice-level Representation Learning with Mamba) es un modelo de extraccion de caracteristicas para imagenes medicas volumetricas desarrollado por Chia-Hao Chang, Patrick Wienholt, Daniel Truhn y Dennis Eschweiler. Este repositorio concreto contiene el codificador de momento (momentum encoder) de la variante entrenada para resonancia magnetica de rodilla. El modelo no procesa imagenes directamente, sino secuencias ordenadas de embeddings de cortes (slices) ya extraidos por modelos fundacionales 2D congelados.
+MedSliM-kneeMRI es el checkpoint del codificador de momento (momentum encoder) del modelo MedSliM, un sistema de aprendizaje de representaciones a nivel de volumen para imagen médica desarrollado por Chia-Hao Chang, Patrick Wienholt, Daniel Truhn y Dennis Eschweiler (preprint de 2026). El modelo no procesa imágenes directamente: parte de embeddings de cortes (slices) ya calculados por modelos fundacionales 2D de imagen médica congelados, los proyecta a un espacio compartido y los agrega en una representación de volumen completa.
 
-La propuesta tecnica consiste en aprender una representacion a nivel de volumen combinando las caracteristicas de varios modelos fundacionales de imagen medica (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MRI-CORE, MedImageInsight, Curia) mediante un enrutador suave (soft router) y un codificador de secuencia Mamba-2 de dos capas. El preentrenamiento usa MoCo-v3 en espacio de caracteristicas, donde las dos vistas de una serie comparten los mismos cortes pero difieren en el subconjunto de modelos fundacionales empleados.
+La arquitectura combina un enrutador suave (soft router) que pondera subconjuntos de modelos fundacionales, un bloque Mamba-2 para modelar la secuencia ordenada de cortes y un pooling de atención multi-cabeza con compuertas. El preentrenamiento es autosupervisado con MoCo-v3 en espacio de características, usando vistas positivas con los mismos cortes pero distintos subconjuntos de modelos fundacionales.
 
-Es relevante porque evita reentrenar modelos de imagen 2D desde cero: reutiliza representaciones ya existentes y aprende a agregarlas a nivel volumetrico con un coste computacional bajo. El checkpoint pesa aproximadamente 0,6 GB y se distribuye bajo licencia Apache 2.0, aunque su uso esta declarado para investigacion en RM de rodilla.
+Es relevante porque permite reutilizar modelos fundacionales 2D heterogéneos (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MRI-CORE, MedImageInsight, Curia) para tareas volumétricas de rodilla sin reentrenar los codificadores base, y porque las ponderaciones de atención aprendidas pueden aplicarse a modelos fundacionales no vistos durante el preentrenamiento. El repositorio ocupa 0,6 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mamba-2 (codificador de secuencia de dos capas) + atencion multi-cabeza con pooling enmascarado y enrutador suave sobre modelos fundacionales 2D congelados |
+| Arquitectura | Híbrida: proyección de features, soft router, secuencia modelada con Mamba-2 y pooling de atención multi-cabeza con compuertas (gated MHA pooling) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 32 cortes por serie (muestreo de la porcion central de series largas) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de imagen medica) |
+| Longitud de contexto | no aplica; secuencia de hasta 32 cortes muestreados de la porción central de la serie |
+| Tipos de cuantizacion | no disponible (checkpoint en punto flotante, `medslim-knee-mri.pth.tar`) |
+| Idiomas soportados | no disponible (modelo de imagen médica, sin capacidades de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pth.tar`) con `config.yaml` asociado; cache de caracteristicas en `.safetensors` |
+| Formato de pesos | PyTorch (`.pth.tar`) más `config.yaml` asociado; features de entrada en `.safetensors` |
+| Pipeline | feature-extraction |
+| Dimensiones de features de entrada | 512 (BiomedCLIP), 768 (RAD-DINO, MRI-CORE, Curia), 1024 (MedImageInsight), 1152 (MedSigLIP), 1376 (Ark) |
+| Tamano del repositorio | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-MedSliM parte de embeddings de cortes producidos por modelos fundacionales 2D congelados, cada uno con su propia dimension de caracteristica (RAD-DINO 768, MedSigLIP 1152, BiomedCLIP 512, Ark 1376, MRI-CORE 768, MedImageInsight 1024, Curia 768). Cada modelo fundacional dispone de un adaptador de proyeccion. Un enrutador suave combina los modelos de un subconjunto, un codificador Mamba-2 de dos capas modela la secuencia de cortes y un pooling con atencion multi-cabeza enmascarada agrega la secuencia en un unico embedding volumetrico.
+MedSliM opera en dos etapas. Primero, un modelo fundacional 2D congelado calcula embeddings por corte, almacenados en caché como un tensor `feats` de forma `[num_slices, feature_dim]` en un fichero `.safetensors`. Después, MedSliM proyecta esas características heterogéneas a un espacio compartido, las combina de forma adaptativa mediante un soft router que selecciona subconjuntos de modelos fundacionales, modela la secuencia ordenada de cortes con Mamba-2 y agrega la secuencia con pooling de atención multi-cabeza con compuertas para producir el embedding de volumen.
 
-El preentrenamiento usa MoCo-v3 en espacio de caracteristicas: cada par contrastivo contiene los mismos cortes y difiere en los subconjuntos de modelos fundacionales utilizados. Los datos de preentrenamiento provienen de MRNet, fastMRI, KMAR-50K, OAI y RSNA-Knee, con muestreo de hasta 32 cortes de la porcion central de cada serie. El checkpoint liberado corresponde a la epoca 2000 y la evaluacion downstream debe usar el codificador de momento almacenado en el fichero. Los pesos de atencion aprendidos permiten agregar caracteristicas de un unico modelo fundacional, de varios o de una combinacion hibrida con un modelo externo configurado.
+El preentrenamiento usa MoCo-v3 en espacio de características: cada par contrastivo emplea dos subconjuntos disjuntos de tres modelos fundacionales y muestrea hasta 32 cortes de la porción central de una serie larga. El checkpoint se preentrenó sobre MRNet, fastMRI, KMAR-50K, OAI y RSNA-Knee. La innovación principal es que las ponderaciones de atención de cortes aprendidas permiten agregar características de un modelo fundacional excluido del preentrenamiento, habilitando inferencia con un solo modelo fundacional, con varios o híbrida. La evaluación downstream debe usar el codificador de momento almacenado en el checkpoint.
 
 ## Capacidades
 
-- Extraccion de caracteristicas a nivel de volumen para RM de rodilla a partir de secuencias de embeddings de cortes.
-- Agregacion de caracteristicas de multiples modelos fundacionales 2D mediante pesos de atencion por corte.
-- Inferencia con un solo modelo fundacional, con varios o con una combinacion hibrida (incluido un modelo externo configurado).
-- Calculo de pesos de atencion por corte que pueden aplicarse a las caracteristicas de cualquiera de los modelos fundacionales soportados.
-- Generacion de embeddings volumetricos reutilizables para tareas downstream (clasificacion, recuperacion, etc.).
-- No incluye generacion de texto, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
-- No incorpora modo de razonamiento explicito ni procesamiento de audio.
+- Extracción de representaciones a nivel de volumen a partir de secuencias ordenadas de cortes de resonancia magnética de rodilla.
+- Agregación de características de múltiples modelos fundacionales 2D heterogéneos (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MRI-CORE, MedImageInsight, Curia) en un único embedding de volumen.
+- Inferencia con un solo modelo fundacional, con varios o híbrida, reutilizando las mismas ponderaciones de atención.
+- Generalización a modelos fundacionales no vistos durante el preentrenamiento mediante las ponderaciones de atención aprendidas.
+- Procesamiento de series largas mediante muestreo de hasta 32 cortes de la porción central.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es exclusivamente un extractor de características de imagen médica.
 
 ## Casos de uso
 
-- Investigacion en clasificacion de patologias de rodilla: el modelo produce un embedding por volumen que puede alimentar un clasificador lineal o una cabeza ligera para tareas como deteccion de desgarros de menisco o ligamentos, reutilizando caracteristicas de modelos fundacionales ya validados.
-- Recuperacion de estudios similares (retrieval): los embeddings volumetricos permiten buscar series de RM de rodilla parecidas en una base de datos, util para construir cohortes o para apoyo diagnostico por similitud.
-- Aprendizaje autosupervisado sobre cohortes multicentricas: al combinar varios modelos fundacionales con un enrutador suave, el modelo tolera diferencias de protocolo y adquisicion entre centros, lo que facilita el preentrenamiento sobre datos heterogeneos.
-- Preentrenamiento de modelos 3D con coste reducido: en lugar de entrenar un transformer 3D desde cero, se congelan los codificadores 2D y se entrena solo el agregador Mamba-2, lo que reduce el coste de computo y de memoria.
-- Evaluacion comparativa de modelos fundacionales: los pesos de atencion por corte permiten analizar que modelo fundacional aporta mas informacion en cada region anatomica, como herramienta de analisis metodologico.
-- Integracion en pipelines de investigacion clinica: el checkpoint se carga con PyTorch y se evalua con los comandos del repositorio, usando una cache de caracteristicas en `.safetensors` con forma `[num_slices, feature_dim]`.
-- Estudios de ablacion sobre agregacion de cortes: la ventana de 32 cortes y el pooling con atencion permiten analizar el efecto de la cobertura anatomica sobre el rendimiento downstream.
+- Investigación en clasificación de patología de rodilla: el embedding de volumen puede alimentar clasificadores ligeros para tareas como desgarro de menisco o lesión de ligamento cruzado, reutilizando los conjuntos MRNet y RSNA-Knee sobre los que se preentrenó.
+- Recuperación de estudios similares (retrieval): los embeddings de volumen permiten indexar cohortes de resonancias de rodilla y buscar casos anatómicamente o patológicamente parecidos.
+- Aprendizaje con pocas etiquetas: al ser un extractor autosupervisado, sirve como base congelada para fine-tuning con cohorts pequeñas, reduciendo la necesidad de anotaciones radiológicas.
+- Evaluación comparativa de modelos fundacionales 2D: el soft router y las ponderaciones de atención permiten cuantificar qué modelo fundacional aporta más información para una tarea volumétrica concreta.
+- Integración de modelos fundacionales nuevos: un modelo externo configurado puede agregarse mediante las ponderaciones de atención sin reentrenar MedSliM, útil para adoptar codificadores recién publicados.
+- Investigación en representaciones volumétricas multimodales: al aceptar features de distinta dimensionalidad (512 a 1376), facilita experimentos que combinan varios codificadores médicos en un mismo pipeline.
 
 ## Benchmarks y rendimiento
 
@@ -53,30 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint ocupa aproximadamente 0,6 GB, pero el consumo real depende de los modelos fundacionales 2D utilizados para generar la cache de caracteristicas y de la longitud de la secuencia (hasta 32 cortes).
-- GPU recomendadas: no disponibles en la informacion proporcionada. La instalacion requiere CUDA y `mamba-ssm`, lo que implica GPU NVIDIA compatible.
-- Compatibilidad con GPU de consumo: no confirmada; depende de los modelos fundacionales 2D cargados y del backend de Mamba-2.
-- Opciones de despliegue: PyTorch con el repositorio oficial (https://github.com/gary8564/MedSliM), entorno `uv` con Python 3.12 y `mamba-ssm`. No se documentan opciones como vLLM, llama.cpp u Ollama, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio pesa 0,6 GB y el modelo opera sobre tensores de features de hasta 32 cortes, por lo que la huella de pesos es reducida frente a modelos de imagen completos.
+- GPU recomendadas: no disponible. El repositorio requiere CUDA y la instalación de `mamba-ssm`, lo que condiciona las GPU compatibles.
+- Cabe en GPU de consumo: probablemente sí por tamaño de pesos, pero no confirmado en la información disponible; la dependencia de `mamba-ssm` y CUDA debe verificarse.
+- Opciones de despliegue: el código oficial en GitHub (instalación con `uv`, Python 3.12 y `mamba-ssm`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
+- Requisito adicional: la caché de features por corte debe precalcularse con los modelos fundacionales 2D, lo que añade coste de cómputo externo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de representacion volumetrica medica ni resultados de benchmarks que permitan una comparacion cuantitativa.
+| Modelo | Tipo | Entrada | Contexto/secuencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MedSliM-kneeMRI | Agregador de features de volumen con Mamba-2 y atención | Features de slices de modelos fundacionales 2D | Hasta 32 cortes | Apache 2.0 | Hugging Face y GitHub |
+| MRI-CORE | Modelo fundacional 2D de MRI | Imágenes de corte | no aplica | no disponible | Usado como codificador base en MedSliM |
+| RAD-DINO | Modelo fundacional 2D de radiología | Imágenes 2D | no aplica | no disponible | Usado como codificador base en MedSliM |
+| MedSigLIP | Modelo fundacional médico visión-lenguaje | Imágenes 2D | no aplica | no disponible | Usado como codificador base en MedSliM |
+
+No se dispone de datos de rendimiento comparativo entre MedSliM y alternativas de agregación volumétrica en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso declarado exclusivamente para investigacion en RM de rodilla; no esta validado para uso clinico ni diagnostico.
-- El comportamiento depende de la cohorte, la adquisicion y el codificador de cortes congelado empleado para construir la cache; cambios en el preprocesamiento pueden degradar los resultados.
-- Requiere generar previamente una cache de caracteristicas con los modelos fundacionales; cuando se usan varios modelos, sus embeddings deben describir los mismos cortes en el mismo orden anatomico.
-- Los terminos de uso de los datasets y de cada modelo fundacional (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MRI-CORE, MedImageInsight, Curia) siguen siendo aplicables y pueden imponer restricciones adicionales.
-- La ventana de 32 cortes puede no cubrir series completas de gran longitud; el muestreo se limita a la porcion central.
-- No se han publicado datos de sesgo, alucinacion (no aplica a generacion de texto) ni evaluacion de robustez fuera de la cohorte de preentrenamiento.
-- La licencia Apache 2.0 del checkpoint no exime del cumplimiento de las licencias de los modelos fundacionales y datasets subyacentes.
+- El checkpoint está liberado únicamente para investigación en resonancia magnética de rodilla; su comportamiento depende de la cohorte, la adquisición y el codificador de cortes congelado empleado.
+- No procesa imágenes directamente: requiere precalcular la caché de features con modelos fundacionales 2D, lo que introduce dependencias externas y posibles sesgos heredados de esos codificadores.
+- Cuando se usan varios modelos fundacionales, sus embeddings deben describir los mismos cortes en el mismo orden anatómico; un desalineamiento invalida la agregación.
+- El muestreo se limita a hasta 32 cortes de la porción central de la serie, por lo que información de los extremos de series largas puede quedar fuera.
+- Los términos de uso de los datasets (MRNet, fastMRI, KMAR-50K, OAI, RSNA-Knee) y de cada modelo fundacional prevalecen sobre la licencia Apache 2.0 del checkpoint.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de representaciones poco fiables fuera de la distribución de entrenamiento (otras articulaciones, otras modalidades, otros protocolos).
+- No se documentan sesgos demográficos ni de adquisición específicos; deben evaluarse por cohorte antes de cualquier uso clínico.
+- No apto para uso clínico diagnóstico sin validación externa y sin cumplimiento regulatorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gary8564/MedSliM-kneeMRI
-- Repositorio de codigo: https://github.com/gary8564/MedSliM
+- Repositorio de código: https://github.com/gary8564/MedSliM
+- Documentación de modelos y preprocesamiento: `docs/models.md` en el repositorio de código
+- Documentación de datos: `docs/data.md` en el repositorio de código
 - Cita del preprint: Chang, Chia-Hao; Wienholt, Patrick; Truhn, Daniel; Eschweiler, Dennis. "MedSliM: Adaptive Routing of Heterogeneous 2D Foundation Model Features for Volumetric Representation Learning in Medicine", 2026 (preprint).
-- Documentacion de modelos fundacionales y preprocesamiento: `docs/models.md` en el repositorio de codigo.
-- Documentacion de datos: `docs/data.md` en el repositorio de codigo.

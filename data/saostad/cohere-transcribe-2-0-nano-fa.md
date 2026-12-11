@@ -2,94 +2,103 @@
 
 ## Resumen
 
-`saostad/cohere-transcribe-2.0-nano-fa` es un ajuste fino (fine-tune) de reconocimiento automatico del habla (ASR) para persa (farsi), derivado del modelo `CohereLabs/cohere-transcribe-2.0-nano` de Cohere Labs. Lo desarrolla el usuario saostad y resuelve un problema concreto: el modelo base apenas transcribe persa (WER normalizado superior al 100 % en las pruebas del autor), mientras que tras el ajuste fino el error baja a un 8,48 % en el conjunto Neyshekar y a un 15,54 % en Common Voice 26.0. Es relevante porque demuestra que un modelo ASR pequeno (455,9 millones de parametros, 0,9 GB de repo) puede adaptarse a un idioma de recursos medios con unas 134 horas de audio transcrito y mantener la compatibilidad con el ecosistema `transformers`.
+`saostad/cohere-transcribe-2.0-nano-fa` es un ajuste fino para reconocimiento automático del habla (ASR) en persa (farsi) sobre el modelo base `CohereLabs/cohere-transcribe-2.0-nano`. Lo desarrolla el usuario de Hugging Face saostad y resuelve un problema concreto: proporcionar transcripción de audio en persa con calidad competitiva usando una arquitectura compacta de unos 456 millones de parámetros, publicada bajo licencia Apache 2.0. El modelo base combina un encoder FastConformer con un decoder Transformer, una arquitectura habitual en ASR moderno que equilibra precisión y coste computacional.
 
-La arquitectura es hibrida: un codificador FastConformer seguido de un decodificador Transformer, con un vocabulario original que ya reserva el token de idioma `<|fa|>` y un mecanismo de respaldo de bytes UTF-8, de modo que no hace falta redimensionar los embeddings. El modelo acepta tanto la etiqueta de idioma explicita como el prompt automatico (`<|unklang|>`), lo que permite usar el troceado automatico de audio largo que trae `transformers` de serie. La licencia es Apache 2.0 y los pesos se distribuyen en safetensors.
+La relevancia del modelo está en su tamaño reducido (455.985.527 parámetros reales según safetensors) y en su enfoque de entrenamiento: 234,6 horas de audio persa procedente de cinco corpus distintos, con aumentación de velocidad, volumen y ruido, y con eliminación de las frases de validación y test del conjunto de entrenamiento. Esto lo hace apto para despliegue en hardware modesto, incluyendo GPU de consumo, algo poco común en sistemas ASR de calidad para idiomas de recursos medios como el persa.
+
+El modelo se distribuye en formatos safetensors y ONNX, es compatible con la librería transformers y con endpoints, y soporta tanto el prompt de idioma explícito (`language="fa"`) como el modo automático (`language=None`), lo que permite el troceado automático de audio largo sin configuración adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (codificador) + Transformer (decodificador), tipo `cohere_asr_v2` |
+| Arquitectura | Encoder FastConformer + decoder Transformer (familia cohere_asr_v2) |
 | Parametros totales | 455.985.527 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio; el autor indica clips de hasta 35 s para la etiqueta `fa` explicita y troceado automatico para audio largo) |
-| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en el formato original) |
-| Idiomas soportados | persa (farsi, `fa`) unicamente; los 14 idiomas del modelo base no se conservan |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa audio por ventanas; troceado automático en clips de 30 s con `language=None`) |
+| Tipos de cuantizacion | no disponible (se distribuyen safetensors y ONNX; el tag indica `base_model:quantized`) |
+| Idiomas soportados | Persa (farsi, `fa`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `CohereLabs/cohere-transcribe-2.0-nano`, un ASR con codificador FastConformer y decodificador Transformer. El ajuste fino conserva el vocabulario original, que ya incluye el token `<|fa|>` preasignado y un respaldo de bytes UTF-8 para caracteres fuera del vocabulario, por lo que no se redimensionan los embeddings. La cabeza de alineacion temporal de palabras (`alignment_head`) se mantuvo congelada durante el entrenamiento; el autor no detalla si se entrenaron otras cabezas ni si hubo etapas de RLHF o DPO (no disponible).
+El modelo es un ajuste fino del checkpoint `CohereLabs/cohere-transcribe-2.0-nano`, que emplea un encoder FastConformer seguido de un decoder Transformer. Esta combinación es típica en ASR neuronal: el encoder convolucional con atención por bloques extrae representaciones acústicas eficientes y el decoder autorregresivo genera la secuencia de tokens de texto. El tokenizador original se conserva sin redimensionar embeddings: el vocabulario ya incluye el token `<|fa|>` preasignado y un mecanismo de fallback de bytes UTF-8, lo que simplifica el ajuste fino y evita romper la correspondencia entre tokens y pesos.
 
-Los datos de entrenamiento son unas 134 horas de audio persa transcrito por humanos, con mas de 3.900 hablantes, procedentes de dos conjuntos: `shekar-ai/Neyshekar` (licencia CC0-1.0, persa nativo formal e informal, con particiones disjuntas por hablante) y `pymmdrza/Common-Voice-Speech-26.0-Persian-Clean` (Mozilla Common Voice v26.0 limpiado). El modelo se entreno con doble prompt (`language=None` y `language="fa"`), lo que permite que la inferencia estandar de `transformers`, incluido el troceado automatico de audio largo, funcione sin configuracion adicional. No se especifican el numero de tokens de audio, la composicion exacta del dataset ni hiperparametros de entrenamiento.
+El entrenamiento utilizó 234,6 horas de audio persa de cinco fuentes: Neyshekar (86,1 h, CC0-1.0), Mana-TTS (70,0 h, CC0-1.0, un único hablante leyendo artículos de revista), Common Voice 26 Persian Clean (42,2 h), Common Voice 22 (24,4 h de frases nuevas, de las cuales 10,9 h no validadas por la comunidad) y FLEURS `fa_ir` train (11,9 h, CC-BY-4.0, con ortografía normalizada). Se aplicó aumentación de velocidad, volumen y ruido, se repararon palabras pegadas de Common Voice (por ejemplo, `نرمافزار` a `نرم‌افزار`) y se eliminaron del entrenamiento todas las frases de validación y test. El modelo se entrenó con doble prompt: `language=None` (`<|unklang|>`) y `language="fa"` (`<|fa|>`).
 
 ## Capacidades
 
-- Transcripcion de voz a texto en persa (farsi) con puntuacion y mayusculas segun el formato del modelo base.
-- Soporte de dos modos de prompt: etiqueta de idioma explicita (`fa`, para clips de hasta 35 s) y prompt automatico (`language=None`, con troceado de audio largo integrado en `transformers`).
-- Manejo de audio largo mediante el troceado automatico del procesador cuando se usa el prompt automatico.
-- Compatibilidad con el pipeline `automatic-speech-recognition` de `transformers` y con endpoints compatibles.
-- No soporta tool calling, function calling, agentes, vision ni audio mas alla de la transcripcion (no disponible en la informacion proporcionada).
-- Capacidad multilingue limitada: solo persa; el resto de idiomas del modelo base no se conservan.
+- Reconocimiento automático del habla en persa (farsi) con salida de texto.
+- Transcripción de audio corto y, mediante troceado automático con `language=None`, de audio de duración superior a 30 segundos.
+- Soporte de doble prompt de idioma: modo explícito (`language="fa"`) y modo automático (`language=None`).
+- Inferencia estándar con transformers, sin necesidad de redimensionar embeddings ni adaptar el tokenizador.
+- Exportación a ONNX para despliegue en entornos sin PyTorch.
+- No soporta tool calling, agentes, visión, audio de entrada más allá de la transcripción ni generación de texto libre: es un modelo especializado exclusivamente en ASR.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas en persa: el modo `language=None` con troceado automatico permite procesar grabaciones de mas de 35 s sin segmentar manualmente, adecuado para actas y notas.
-- Subtitulado de contenido audiovisual persa: la salida con puntuacion y el bajo CER (3,00 % en Neyshekar) facilitan la generacion de subtitulos legibles.
-- Atencion al cliente en persa: transcripcion de llamadas o mensajes de voz para su analisis posterior, con un WER normalizado del 8,48 % en habla nativa.
-- Investigacion linguistica y de ASR: modelo pequeno y de licencia Apache 2.0 para experimentar con adaptacion a idiomas de recursos medios y comparar estrategias de prompt.
-- Generacion de datos etiquetados: transcripcion masiva de audio persa para construir corpus de texto o entrenar otros modelos.
-- Asistentes de voz y busqueda por voz en aplicaciones persas: el tamano reducido (0,9 GB) permite desplegarlo en servidores modestos o en el borde.
-- Accesibilidad: conversion de audio a texto para personas con discapacidad auditiva en entornos de habla persa.
+- Transcripción de reuniones y entrevistas en persa: el modelo convierte audio multi-hablante en texto con un WER declarado del 5,2 % en frases no vistas de Neyshekar, adecuado para actas y resúmenes posteriores.
+- Subtitulado automático de vídeo en persa: con clips de hasta 30 segundos y troceado automático, se puede integrar en pipelines de generación de subtítulos para plataformas de contenido.
+- Atención al cliente por voz: transcripción de llamadas en centros de soporte en farsi para análisis de calidad, búsqueda en grabaciones y cumplimiento normativo.
+- Dictado y accesibilidad: aplicaciones de escritura por voz para usuarios persa-hablantes, ejecutables en GPU de consumo gracias al tamaño reducido del modelo.
+- Investigación lingüística y corpus: generación de transcripciones a escala de grabaciones de campo o archivos orales en persa para análisis posteriores.
+- Despliegue en el borde (edge): la variante ONNX y los 456 M de parámetros permiten inferencia en servidores modestos o dispositivos con aceleración, sin depender de APIs externas.
+- Evaluación comparativa de ASR en persa: sirve como referencia reproducible con métricas publicadas en cuatro conjuntos de test distintos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (WER y CER normalizados; el baseline es el modelo base sin ajuste):
+Resultados declarados por el autor del modelo (no verificados de forma independiente). Todas las transcripciones se hicieron con `language=None` y decodificación greedy; se excluyeron clips de más de 30 s o que fallaban comprobaciones básicas de texto.
 
-| Split | Prompt | WER norm. baseline | WER norm. ajustado | CER norm. ajustado | WER bruto ajustado |
-|---|---|---|---|---|---|
-| `test_neyshekar` | auto | 105,64 % | 8,48 % | 3,00 % | 32,10 % |
-| `test_neyshekar` | `fa` | 106,00 % | 8,50 % | 3,00 % | 32,10 % |
-| `test_cv26` | auto | 107,00 % | 15,54 % | 4,17 % | 18,85 % |
-| `test_cv26` | `fa` | 114,08 % | 15,54 % | 4,21 % | 18,89 % |
+| Conjunto de test | Clips | WER version anterior | WER esta version | CER esta version | WER / CER estandar |
+|---|---:|---:|---:|---:|---:|
+| Neyshekar test, frases nunca vistas en entrenamiento | 777 | 8,5 % | 5,2 % | 1,5 % | 5,49 % / 1,59 % |
+| Common Voice 26 Persian Clean test | 341 | 12,5 % | 8,7 % | 1,9 % | 19,50 % / 3,51 % |
+| Google FLEURS fa_ir test | 858 | 16,1 % | 8,4 % | 3,5 % | 10,93 % / 4,23 % |
+| Common Voice 22 test, solo frases nuevas | 1.239 | 31,9 % | 20,6 % | 7,1 % | 29,82 % / 8,66 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a un modelo ASR; no hay datos adicionales en la informacion disponible.
+Notas del autor: la métrica WER/CER normalizada trata variantes ortográficas como equivalentes (por ejemplo, `میزد` = `می زد`); la métrica estándar solo elimina puntuación y diacríticos. En Neyshekar, el conjunto de test comparte frases con el de entrenamiento entre hablantes distintos: 1.372 de 2.149 clips (64 %) leen una frase presente en entrenamiento. La tabla cuenta solo los 777 clips cuyas frases no se usaron en ninguna versión; sobre los 2.149 clips completos el WER estándar es 6,23 % (8,4 % en la versión anterior).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 1-2 GB en fp32 para los 455,9 millones de parametros, mas el margen del codificador de audio; no se publican cifras oficiales (no disponible).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es suficiente. Para lotes grandes, A100 o H100.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 4 GB o mas.
-- Opciones de despliegue: `transformers` (requiere version `main` con `cohere_asr_v2` y Python 3.11+), endpoints compatibles; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este modelo (no disponible).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en fp32, unos 1,8 GB solo para pesos (456 M de parámetros); en fp16, unos 0,9 GB; el repo completo ocupa 3,3 GB por incluir safetensors y ONNX.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16, incluyendo RTX 3060, RTX 4060, RTX 4090, T4, A100 y H100; el modelo es holgado en todas ellas.
+- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 4 GB o más; el autor publica un notebook de demo para Google Colab T4.
+- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, endpoints compatibles de Hugging Face; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje, no a ASR).
+- Latencia y throughput: no disponibles en la información proporcionada; al ser un modelo de 456 M de parámetros, se espera inferencia en tiempo real o más rápida en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto de audio | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Licencia | Contexto / audio | Disponibilidad |
 |---|---|---|---|---|---|
-| `saostad/cohere-transcribe-2.0-nano-fa` | 455,9 M | solo persa | clips de 35 s o troceado automatico | Apache 2.0 | Hugging Face |
-| `CohereLabs/cohere-transcribe-2.0-nano` (base) | no disponible | 14 idiomas (persa muy deficiente) | no disponible | Apache 2.0 | Hugging Face |
-| Whisper (variantes pequenas) | no disponible en la informacion | multilingue | 30 s por ventana | MIT (familia Whisper) | Hugging Face / OpenAI |
+| saostad/cohere-transcribe-2.0-nano-fa | 456 M | Persa | Apache 2.0 | clips de 30 s con troceado automático | Hugging Face, ONNX |
+| CohereLabs/cohere-transcribe-2.0-nano (base) | no disponible | Multilingue (segun modelo base) | Apache 2.0 | no disponible | Hugging Face |
+| Whisper (variantes small/medium) | 244 M / 769 M | Multilingue, incluye persa | MIT | 30 s por ventana | Hugging Face, múltiples runtimes |
 
-La comparativa con Whisper es orientativa: no se dispone de resultados de benchmarks cruzados en la informacion proporcionada.
+La comparación con Whisper es la más directa por categoría y tamaño, pero no se dispone de resultados de benchmarks de Whisper en persa dentro de la información proporcionada, por lo que no se puede establecer una comparación numérica rigurosa. El modelo base de Cohere sirve como referencia de partida, y el autor documenta la mejora respecto a la versión anterior del ajuste (de 8,5 % a 5,2 % de WER en Neyshekar).
 
 ## Limitaciones y advertencias
 
-- Solo transcribe persa; el resto de idiomas del modelo base se pierde en este ajuste fino.
-- El WER bruto es notablemente mas alto que el normalizado (32,10 % frente a 8,48 % en Neyshekar), lo que sugiere diferencias de formato, puntuacion o normalizacion que conviene validar en produccion.
-- El rendimiento en Common Voice 26.0 es peor (15,54 % de WER normalizado) que en Neyshekar, probablemente por la mayor variabilidad de hablantes y acentos; el modelo puede degradarse con audio ruidoso o dialectos no representados.
-- Riesgo de alucinacion y de transcripciones inventadas en segmentos con silencio o ruido, comun en modelos ASR.
-- Sesgos potenciales segun la composicion del dataset (predominio de determinados registros y hablantes); no se documenta un analisis de sesgos.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; verificar el cumplimiento de las licencias de los datasets de origen (Neyshekar es CC0-1.0; Common Voice tiene sus propios terminos).
-- Requiere `transformers` desde `main` (o la version que incluya `cohere_asr_v2`) y Python 3.11+, lo que puede complicar despliegues en entornos con versiones fijadas.
-- No se documentan soporte de cuantizacion ni formatos GGUF/ONNX, lo que limita opciones de despliegue en el borde.
+- Especializado exclusivamente en persa: no transcribe otros idiomas ni realiza tareas de lenguaje general.
+- Los benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
+- El conjunto Neyshekar presenta fuga de frases entre splits (64 % de clips de test comparten frase con entrenamiento); las cifras deben interpretarse con esa cautela.
+- El WER estándar en Common Voice 26 empeora respecto a la versión anterior (de 15,75 % a 19,50 %) por diferencias en el tratamiento de espacios y semiespacios; la métrica normalizada es más favorable.
+- El rendimiento en Common Voice 22 (29,82 % de WER estándar) indica dificultad con audio de dominio diverso y posiblemente ruidoso.
+- Riesgo de alucinación y de errores en nombres propios, términos técnicos y números, habitual en modelos ASR.
+- Sesgos potenciales derivados de la composición del corpus: 70 h provienen de un único hablante de Mana-TTS y una parte de Common Voice no está validada por la comunidad.
+- La licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento tienen licencias diversas (CC0, CC-BY-4.0 de FLEURS, condiciones de Common Voice) que conviene revisar para usos sensibles.
+- No se documentan requisitos de atribución específicos más allá de los de la licencia base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/saostad/cohere-transcribe-2.0-nano-fa
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Demo interactiva (Space): https://huggingface.co/spaces/saostad/cohere-transcribe-2.0-nano-fa
+- Notebook de demo en Colab: https://huggingface.co/saostad/cohere-transcribe-2.0-nano-fa/blob/main/colab_demo.ipynb
+- Revisión anterior del modelo: https://huggingface.co/saostad/cohere-transcribe-2.0-nano-fa/tree/042872a0f01b611de90593a021e0aa2e497249f3
 - Dataset Neyshekar: https://huggingface.co/datasets/shekar-ai/Neyshekar
-- Dataset Common Voice Persian Clean: https://huggingface.co/datasets/pymmdrza/Common-Voice-Speech-26.0-Persian-Clean
-- Repositorio de `transformers`: https://github.com/huggingface/transformers
+- Dataset Mana-TTS: https://huggingface.co/datasets/MahtaFetrat/Mana-TTS
+- Dataset Common Voice 26 Persian Clean: https://huggingface.co/datasets/pymmdrza/Common-Voice-Speech-26.0-Persian-Clean
+- Dataset Common Voice 22: https://huggingface.co/datasets/fsicoli/common_voice_22_0
+- Dataset Google FLEURS: https://huggingface.co/datasets/google/fleurs
+- Licencia CC-BY-4.0 (FLEURS): https://creativecommons.org/licenses/by/4.0/

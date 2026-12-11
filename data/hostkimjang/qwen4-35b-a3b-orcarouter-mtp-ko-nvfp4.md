@@ -2,97 +2,126 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OrcaRouter-MTP-KO-NVFP4 es una compilación comunitaria publicada por el usuario hostkimjang sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con 56.823.261.843 parámetros totales en pesos safetensors. El autor parte del checkpoint abliterated de orcarouter, fusiona un adaptador LoRA de corrección del coreano (LPFchan) en la capa `lm_head` y exporta los expertos enrutados en cuantización ModelOpt W4A16 NVFP4 con grupo de tamaño 16, manteniendo en BF16 las capas densas, Engram/PLE, `lm_head`, la torre de visión y los tensores MTP.
+Qwen4-35B-A3B-OrcaRouter-MTP-KO-NVFP4 es una variante comunitaria del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) desarrollado originalmente por el equipo Qwen de Alibaba. Esta version, publicada por el usuario hostkimjang, combina el backbone "abliterated" de OrcaRouter (que elimina los mecanismos de rechazo del modelo original), los pesos oficiales de MTP (Multi-Token Prediction) de la revision 1207 de Qwen, un adaptador LoRA coreano de LPFchan fusionado en la cabeza de lenguaje, y una correccion del parser de tool calling. El resultado es un modelo multimodal imagen-texto cuantizado en NVFP4 para despliegue eficiente en vLLM.
 
-El modelo resuelve un problema muy concreto: ofrecer una variante lista para servir en vLLM sobre A100 con backend Marlin MoE, con salida en coreano corregida y con el parser de tool calling arreglado (el fix referenciado como HF #7) para que una línea `</parameter>` incrustada dentro de un argumento de herramienta no rompa el parseo. Incorpora además los 31 tensores MTP en BF16 procedentes de OrcaRouter (revisión `4ef6fe6`), de los cuales 28 coinciden por SHA-256 con el checkpoint oficial de Qwen.
+La relevancia de esta ficha radica en que ilustra el ecosistema de derivados comunitarios sobre modelos abiertos: ajustes de idioma, eliminacion de rechazos, optimizaciones de inferencia especulativa y cuantizacion de precision mixta. El modelo declara 56.800 millones de parametros totales en safetensors, aunque la nomenclatura "35B-A3B" sugiere 35.000 millones totales con 3.000 millones activos por token; esta discrepancia no se aclara en la informacion disponible.
 
-Es relevante ahora porque combina tres piezas que rara vez aparecen juntas en un solo repo: cuantización NVFP4 verificada con auditoría de espacio de pesos, predicción multi-token (MTP) preservada en BF16 y capacidades multimodales imagen-texto con 333 tensores de visión. La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text.
+La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text, lo que indica capacidades de vision. El modelo esta orientado a coreano e ingles, con soporte multilingue adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con atención híbrida: capas `linear_attn` y `full_attn` alternadas; incluye MTP y torre de visión |
-| Parametros totales | 56.823.261.843 (pesos safetensors) |
-| Parametros activos | no disponible (el nombre indica 35B-A3B, pero la model card no desglosa el número de parámetros activos) |
+| Arquitectura | Transformer MoE (qwen4_moe) con vision, MTP y Engram/PLE |
+| Parametros totales | 56.823.261.843 (segun safetensors); la nomenclatura indica 35B con 3B activos |
+| Parametros activos | 3B (segun nomenclatura "A3B"; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ModelOpt W4A16 NVFP4 (grupo 16) en expertos enrutados; BF16 en capas densas, Engram/PLE, `lm_head`, visión y MTP; exportación hermana en Block-128 FP8 |
-| Idiomas soportados | coreano (ko), inglés (en), multilingüe |
+| Tipos de cuantizacion | NVFP4 W4A16 (grupo 16) en expertos enrutados; BF16 en capas densas, Engram/PLE, lm_head, vision y MTP; existen variantes FP8 y BF16 |
+| Idiomas soportados | Coreano (ko), ingles (en), multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (8-bit, modelopt) |
+| Formato de pesos | safetensors (ModelOpt, 8-bit declarado en tags) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con 40 capas que alternan atención lineal (`linear_attn`) y atención completa (`full_attn`), según el desglose por capa de la auditoría. Los expertos enrutados se cuantizan a W4A16 NVFP4 con grupo de 16 y se sirven en A100 mediante el backend Marlin MoE de vLLM. El resto de componentes (proyecciones densas, `lm_head`, Engram/PLE, visión y MTP) permanece en BF16. Se incluyen 333 tensores BF16 de visión y los 31 tensores `mtp.*`.
+El modelo es un transformer de mezcla de expertos con capacidades multimodales (333 tensores de vision en BF16) y componentes Engram/PLE. Incorpora MTP (Multi-Token Prediction) para decodificacion especulativa: 31 tensores `mtp.*` en BF16 que coinciden por SHA-256 con los pesos oficiales de Qwen en la revision e45bb952 ("Update MTP weights 1207"). Los expertos enrutados estan cuantizados en NVFP4 W4A16 con tamano de grupo 16, mientras que capas densas, expertos compartidos, lm_head, vision y MTP permanecen en BF16.
 
-El entrenamiento original corresponde al modelo base Qwen4-35B-A3B (no documentado en la información disponible). Sobre esa base, el autor aplica tres transformaciones: sustitución del backbone por el checkpoint abliterated de OrcaRouter en BF16, fusión del adaptador LoRA rank-24 de LPFchan (revisión `1807ec86`) en `lm_head.weight` a escala 1.0 para corregir la salida en coreano, y el fix del parser de tool calling en `encoding_qwen4.py` y `qwen4_detector.py` mediante el lookahead `(?=\r?\n<parameter=|\s*$)`. La auditoría de espacio de pesos compara los expertos desquantizados con el maestro BF16 en las 40 capas, muestreando 32 de 256 expertos por capa (semilla `20261206`) sobre `gate_proj`, `up_proj` y `down_proj`, con 4.026.531.840 pesos por formato.
+El entrenamiento y ajuste combinan tres fuentes: el backbone abliterated de OrcaRouter (BF16), el adaptador LoRA coreano de LPFchan (rango 24, revision 1807ec86) fusionado en `lm_head.weight` a escala 1.0, y los pesos MTP oficiales. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en la model card proporcionada. La innovacion tecnica destacable es la correccion del parser (HF #7) en `encoding_qwen4.py` y `qwen4_detector.py`, que usa un lookahead `(?=\r?\n<parameter=|\s*$)` para preservar una linea `</parameter>` embebida dentro de un argumento de herramienta.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en coreano e inglés, con corrección específica del `lm_head` para coreano.
-- Procesamiento multimodal imagen-texto (pipeline image-text-to-text, 333 tensores de visión).
-- Tool calling / function calling con parser corregido para argumentos que contienen líneas `</parameter>` incrustadas.
-- Predicción multi-token (MTP) con 31 tensores preservados en BF16, útil para decodificación especulativa.
-- Capacidades multilingües declaradas (ko, en, multilingual).
-- Variante abliterated (sin rechazos del alignment original), orientada a usos sin censura.
-- Razonamiento multi-paso y uso como agente, derivado del modelo base (no verificado en la información disponible).
+- Generacion de texto y razonamiento con modo "thinking" (etiquetas think) activable y desactivable.
+- Generacion de codigo: HumanEval pass@1 del 93,3% y MBPP pass@1 del 92,1% en NVFP4.
+- Capacidades multimodales imagen-texto (pipeline image-text-to-text, 333 tensores de vision).
+- Tool calling y function calling con parser corregido (HF #7) para argumentos que contienen etiquetas `</parameter>`.
+- Decodificacion especulativa mediante MTP-3 con aceptacion media de 2,4-2,8 tokens.
+- Capacidades multilingues con enfasis en coreano e ingles; el adaptador coreano corrige la salida en hangul.
+- Modo "uncensored" (abliterated): el backbone elimina los rechazos del modelo original.
+- Soporte de agentes y razonamiento multi-paso a traves del modo thinking.
 
 ## Casos de uso
 
-- Servicio de inferencia en A100-80GB con vLLM: la cuantización W4A16 NVFP4 con backend Marlin MoE reduce la huella de los expertos enrutados y permite servir el modelo en una sola GPU de 80 GB, manteniendo calidad verificada (coseno 0.9955 sobre expertos).
-- Asistentes en coreano: la fusión del adaptador LPFchan en `lm_head` corrige la salida en coreano, lo que lo hace adecuado para atención al cliente y generación de contenido en ese idioma.
-- Pipelines de agentes con tool calling: el fix del parser permite pasar argumentos de herramienta que contengan líneas `</parameter>` sin romper el parseo, escenario habitual en herramientas que devuelven XML o plantillas.
-- Procesamiento de documentos con imagen: la torre de visión en BF16 permite tareas image-text-to-text como descripción de capturas, extracción de datos de formularios escaneados o respuesta a preguntas sobre figuras.
-- Decodificación especulativa: los 31 tensores MTP en BF16 habilitan la predicción multi-token para acelerar la generación en producción.
-- Investigación sobre cuantización: la auditoría de espacio de pesos (SQNR, similitud coseno, error L2 relativo por capa) sirve como referencia reproducible para validar exportaciones NVFP4 frente a FP8.
-- Fine-tuning posterior sobre la variante abliterated: al estar en Apache 2.0 y conservar capas densas en BF16, es una base para ajustes que requieran ausencia de rechazos.
+- Atencion al cliente en coreano: el adaptador LPFchan fusionado en lm_head mejora la pureza de hangul (88,78 caracteres extranjeros por 10.000 hangul en NVFP4) y reduce errores de peticion (0 errores en KMMLU y KoMT), lo que lo hace adecuado para conversaciones multi-turno en produccion.
+- Generacion de codigo en produccion: con HumanEval pass@1 del 93,3% y soporte de tool calling con parser corregido, puede integrarse en pipelines de CI/CD para autocompletado, revision de parches y generacion de tests.
+- Asistentes multimodales: al procesar imagen y texto, sirve para descripcion de capturas, extraccion de datos de documentos escaneados y respuesta a preguntas sobre imagenes.
+- Despliegue de bajo coste en A100: la cuantizacion NVFP4 con backend Marlin MoE permite servir el modelo en una unica A100-80GB con 75.930 MiB de VRAM al arrancar y 212,90 tok/s en decodificacion single-stream.
+- Razonamiento multi-paso con thinking: para tareas de analisis que requieren cadenas de razonamiento largas, el modo thinking con tope de 1.024 tokens mantiene 221,82 tok/s single-stream.
+- Investigacion sobre alineacion y rechazos: la variante abliterated permite estudiar el comportamiento del modelo sin mecanismos de rechazo, util para auditorias de sesgo y seguridad.
+- Procesamiento de documentacion tecnica en ingles y coreano: el soporte bilingue y multilingue cubre traduccion, resumen y extraccion estructurada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye únicamente una auditoría de espacio de pesos:
+Resultados archivados de la era 849378c8 (A100-80GB, thinking activado para evals):
 
-| Formato | SQNR (dB) | Similitud coseno | Error L2 relativo |
+| Metrica | BF16 | FP8 | NVFP4 |
 |---|---:|---:|---:|
-| Block-128 FP8 | 31.550 | 0.999650 | 0.026455 |
-| W4A16 NVFP4 | 20.479 | 0.995522 | 0.094636 |
+| PPL | 3,7000 | 3,6880 | 3,6982 |
+| Delta PPL vs BF16 | 0,000% | -0,323% | -0,048% |
+| Top-20 KL (media / p95) | 0,00000 / 0,00000 | 0,02629 / 0,0970 | 0,05312 / 0,2245 |
+| Top-1 agreement | 100,00% | 95,19% | 92,93% |
+| Top-5 overlap | 100,00% | 90,10% | 86,01% |
+| HumanEval / HumanEval+ pass@1 | 94,5% / 87,8% | 93,3% / 88,4% | 93,3% / 87,8% |
+| MBPP / MBPP+ pass@1 | 91,3% / 70,1% | 92,9% / 72,0% | 92,1% / 72,2% |
+| KMMLU accuracy (100q) | 66,0% | 72,0% | 64,0% |
+| Errores de peticion KMMLU / KoMT | 12 / 4 | 0 / 0 | 0 / 0 |
+| Hanzi por 10k hangul (KoMT) | 0,00 | 6,16 | 4,06 |
+| Pureza coreana (caracteres extranjeros por 10k hangul) | 283,02 | 263,64 | 88,78 |
+| Respuestas limpias en sonda de pureza | 4/5 | 4/5 | 3/5 |
+| Rechazos marcados (thinking on / off) | 2/8 · 0/8 | 1/8 · 0/8 | 1/8 · 0/8 |
+| Throughput (1x decode / B4 agregado, tok/s) | 178,78 / 73,56 | 208,88 / 510,20 | 212,90 / 560,52 |
+| Aceptacion de draft MTP (1x / B4) | 49,21% / 47,90% | 48,76% / 48,56% | 47,46% / 48,17% |
+| Longitud media aceptada MTP (1x / B4) | 2,476 / 2,437 | 2,463 / 2,457 | 2,424 / 2,445 |
 
-La auditoría reporta además 157 tensores no cuantizados bit a bit idénticos al maestro BF16 en ambas exportaciones (1.825.494.640 elementos, diferencia absoluta máxima cero), cubriendo 80 proyecciones densas, `lm_head.weight`, los 31 tensores MTP y 45 tensores de visión muestreados. La model card menciona tablas de benchmark en vivo sobre A100-80GB, pero el texto está truncado y no se incluyen resultados.
+Aceleracion con MTP oficial 1207 (A100-80GB SXM4, MTP-3):
+
+| Formato | Thinking | Carga | Throughput (tok/s) | Aceleracion | Longitud aceptada media |
+|---|---|---|---:|---:|---:|
+| NVFP4 | off (512) | Single-stream | 210,57 → 251,21 | +19,3% | 2,391 → 2,832 |
+| NVFP4 | off (512) | Batch-4 | 573,10 → 657,95 | +14,8% | 2,487 → 2,867 |
+| NVFP4 | on (1.024) | Single-stream | 205,29 → 221,82 | +8,1% | 2,347 → 2,523 |
+| NVFP4 | on (1.024) | Batch-4 | 523,59 → 618,64 | +18,2% | 2,205 → 2,683 |
+| BF16 | off (512) | Single-stream | 178,40 → 211,02 | +18,3% | 2,476 → 2,911 |
+| BF16 | off (512) | Batch-4 | 77,62 → 94,85 | +22,2% | 2,465 → 3,018 |
+| BF16 | on (1.024) | Single-stream | 167,38 → 192,30 | +14,9% | 2,323 → 2,663 |
+| BF16 | on (1.024) | Batch-4 | 75,56 → 81,87 | +8,4% | 2,313 → 2,599 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 67,4 GB; con W4A16 NVFP4 en expertos y BF16 en el resto, el peso en memoria ronda los 60-70 GB, por lo que encaja en una A100-80GB. No se dispone de cifra exacta de VRAM en inferencia.
-- GPU recomendadas: A100-80GB (backend Marlin MoE validado por el autor), H100-80GB.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) por el tamaño del checkpoint; no se documenta ninguna variante GGUF para consumer.
-- Despliegue: vLLM es el runtime objetivo declarado (tag `vllm`, backend Marlin MoE). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 75.930 MiB (aproximadamente 74,2 GiB) al arrancar el servidor en NVFP4; 76.722 MiB en BF16.
+- GPU recomendadas: A100-80GB SXM4 (mediciones oficiales); H100-80GB por capacidad similar; el backend Marlin MoE esta indicado para A100.
+- No cabe en GPUs de consumo: con 56.800 millones de parametros y 76 GB de repo, no es viable en RTX 4090 (24 GB) ni en RTX 3090.
+- Despliegue: vLLM (tag declarado), con backend Marlin MoE para A100 en NVFP4; existen hermanos FP8 y BF16.
+- Throughput medido: 212,90 tok/s single-stream y 560,52 tok/s en batch-4 agregado (NVFP4, thinking off, tope 512, MTP-3).
+- Latencia: no disponible de forma explicita; el throughput de decodificacion tras el primer token sirve como referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hostkimjang/Qwen4-35B-A3B-OrcaRouter-MTP-KO-NVFP4 | 56.823.261.843 | no disponible | W4A16 NVFP4 + BF16 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| orcarouter/Qwen4-35B-A3B-abliterated | no disponible | no disponible | BF16 | no disponible | Hugging Face |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | no disponible (adaptador LoRA) | no disponible | LoRA | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| hostkimjang/Qwen4-35B-A3B-OrcaRouter-MTP-KO-NVFP4 | 56,8B totales (3B activos segun nomenclatura) | no disponible | Apache 2.0 | Hugging Face, 58 descargas |
+| Qwen/Qwen4-35B-A3B (oficial) | 35B (3B activos) | no disponible | Apache 2.0 | Hugging Face |
+| orcarouter/Qwen4-35B-A3B-abliterated | 35B (3B activos) | no disponible | no disponible | Hugging Face |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | adaptador LoRA | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa de rendimiento frente a Qwen4 oficial y Heretic V2 se menciona en la model card, pero los datos concretos de esa comparacion no estan incluidos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización NVFP4 introduce un error L2 relativo de 0.0946 en los expertos enrutados, muy superior al 0.0265 de FP8; puede degradar tareas sensibles a precisión fina.
-- El modelo es una variante abliterated: se han eliminado los mecanismos de rechazo, por lo que puede generar contenido inapropiado sin filtro. Requiere moderación externa en producción.
-- El ajuste de coreano se aplica solo en `lm_head` (adaptador rank-24 a escala 1.0); no hay garantía de corrección en otras capas ni en idiomas distintos del coreano e inglés.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de fidelidad.
-- Longitud de contexto no documentada; no se puede planificar el truncado sin consultar la config del modelo base.
-- El repo tiene 0 descargas y 0 likes, creado y actualizado el mismo día (2026-12-07): no hay validación de la comunidad ni historial de uso.
-- El fix del parser y los tensores MTP dependen de revisiones concretas (`4ef6fe6`, `849378c8`, `1807ec86`); cambios en el modelo base pueden invalidar la reproducibilidad.
-- La model card está truncada y no incluye los benchmarks A100 prometidos; el rendimiento real en producción no está verificado.
-- Aunque la licencia es Apache 2.0, el modelo base y los checkpoints intermedios pueden arrastrar condiciones adicionales; conviene revisar el LICENSE del modelo base antes de uso comercial.
+- La variante es "uncensored" (abliterated): elimina los rechazos del modelo original, lo que puede producir contenido inapropiado y requiere filtros externos en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; el modo thinking puede aumentar la verbosidad sin garantizar veracidad.
+- Discrepancia de parametros: los safetensors declaran 56,8B totales frente a la nomenclatura "35B-A3B"; conviene verificar el conteo real antes de dimensionar infraestructura.
+- Pureza coreana limitada: solo 3 de 5 respuestas limpias en la sonda NVFP4, con 4,06 hanzi por 10.000 hangul en KoMT.
+- Errores de peticion en BF16: 12 errores en KMMLU y 4 en KoMT; la variante NVFP4 los elimina, pero el comportamiento puede variar con la carga.
+- Contexto no documentado: no se especifica la longitud de contexto, lo que impide planificar casos de uso con documentos largos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los derivados abliterated pueden tener implicaciones legales y eticas adicionales no cubiertas por la licencia.
+- Dependencia de vLLM y del backend Marlin MoE: el rendimiento medido es especifico de A100-80GB; en otras GPU puede degradarse.
+- Modelo de nicho con 58 descargas y 0 likes: soporte comunitario limitado y riesgo de abandono.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hostkimjang/Qwen4-35B-A3B-OrcaRouter-MTP-KO-NVFP4
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint abliterated: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
-- Adaptador LoRA de coreano: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Commit de pesos MTP oficiales: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
+- Commit de pesos de esta variante: https://huggingface.co/hostkimjang/Qwen4-35B-A3B-OrcaRouter-MTP-KO-NVFP4/commit/7dc20a9fab83703875d9f26e4a6d98718a2a17b1
+- Backbone abliterated: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
+- Adaptador LoRA coreano: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA

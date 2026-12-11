@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 107,
+  "downloads_30d": 145,
   "trending_score": 0,
   "parameters": 812285952,
   "parameters_human": "812.3M",
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Cold-ServeLabs/Mimic-Soseki-JP-LoRA-experimental",
+  "renamed_at": "2026-12-11T02:54:45.848Z",
   "benchmarks": [],
   "sources": []
 }

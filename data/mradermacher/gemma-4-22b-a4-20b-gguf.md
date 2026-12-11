@@ -1,90 +1,92 @@
 # mradermacher/Gemma-4-22B-A4.20B-GGUF
 
 ## Resumen
-Gemma-4-22B-A4.20B es un modelo de lenguaje de tipo mixture-of-experts (MoE) derivado de la familia Gemma 4 de Google, publicado originalmente por Nitral-AI y cuantizado a GGUF por mradermacher. El modelo parte de un checkpoint base de aproximadamente 20.950 millones de parametros totales y aplica una tecnica de poda de expertos (expert pruning) mediante el metodo REAP, lo que da lugar a una variante con tan solo 4.200 millones de parametros activos por token. Esta reduccion drastica del coste computacional por inferencia lo hace especialmente atractivo para despliegues en hardware modesto sin renunciar a la capacidad representacional de un modelo de mayor tamano.
 
-La relevancia actual del modelo reside en su combinacion de licencia Apache 2.0 (permisiva para uso comercial), soporte multimodal (los ficheros mmproj indican capacidad de vision) y una ventana de contexto amplia heredada de la arquitectura Gemma 4. Al estar disponible en formato GGUF con multiples niveles de cuantizacion (desde Q2_K hasta Q8_0, incluyendo IQ4_XS), puede ejecutarse en GPUs de consumo y en CPU mediante llama.cpp u Ollama.
+Gemma-4-22B-A4.20B-GGUF es la distribucion en formato GGUF del modelo Nitral-AI/Gemma-4-22B-A4.20B-it, una variante de la familia Gemma 4 de Google sometida a un proceso de poda de expertos (expert pruning) mediante la tecnica REAP. El modelo original parte de una arquitectura de mezcla de expertos (MoE) y conserva un subconjunto de expertos por capa, dando lugar a un modelo con 20.948.991.566 parametros totales (aproximadamente 20,95 mil millones) y un numero de parametros activos por token reducido respecto al modelo base completo. El sufijo "A4.20B" indica que se activan en torno a 4,20 mil millones de parametros por paso de inferencia.
 
-No obstante, conviene subrayar que se trata de un modelo derivado y podado, no de un checkpoint oficial de Google, y que la model card original no documenta resultados de benchmarks ni detalles del dataset de entrenamiento. La informacion disponible se limita a las especificaciones estructurales y a la lista de cuantizaciones generadas.
+Esta ficha se centra en la version cuantizada publicada por mradermacher, que ofrece un conjunto de cuantizaciones estaticas K-quant e I-quant en formato GGUF, junto con los ficheros mmproj necesarios para el soporte multimodal. El repositorio ocupa 154,0 GB en total y esta pensado para su uso con llama.cpp y entornos compatibles con GGUF, no con transformers nativo (aunque la libreria declarada sea transformers). La licencia declarada es Apache 2.0, lo que facilita su integracion en productos comerciales.
+
+La relevancia de este modelo radica en su eficiencia: al reducir los parametros activos a 4,20 mil millones manteniendo una capacidad representacional cercana a un modelo denso de mayor tamano, resulta atractivo para despliegues con restricciones de VRAM y para escenarios de inferencia de bajo coste. El idioma declarado es unicamente ingles, y no se dispone de informacion publica sobre la longitud de contexto ni sobre resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con poda de expertos (REAP) |
-| Parametros totales | 20.948.991.566 (~20,95 mil millones) |
-| Parametros activos | ~4.200 millones (segun denominacion A4.20B) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) sometido a poda de expertos (REAP) |
+| Parametros totales | 20.948.991.566 (aprox. 20,95 B) |
+| Parametros activos | Aprox. 4,20 B por token (segun nomenclatura A4.20B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; mmproj en Q8_0 y f16 |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones), safetensors y bfloat16 en el modelo base |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base se distribuye en bfloat16/safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo sigue una arquitectura transformer con capas de mezcla de expertos (MoE), en la que cada token activa solo una fraccion de los parametros totales. La innovacion principal es la aplicacion de REAP (expert pruning), una tecnica que elimina expertos redundantes o poco utilizados del MoE original para reducir el numero de parametros activos de forma controlada. El resultado es un modelo de ~20,95 mil millones de parametros totales con ~4,20 mil millones activos, lo que reduce el coste de inferencia aproximadamente a una quinta parte del de un modelo denso equivalente.
 
-El modelo base es Nitral-AI/Gemma-4-22B-A4.20B, a su vez derivado de la familia Gemma 4 de Google. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO en la model card proporcionada. La presencia de ficheros mmproj sugiere que el modelo conserva capacidades multimodales (vision) del checkpoint original. Los pesos se distribuyen en bfloat16 y safetensors en el repositorio base, y mradermacher ha generado las cuantizaciones GGUF estaticas (sin versiones weighted/imatrix en el momento de la publicacion).
+El modelo base Nitral-AI/Gemma-4-22B-A4.20B-it deriva de la familia Gemma 4 de Google y emplea una arquitectura de mezcla de expertos (MoE), en la que cada capa contiene multiples expertos y solo se activa un subconjunto por token. Sobre esta base se aplico un proceso de poda de expertos mediante la tecnica REAP, que elimina los expertos menos utilizados o menos relevantes segun criterios de activacion, reduciendo el numero total de parametros y el coste computacional por token. El resultado conserva aproximadamente 20,95 mil millones de parametros totales con unos 4,20 mil millones activos.
+
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se especifica el mecanismo exacto de enrutamiento de expertos ni el numero de expertos por capa tras la poda. El repositorio de mradermacher es una conversion a GGUF del modelo base, realizada con herramientas de conversion de llama.cpp, e incluye ficheros mmproj para el componente multimodal. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal en la informacion proporcionada.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles, con soporte de dialogos multi-turno (etiqueta conversational en los tags).
-- Razonamiento y respuesta a instrucciones heredadas del modelo base Gemma 4.
-- Capacidad multimodal de vision, segun la presencia de ficheros mmproj (multi-modal supplement) en el repositorio.
-- Soporte de cuantizacion amplia, lo que permite ejecucion en CPU y GPU con distintos compromisos de calidad y memoria.
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su integracion en servicios de inferencia estandar.
-- No se documenta explicitamente soporte de tool calling, function calling ni modo thinking en la informacion disponible.
+
+- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" del repositorio.
+- Soporte multimodal: el repositorio incluye ficheros mmproj (Q8_0 y f16), lo que indica capacidad de procesamiento de imagenes junto con texto.
+- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible, aunque es esperable en un modelo de la familia Gemma 4; se indica como no verificado.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma declarada.
+- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Asistente conversacional en ingles para atencion al cliente: el modelo puede gestionar dialogos multi-turno con un coste de inferencia reducido gracias a sus ~4,20 mil millones de parametros activos, lo que abarata el despliegue en produccion.
-- Despliegue en hardware de consumo: gracias a las cuantizaciones Q4_K_S (13,0 GB) y Q2_K (8,9 GB), puede ejecutarse en GPUs de gama alta para consumidores mediante llama.cpp u Ollama, ideal para prototipado y demos locales.
-- Procesamiento de documentos con componentes visuales: la presencia de ficheros mmproj permite usar el modelo para tareas de comprension de imagenes y texto combinados, como extraccion de informacion de capturas o diagramas.
-- Generacion de texto a escala con coste contenido: al ser un MoE podado, ofrece un throughput por token mas alto que un modelo denso de 20B, adecuado para pipelines de generacion masiva de contenido en ingles.
-- Investigacion sobre poda de expertos: el modelo sirve como caso de estudio reproducible para evaluar el impacto de REAP en la calidad frente al checkpoint original sin podar.
-- Fine-tuning ligero sobre el checkpoint base en bfloat16/safetensors: investigadores pueden adaptar el modelo a dominios especificos en ingles partiendo de los pesos originales y luego cuantizar a GGUF para despliegue.
-- Evaluacion comparativa de cuantizaciones: util para medir la degradacion de calidad entre Q2_K, Q4_K_S y Q8_0 en tareas concretas, dado el amplio catalogo de cuantizaciones disponible.
+
+- Asistente conversacional en ingles con despliegue local: el modelo puede ejecutarse en llama.cpp con cuantizaciones Q4_K_M (14,1 GB) o Q5_K_M (16,0 GB), lo que permite montar un chatbot en una estacion de trabajo con GPU de consumo y sin dependencia de la nube.
+- Procesamiento de documentos con imagenes: gracias a los ficheros mmproj, puede emplearse para tareas de descripcion de imagenes o extraccion de informacion de capturas y documentos escaneados, combinando entrada visual y textual.
+- Prototipado rapido de aplicaciones de IA: al estar en formato GGUF y con licencia Apache 2.0, es adecuado para integrarse en herramientas como Ollama o llama.cpp server y validar flujos de producto antes de escalar a modelos mayores.
+- Generacion de texto en entornos con VRAM limitada: con cuantizaciones Q3_K_S (10,3 GB) o IQ4_XS (11,8 GB) puede desplegarse en GPUs de 12-16 GB, manteniendo una calidad aceptable para tareas de resumen y redaccion.
+- Educacion e investigacion: sirve como banco de pruebas para estudiar el efecto de la poda de expertos (REAP) en la calidad de un MoE, comparando cuantizaciones y midiendo perplejidad.
+- Servicios de backend de bajo coste: al activar solo 4,20 mil millones de parametros por token, el coste de inferencia por peticion es menor que el de un modelo denso de 20 B, lo que lo hace viable para APIs internas con alto volumen de peticiones cortas.
+- Traduccion y redaccion asistida en ingles: util para equipos que trabajan en ingles y necesitan un modelo local para correccion de estilo o generacion de borradores sin enviar datos a terceros.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
-  - Q2_K: ~8,9 GB.
-  - Q4_K_S: ~13,0 GB.
-  - Q8_0: ~22 GB (estimado a partir del tamano del modelo en bfloat16).
-  - f16: ~42 GB (estimado a partir de 20,95 mil millones de parametros en 16 bits).
-  - mmproj (vision): 0,9 GB (Q8_0) o 1,3 GB (f16) adicionales.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_S y Q8_0; RTX 3090/4080 (16-24 GB) para Q4_K_S; GPUs con 8-12 GB para Q2_K con contexto reducido; A100/H100 para f16 y despliegues de alta concurrencia.
-- Cabe en GPU de consumo: si, en RTX 4090 para Q4_K_S y Q8_0, y en GPUs de 8-12 GB para Q2_K.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI si se dispone de VRAM suficiente.
-- Latencia y throughput estimados: no disponible. Al ser un MoE con ~4,20 mil millones de parametros activos, se espera un throughput notablemente superior al de un modelo denso de 20B, pero no se aportan cifras concretas.
+
+- VRAM estimada para inferencia: entre 8,9 GB (Q2_K) y 22,4 GB (Q8_0) segun la cuantizacion; los ficheros mmproj anaden 0,9 GB (Q8_0) o 1,3 GB (f16) si se usa el modo multimodal.
+- GPU recomendadas: para Q4_K_M (14,1 GB) o Q5_K_M (16,0 GB) se recomienda una RTX 4090 (24 GB) o una A100 40 GB; para Q8_0 (22,4 GB) es necesaria una GPU de 24 GB o superior, como RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB con cuantizaciones Q3_K_S (10,3 GB) o IQ4_XS (11,8 GB); en tarjetas de 16 GB con Q4_K_M (14,1 GB) o Q5_K_S (15,0 GB); en tarjetas de 24 GB con Q8_0 (22,4 GB).
+- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con GGUF y, para el modelo base, transformers con safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al activar solo 4,20 B de parametros por token, se espera un throughput superior al de un modelo denso de 20 B, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Gemma-4-22B-A4.20B (este) | ~20,95 B | ~4,20 B | no disponible | Apache 2.0 | GGUF, safetensors |
-| Gemma 2 27B (referencia densa) | 27 B | 27 B | 8K (tipico) | Gemma license | safetensors, GGUF |
-| Mixtral 8x7B | ~46,7 B | ~12,9 B | 32K | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5 14B | 14 B | 14 B | 128K | Apache 2.0 | safetensors, GGUF |
+| Gemma-4-22B-A4.20B-GGUF (este) | 20,95 B | aprox. 4,20 B | no disponible | Apache 2.0 | GGUF |
+| Modelo base Nitral-AI/Gemma-4-22B-A4.20B-it | 20,95 B | aprox. 4,20 B | no disponible | Apache 2.0 | safetensors/bfloat16 |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa es orientativa: no se dispone de datos de rendimiento del modelo evaluado, por lo que la eleccion frente a alternativas debe basarse en pruebas propias. Frente a un denso de 27B, este MoE podado ofrece menor coste por token; frente a Mixtral 8x7B, tiene menos parametros activos pero tambien menor capacidad total.
+No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada, por lo que la comparativa se limita al modelo base del que deriva esta cuantizacion.
 
 ## Limitaciones y advertencias
-- Modelo derivado y podado: no es un checkpoint oficial de Google; la poda REAP puede degradar la calidad respecto al Gemma 4 original en tareas complejas.
-- Solo soporta ingles de forma declarada; el rendimiento en castellano u otros idiomas no esta garantizado.
-- No se documentan resultados de benchmarks, por lo que no hay evidencia publica de su calidad frente a alternativas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; sin datos de evaluacion no puede acotarse su magnitud.
-- La longitud de contexto no esta disponible en la informacion proporcionada; conviene verificarla antes de disenar aplicaciones con contextos largos.
-- Las cuantizaciones de baja precision (Q2_K) pueden degradar notablemente la calidad; se recomienda Q4_K_S o superior para produccion.
-- No se documenta soporte de tool calling ni modo thinking; verificar empiricamente antes de integrarlo en agentes.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 de Google puede imponer terminos adicionales que conviene revisar.
-- El repositorio tiene muy pocas descargas y likes, lo que sugiere escasa validacion por parte de la comunidad.
+
+- Idioma: el modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Sesgos: al derivar de Gemma 4, puede heredar sesgos presentes en los datos de entrenamiento originales; no se documentan evaluaciones de sesgo en la informacion disponible.
+- Alucinacion: como todo modelo generativo, puede producir contenido facticamente incorrecto; no se aportan metricas de fidelidad.
+- Poda de expertos: el proceso REAP puede degradar capacidades especificas si los expertos eliminados cubrian dominios concretos; no se publican evaluaciones comparativas frente al modelo sin podar.
+- Contexto: se desconoce la longitud de contexto soportada, lo que impide planificar su uso en tareas de contexto largo sin validacion previa.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento originales de Gemma 4.
+- Formato: las cuantizaciones GGUF estan pensadas para llama.cpp y herramientas compatibles; no son directamente cargables en transformers sin conversion.
+- Calidad por cuantizacion: las cuantizaciones Q2_K y Q3_K_M se marcan como de menor calidad en la propia model card; para produccion se recomienda Q4_K_M o superior.
+- Repositorio de gran tamano: 154,0 GB en total, lo que exige planificar el almacenamiento y la descarga selectiva de ficheros.
 
 ## Enlaces
-- Repositorio GGUF: https://huggingface.co/mradermacher/Gemma-4-22B-A4.20B-GGUF
-- Modelo base: https://huggingface.co/Nitral-AI/Gemma-4-22B-A4.20B
-- Pagina de descargas del autor: https://hf.tst.eu/model#Gemma-4-22B-A4.20B-GGUF
+
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Gemma-4-22B-A4.20B-GGUF
+- Modelo base: https://huggingface.co/Nitral-AI/Gemma-4-22B-A4.20B-it
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Gemma-4-22B-A4.20B-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Gemma-4-22B-A4.20B-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
 - Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- nethype GmbH: https://www.nethype.de/

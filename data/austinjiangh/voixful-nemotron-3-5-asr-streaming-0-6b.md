@@ -2,89 +2,117 @@
 
 ## Resumen
 
-voixful-nemotron-3.5-asr-streaming-0.6b es una conversión al formato Apple Core AI del modelo de reconocimiento automático del habla (ASR) `nvidia/nemotron-3.5-asr-streaming-0.6b`, publicada por el desarrollador AustinJiangH. El modelo original de NVIDIA es un RNN-T (transducer) con arquitectura cache-aware streaming, pensado para dictado en tiempo real de baja latencia sobre Apple Silicon. Esta conversión aplica cuantización de 4 bits mediante palettization sobre las capas feed-forward del encoder, manteniendo el resto en fp16, lo que reduce el artefacto a 1,1 GB.
+Voixful-nemotron-3.5-asr-streaming-0.6b es una conversión del modelo de reconocimiento automático del habla (ASR) `nvidia/nemotron-3.5-asr-streaming-0.6b` de NVIDIA al formato Core AI (`.aimodel`) de Apple, realizada por el desarrollador independiente AustinJiangH. El modelo original es un RNN-T cache-aware de tipo streaming, con 0,6 mil millones de parámetros y un prompt de identificación de idioma que cubre 40 locales, lo que permite transcribir audio en tiempo real con detección o selección manual del idioma. La conversión está pensada para el motor Voixful y la aplicación de dictado PrivoVoice, ambos orientados a inferencia en dispositivo (on-device) en hardware Apple.
 
-El problema que resuelve es el despliegue de ASR multilingüe directamente en dispositivo (on-device), sin depender de servicios en la nube, preservando la privacidad del audio del usuario. Cubre 40 locales, con el idioma seleccionable mediante prompt o detección automática, y se integra en el motor Voixful (v0.3.0+) y en PrivoVoice.
+La relevancia de esta ficha radica en que demuestra la viabilidad de ejecutar un ASR multilingüe de calidad en un Mac con GPU integrada, sin depender de la nube ni de servicios externos. El build v2 corrige el contrato de chunks cache-aware de NeMo, aplica cuantización int8 selectiva y fusiona operaciones del encoder, logrando una velocidad entre un 80 % y un 89 % superior a una implementación MLX de referencia y una precisión en inglés casi idéntica a la del modelo original en fp32 (80 errores de palabra frente a 80 sobre 572 palabras de referencia en FLEURS en_us).
 
-Es relevante para desarrolladores que construyen aplicaciones de dictado, subtitulado o asistentes de voz en macOS sobre chips de Apple, donde el soporte nativo de Core AI y el formato `.aimodel` permiten ejecución acelerada en CPU/GPU/Neural Engine. El autor advierte que la precisión en clips cortos es buena en inglés, ligeramente degradada en alemán y español, y claramente degradada en japonés respecto al modelo fp16 original.
+El modelo base es de NVIDIA, con licencia OpenMDW-1.1, y esta conversión mantiene esa licencia. El repositorio ocupa 2,2 GB y el artefacto descargable pesa 975 MB. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) porque no es un modelo de lenguaje general, sino un sistema ASR especializado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNN-T (transducer) con encoder cache-aware streaming |
-| Parametros totales | 0,6B (según el nombre del modelo; desglose no disponible) |
+| Arquitectura | RNN-T cache-aware de tipo streaming (encoder Transformer + red de predicción + joint), convertido a Core AI (`.aimodel`) |
+| Parametros totales | 0,6 mil millones (0.6B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (streaming, sin ventana fija declarada) |
-| Tipos de cuantizacion | 4-bit palettization (solo capas feed-forward del encoder); resto en fp16 |
-| Idiomas soportados | 40 locales: en, es, fr, it, pt, nl, de, tr, ru, ar, hi, ja, ko, vi, uk, pl, sv, cs, nb, da, bg, fi, hr, sk, zh, hu, ro, et (lista completa de locales no disponible) |
-| Licencia | OpenMDW-1.1 (heredada del modelo base de NVIDIA); pipeline de conversión Apache-2.0 |
-| Formato de pesos | Apple Core AI `.aimodel` (directorio) + sidecars `*.aimodel.transducer.{json,bin}` |
+| Longitud de contexto | no disponible (procesa audio por chunks; tiers de 320, 1120 ms y batch de 4, 12 o 24 chunks) |
+| Tipos de cuantizacion | int8 con una escala por cada 32 canales de entrada en Linears feed-forward y convolucionales; Linears de atención en fp16; activaciones en fp16 |
+| Idiomas soportados | 40 locales: en, es, fr, it, pt, nl, de, tr, ru, ar, hi, ja, ko, vi, uk, pl, sv, cs, nb, da, bg, fi, hr, sk, zh, hu, ro, et (entre otros) |
+| Licencia | OpenMDW-1.1 (heredada del modelo base de NVIDIA) |
+| Formato de pesos | Core AI `.aimodel` (directorio con `main.mlirb`, `main.hash`, `metadata.json`, `nemotron.json`, `mel.json`/`mel.bin`, `transducer.json`/`transducer.bin`, `pieces.txt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base de NVIDIA es un RNN-T (transducer) con encoder cache-aware streaming, una arquitectura diseñada para emitir transcripciones de forma incremental a medida que llega el audio, manteniendo estado en caché entre chunks para evitar recomputación. Esta característica es la que habilita la baja latencia en dictado continuo. El modelo cubre 40 locales y permite fijar el idioma mediante un prompt o delegar en detección automática.
+El modelo base es un RNN-T (Recurrent Neural Network Transducer) con encoder cache-aware de tipo streaming, desarrollado por NVIDIA. La arquitectura combina un encoder que procesa ventanas de audio solapadas mediante caché de estados, una red de predicción que modela la secuencia de tokens de texto y una red conjunta (joint) que combina ambas para producir la distribución sobre el vocabulario. El prompt de identificación de idioma es un vector de 128 dimensiones que se inyecta en cada función del encoder, lo que permite seleccionar el idioma de forma explícita o dejar que el modelo lo detecte automáticamente entre los 40 locales soportados.
 
-La conversión de AustinJiangH no reentrena el modelo: transforma los pesos al formato Apple Core AI y aplica palettization de 4 bits únicamente a las capas feed-forward del encoder. El autor documenta que palettizar el encoder completo a 4 bits rompía la salida en idiomas distintos del inglés, de ahí la decisión de mantener el resto en fp16, lo que da como resultado un artefacto de 1,1 GB. No se dispone de información sobre el dataset de entrenamiento original, número de tokens de audio, ni sobre si hubo ajuste con RLHF/DPO, ya que la model card de esta conversión no lo detalla.
+La conversión a Core AI introduce varias optimizaciones técnicas destacables. En primer lugar, se implementa el contrato de chunks cache-aware de NeMo: cada chunk posterior al primero comienza con los últimos 9 frames mel del chunk anterior y descarta los 2 frames que producen, mientras que el primer chunk usa funciones propias (`encode_first_*`). En segundo lugar, el encoder fusiona las proyecciones q/k/v sobre [cache | chunk], usa atención de producto escalar compuesta con término de posición relativa y máscara limitada por chunk como máscara aditiva, precalcula la proyección de posición y convierte las convoluciones pointwise en Linears. En tercer lugar, se incluyen dentro del artefacto el log-mel de NeMo (`mel.json`/`mel.bin`) y un decoder RNN-T en CPU (`transducer.json`/`transducer.bin`) que evalúa el joint por bloques de 16 frames sobre rachas de blank. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que la model card de esta conversión no los detalla y no se ha proporcionado la del modelo original.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en streaming con latencia baja, adecuado para dictado en tiempo real.
-- Transcripción multilingüe en 40 locales, con selección de idioma por prompt (`--language de-DE`) o detección automática (`--language auto`).
-- Ejecución on-device sobre Apple Silicon mediante Core AI, sin enviar audio a servicios externos.
-- Ruta de decodificación rápida en CPU opcional, habilitada por los sidecars `*.aimodel.transducer.{json,bin}`.
-- Integración con los motores Voixful (v0.3.0+) y PrivoVoice.
-- No se documentan capacidades de traducción, diarización de hablantes, timestamps por palabra ni tool calling.
+- Transcripción de voz a texto en tiempo real (streaming) con latencia de chunk de 320 ms o 1120 ms según el tier.
+- Reconocimiento multilingüe en 40 locales, con selección manual del idioma o detección automática mediante prompt de language-ID de 128 dimensiones.
+- Procesamiento por lotes de audio: una llamada puede codificar 4, 12 o 24 chunks (funciones `encode_457`, `encode_1353`, `encode_2697`), lo que permite transcribir clips de hasta 25,7 s con un primer chunk más un despacho.
+- Decodificación RNN-T en CPU con joint evaluado por bloques de 16 frames, lo que reduce el coste computacional en rachas de blank.
+- Ejecución on-device en hardware Apple mediante Core AI, sin necesidad de conexión a la nube.
+- Integración con el motor Voixful (versión superior a 0.6.0, rama `speed-vs-mlx`) y con la aplicación de dictado PrivoVoice.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo especializado exclusivamente en ASR.
 
 ## Casos de uso
 
-- Dictado en aplicaciones macOS: el modelo se ejecuta on-device vía Core AI y transcribe en streaming mientras el usuario habla, lo que permite inserción de texto incremental en editores sin round-trips a la nube.
-- Notas de voz privadas: al no salir el audio del dispositivo, encaja en apps de grabación de reuniones o notas personales donde la confidencialidad es requisito.
-- Asistentes de voz locales: la detección automática de idioma y el soporte de 40 locales permiten atender a usuarios multilingües sin configurar manualmente el idioma.
-- Subtitulado en directo de contenido reproducido en el Mac: el streaming cache-aware mantiene el ritmo del audio con baja latencia, adecuado para subtítulos aproximados en tiempo real.
-- Transcripción de clips cortos en inglés: es el escenario donde el autor reporta mejor precisión, útil para comandos de voz o búsqueda por voz.
-- Integración en pipelines de accesibilidad: dictado para usuarios con movilidad reducida en aplicaciones nativas de Apple Silicon, con independencia de conectividad.
-- Preprocesado de audio en flujos de agentes locales: transcripción previa a un LLM ejecutado también en local, manteniendo toda la cadena en el dispositivo.
+- Dictado por voz en aplicaciones de escritorio macOS: el modelo se integra en PrivoVoice para transcribir en tiempo real lo que el usuario dicta, con latencia de chunk de 11 ms en el tier de 320 ms y sin enviar audio a servidores externos, lo que preserva la privacidad.
+- Subtitulado automático de reuniones y videollamadas: gracias al modo streaming y a los 40 locales, puede generar subtítulos en directo en entornos corporativos multilingües, con la posibilidad de fijar el idioma de la reunión o dejar que se detecte automáticamente.
+- Transcripción de notas de voz y podcasts en lote: las funciones de batch (`encode_457`, `encode_1353`, `encode_2697`) permiten procesar clips de hasta 25,7 s por despacho, adecuadas para pipelines de post-procesado de audio grabado.
+- Asistentes de voz locales para personas con discapacidad visual o motriz: al ejecutarse on-device en un Mac, el modelo puede alimentar interfaces de control por voz sin depender de conectividad ni de servicios de terceros.
+- Análisis de llamadas de atención al cliente en local: permite transcribir conversaciones grabadas en varios idiomas y alimentar sistemas de análisis de calidad o compliance sin que el audio salga de la infraestructura de la empresa.
+- Investigación en lingüística computacional y evaluación de ASR: el modelo sirve como referencia reproducible para comparar precisión y latencia entre implementaciones (Core AI frente a MLX o NeMo fp32), con métricas publicadas sobre FLEURS en_us.
+- Aplicaciones de accesibilidad en tiempo real: transcripción de conversaciones cara a cara en dispositivos Apple con GPU integrada, útil en entornos educativos o sanitarios donde la privacidad del audio es crítica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una evaluación cualitativa: precisión buena en inglés en clips cortos, ligeramente degradada en alemán y español, y claramente degradada en japonés frente al modelo fp16. Para uso exclusivamente en inglés, el autor recomienda `voixful-nemotron-speech-streaming-en-0.6b` por mayor precisión.
+La model card proporciona métricas de velocidad y precisión, pero no benchmarks estándar de NLP (MMLU, HumanEval, GSM8K, etc.), ya que el modelo es exclusivamente ASR. Los datos disponibles son los siguientes.
+
+Velocidad frente a MLX (mlx-audio 0.6.10, bf16), medidas en Apple M5 Pro (64 GB), macOS 27, GPU mediante Core AI, mediana de 10 ejecuciones en caliente tras descartar 2:
+
+| Clip | Este build | mlx-audio | Diferencia |
+|---|---|---|---|
+| 10,0 s | 90,5–94,3 ms | 472–476 ms | 80 % más rápido |
+| 25,7 s | 128–136 ms | 1171–1184 ms | 89 % más rápido |
+
+Precisión en inglés (23 clips FLEURS `en_us`, 572 palabras de referencia, tier de 1120 ms, idioma `en-US`):
+
+| Implementación | Errores de palabra |
+|---|---|
+| Este build | 80 / 572 |
+| Build anterior | 133 / 572 (2 clips vacíos) |
+| mlx-audio bf16 | 81 / 572 |
+| NeMo fp32 upstream (mismo feeding) | 80 / 572 |
+
+Este build difiere de NeMo upstream en una palabra en un clip (`en_us-1887`: "ligans" → "liggings"). Las transcripciones en vivo (tier de 1120 ms) y en lote son idénticas en los 23 clips. En comprobaciones puntuales en alemán, español, japonés y francés el texto coincide con el de mlx-audio; la precisión en idiomas distintos del inglés no se ha puntuado.
+
+Huella del modelo:
+
+| Métrica | Build anterior | Este build |
+|---|---|---|
+| Tamano de descarga | 1194 MB | 975 MB |
+| Memoria pico | 0,61 GB | 0,80 GB |
+| Primera carga, especialización nueva / en caché | 23,6 s / 0,9 s | 15,5 s / 1,2 s |
 
 ## Requisitos de hardware
 
-- Plataforma: macOS 27 sobre Apple Silicon (requisito declarado); no se soportan otras plataformas con este artefacto.
-- Almacenamiento: 1,1 GB para el directorio `.aimodel`, más los sidecars opcionales de decodificación.
-- Memoria: no se publica VRAM/RAM estimada; al ejecutarse sobre memoria unificada de Apple Silicon, el modelo de 0,6B en 4-bit/fp16 mixto es manejable en equipos de gama consumer, aunque no hay cifras oficiales.
-- GPUs: no aplica el ecosistema CUDA; el despliegue es vía Core AI en chips M-series de Apple.
-- Opciones de despliegue: motor Voixful 0.3.0+ (`voixful transcribe clip.wav --model ... --language ...`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles numéricamente; el diseño streaming busca baja latencia, pero no se aportan métricas.
+- VRAM estimada: 0,80 GB de memoria pico en el build actual (frente a 0,61 GB del build anterior), según medición en Apple M5 Pro con 64 GB.
+- GPU recomendadas: hardware Apple con soporte de Core AI (el autor midió en un Apple M5 Pro). No se dispone de datos para GPUs NVIDIA, AMD o Intel, ya que el artefacto es específico de Core AI.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 64 GB de memoria unificada según la medición publicada; no se especifica el mínimo para configuraciones inferiores.
+- Opciones de despliegue: motor Voixful (versión superior a 0.6.0, rama `speed-vs-mlx` hasta la próxima release) y aplicación PrivoVoice. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: 11 ms por chunk en vivo en el tier de 320 ms; 90,5–94,3 ms para un clip de 10,0 s y 128–136 ms para uno de 25,7 s en modo batch (tier de 1120 ms). Las mediciones se tomaron con el GPU ocupado entre un 63 % y un 88 % por otras aplicaciones, alternando ejecuciones de Voixful y mlx-audio en dos rondas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / streaming | Precisión en inglés (FLEURS en_us) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| voixful-nemotron-3.5-asr-streaming-0.6b (esta ficha) | 0,6B | streaming, no disponible | 40 locales | OpenMDW-1.1 | Apple Core AI `.aimodel` |
-| nvidia/nemotron-3.5-asr-streaming-0.6b (base) | 0,6B | streaming, no disponible | 40 locales | OpenMDW-1.1 | pesos originales NVIDIA (no disponible el detalle) |
-| voixful-nemotron-speech-streaming-en-0.6b | 0,6B | streaming, no disponible | inglés | no disponible | Apple Core AI `.aimodel` |
-
-La comparación con alternativas de otros fabricantes (Whisper, Parakeet, etc.) no está disponible en la información proporcionada.
+| voixful-nemotron-3.5-asr-streaming-0.6b (este) | 0,6B | Streaming cache-aware, tiers de 320 y 1120 ms | 80 / 572 errores de palabra | OpenMDW-1.1 | Core AI (`.aimodel`), repo de 2,2 GB |
+| nvidia/nemotron-3.5-asr-streaming-0.6b (base) | 0,6B | Streaming cache-aware, 40 locales | 80 / 572 errores de palabra (fp32) | OpenMDW-1.1 | Pesos originales en NeMo |
+| voixful-nemotron-speech-streaming-en-0.6b | 0,6B | Streaming, solo inglés | No disponible en la información (el autor indica que es más preciso en inglés; upstream reporta WER 7,91 en FLEURS en-US) | no disponible | Core AI (`.aimodel`) |
+| mlx-audio (referencia bf16) | 0,6B | Streaming | 81 / 572 errores de palabra | no disponible | MLX |
 
 ## Limitaciones y advertencias
 
-- Degradación de precisión documentada: ligera en alemán y español, clara en japonés respecto al modelo fp16. No usar en producción para japonés sin validación previa.
-- La palettization de 4 bits se aplicó solo a las capas feed-forward del encoder; intentos de cuantizar el encoder completo rompían la salida no inglesa, lo que indica sensibilidad de la arquitectura a la cuantización agresiva.
-- Requiere macOS 27 y Voixful 0.3.0 o superior; no es portable a Linux, Windows ni CUDA con este artefacto.
-- Licencia OpenMDW-1.1 heredada de NVIDIA: es necesario revisar los términos del modelo base antes de uso comercial; el pipeline de conversión es Apache-2.0, pero los pesos no.
-- Riesgo de alucinación en ASR: en audio ruidoso o con acentos no representados puede generar transcripciones plausibles pero incorrectas; no se documentan métricas de WER.
-- Sin datos publicados sobre sesgos por idioma, acento o dialecto; los 40 locales no implican cobertura uniforme de variantes regionales.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación muy limitado.
-- Los sidecars `*.aimodel.transducer.{json,bin}` deben mantenerse junto al directorio `.aimodel`, no dentro; un mal empaquetado desactiva la ruta rápida de decodificación en CPU.
+- El modelo es exclusivamente ASR: no genera texto libre, no razona, no escribe código y no soporta tool calling ni agentes. No debe evaluarse con benchmarks de lenguaje general.
+- La precisión solo se ha puntuado en inglés (FLEURS en_us); para los otros 39 locales únicamente hay comprobaciones cualitativas en alemán, español, japonés y francés, por lo que el rendimiento en el resto de idiomas es incierto.
+- El build anterior mostraba una desviación del 24–65 % (L2 relativa) respecto a NeMo fp32 por el paletizado a 4 bits de las capas feed-forward; este build lo corrige con int8, pero la cuantización sigue introduciendo una diferencia de una palabra en un clip respecto al original.
+- Riesgo de alucinación: como todo sistema ASR, puede producir transcripciones plausibles pero incorrectas en audio con ruido, acentos no vistos o solapamiento de hablantes; no se han publicado métricas de robustez en esas condiciones.
+- Sesgos conocidos: no se documentan en la información disponible; al heredar el modelo base de NVIDIA, los sesgos de su dataset de entrenamiento podrían persistir, pero no se detallan.
+- Restricciones de licencia: OpenMDW-1.1; es necesario revisar sus términos para uso comercial, ya que la model card enlaza a la licencia del modelo base de NVIDIA y no se incluye el texto completo en la información proporcionada.
+- Dependencia de hardware Apple: el artefacto `.aimodel` solo funciona con Core AI y el motor Voixful; no es portable a otras plataformas sin reconversión.
+- Requiere Voixful posterior a 0.6.0 en la rama `speed-vs-mlx` hasta la próxima release, lo que implica una dependencia de una versión no estable del motor.
+- Las mediciones de velocidad se tomaron con el GPU ocupado por otras aplicaciones (63–88 % de utilización), por lo que los valores en un equipo dedicado podrían diferir.
+- El repositorio tiene solo 7 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AustinJiangH/voixful-nemotron-3.5-asr-streaming-0.6b
-- Modelo base NVIDIA: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Modelo alternativo en inglés: https://huggingface.co/AustinJiangH/voixful-nemotron-speech-streaming-en-0.6b
+- Modelo base de NVIDIA: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Modelo alternativo solo inglés: https://huggingface.co/AustinJiangH/voixful-nemotron-speech-streaming-en-0.6b
 - Motor Voixful: https://github.com/AustinJiangH/voixful
-- PrivoVoice: https://github.com/AustinJiangH/PrivoVoice
-- Licencia OpenMDW-1.1: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Aplicación PrivoVoice: https://github.com/AustinJiangH/PrivoVoice
+- Licencia OpenMDW-1.1 (enlace de la model card): https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Dataset FLEURS (CC-BY-4.0, usado en las mediciones): no disponible en la información proporcionada

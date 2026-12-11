@@ -5,7 +5,7 @@
   "author": "AtomicChat",
   "url": "https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF",
   "created_at": "2026-10-28T04:48:45.000Z",
-  "updated_at": "2026-10-31T07:29:05.000Z",
+  "updated_at": "2026-12-10T13:08:01.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,9 +30,9 @@
     "region:us",
     "conversational"
   ],
-  "likes": 648,
+  "likes": 653,
   "downloads_30d": 193051,
-  "trending_score": 14.7,
+  "trending_score": 12.6,
   "parameters": 551880949208,
   "parameters_human": "551.88B",
   "storage_bytes": 414185837568,
@@ -51,5 +51,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "AtomicChat (Atomic Chat) - Hugging Face",
+      "url": "https://huggingface.co/AtomicChat",
+      "snippet": "AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-LoRA-GGUF ... AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-LoRA-GGUF …Read more"
+    },
+    {
+      "title": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF · Hugging Face",
+      "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "snippet": "6 days ago · Qwen4-35B-A3B Uncensored GGUF Downloads with a separate n-gram table Download every shard for your chosen …Read more"
+    }
+  ]
 }

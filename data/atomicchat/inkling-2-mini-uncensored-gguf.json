@@ -5,7 +5,7 @@
   "author": "AtomicChat",
   "url": "https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF",
   "created_at": "2026-11-20T20:42:23.000Z",
-  "updated_at": "2026-11-29T02:53:56.000Z",
+  "updated_at": "2026-12-10T13:08:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,9 +26,9 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 1335,
+  "likes": 1340,
   "downloads_30d": 3517128,
-  "trending_score": 29.4,
+  "trending_score": 26.599999999999998,
   "parameters": 26070385152,
   "parameters_human": "26.07B",
   "storage_bytes": 222171319808,
@@ -47,5 +47,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "AtomicChat (Atomic Chat) - Hugging Face",
+      "url": "https://huggingface.co/AtomicChat",
+      "snippet": "AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-LoRA-GGUF ... AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-LoRA-GGUF …"
+    },
+    {
+      "title": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF · Hugging Face",
+      "url": "https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "snippet": "6 days ago · Qwen4-35B-A3B Uncensored GGUF Downloads with a separate n-gram table Download every shard for your chosen …"
+    }
+  ]
 }

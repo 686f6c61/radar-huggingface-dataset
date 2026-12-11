@@ -2,18 +2,18 @@
 
 ## Resumen
 
-Laplaces-demon-dpo-rl-14b es un modelo de lenguaje de 14.768.307.200 parámetros (aproximadamente 14,8 mil millones) desarrollado por el usuario Steamout y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un ajuste fino de la familia Qwen3 (según la etiqueta `qwen3` del repositorio) orientado específicamente a tareas de forecasting (predicción de series temporales o de resultados) y entrenado mediante técnicas de aprendizaje por refuerzo, concretamente DPO (Direct Preference Optimization) y DR-GRPO (una variante de GRPO, Group Relative Policy Optimization, con alguna modificación denotada por el prefijo "DR").
+Laplaces-demon-dpo-rl-14b es un modelo de lenguaje de tipo text-generation desarrollado por Steamout. Se distribuye en Hugging Face bajo el identificador Steamout/laplaces-demon-dpo-rl-14b y está construido sobre la arquitectura Qwen3, según los tags del repositorio. El nombre sugiere un proceso de ajuste mediante DPO (Direct Preference Optimization) y aprendizaje por refuerzo (RL) a partir de una base de aproximadamente 14.000 millones de parametros, si bien la model card no aporta detalles sobre el pipeline de entrenamiento.
 
-El modelo está pensado para generación de texto conversacional con capacidades reforzadas de razonamiento y predicción, lo que lo sitúa en la intersección entre los modelos de chat generalistas y los sistemas especializados en forecasting. Su relevancia radica en la combinación de un tamaño medio (14B) —que permite despliegue en hardware relativamente asequible— con un entrenamiento por refuerzo orientado a mejorar la calidad de las predicciones y el razonamiento multi-paso.
+El modelo cuenta con 14.768.307.200 parametros totales segun los pesos en safetensors, lo que lo situa en la franja de modelos de tamano medio-grande orientados a generacion de texto conversacional. El repositorio ocupa 29,5 GB y se distribuye en formato safetensors con integracion para transformers y text-generation-inference. El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-No obstante, la información pública disponible es muy limitada: el repositorio no incluye model card con detalles de entrenamiento, composición del dataset, benchmarks ni idiomas soportados, y el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face. A fecha de creación (diciembre de 2026) no registra descargas ni likes.
+La relevancia de este modelo es limitada por su escasa adopcion (6 descargas y 0 likes en el momento de la consulta) y por la ausencia de documentacion tecnica publicada: no hay model card con detalles de entrenamiento, benchmarks ni idiomas soportados. Se trata, por tanto, de un modelo experimental o de nicho cuya evaluacion practica exigiria probarlo directamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3, según etiqueta del repo) |
-| Parametros totales | 14.768.307.200 (~14,8B) |
+| Arquitectura | Transformer (familia Qwen3, segun tags) |
+| Parametros totales | 14.768.307.200 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
@@ -23,66 +23,61 @@ No obstante, la información pública disponible es muy limitada: el repositorio
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a un transformer decoder-only de la familia Qwen3, con 14.768.307.200 parámetros totales según los pesos en safetensors. No se dispone de información pública sobre el número de capas, dimensiones ocultas, número de cabezas de atención ni longitud de contexto nativa. Tampoco se documenta si emplea atención lineal, decodificación especulativa u otras innovaciones de eficiencia.
+El modelo se basa en la arquitectura Qwen3, un transformer decoder-only, segun los tags del repositorio. El sufijo del nombre ("dpo-rl") indica que se ha aplicado un ajuste posterior al preentrenamiento mediante DPO y tecnicas de aprendizaje por refuerzo, aunque no se especifica la base exacta, el volumen de datos de preferencia ni el algoritmo concreto de RL empleado.
 
-El entrenamiento combina dos fases de optimización por preferencias y refuerzo: DPO (Direct Preference Optimization) y DR-GRPO, una variante de GRPO (Group Relative Policy Optimization) que, por el nombre, incorpora alguna modificación específica (posiblemente "dense reward" o "dynamic reward") no documentada en la información disponible. Las etiquetas del repositorio incluyen `forecasting` y `reinforcement-learning`, lo que sugiere que el refuerzo se orientó a mejorar la precisión predictiva. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de SFT previas.
+No hay informacion publicada sobre el numero de tokens de entrenamiento, la composicion del dataset, la longitud de contexto nativa ni innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, modos de razonamiento, etc.). Cualquier afirmacion al respecto seria especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento y predicción (forecasting) reforzados mediante RL, orientados a tareas donde se requiere estimar resultados o tendencias.
-- Entrenamiento con DPO, lo que en principio mejora la alineación con preferencias humanas en respuestas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el uso de GRPO sugiere entrenamiento en tareas de razonamiento.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Compatibilidad con transformers y text-generation-inference, lo que permite desplegarlo en endpoints compatibles.
+- Se desconoce si soporta tool calling, function calling o razonamiento multi-paso; no hay documentacion que lo confirme.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Predicción de series temporales y tendencias: el modelo puede emplearse para generar estimaciones cualitativas o numéricas de evolución de métricas (ventas, demanda, indicadores) a partir de contexto descriptivo, aprovechando su entrenamiento específico en forecasting.
-- Análisis prospectivo en investigación: apoyo a analistas que necesitan generar hipótesis cuantitativas o escenarios a partir de datos históricos descritos en lenguaje natural.
-- Asistentes conversacionales especializados: despliegue como chatbot de dominio que combine conversación multi-turno con capacidad de anticipar resultados o recomendar acciones.
-- Generación de informes predictivos: redacción de resúmenes ejecutivos con proyecciones a partir de datos de entrada, integrable en pipelines de business intelligence.
-- Prototipado de agentes de decisión: uso del modelo como componente de razonamiento en sistemas que requieren evaluar escenarios y elegir acciones, gracias a su ajuste por RL.
-- Experimentación académica en RLHF/RL: servir como base para estudiar el efecto de DPO y GRPO en tareas de predicción, dado que su licencia Apache 2.0 permite modificación y redistribución.
-- Fine-tuning posterior en dominios verticales (finanzas, logística, energía) donde la predicción sea crítica, partiendo de un modelo ya alineado para forecasting.
+- Prototipado de chatbots conversacionales: al ser compatible con transformers y TGI, puede desplegarse rapidamente en un endpoint para experimentar con dialogos multi-turno, aunque sin garantias documentadas sobre contexto maximo.
+- Evaluacion comparativa interna: util como candidato adicional en pruebas A/B frente a otros modelos de ~14B antes de adoptar uno en produccion.
+- Fine-tuning especifico de dominio: al distribuirse en safetensors y con licencia Apache 2.0, puede servir como base para ajuste supervisado en tareas verticales (soporte, documentacion tecnica).
+- Generacion de texto asistida en entornos de investigacion: para estudiar el efecto de DPO/RL sobre una base Qwen3 en tareas controladas.
+- Despliegue en infraestructura propia con TGI: el formato y los tags permiten servirlo con text-generation-inference en GPUs de datacenter.
+- Experimentacion con cuantizacion: al no haber GGUF publicado, un equipo puede generar sus propias cuantizaciones para probar el modelo en hardware consumer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 29,5 GB solo para pesos, más overhead de activaciones y KV cache (típicamente 32-40 GB en total según contexto).
-- VRAM estimada en cuantización de 8 bits: ~15 GB; en 4 bits (GPTQ/AWQ/GGUF Q4): ~8-9 GB.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para FP16 con contexto largo; RTX 4090 (24 GB) para cuantización 8 bits con contexto moderado; RTX 3090/4090 o superiores para 4 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización 4 u 8 bits; en GPUs de 16 GB solo con cuantización 4 bits y contexto reducido.
-- Opciones de despliegue: transformers, Text Generation Inference (TGI, etiqueta `text-generation-inference` presente), vLLM (compatible con arquitectura Qwen3), llama.cpp/Ollama si se generan cuantizaciones GGUF (no publicadas actualmente).
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 29,5 GB solo para pesos, mas overhead de KV cache; en la practica se recomienda 40-80 GB de VRAM.
+- Cuantizacion a 8 bits: en torno a 15-16 GB de VRAM, viable en una RTX 4090 (24 GB) con contexto moderado.
+- Cuantizacion a 4 bits: en torno a 8-9 GB de VRAM, viable en GPUs consumer de 12-16 GB, aunque la cuantizacion debe generarse localmente al no publicarse GGUF.
+- GPUs recomendadas: A100 40/80 GB, H100 para FP16 con contexto largo; RTX 4090 o A6000 para 8 bits.
+- Opciones de despliegue: transformers, text-generation-inference (tags oficiales); llama.cpp/Ollama requeririan conversion previa a GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Steamout/laplaces-demon-dpo-rl-14b | ~14,8B | no disponible | Apache 2.0 | Gated en HF, 0 descargas |
-| Qwen3-14B (base oficial) | ~14,8B | no disponible en esta ficha | Apache 2.0 | Público en HF |
-| Qwen2.5-14B-Instruct | ~14,7B | 32.768 tokens (referencia de la familia) | Apache 2.0 | Público en HF |
-| Mistral-Nemo-Instruct-2407 | ~12B | 128.000 tokens | Apache 2.0 | Público en HF |
+| Steamout/laplaces-demon-dpo-rl-14b | 14,77B | no disponible | Apache 2.0 | Gated en HF, 6 descargas |
+| Qwen3-14B (Alibaba) | ~14B | no disponible en esta ficha | Apache 2.0 (segun familia Qwen3) | Publico en HF |
+| Modelos DPO de ~14B de la comunidad | ~14B | variable | variable | Publicos en HF |
 
-La comparación con Qwen3-14B es la más directa por tratarse de un ajuste fino de esa familia; sin embargo, no se dispone de datos de rendimiento del modelo de Steamout para contrastar. Frente a Mistral-Nemo, este último ofrece contexto mucho mayor documentado, mientras que la propuesta de Laplaces-demon se diferencia por su entrenamiento específico en forecasting con RL.
+La comparacion cuantitativa con alternativas no es posible por la ausencia de benchmarks publicados para este modelo. Frente a la base Qwen3-14B oficial, la diferencia principal seria el ajuste DPO/RL, cuyo efecto no esta documentado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre datos de entrenamiento, sesgos, idiomas ni evaluación, lo que dificulta su uso responsable en producción.
-- Riesgo elevado de alucinación en predicciones: al ser un modelo de lenguaje aplicado a forecasting, puede generar cifras plausibles pero incorrectas sin base factual; requiere validación externa.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar la reproducibilidad.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
-- Sin cuantizaciones oficiales publicadas: el despliegue eficiente requiere generarlas manualmente.
-- Idiomas y contexto desconocidos: no se puede garantizar un comportamiento adecuado fuera del inglés ni con entradas largas.
-- Madurez nula: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en comunidad ni validación independiente.
-- Riesgo de sobreajuste al dominio de forecasting: su especialización puede degradar el rendimiento en tareas generales de conversación frente al Qwen3 base.
+- Ausencia total de model card tecnica: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni evaluaciones, lo que impide valorar su calidad de forma objetiva.
+- Riesgo de alucinacion desconocido y no medido; no debe usarse en produccion sin evaluacion previa.
+- Adopcion practicamente nula (6 descargas, 0 likes): sin comunidad que reporte fallos ni comportamientos.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para uso comercial o automatizado.
+- Licencia Apache 2.0 permite uso comercial, pero al no estar documentado el origen de los datos de entrenamiento no puede descartarse riesgo de contaminacion o de sesgos no declarados.
+- Contexto maximo no documentado: planificar el despliegue sin asumir una ventana concreta.
+- No se publican cuantizaciones oficiales: el coste de generar GGUF/AWQ recae en el usuario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Steamout/laplaces-demon-dpo-rl-14b
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

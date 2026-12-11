@@ -2,98 +2,93 @@
 
 ## Resumen
 
-`ronke21/rlcl-Qwen2.5-3B-Instruct-math-s123` es un ajuste fino del modelo Qwen2.5-3B-Instruct desarrollado por el usuario ronke21, publicado en Hugging Face. Se trata de un modelo de generación de texto orientado a tareas de matemáticas, entrenado mediante una técnica denominada RLCL (según los tags del repositorio) y con los adaptadores LoRA fusionados en los pesos finales (`lora-merged`). El tag `forgetting` sugiere que el trabajo experimental aborda el olvido catastrófico durante el ajuste fino, aunque no se proporciona documentación técnica que lo confirme.
+rlcl-Qwen2.5-3B-Instruct-math-s123 es un ajuste fino (fine-tuning) del modelo Qwen2.5-3B-Instruct de Alibaba, publicado por el usuario ronke21 en Hugging Face. El nombre del repositorio sugiere que se trata de un experimento de aprendizaje continuo con regularización (la etiqueta "rlcl" y "forgetting" apuntan a técnicas para mitigar el olvido catastrófico) aplicado sobre la variante matemática del modelo base, con un LoRA ya fusionado en los pesos finales ("lora-merged").
 
-El modelo hereda la arquitectura transformer decoder-only de la familia Qwen2.5, con 3.085.938.688 parámetros totales (aproximadamente 3,09 mil millones) y un tamaño de repositorio de 6,2 GB en formato safetensors. Al estar construido sobre Qwen2.5-3B-Instruct, se espera que conserve las capacidades conversacionales, multilingües y de tool calling del modelo base, aunque el ajuste específico en matemáticas puede haber alterado su comportamiento general.
+El modelo hereda la arquitectura transformer decoder-only de la familia Qwen2.5, con 3.085.938.688 parámetros totales (aproximadamente 3,09 mil millones) y una ventana de contexto de 32.768 tokens, característica de la serie Qwen2.5 de 3B. El repositorio ocupa 6,2 GB en formato safetensors y está pensado para generación de texto conversacional mediante la librería transformers.
 
-La relevancia de esta ficha es limitada pero ilustrativa: se trata de un experimento de investigación con cero descargas y cero likes en el momento de la consulta, acceso restringido (gated) y sin licencia ni idiomas declarados. Resulta útil como ejemplo de fine-tuning especializado sobre modelos pequeños de la familia Qwen2.5, pero no debe considerarse un modelo listo para producción sin una evaluación propia.
+Su relevancia es limitada y de nicho: se trata de un artefacto de investigación con muy poca tracción (2 descargas, 0 likes en el momento de la consulta), acceso restringido y sin model card pública que documente el dataset, la metodología de entrenamiento o los resultados. Resulta útil como ejemplo de experimentación con ajuste fino selectivo sobre modelos pequeños, pero no constituye una opción recomendable para producción sin una evaluación propia exhaustiva.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2, según tags) |
-| Parámetros totales | 3.085.938.688 (~3,09 B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Qwen2.5-3B-Instruct soporta hasta 32.768 tokens, pero no se confirma para este fine-tune) |
-| Tipos de cuantización | No disponible (pesos en safetensors; compatible con cuantización estándar de transformers, pero no se documenta) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer decoder-only (familia Qwen2.5) |
+| Parametros totales | 3.085.938.688 (~3,09 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (heredado de Qwen2.5-3B-Instruct; no confirmado en la model card) |
+| Tipos de cuantizacion | No disponible en el repositorio; compatible con cuantizaciones estandar de transformers (GPTQ, AWQ, GGUF via conversion) al ser un transformer denso |
+| Idiomas soportados | No disponible (heredado presumiblemente del base Qwen2.5, multilingue) |
 | Licencia | No disponible |
 | Formato de pesos | safetensors |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Tamano del repositorio | 6,2 GB |
+| Libreria | transformers |
 | Modelo base | Qwen/Qwen2.5-3B-Instruct |
-| Técnica de ajuste | RLCL con LoRA fusionado (`lora-merged`) |
-| Acceso | Restringido (gated) |
-| Tamaño del repositorio | 6,2 GB |
-| Librería | transformers |
-| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Qwen2.5-3B-Instruct: un transformer decoder-only con atención causal estándar, normalización RMSNorm, activaciones SwiGLU y embeddings rotatorios (RoPE). No se trata de un modelo MoE ni de una arquitectura híbrida SSM. El modelo base fue entrenado por Alibaba con un corpus multilingüe de gran escala y posteriormente alineado mediante instrucciones y preferencias humanas, aunque esos detalles corresponden al modelo original y no se documentan en este repositorio.
+La arquitectura subyacente es la de Qwen2.5-3B-Instruct: un transformer decoder-only denso con atención por ventana deslizante combinada con atención completa, normalización RMSNorm y activación SwiGLU, entrenado originalmente por Alibaba sobre un corpus multilingüe de varios billones de tokens. El modelo resultante conserva esa estructura; el ajuste fino realizado por ronke21 se aplicó mediante LoRA y posteriormente se fusionó en los pesos, de modo que el checkpoint final no requiere cargar adaptadores por separado.
 
-El ajuste fino se realizó con la técnica denominada RLCL (según los tags del repositorio), sobre el conjunto de datos o configuración identificada como `math-s123`. Los adaptadores LoRA resultantes se fusionaron en los pesos finales, de modo que el modelo se distribuye como un checkpoint completo en safetensors. El tag `forgetting` indica que el trabajo explora o mide el olvido catastrófico de capacidades previas tras el ajuste en matemáticas. No se proporciona información sobre el número de tokens de entrenamiento, la composición del dataset, hiperparámetros, ni si hubo etapas de RLHF o DPO adicionales.
+El nombre del repositorio indica un entrenamiento orientado a matemáticas ("math") con una técnica de regularización para evitar el olvido catastrófico ("rlcl" y "forgetting"), probablemente un esquema de aprendizaje continuo que penaliza la divergencia respecto al modelo base. No obstante, la model card no documenta el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF/DPO adicional ni los hiperparámetros del LoRA. Tampoco se especifica qué variante de "s123" corresponde (posiblemente un identificador de semilla o de paso de entrenamiento). Toda esta información debe considerarse no disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base Qwen2.5-3B-Instruct.
-- Razonamiento matemático y resolución de problemas aritméticos y algebraicos, presumiblemente reforzado por el ajuste `math-s123` (no se aportan métricas que lo confirmen).
-- Generación de código y razonamiento lógico, como capacidades del modelo base, aunque potencialmente degradadas por el ajuste especializado.
-- Soporte de tool calling / function calling, heredado del modelo base Qwen2.5-Instruct.
-- Capacidades multilingües del modelo base (Qwen2.5 soporta decenas de idiomas), si bien este fine-tune no declara idiomas en su ficha.
-- Formato conversacional compatible con `transformers` y `text-generation-inference`, y endpoints compatibles según los tags.
+- Generación de texto conversacional multi-turno, heredada de Qwen2.5-3B-Instruct.
+- Razonamiento matemático y resolución de problemas aritméticos y algebraicos, presumiblemente reforzado por el ajuste fino específico.
+- Generación de código y explicación de fragmentos de código, capacidad presente en el modelo base.
+- Soporte de tool calling / function calling, según las capacidades del Qwen2.5-Instruct original (no verificado en este checkpoint).
+- Capacidades multilingües heredadas del base (chino, inglés y otros idiomas), aunque no documentadas en el repositorio.
+- Modo conversacional con plantilla de chat de Qwen (ChatML), al mantener la estructura del modelo instruct.
+- No se documenta soporte de visión, audio ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- Experimentación académica sobre olvido catastrófico: el tag `forgetting` sugiere que el modelo puede emplearse como caso de estudio para medir la degradación de capacidades generales tras un ajuste especializado en matemáticas, comparando su rendimiento con el del Qwen2.5-3B-Instruct original en tareas no matemáticas.
-- Evaluación de técnicas de ajuste eficiente (LoRA fusionado): sirve como referencia para reproducir o comparar pipelines de fine-tuning con fusión de adaptadores sobre modelos de ~3 B de parámetros.
-- Generación de problemas matemáticos sintéticos: en entornos de investigación, puede utilizarse para producir enunciados y soluciones de ejercicios aritméticos o algebraicos, siempre con verificación posterior.
-- Tutoría matemática de bajo coste: al caber en GPU de consumo, puede desplegarse localmente para asistir en la resolución paso a paso de problemas, con la advertencia de que no hay benchmarks publicados que validen su precisión.
-- Base para nuevos fine-tunes: al estar disponible como checkpoint completo en safetensors, puede servir como punto de partida para experimentos posteriores de ajuste en dominios específicos.
-- Pruebas de pipelines de inferencia: útil para validar integraciones con `transformers`, TGI o endpoints compatibles en entornos de desarrollo antes de migrar a modelos mayores.
-- Comparación de metodologías RLCL frente a SFT o DPO: como artefacto de investigación, permite contrastar el efecto de esta técnica frente a otras en un modelo del mismo tamaño.
+- Experimentación académica sobre olvido catastrófico: sirve como punto de partida para reproducir o comparar técnicas de regularización en ajuste fino continuo sobre modelos de 3B, midiendo la degradación en tareas generales frente al base.
+- Tutoría matemática de ámbito limitado: puede emplearse para resolver y explicar ejercicios de aritmética y álgebra en un asistente educativo, siempre con validación humana y sin asumir precisión garantizada.
+- Generación de borradores de código en entornos de desarrollo locales: al ser un modelo de 3B, cabe en GPUs de consumo y puede integrarse en asistentes de autocompletado para tareas sencillas.
+- Prototipado rápido de chatbots conversacionales: su formato ChatML y su tamaño permiten desplegarlo en entornos de pruebas con transformers o TGI sin infraestructura pesada.
+- Evaluación comparativa de checkpoints ajustados: útil como baseline en estudios que midan el efecto de LoRA fusionado sobre el rendimiento matemático de Qwen2.5-3B.
+- Investigación sobre linaje de modelos: al estar etiquetado como "lora-merged" y con acceso restringido, sirve para estudiar prácticas de publicación y trazabilidad de ajustes finos en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye métricas de MMLU, GSM8K, HumanEval ni comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 8 y 10 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: en torno a 4 GB de pesos, con un total práctico de 5-6 GB.
-- VRAM estimada en cuantización de 4 bits (GGUF/AWQ/GPTQ): aproximadamente 2 GB de pesos, con un total práctico de 3-4 GB.
-- GPU recomendadas: NVIDIA RTX 3090, RTX 4090, A10G, L4, A100 o H100 para despliegues de producción; cualquier GPU con al menos 8 GB de VRAM para fp16 en contextos cortos.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070 y superiores); en 4 bits cabe incluso en GPUs de 4-6 GB.
-- Opciones de despliegue: `transformers` (librería declarada), `text-generation-inference` (tag `text-generation-inference`), endpoints compatibles; previsiblemente también vLLM y llama.cpp/Ollama tras conversión a GGUF, aunque no se documenta.
-- Latencia y throughput: no disponibles; al tratarse de un modelo de ~3 B, se espera un throughput alto en GPUs modernas, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomiendan 8-10 GB.
+- VRAM estimada en cuantización de 8 bits: alrededor de 3,5-4 GB.
+- VRAM estimada en cuantización de 4 bits (GPTQ/AWQ/GGUF Q4): alrededor de 2-2,5 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090 para fp16; A10G, L4 o A100 para despliegue multiusuario.
+- Cabe en GPUs de consumo: sí, en la mayoría de tarjetas con 8 GB o más en fp16, y en tarjetas de 4-6 GB con cuantización.
+- Opciones de despliegue: transformers (librería nativa), text-generation-inference (TGI, etiqueta endpoints_compatible), vLLM, llama.cpp/Ollama tras conversión a GGUF.
+- Latencia y throughput estimados: no disponibles; al ser un modelo de 3B, se espera un throughput alto en GPUs modernas, pero no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| ronke21/rlcl-Qwen2.5-3B-Instruct-math-s123 | ~3,09 B | No disponible | No disponible | Gated | Fine-tune matemático experimental, sin benchmarks |
-| Qwen/Qwen2.5-3B-Instruct | ~3,09 B | 32.768 tokens (según ficha del modelo base) | Apache 2.0 (según el modelo base) | Abierto | Modelo base oficial, con benchmarks publicados por Alibaba |
-| Qwen/Qwen2.5-Math-7B-Instruct | ~7,6 B | 4.096 tokens (según ficha del modelo base) | Apache 2.0 (según el modelo base) | Abierto | Modelo oficial especializado en matemáticas, mayor tamaño |
-| meta-llama/Llama-3.2-3B-Instruct | ~3,2 B | 128.000 tokens | Llama 3.2 Community License | Gated | Alternativa generalista de tamaño comparable |
+| ronke21/rlcl-Qwen2.5-3B-Instruct-math-s123 | ~3,09 B | 32.768 (heredado) | No disponible | Restringido (gated) | Ajuste fino matemático con LoRA fusionado; sin benchmarks |
+| Qwen/Qwen2.5-3B-Instruct | ~3,09 B | 32.768 | Apache 2.0 (según el base) | Abierto | Modelo original de Alibaba, con benchmarks publicados |
+| Qwen/Qwen2.5-Math-1.5B-Instruct | ~1,5 B | 32.768 | Apache 2.0 (según el base) | Abierto | Variante especializada en matemáticas de la familia Qwen2.5 |
+| meta-llama/Llama-3.2-3B-Instruct | ~3,2 B | 128.000 | Llama 3.2 Community License | Abierto (gated) | Alternativa de tamaño similar con contexto mucho mayor |
 
-La comparación directa con el modelo base Qwen2.5-3B-Instruct es la más relevante: este fine-tune parte de él y, según el tag `forgetting`, podría haber perdido parte de sus capacidades generales a cambio de un refuerzo en matemáticas. No se dispone de datos que cuantifiquen esa mejora o degradación.
+La comparación directa con el modelo base Qwen2.5-3B-Instruct es la más informativa: el checkpoint de ronke21 no documenta mejoras medibles ni condiciones de licencia, por lo que a efectos prácticos el modelo original ofrece mayor transparencia y garantías de uso comercial.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de mejora en matemáticas ni de degradación en otras tareas.
-- Riesgo de olvido catastrófico: el propio tag `forgetting` del repositorio sugiere que el ajuste puede haber deteriorado capacidades generales del modelo base.
-- Licencia no declarada: no se especifican términos de uso, lo que impide determinar si el uso comercial está permitido; además, el modelo base Qwen2.5-3B-Instruct se distribuye bajo Apache 2.0, pero este fine-tune no lo confirma.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción para su uso y reproducibilidad.
-- Idiomas no declarados: aunque el modelo base es multilingüe, no se garantiza el comportamiento en idiomas distintos del inglés o del chino.
-- Riesgo de alucinación: inherente a los modelos de ~3 B, especialmente en razonamiento matemático de varios pasos; las soluciones generadas deben verificarse.
-- Modelo sin adopción: cero descargas y cero likes en el momento de la consulta, sin comunidad que valide su calidad.
-- Fecha de creación futura en los metadatos (2026-11-27): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
-- Sin documentación de hiperparámetros ni del dataset `math-s123`: la reproducibilidad del entrenamiento no está garantizada.
+- Ausencia total de model card: no se documentan dataset, hiperparámetros, metodología ni evaluación, lo que impide reproducir o auditar el ajuste fino.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; el modelo base Qwen2.5-3B-Instruct es Apache 2.0, pero el autor no declara la licencia del derivado.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción para su uso en pipelines automatizados.
+- Riesgo elevado de olvido catastrófico: aunque el nombre sugiere mitigación ("forgetting"), no hay evidencia publicada de que las capacidades generales del base se conserven tras el ajuste matemático.
+- Riesgo de alucinación en matemáticas: los modelos de 3B tienden a producir razonamientos plausibles pero incorrectos; sin benchmarks no puede asumirse precisión.
+- Idiomas no documentados: no se especifica qué lenguas conserva el ajuste fino.
+- Tracción mínima (2 descargas, 0 likes): no hay comunidad que haya validado el checkpoint, por lo que no se recomienda su uso en producción sin evaluación propia.
+- Fecha de creación futura (2026-11-27) en los metadatos: conviene verificar la integridad y procedencia del repositorio.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/ronke21/rlcl-Qwen2.5-3B-Instruct-math-s123)
-- [Modelo base Qwen2.5-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct)
-- [Repositorio oficial de Qwen2.5](https://github.com/QwenLM/Qwen2.5)
-- [Paper técnico de Qwen2.5](https://arxiv.org/abs/2412.15115)
-- [Documentación de transformers](https://huggingface.co/docs/transformers)
-- [Documentación de text-generation-inference](https://huggingface.co/docs/text-generation-inference)
+- Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-3B-Instruct-math-s123
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Repositorio oficial de Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Paper de Qwen2.5: https://arxiv.org/abs/2412.15115

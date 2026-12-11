@@ -2,56 +2,49 @@
 
 ## Resumen
 
-`schonsense/Llama3.3-70B_oncefuturepunk_v0.2a` es un repositorio alojado en Hugging Face por el usuario schonsense. Por la nomenclatura del identificador (patrón `<modelo base>-<nombre del experimento>_v0.2a`) parece tratarse de un fine-tune, merge o experimento derivado de Llama 3.3 70B, presumiblemente orientado a escritura creativa o roleplay por el sufijo "oncefuturepunk". Es importante subrayar que esta filiación es una inferencia a partir del nombre y no está confirmada en ningún momento por el autor.
+Llama3.3-70B_oncefuturepunk_v0.2a es un ajuste fino (fine-tune) del modelo schonsense/Llama-3.3-70B-Narrative-Deconcentration-u0041-BF16, que a su vez deriva de la familia Llama 3.3 de Meta. Lo publica el usuario schonsense en Hugging Face y esta orientado a generacion de texto con un sesgo estilistico o narrativo concreto, a juzgar por el nombre del modelo base ("Narrative-Deconcentration") y el sufijo "oncefuturepunk". No se trata de un modelo de proposito general publicado por un laboratorio, sino de una variante experimental de un particular.
 
-La model card publicada no contiene ni una sola línea de texto técnico: únicamente incluye dos imágenes alojadas en el CDN de Hugging Face. No se documentan la arquitectura, los datos de entrenamiento, el método de ajuste (LoRA, mergekit, DPO, etc.), los idiomas, la licencia ni los formatos de pesos disponibles. El repositorio no tiene pipeline declarado, cero descargas y cero likes en el momento de la consulta.
+El modelo cuenta con 70.553.706.496 parametros en formato safetensors, lo que lo situa en la categoria de 70B, con un repositorio de 167,6 GB. La informacion publica disponible es muy limitada: no se declaran idiomas soportados, licencia ni detalles de entrenamiento, y el repositorio esta restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de descargarlo.
 
-Por tanto, esta ficha no puede validar ninguna característica funcional del modelo. Su relevancia actual es limitada y de carácter experimental: se trata de un artefacto comunitario sin documentación ni licencia declarada, lo que lo hace inadecuado para entornos de producción y desaconsejable para uso comercial sin una auditoría legal previa del linaje de pesos.
+Su relevancia es marginal dentro del ecosistema: acumula 2 descargas y 0 likes en el momento de redactar esta ficha, y no se han publicado benchmarks ni una model card detallada. Resulta util unicamente como referencia para quienes sigan fine-tunes experimentales de Llama 3.3, no como candidato para produccion sin una evaluacion propia previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la denominación sugiere un transformer denso de la familia Llama 3.3, sin confirmar por el autor) |
-| Parametros totales | no disponible (el identificador indica "70B"; no verificado) |
-| Parametros activos | no disponible (no se documenta si es un modelo MoE) |
+| Arquitectura | Transformer decoder-only (heredada de Llama 3.3; sin confirmar en la model card) |
+| Parametros totales | 70.553.706.496 |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio no publica variantes GGUF, AWQ ni GPTQ en la información disponible) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan GGUF ni otras variantes) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (no se declara licencia en el repositorio) |
-| Formato de pesos | no disponible (no se listan ficheros de pesos en la información proporcionada) |
-| Tipo de artefacto | no disponible (no se aclara si es fine-tune, merge, LoRA fusionado o experimento) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación (metadatos) | 2026-10-23T12:52:37Z |
-| Fecha de última actualización | 2026-10-23T12:55:51Z |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card: el README se limita a dos imágenes sin texto asociado, y los metadatos de Hugging Face no incluyen pipeline, licencia ni idiomas. No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF/DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+No se dispone de informacion detallada sobre la arquitectura en la model card publica. Por herencia del modelo base (schonsense/Llama-3.3-70B-Narrative-Deconcentration-u0041-BF16) y de la familia Llama 3.3, cabe esperar un transformer decoder-only con atencion por grupos (GQA) y RoPE, pero este extremo no esta confirmado en la informacion proporcionada. El recuento real de parametros (70.553.706.496) es coherente con un modelo denso de la clase 70B.
 
-El único indicio disponible es el propio identificador del repositorio. El patrón de nombre es habitual en la comunidad de merges y fine-tunes (por ejemplo, artefactos generados con mergekit o con PEFT y posteriormente fusionados), y el segmento "Llama3.3-70B" apunta a que el modelo base sería Llama 3.3 70B de Meta, un transformer denso de 70 000 millones de parámetros con ventana de contexto de 128 000 tokens y licencia comunitaria propia. Esta descripción corresponde al modelo base público de Meta, no a este repositorio, y no debe asumirse como válida para este artefacto hasta que el autor lo documente o se verifiquen los tensores publicados.
+Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El nombre del modelo base sugiere un ajuste orientado a estilo narrativo ("Narrative-Deconcentration") y el sufijo "oncefuturepunk" apunta a un tono o genero literario concreto, pero no hay evidencia publica que lo confirme. No se declaran innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No hay capabilities documentadas por el autor. La model card no describe ninguna capacidad.
-- Generación de texto: plausible si el repositorio contiene pesos funcionales derivados de un modelo de lenguaje, pero no verificado.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto autoregresiva, heredada de la familia Llama 3.3.
+- Razonamiento y generacion de codigo: capacidades esperables del modelo base, no verificadas en esta variante.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- El sufijo "oncefuturepunk" sugiere una especialización en un registro creativo o temático concreto, pero el autor no aporta ninguna descripción al respecto.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Estilo narrativo o de ficcion: presumiblemente reforzado por el ajuste fino, aunque no documentado.
 
 ## Casos de uso
 
-Dado que no existe documentación técnica, los siguientes escenarios son plantillas condicionales: solo resultarían viables si una evaluación previa confirma que los pesos cargan y se comportan de forma coherente.
-
-- Investigación sobre merging y fine-tuning: el artefacto puede servir como caso de estudio para analizar cómo se comportan merges comunitarios sin documentar, comparando sus salidas con las del modelo base declarado en el nombre.
-- Escritura creativa y experimentación de estilo: si la especialización temática implícita en el nombre se confirma, podría emplearse en generación de ficción o narrativa especulativa en entornos de pruebas, nunca en producción.
-- Evaluación comparativa de calidad de merges: uso en pipelines internos de evaluación (perplejidad, win-rate contra el base) para medir si el ajuste degrada capacidades generales.
-- Reproducción de experimentos de la comunidad: útil para quien quiera replicar el proceso de creación de un merge publicado sin model card, siempre que los pesos estén completos.
-- Pruebas de robustez y seguridad: serviría como muestra de artefacto sin licencia para diseñar controles de gobernanza de modelos en una organización.
-- Docencia sobre riesgos de la cadena de suministro de modelos: ejemplo práctico de por qué conviene exigir licencia, model card y procedencia de datos antes de adoptar un modelo de Hugging Face.
+- Experimentacion con fine-tunes de Llama 3.3: util para investigadores que quieran comparar el efecto de ajustes estilisticos sobre el modelo base, siempre que acepten las condiciones de acceso del repositorio.
+- Generacion de ficcion y narrativa experimental: el nombre del modelo sugiere un uso orientado a prosa creativa con un tono particular; requiere validacion manual de la calidad.
+- Prototipado de asistentes conversacionales con voz estilizada: se puede desplegar en local para probar respuestas con un registro narrativo concreto antes de invertir en un modelo comercial.
+- Investigacion sobre sesgos inducidos por fine-tuning: comparar las salidas de esta variante con las del modelo base permite estudiar como un ajuste pequeno altera el estilo y el contenido.
+- Base para nuevos ajustes comunitarios: al estar en safetensors y derivar de Llama 3.3, sirve como punto de partida para otros fine-tunes, sujeto a las condiciones del repositorio.
+- Evaluacion de infraestructura para modelos 70B: util para medir requisitos de VRAM y throughput en un despliegue de 70B antes de adoptar un modelo de produccion.
 
 ## Benchmarks y rendimiento
 
@@ -59,43 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones aritméticas para un hipotético transformer denso de 70 000 millones de parámetros (aproximadamente 140 GB de pesos en FP16). No están confirmadas para este repositorio concreto, cuyo tamaño real de pesos se desconoce.
-
-- VRAM en FP16/BF16: en torno a 140 GB solo para pesos, más caché KV; requiere al menos 2 GPU de 80 GB (H100 o A100 80GB) para inferencia con contexto moderado.
-- VRAM en INT8: en torno a 70 GB de pesos; cabe en una H100 80GB o en dos A100 40GB.
-- VRAM en INT4: en torno a 35-40 GB de pesos; no cabe en una RTX 4090 de 24 GB, requiere 2× RTX 4090/3090 o una A100 80GB.
-- GPU recomendadas (si se confirma el tamaño 70B): H100 80GB, A100 80GB, 2× A100 40GB; en consumer, 2× RTX 4090 con cuantización de 4 bits y contexto reducido.
-- Despliegue: vLLM o TGI para FP16/INT8 en servidor; llama.cpp u Ollama solo si el autor publica GGUF, cosa que no consta; en su defecto habría que convertirlos manualmente.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 141 GB solo para pesos, mas memoria para el KV cache; requiere multiples GPU.
+- Cuantizacion en 8 bits: en torno a 70-75 GB de VRAM, viable en una sola A100 80 GB o H100 80 GB.
+- Cuantizacion en 4 bits: en torno a 35-40 GB de VRAM, viable en una RTX 4090 (24 GB) solo con offloading parcial a CPU, o en una A6000 48 GB / A100 40 GB.
+- GPU recomendadas: H100 80 GB, A100 80 GB, o varias RTX 4090/A6000 en paralelo para FP16.
+- Cabe en GPU de consumo: solo con cuantizacion agresiva (4 bits) y offloading; no en FP16.
+- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama si se generan pesos GGUF (no publicados en el repositorio), y transformers con accelerate para sharding.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece con el modelo base que el nombre sugiere y con alternativas de la misma escala, dado que no existe información propia del artefacto.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Llama3.3-70B_oncefuturepunk_v0.2a | 70,55B | no disponible | no disponible | Gated, 2 descargas |
+| Llama 3.3 70B Instruct (Meta) | 70B | 128K (segun documentacion de Meta) | Llama 3.3 Community License | Publico |
+| Fine-tunes comunitarios de Llama 3.3 70B | ~70B | variable | variable | Publicos o gated |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Documentacion |
-|---|---|---|---|---|---|
-| schonsense/Llama3.3-70B_oncefuturepunk_v0.2a | no disponible (nombre indica 70B) | no disponible | no disponible | repo público, 0 descargas | inexistente (solo imágenes) |
-| Llama 3.3 70B Instruct (Meta) | 70B denso | 128k tokens | Llama 3.3 Community License | pesos abiertos en Hugging Face | model card completa y benchmarks publicados |
-| Qwen2.5 72B Instruct (Alibaba) | 72B denso | 131k tokens (32k en configuraciones habituales) | Apache 2.0 | pesos abiertos | model card completa |
-| Mistral Large 2 (Mistral AI) | 123B denso | 128k tokens | Mistral Research License (uso comercial restringido) | pesos disponibles bajo solicitud/licencia | model card y benchmarks publicados |
-
-No es posible comparar rendimiento porque el repositorio no aporta ninguna métrica.
+No se dispone de datos de rendimiento de esta variante que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información verificable sobre entrenamiento, datos, sesgos o comportamiento esperado.
-- Licencia no declarada: no se puede determinar si el uso comercial está permitido. Al inferirse un linaje Llama 3.3, habría que aplicar la Llama 3.3 Community License, pero esto no está confirmado ni documentado por el autor.
-- Riesgo legal por procedencia de pesos: los merges comunitarios pueden combinar modelos con licencias incompatibles; sin trazabilidad no es posible auditar el cumplimiento.
-- Riesgo elevado de alucinación y de salidas incoherentes: no hay evaluación alguna que garantice que los pesos carguen correctamente ni que el ajuste no haya degradado el modelo base.
-- Fechas de metadatos anómalas (creación y actualización en 2026-10-23), lo que dificulta establecer la cronología real del artefacto.
-- Cero descargas y cero likes: sin validación por parte de la comunidad, no hay señales externas de calidad.
-- Idiomas y cobertura lingüística desconocidos; no se puede asumir un buen rendimiento en castellano.
-- No apto para producción: sin benchmarks, sin versión cuantizada oficial, sin garantías de soporte ni mantenimiento.
-- La única información visual son dos imágenes sin texto alternativo, lo que impide extraer cualquier especificación técnica.
+- Ausencia total de model card detallada: no se documentan datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para produccion.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin evaluacion especifica no se puede acotar.
+- Sesgos conocidos: no documentados; un fine-tune estilistico puede amplificar sesgos del modelo base o introducir nuevos.
+- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial; ademas, el repositorio esta restringido y requiere aceptar condiciones.
+- Contexto e idiomas: no declarados; no se debe asumir la ventana de 128K de Llama 3.3 sin verificacion.
+- Trazabilidad limitada: el modelo base es a su vez un fine-tune, lo que complica reconstruir la cadena de entrenamiento.
+- Adopcion practicamente nula (2 descargas, 0 likes): sin validacion de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/schonsense/Llama3.3-70B_oncefuturepunk_v0.2a
-- Perfil del autor: https://huggingface.co/schonsense
-- Resultados de búsqueda web: no se ha encontrado ningún enlace relevante sobre este modelo; las búsquedas devolvieron únicamente hilos de Reddit sobre cuestionarios de Bing, sin relación con el artefacto.
-- Paper, blog o repositorio asociado: no disponible.
+- Hugging Face: https://huggingface.co/schonsense/Llama3.3-70B_oncefuturepunk_v0.2a
+- Modelo base: https://huggingface.co/schonsense/Llama-3.3-70B-Narrative-Deconcentration-u0041-BF16
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

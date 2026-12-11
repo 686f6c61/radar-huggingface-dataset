@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-3-8B-Instruct-V41-1048k-i1-GGUF",
+  "slug": "mradermacher-llama-3-8b-instruct-v41-1048k-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-3-8B-Instruct-V41-1048k-i1-GGUF",
+  "created_at": "2024-05-03T13:24:05.000Z",
+  "updated_at": "2026-12-11T02:38:43.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "not-for-all-audiences",
+    "en",
+    "dataset:WeMake/Intelligent-Content-Understanding",
+    "base_model:florentin-one/Llama-3-8B-Instruct-V41-1048k",
+    "base_model:quantized:florentin-one/Llama-3-8B-Instruct-V41-1048k",
+    "license:llama3",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 174,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 81008918783,
+  "storage_human": "81.0 GB",
+  "context_length": 1048576,
+  "base_model": "florentin-one/Llama-3-8B-Instruct-V41-1048k",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

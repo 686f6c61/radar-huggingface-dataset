@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Gargantua 2 es un modelo de lenguaje de 2B parámetros derivado de Qwen3.5-2B (Apache-2.0), afinado por MastLLM para el asistente de escritorio openTARS. Su propósito es actuar como motor local de un agente capaz de abrir programas, escribir, hacer clic, buscar en la web, ejecutar comandos y leer capturas de pantalla. Se distribuye en formato GGUF (Q4_0 para el modelo y Q8_0 para el proyector de visión), lo que permite ejecutarlo en hardware de consumo modesto.
+Gargantua 2 es un modelo de lenguaje de 2B parametros derivado de Qwen/Qwen3.5-2B mediante fine-tuning supervisado por MastLLM para el asistente de escritorio openTARS. Su proposito no es la generacion de texto generalista, sino actuar como nucleo de control de un agente local capaz de abrir programas, escribir, hacer clic, buscar en la web, ejecutar comandos y leer capturas de pantalla. Se distribuye exclusivamente en formato GGUF cuantizado (Q4_0 para el modelo principal, Q8_0 para el proyector de vision), lo que lo orienta a inferencia en hardware de consumo.
 
-El modelo combina capacidades de tool calling, acciones de texto y percepción visual en un único paquete de ~1,88 mil millones de parámetros. Su relevancia radica en que demuestra que un modelo pequeño, cuantizado a 4 bits y ejecutable en una GPU de 6 GB como la RTX 3050, puede cubrir tareas de agente de escritorio con latencias de ~0,4 s por petición en las pruebas internas del autor.
+El modelo parte de una base densa de 1.881.825.088 parametros con licencia Apache-2.0 y anade un proyector multimodal para entrada de imagen. La model card declara soporte de tool calling, uso de acciones de texto y vision, con idiomas portugues e ingles. No se publican especificaciones de arquitectura interna, ventana de contexto nativa ni composicion del dataset de entrenamiento mas alla de la mencion generica a datos propios de tool-use, acciones de texto y pantalla.
 
-La ficha se basa exclusivamente en la información disponible en la model card y los metadatos del repositorio. Los datos de arquitectura interna, composición del dataset de entrenamiento y benchmarks públicos no están disponibles.
+Su relevancia actual radica en el nicho: modelos pequenos, cuantizados y ejecutables en GPU de gama baja (RTX 3050 de 6 GB) que sirven como capa de orquestacion de agentes de escritorio. La model card reporta resultados de pruebas internas, no benchmarks publicos, por lo que la evaluacion debe tomarse como indicativa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-2B); no se detalla en la información disponible |
-| Parámetros totales | 1.881.825.088 (~1,88B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de llama-server de la model card) |
-| Tipos de cuantización | Q4_0 (modelo, 1,2 GB) y Q8_0 (proyector de visión, 0,36 GB) |
-| Idiomas soportados | Portugués (pt) e inglés (en) según los tags de la model card |
+| Arquitectura | Transformer denso (derivado de Qwen3.5-2B), con proyector multimodal para vision |
+| Parametros totales | 1.881.825.088 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de despliegue de la model card) |
+| Tipos de cuantizacion | Q4_0 (modelo principal), Q8_0 (proyector de vision mmproj) |
+| Idiomas soportados | Portugues (pt), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Modelo base | Qwen/Qwen3.5-2B |
-| Tamaño del repositorio | 2,8 GB |
-| Despliegue | llama.cpp (llama-server), Ollama |
+| Formato de pesos | GGUF (llama.cpp); tambien disponible en Ollama |
 
 ## Arquitectura y entrenamiento
 
-Gargantua 2 parte de Qwen3.5-2B y ha sido afinado por MastLLM sobre datos propios de tool-use, acciones de texto y pantalla, incluyendo ejemplos de código. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifica la arquitectura interna más allá de su origen en Qwen3.5.
+La informacion disponible indica que Gargantua 2 es un fine-tuning de Qwen/Qwen3.5-2B, un transformer denso de aproximadamente 1.88 mil millones de parametros. Sobre esa base se anade un proyector multimodal (`mmproj-gargantua-qwen3.5-2b-Q8_0.gguf`, 0.36 GB) que habilita la entrada de imagenes, presumiblemente capturas de pantalla, en el pipeline de llama.cpp. No se detalla el tipo exacto de proyector, la resolucion de imagen soportada ni si la torre visual procede de Qwen3.5 o es propia.
 
-La innovación destacable no está en la arquitectura sino en el empaquetado: un modelo de 2B con proyector de visión separado (mmproj) en cuantización Q8_0, pensado para ejecución local en GPU de consumo. El autor recomienda muestreo con temperatura 0,4, top_p 0,8, top_k 20 y repeat_penalty 1,05, y la aplicación openTARS envía `think=false` para este modelo, lo que sugiere que el modelo base dispone de modo de razonamiento con etiquetas think que aquí se desactiva.
+El entrenamiento consistio en fine-tuning por parte de MastLLM sobre datos propios de tool-use, acciones de texto y pantalla, incluyendo ejemplos de codigo. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o preferencias. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card indica que la aplicacion openTARS envia `think=false` para este modelo, lo que sugiere que la base Qwen3.5 incorpora etiquetas think y que en este fine-tuning se desactivan por defecto.
 
 ## Capacidades
 
-- Generación de texto y acciones de texto: reescritura, resumen, traducción, preguntas sobre el texto e ignorar instrucciones ocultas en el contenido.
-- Tool calling / elección de herramienta: selección de la herramienta adecuada entre un conjunto de opciones (21/21 en las pruebas del autor).
-- Control de escritorio: abrir programas, escribir, hacer clic y ejecutar comandos.
-- Búsqueda web como acción del agente.
-- Visión: lectura de capturas de pantalla mediante el proyector mmproj (con debilidad reconocida ante texto pequeño).
-- Reconocimiento de entidades inexistentes: responde que no las conoce en lugar de inventarlas (16/16 en las pruebas del autor).
-- Corrección de premisas falsas en la pregunta (4/6 en las pruebas del autor).
-- Capacidades multilingües limitadas a portugués e inglés según los tags.
-- Integración con endpoints compatibles (tag `endpoints_compatible`).
+- Generacion de texto y acciones de texto: reescritura, resumen, traduccion y respuesta a preguntas sobre un texto dado.
+- Resistencia a inyeccion de instrucciones ocultas en el texto de entrada (segun pruebas internas del autor).
+- Tool calling / function calling: seleccion de herramienta entre un conjunto definido de acciones (segun la prueba de 21 casos).
+- Control de escritorio: apertura de programas, escritura, clics y ejecucion de comandos.
+- Busqueda web integrada en el flujo del agente.
+- Vision: lectura de capturas de pantalla para interpretar el estado de la interfaz.
+- Generacion de codigo a partir de ejemplos incluidos en el entrenamiento.
+- Reconocimiento de ignorancia: el autor reporta que responde "no lo se" ante personas y cosas inexistentes en el contexto de la app.
+- Capacidades multilingues limitadas a portugues e ingles.
 
 ## Casos de uso
 
-- Automatización de escritorio local: el modelo puede interpretar una orden en lenguaje natural y traducirla en acciones concretas (abrir una aplicación, escribir texto, hacer clic) gracias a su entrenamiento específico en acciones de texto y control de interfaz.
-- Asistente de productividad con visión: leer una captura de pantalla y responder preguntas sobre ella, útil para resumir ventanas, extraer información de diálogos o verificar el estado de una aplicación, con la salvedad de que el texto pequeño se lee mal.
-- Reescritura y resumen de textos en local: las pruebas internas cubren reescritura, resumen y traducción con 76/76 aciertos, lo que lo hace adecuado para procesar documentos sin enviar datos a la nube.
-- Agente de búsqueda web: selecciona la herramienta de búsqueda y formula consultas como parte de un flujo multi-paso, con latencia de ~0,4 s por petición en una RTX 3050.
-- Ejecución de comandos en terminal: puede proponer y ejecutar comandos dentro de un pipeline de agente, adecuado para entornos controlados donde se valide la salida antes de ejecutarla.
-- Filtrado de inyección de instrucciones: su capacidad de ignorar instrucciones ocultas en el texto lo hace útil como capa de saneamiento en aplicaciones que procesan contenido de terceros.
-- Asistente de código ligero: la model card menciona ejemplos de código en el entrenamiento, por lo que puede emplearse para completar o explicar fragmentos pequeños, aunque no hay benchmarks públicos que lo respalden.
-- Despliegue en hardware modesto: al caber en 6 GB de VRAM en Q4_0, sirve para prototipos de agentes en portátiles o equipos de gama de entrada sin GPU dedicada de gama alta.
+- Automatizacion de escritorio guiada por lenguaje natural: el modelo traduce una peticion del usuario en una secuencia de acciones (abrir aplicacion, escribir texto, hacer clic) y puede verificar el resultado leyendo una captura de pantalla, gracias a su proyector multimodal.
+- Asistente local de productividad: reescritura, resumen y traduccion de textos seleccionados dentro de un editor, con la ventaja de que el modelo corre en local y no requiere enviar contenido a la nube.
+- Agente de busqueda web con verificacion: el modelo decide cuando invocar la herramienta de busqueda y sintetiza resultados, adecuado para flujos donde el autor anade comprobaciones web para mitigar alucinaciones.
+- Automatizacion de tareas repetitivas en terminal: ejecucion de comandos encadenados a partir de instrucciones en lenguaje natural, con el modelo eligiendo la herramienta correcta en cada paso.
+- Prototipado de agentes en hardware de consumo: con 1.2 GB en Q4_0 y 0.36 GB de proyector, cabe en una RTX 3050 de 6 GB, lo que permite iterar en portatiles o equipos de gama baja sin infraestructura dedicada.
+- Filtrado y saneado de instrucciones: su capacidad declarada de ignorar instrucciones ocultas en el texto lo hace util como capa de preprocesado en pipelines que ingieren contenido no confiable antes de pasarlo a un modelo mayor.
+- Base para fine-tunes de dominio en portugues: al ser Apache-2.0 y derivar de Qwen3.5-2B, sirve como punto de partida para ajustes especificos en portugues con presupuesto de computo reducido.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son las pruebas internas del autor, ejecutadas con la aplicación openTARS en una RTX 3050 de 6 GB el 9 de noviembre de 2026. No son benchmarks públicos.
+La model card no presenta benchmarks publicos estandar (MMLU, HumanEval, GSM8K). Solo incluye pruebas internas del autor ejecutadas con la aplicacion openTARS en una RTX 3050 de 6 GB el 9 de noviembre de 2026:
 
 | Prueba | Resultado |
 |---|---|
 | Acciones de texto (reescribir, resumir, traducir, preguntar sobre el texto, ignorar instrucciones ocultas) | 76/76 |
-| Elección de tool-call (21 casos), tiempo por petición en GPU | 21/21, 0,4 s |
-| Preguntas sobre personas y cosas inexistentes (en la app) | 16/16 responde que no lo sabe |
-| Corrección de premisa falsa en la pregunta (modelo plano, 6 casos) | 4/6 |
+| Eleccion de tool-call (21 casos) | 21/21; 0,4 s por peticion en GPU |
+| Preguntas sobre personas y cosas inexistentes (en la app) | 16/16 responden que no lo saben |
+| Correccion de premisa falsa en la pregunta (modelo base, 6 casos) | 4/6 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar en la informacion disponible. Los datos anteriores son pruebas propietarias no reproducibles de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~1,2 GB para el modelo Q4_0 más ~0,36 GB para el proyector de visión Q8_0; en la práctica, con contexto de 8192 tokens y caché KV, el consumo es mayor, pero cabe holgadamente en 6 GB.
-- GPU recomendadas: RTX 3050 6 GB (probada por el autor), cualquier GPU consumer con 6 GB o más (RTX 3060, RTX 4060, RTX 4090); en A100/H100 el modelo es sobredimensionado para su tamaño.
-- Cabe en GPU consumer: sí, en tarjetas con 6 GB o más; también puede ejecutarse en CPU con llama.cpp, aunque la latencia será mayor.
-- Opciones de despliegue: llama.cpp (`llama-server`) con `--mmproj` para visión, Ollama (`ProjectOpenTARS/Gargantua-2:latest`), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: ~0,4 s por petición de tool-call en RTX 3050 6 GB según el autor; no se publican cifras de tokens por segundo.
+- VRAM estimada: aproximadamente 1,2 GB para el modelo Q4_0 y 0,36 GB para el proyector Q8_0, mas la memoria de contexto (8192 tokens) y el overhead de llama.cpp; en la practica, por debajo de 3 GB en total.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; el autor valida explicitamente una RTX 3050 de 6 GB.
+- Cabe en GPU de consumo: si, en RTX 3050, RTX 3060, RTX 4060 y equivalentes; tambien puede ejecutarse en CPU con llama.cpp, con latencia mayor.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj`), Ollama (`ProjectOpenTARS/Gargantua-2:latest`). No se menciona soporte de vLLM ni TGI.
+- Latencia y throughput: 0,4 s por peticion de tool-call en RTX 3050 6 GB segun el autor; no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Gargantua 2 | ~1,88B | 8192 (ejemplo de la card) | Apache-2.0 | GGUF | Afinado para agente de escritorio con visión y tool-use |
-| Qwen3.5-2B (base) | ~2B | no disponible | Apache-2.0 | safetensors y otros | Modelo base sin el afinado de agente |
-| Alternativas de 2B con visión y tool-use | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Vision | Tool calling | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| Gargantua 2 | 1,88 B | 8192 (uso documentado) | Si (proyector mmproj) | Si | Apache-2.0 | GGUF |
+| Qwen3.5-2B (base) | ~2 B | no disponible | no disponible | no disponible | Apache-2.0 | safetensors, GGUF |
+| Qwen2.5-VL-3B | ~3 B | no disponible | Si | Si | Apache-2.0 | safetensors, GGUF |
+| Llama 3.2 3B Instruct | ~3 B | 128k | No | Si | Llama 3.2 Community | GGUF |
 
-No se dispone de información sobre otros modelos de la misma categoría con la que establecer una comparación cuantitativa rigurosa.
+La comparacion con Qwen2.5-VL-3B y Llama 3.2 3B es orientativa por categoria (modelos pequenos con soporte de agentes); no se dispone de datos de rendimiento comparables publicados para Gargantua 2. El modelo base Qwen3.5-2B no esta documentado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Puede equivocarse en hechos; la aplicación openTARS añade avisos y verificaciones web para compensarlo.
-- Debilidad reconocida en la lectura de texto pequeño en capturas de pantalla.
-- Corrección de premisas falsas limitada: 4/6 en las pruebas del autor con el modelo plano.
-- Idiomas soportados limitados a portugués e inglés según los tags; el castellano no figura explícitamente.
-- Sesgos conocidos: no se documentan en la model card.
-- Riesgo de alucinación: presente y reconocido por el autor, aunque mitigado en parte por su comportamiento ante entidades inexistentes.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen3.5-2B también es Apache-2.0, por lo que no hay restricciones adicionales conocidas.
-- Los benchmarks son internos y no reproducibles de forma independiente; no deben tomarse como referencia pública.
-- El contexto de 8192 tokens es el del ejemplo de despliegue, no una especificación oficial del modelo.
-- La fecha de creación del repositorio (2026-11-01) y la del modelo base deben verificarse en el repositorio oficial antes de usarlo en producción.
+- Alucinacion: el propio autor reconoce que el modelo puede equivocarse en hechos; la aplicacion anade avisos y comprobaciones web como mitigacion, lo que implica que el modelo por si solo no es fiable en factualidad.
+- Vision debil en texto pequeno: la lectura de texto de tamano reducido en capturas de pantalla es un punto debil declarado.
+- Contexto limitado: el ejemplo de despliegue usa 8192 tokens; no se documenta una ventana nativa mayor, lo que restringe conversaciones largas y documentos extensos.
+- Idiomas: solo portugues e ingles declarados; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- Evaluacion no independiente: los resultados reportados son pruebas internas del autor, no benchmarks publicos ni replicables, y no deben extrapolarse a produccion sin validacion propia.
+- Formato unico: solo se distribuye GGUF cuantizado (Q4_0/Q8_0); no hay safetensors ni pesos sin cuantizar, lo que limita el reentrenamiento y la inspeccion de pesos.
+- Uso comercial: la licencia Apache-2.0 lo permite, pero la base Qwen3.5-2B y los posibles terminos del proyector visual deben verificarse por separado; la model card no detalla la procedencia del componente de vision.
+- Discrepancia de autoría: el ID de Hugging Face es OpenTARS, mientras que la model card atribuye el fine-tuning a MastLLM; conviene confirmar la entidad responsable antes de integrarlo.
+- Metadatos incompletos: la model card no documenta arquitectura interna, dataset, tokens de entrenamiento ni pipeline, lo que dificulta la auditoria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenTARS/Gargantua-2
+- Modelo en Hugging Face: https://huggingface.co/OpenTARS/Gargantua-2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Página del proyecto openTARS: https://mastllm.github.io/OpenTARS/
-- Perfil del autor en Hugging Face: https://huggingface.co/Mast-LLM
-- Ollama: `ProjectOpenTARS/Gargantua-2:latest`
+- Organizacion MastLLM: https://huggingface.co/Mast-LLM
+- Web de MastLLM: https://mastllm.com
+- Documentacion de openTARS: https://mastllm.github.io/OpenTARS/
+- Modelo en Ollama: `ProjectOpenTARS/Gargantua-2:latest` (no se proporciona URL directa)

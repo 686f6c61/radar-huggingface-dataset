@@ -2,94 +2,97 @@
 
 ## Resumen
 
-SPARK (Sim-ready Part-level Articulated Reconstruction with VLM Knowledge) es un framework de reconstruccion 3D a partir de una unica imagen RGB, desarrollado por Yumeng He, Ying Jiang, Jiayin Lu, Yin Yang y Chenfanfu Jiang, presentado como oral en CVPR 2026. El modelo resuelve un problema concreto: generar objetos 3D articulados (con partes moviles y juntas) listos para simulacion, en lugar de mallas estaticas. Para ello combina el conocimiento de un modelo vision-lenguaje (VLM) con generacion de geometria y refinamiento mediante renderizado diferenciable.
+SPARK (Sim-ready Part-level Articulated Reconstruction with VLM Knowledge) es un framework de reconstruccion 3D articulada a partir de una unica imagen, presentado como paper oral en CVPR 2026. Lo desarrolla un equipo academico encabezado por Yumeng He (con Ying Jiang, Jiayin Lu, Yin Yang y Chenfanfu Jiang como coautores), y el repositorio de Hugging Face lo publica el usuario 2bidoubi como bundle de checkpoints para inferencia.
 
-El repositorio de Hugging Face no contiene un modelo de lenguaje ni un generador de imagenes, sino el bundle de checkpoints que consume la implementacion oficial de SPARK. Incluye tres componentes: PartCrafter (generacion de partes 3D), TripoSG (pesos del modelo base usado en entrenamiento) y RMBG-1.4 (eliminacion opcional de fondo). El tamano total del bundle es de aproximadamente 15,6 GB y la salida es un conjunto de mallas 3D por partes mas un URDF que describe la jerarquia y las juntas.
+El modelo resuelve un problema concreto en robotica y simulacion: a partir de una sola fotografia de un objeto articulado (por ejemplo, una puerta, un cajon o una silla), reconstruye una malla 3D descompuesta en partes con ejes de articulacion fisicamente plausibles, lista para importarse en un simulador. Para ello combina generacion 3D por partes con conocimiento extraido de un VLM, de ahi el acronimo del titulo.
 
-La relevancia actual radica en su orientacion a robotica y simulacion: la salida URDF permite cargar directamente el objeto en simuladores fisicos, lo que reduce el trabajo manual de modelado de objetos articulados (puertas, cajones, herramientas, electrodomesticos) para entornos de entrenamiento de agentes roboticos.
+El repositorio no es un unico modelo monolitico, sino un conjunto de checkpoints de aproximadamente 15,6 GB que incluye PartCrafter (generacion 3D por partes), los pesos base de TripoSG usados en el entrenamiento y RMBG-1.4 para eliminacion opcional de fondo. La libreria declarada es diffusers y el pipeline es image-to-3d. La informacion publicada no detalla el numero de parametros ni la longitud de contexto, por lo que esos datos figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline multi-etapa: VLM de guia + generacion de geometria por partes (PartCrafter) + refinamiento por renderizado diferenciable; modelo base TripoSG |
+| Arquitectura | no disponible (pipeline image-to-3d basado en difusion, con checkpoints PartCrafter y TripoSG) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos del repo) |
-| Licencia | Codigo SPARK: MIT; checkpoints de terceros con sus propias licencias (RMBG-1.4: solo uso no comercial sin acuerdo aparte). Licencia del bundle: no disponible |
-| Formato de pesos | safetensors y ONNX (diffusers) |
+| Idiomas soportados | en |
+| Licencia | codigo MIT; checkpoints de terceros con sus propios terminos (RMBG-1.4 solo uso no comercial sin acuerdo aparte) |
+| Formato de pesos | safetensors, ONNX y diffusers |
+| Tamano del repositorio | 15,6 GB |
+| Pipeline | image-to-3d |
+| Libreria | diffusers |
 
 ## Arquitectura y entrenamiento
 
-SPARK se estructura en tres etapas descritas en el paper. Primero, un VLM estima la jerarquia de partes y el movimiento del objeto, apoyandose en generacion de imagenes para producir vistas de referencia. Segundo, una generacion de geometria conjunta combina guias de imagen a nivel de parte y a nivel global para reconstruir todas las partes de forma coherente. Tercero, un refinamiento conjunto emplea renderizado diferenciable para ajustar la reconstruccion articulada contra una referencia en estado abierto. El checkpoint de generacion de partes es PartCrafter, sobre pesos base de TripoSG.
+La model card no describe la arquitectura interna con detalle. Por los componentes incluidos se deduce un pipeline de generacion 3D por difusion: PartCrafter aporta el checkpoint de generacion de partes 3D que se carga en inferencia, TripoSG proporciona los pesos del modelo base usados en la configuracion de entrenamiento, y RMBG-1.4 se emplea opcionalmente para eliminar el fondo de la imagen de entrada antes de la reconstruccion.
 
-El bundle publicado no incluye detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO); la model card remite explicitamente al paper para esos datos. La innovacion destacable es la integracion del conocimiento de un VLM para inferir articulaciones y jerarquia de partes sin supervisar directamente la estructura cinematica, y la produccion de un URDF utilizable en simulacion. En la version publica actual, el refinamiento conjunto no se ejecuta automaticamente desde `run.py`, sino mediante scripts de optimizacion separados en `URDFoptimizer`.
+El elemento diferencial que anuncia el titulo es la incorporacion de conocimiento de un VLM (modelo de lenguaje y vision) para guiar la descomposicion en partes y la estimacion de articulaciones, de modo que el resultado sea "sim-ready", es decir, directamente utilizable en simulacion fisica. No se publican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO; esos detalles deben consultarse en el paper (arXiv:2512.01629).
 
 ## Capacidades
 
-- Reconstruccion 3D articulada a partir de una unica imagen RGB de entrada.
-- Generacion de mallas 3D por partes con texturas (etapa de texturizado).
-- Produccion de un URDF grueso que describe la jerarquia de partes y las juntas.
-- Inferencia de jerarquia de partes y movimiento guiada por un VLM.
-- Generacion de vistas de referencia mediante modelos de generacion de imagen (servicios externos al bundle).
+- Reconstruccion 3D articulada a partir de una unica imagen en color.
+- Generacion de mallas descompuestas por partes (part-level), no solo una malla monolitica.
+- Estimacion de articulaciones y ejes de movimiento para objetos articulados (puertas, cajones, bisagras, tapas).
+- Integracion de conocimiento de un VLM para interpretar la semantica del objeto y guiar la segmentacion en partes.
 - Eliminacion opcional de fondo de la imagen de entrada mediante RMBG-1.4.
-- Salida orientada a simulacion fisica (sim-ready) para robotica.
-- No es un modelo de texto, codigo ni razonamiento general; no soporta tool calling ni agentes conversacionales.
+- Salida orientada a simulacion robotica, con geometria preparada para motores fisicos.
+- Idioma de trabajo documentado: ingles.
+- No se documentan capacidades de tool calling, agentes, thinking mode, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Creacion de assets para simulacion robotica: a partir de una foto de una puerta, cajon o nevera, SPARK genera mallas por partes y un URDF que puede cargarse en simuladores como Isaac Sim o MuJoCo para entrenar politicas de manipulacion articulada.
-- Generacion de datasets sinteticos de objetos articulados: el pipeline permite poblar entornos de entrenamiento con objetos diversos a partir de imagenes reales, reduciendo el cuello de botella del modelado manual.
-- Benchmarking de percepcion 3D: investigadores pueden usar la reconstruccion articulada como referencia para evaluar metodos de estimacion de juntas y segmentacion de partes.
-- Prototipado en diseno de producto: reconstruir un objeto con partes moviles a partir de una foto para validar cinematicas basicas antes de un modelado CAD completo.
-- Digitalizacion para e-commerce y catalogos 3D: generar mallas texturizadas por partes de objetos fisicos para visualizacion interactiva, dado que el pipeline produce texturas.
-- Investigacion en vision-lenguaje-accion: usar el URDF generado como puente entre percepcion visual y control motor en pipelines de robotica que requieren modelos fisicos del entorno.
-- Entrenamiento de agentes en entornos domesticos: reconstruir electrodomesticos y mobiliario articulado para escenarios de simulacion con interaccion fisica realista.
+- Entrenamiento de robots manipuladores en simulacion: a partir de una foto de un objeto articulado real se genera una malla con partes moviles que puede importarse en un simulador fisico para entrenar politicas de agarre y apertura.
+- Creacion de assets para gemelos digitales: digitalizar puertas, armarios o electrodomesticos de una instalacion mediante una sola fotografia y obtener modelos articulados utilizables en entornos simulados.
+- Generacion de datasets sinteticos para vision por computador: producir variaciones de objetos articulados con sus partes etiquetadas para aumentar datos de entrenamiento en tareas de segmentacion y deteccion de partes.
+- Prototipado rapido en diseno de producto: convertir un boceto o foto de un mecanismo en una malla 3D con articulaciones para validar rangos de movimiento antes de modelar en CAD.
+- Robotica de servicio en entornos domesticos: reconstruir objetos del hogar (cajones, puertas de armario) para planificacion de manipulacion en simulacion previa al despliegue real.
+- Investigacion en reconstruccion 3D: servir como baseline reproducible para experimentos de reconstruccion articulada part-level, dado que el codigo es MIT y los checkpoints estan publicados.
+- Educacion y demostraciones de IA generativa 3D: generar modelos articulados a partir de imagenes para clases o demos interactivas en visores 3D.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv:2512.01629) para las evaluaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al paper (arXiv:2512.01629) para la metodologia y los resultados; en el repositorio de Hugging Face no se incluyen tablas de metricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el bundle completo ocupa 15,6 GB en disco, lo que da una cota inferior orientativa del espacio de pesos en memoria.
-- GPU: se requiere una GPU NVIDIA con soporte CUDA; el entorno documentado es Python 3.10, PyTorch 2.5.1 y CUDA 12.4.
-- No se especifica si cabe en GPU de consumo (RTX 4090 u otras); no disponible.
-- Opciones de despliegue: scripts de inferencia del repositorio oficial (GitHub YumengHe/SPARK); los servicios externos de guia por imagen y texturizado son independientes del bundle.
+- VRAM estimada para inferencia: no disponible de forma explicita; el bundle completo ocupa 15,6 GB en disco, por lo que se recomienda al menos 16-24 GB de VRAM para cargar los checkpoints en precision completa.
+- GPU recomendadas: no especificadas por el autor; por el tamano del bundle, GPU de clase profesional (A100, H100, L40S) o consumer de gama alta (RTX 4090, RTX 3090) son opciones razonables.
+- Cabe en GPU consumer: probablemente en RTX 4090 y RTX 3090 (24 GB), aunque no confirmado por el autor.
+- Opciones de despliegue: el pipeline se ejecuta con la libreria diffusers y el codigo del repositorio GitHub (script `src/utils/download_weights.py` para descargar pesos). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Salida | Articulado | Licencia |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SPARK | Reconstruccion 3D por partes con VLM | 1 imagen RGB | Mallas + URDF | Si | Codigo MIT; checkpoints de terceros con sus terminos |
-| PartCrafter | Generacion de partes 3D | Imagen/texto | Mallas por partes | No (partes estaticas) | Segun su model card |
-| TripoSG | Generacion 3D | Imagen | Malla estatica | No | Segun su model card |
+| SPARK | Reconstruccion 3D articulada image-to-3d | no disponible | no disponible | Codigo MIT; checkpoints de terceros con terminos propios | Hugging Face y GitHub |
+| TripoSG | Generacion 3D image-to-3d | no disponible | no disponible | Ver su model card | Hugging Face |
+| PartCrafter | Generacion 3D por partes | no disponible | no disponible | Ver su model card | Hugging Face |
+| RMBG-1.4 | Eliminacion de fondo de imagen | no disponible | no disponible | No comercial sin acuerdo | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene checkpoints, no un modelo autonomo: requiere clonar el codigo de SPARK y ejecutar scripts de inferencia.
-- El refinamiento conjunto no se ejecuta automaticamente en la version publica; hay que lanzar los scripts de `URDFoptimizer` por separado.
-- Depende de servicios externos de generacion de imagen y texturizado que no forman parte del bundle, lo que afecta a la reproducibilidad y al coste.
-- La licencia del bundle no esta disponible; el codigo es MIT, pero los checkpoints de terceros conservan sus terminos. RMBG-1.4 es solo para uso no comercial sin acuerdo comercial aparte, lo que limita el uso comercial del pipeline completo.
-- Riesgo de reconstrucciones incorrectas en objetos con articulaciones complejas o no visibles en la imagen de entrada; no se documentan tasas de fallo.
-- Solo se declara soporte de ingles en los metadatos.
-- No se documentan sesgos; al depender de un VLM y de generacion de imagenes, puede heredar sesgos de esos componentes.
-- No apta para generacion de texto, codigo ni tareas conversacionales.
+- La licencia del repositorio no figura en los metadatos de Hugging Face; el codigo es MIT pero los checkpoints de terceros (PartCrafter, TripoSG, RMBG-1.4) conservan sus propios terminos, lo que complica el uso comercial directo del bundle completo.
+- RMBG-1.4 esta descrito por BRIA como de uso no comercial salvo acuerdo separado; si se usa la eliminacion de fondo, hay que revisar esa restriccion.
+- La reconstruccion parte de una unica imagen, por lo que las partes no visibles se infieren y pueden contener errores geometricos o articulaciones incorrectas.
+- Riesgo de alucinacion geometrica: el VLM puede interpretar de forma erronea la funcion de una parte del objeto y proponer un eje de articulacion inexistente.
+- Solo se documenta soporte de ingles en la model card.
+- No hay informacion sobre sesgos del dataset de entrenamiento ni sobre su composicion.
+- El repositorio tiene 0 descargas y 3 likes, por lo que no hay validacion de la comunidad ni reportes de fallos.
+- No se documentan requisitos exactos de VRAM ni latencias, lo que dificulta planificar despliegues en produccion.
+- El modelo se publica como checkpoints de investigacion; no se anuncia soporte ni mantenimiento a largo plazo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/2bidoubi/SPARK
 - Paper (arXiv): https://arxiv.org/abs/2512.01629
-- Codigo: https://github.com/YumengHe/SPARK
+- Codigo (GitHub): https://github.com/YumengHe/SPARK
 - Web del proyecto: https://heyumeng.com/SPARK-web/
-- Video del proyecto: https://heyumeng.com/SPARK-web/static/images/SPARK_video.mp4
-- Scripts de optimizacion URDF: https://github.com/YumengHe/SPARK/tree/main/URDFoptimizer
+- Model card de PartCrafter (incluida en el repo): https://huggingface.co/2bidoubi/SPARK/blob/main/PartCrafter/README.md
+- Model card de TripoSG (incluida en el repo): https://huggingface.co/2bidoubi/SPARK/blob/main/TripoSG/README.md
+- Model card de RMBG-1.4: https://huggingface.co/briaai/RMBG-1.4
 - Licencia del codigo: https://github.com/YumengHe/SPARK/blob/main/LICENSE
-- Componente PartCrafter: https://huggingface.co/2bidoubi/SPARK/blob/main/PartCrafter/README.md
-- Componente TripoSG: https://huggingface.co/2bidoubi/SPARK/blob/main/TripoSG/README.md
-- Componente RMBG-1.4: https://huggingface.co/briaai/RMBG-1.4

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Dante_9B-GGUF",
+  "slug": "mradermacher-dante_9b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Dante_9B-GGUF",
+  "created_at": "2024-09-27T22:21:07.000Z",
+  "updated_at": "2026-12-11T01:27:26.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "generated_from_trainer",
+    "en",
+    "base_model:FourOhFour/Dante_9B",
+    "base_model:quantized:FourOhFour/Dante_9B",
+    "license:gemma",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 201,
+  "trending_score": 0,
+  "parameters": 9241705984,
+  "parameters_human": "9.24B",
+  "storage_bytes": 96515584640,
+  "storage_human": "96.5 GB",
+  "context_length": 8192,
+  "base_model": "FourOhFour/Dante_9B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

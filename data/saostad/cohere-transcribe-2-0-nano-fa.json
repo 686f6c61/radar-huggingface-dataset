@@ -58,6 +58,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Neyshekar test, sentences never seen in training",
+      "metric": "Normalized WER",
+      "value": 5.49
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Neyshekar test, sentences never seen in training",
+      "metric": "Normalized CER",
+      "value": 1.59
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 26 Persian Clean test",
+      "metric": "Normalized WER",
+      "value": 19.5
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 26 Persian Clean test",
+      "metric": "Normalized CER",
+      "value": 3.51
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Google FLEURS fa_ir test",
+      "metric": "Normalized WER",
+      "value": 10.93
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Google FLEURS fa_ir test",
+      "metric": "Normalized CER",
+      "value": 4.23
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 22 test, new sentences only",
+      "metric": "Normalized WER",
+      "value": 29.82
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Common Voice 22 test, new sentences only",
+      "metric": "Normalized CER",
+      "value": 8.66
+    }
+  ],
   "sources": []
 }

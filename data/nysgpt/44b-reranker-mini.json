@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NYSgpt/44b-reranker-gte-modernbert · Hugging Face",
-      "url": "https://huggingface.co/NYSgpt/44b-reranker-gte-modernbert",
-      "snippet": "44b-reranker-gte-modernbert A cross-encoder reranker fine-tuned on peer review → paper pairs mined from the 44B corpus. The supervision is unusual and it is the point: the query is a peer reviewer&#x27;s own summary of a paper, written by a domain expert who had never heard of this model, and the positive is the paper that review is attached to."
-    },
-    {
-      "title": "NYSgpt (Brendan Stanton) - Hugging Face",
-      "url": "https://huggingface.co/NYSgpt/models",
-      "snippet": "Organizations NYSgpt&#x27;s models Sort: Recently updated NYSgpt/44b-reranker-minilm-l6 Text Ranking • 22.7M•Updated about 16 hours ago• 3"
-    },
-    {
-      "title": "GPT‑4o mini: advancing cost-efficient intelligence - OpenAI",
-      "url": "https://openai.com/index/gpt-4o-mini-advancing-cost-efficient-intelligence/",
-      "snippet": "Today, we&#x27;re announcing GPT‑4o mini, our most cost-efficient small model. We expect GPT‑4o mini will significantly expand the range of applications built with AI by making intelligence much more affordable. GPT‑4o mini scores 82% on MMLU and currently outperforms GPT‑4 1 on chat preferences in LMSYS leaderboard ⁠."
-    },
-    {
-      "title": "GPT-4o mini Model | OpenAI API",
-      "url": "https://developers.openai.com/api/docs/models/gpt-4o-mini",
-      "snippet": "Fast, affordable small model for focused tasks Fast, affordable small model for focused tasks"
-    },
-    {
-      "title": "GitHub - agentset-ai/awesome-rerankers: A curated list of reranking ...",
-      "url": "https://github.com/agentset-ai/awesome-rerankers",
-      "snippet": "Jina AI Reranker API - Cloud-hosted Jina reranker models with pay-as-you-go pricing. Pinecone Rerank - Integrated reranking service within Pinecone&#x27;s vector database platform."
-    }
-  ]
+  "sources": []
 }

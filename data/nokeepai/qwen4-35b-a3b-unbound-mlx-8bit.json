@@ -51,5 +51,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "nokeepai/Qwen4-35B-A3B-Unbound · Hugging Face",
+      "url": "https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound",
+      "snippet": "3 days ago · Text Generation model with 57B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Qwen4-35B-A3B-Unbound - a nokeepai Collection - Hugging Face",
+      "url": "https://huggingface.co/collections/nokeepai/qwen4-35b-a3b-unbound",
+      "snippet": "2 days ago · Uncensored Qwen4-35B-A3B (35B / 3B active MoE) — BF16, GGUF, Basalt & LoRA reconstruction kit."
+    },
+    {
+      "title": "nokeep on X: \"we just open-sourced Qwen4-35B-A3B-Unbound …",
+      "url": "https://x.com/nokeepai/status/2130036604886749428",
+      "snippet": "4 days ago · we just open-sourced Qwen4-35B-A3B-Unbound (Apache 2.0). stock Qwen4-35B-A3B is fast and smart, but it refuses …Read more"
+    },
+    {
+      "title": "nokeep on X: \"we’ve released two upgrades to Qwen4-35B-A3B …",
+      "url": "https://x.com/nokeepai/status/2130765154354855995",
+      "snippet": "2 days ago · we just open-sourced Qwen4-35B-A3B-Unbound (Apache 2.0). stock Qwen4-35B-A3B is fast and smart, but it refuses …Read more"
+    },
+    {
+      "title": "Qwen 4 Uncensored API: Qwen4-35B-A3B Abliterated - GitHub",
+      "url": "https://github.com/Oathbreaker-AI/qwen4-35b-a3b-abliterated",
+      "snippet": "5 days ago · About Qwen 4 uncensored API (Qwen4-35B-A3B Abliterated): tested setup files for OpenCode, Codex, Claude Code …Read more"
+    }
+  ]
 }

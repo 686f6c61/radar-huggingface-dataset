@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Jurema-7B-LGPD-LoRA es un adaptador LoRA (PEFT) publicado por el usuario eduardoworrel sobre el modelo base Jurema-br/Jurema-7B, orientado a la clasificación de texto en el dominio de políticas de privacidad y cumplimiento de la LGPD (Lei Geral de Proteção de Dados de Brasil). El repositorio se etiqueta con `text-classification`, `privacy-policy`, `lgpd` y `pointer-head`, lo que sugiere un uso para etiquetado o extracción de fragmentos relevantes en documentos legales de privacidad, más que para generación libre de texto.
+Jurema-7B-LGPD-LoRA es un adaptador LoRA (PEFT) publicado por el usuario eduardoworrel sobre el modelo base Jurema-br/Jurema-7B, un transformer de 7.000 millones de parametros. El adaptador esta especializado en la clasificacion de textos relacionados con politicas de privacidad y cumplimiento de la LGPD (Lei Geral de Protecao de Dados, la ley brasilena de proteccion de datos), con soporte para portugues e ingles. El repositorio tiene un tamano de 0,2 GB, coherente con un adaptador de bajo rango que no replica los pesos completos del modelo base.
 
-El adaptador tiene un tamaño de repositorio de 0,2 GB, coherente con un conjunto de pesos LoRA sobre un modelo de 7 000 millones de parámetros, y se distribuye en formato safetensors bajo la librería `peft`. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es CC-BY-4.0, lo que permite uso comercial con atribución, aunque conviene verificar las condiciones adicionales del modelo base.
+La propuesta tecnica del autor combina un "pointer head" con un enfoque de "system-1" y "typed-decisions": en lugar de generar texto libre, el adaptador produce decisiones tipadas sobre fragmentos de politica de privacidad, lo que lo orienta a tareas de clasificacion y extraccion estructurada mas que a generacion abierta. El pipeline declarado en Hugging Face es text-classification y los tags incluyen privacy-policy, lgpd, pointer-head, system-1 y typed-decisions, lo que delimita claramente su dominio de aplicacion.
 
-La relevancia de esta ficha es acotada: se trata de un adaptador de nicho, con cero descargas y cero likes en el momento de la consulta, sin documentación técnica publicada en la información disponible. Resulta útil como ejemplo de especialización mediante LoRA sobre un modelo brasileño para tareas de cumplimiento normativo, pero no debe confundirse con un modelo fundacional ni con un sistema listo para producción sin evaluación adicional.
+El modelo es relevante para equipos de cumplimiento normativo y legal tech que necesiten automatizar la revision de politicas de privacidad en portugues, un idioma con menos cobertura en herramientas de clasificacion especializadas. La licencia es CC-BY-4.0 y el acceso esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. El numero de descargas (4) y de likes (1) indica que se trata de una publicacion muy reciente y de adopcion todavia marginal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only (modelo base Jurema-br/Jurema-7B) |
-| Parametros totales | No disponible (el adaptador LoRA es un subconjunto; el modelo base tiene 7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; el adaptador puede combinarse con el base cuantizado, pero no se documenta) |
-| Idiomas soportados | Portugués (pt) e inglés (en) |
+| Arquitectura | LoRA (PEFT) sobre transformer Jurema-br/Jurema-7B |
+| Parametros totales | 7B en el modelo base; el adaptador LoRA ocupa 0,2 GB en el repo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | portugues (pt), ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Safetensors (adaptador LoRA, librería `peft`) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA, es decir, matrices de bajo rango inyectadas en las capas del modelo base Jurema-br/Jurema-7B, que permanece congelado durante el ajuste. La etiqueta `pointer-head` sugiere que el adaptador se acompaña de una cabeza de punteros para tareas de extracción de spans (selección de fragmentos de texto), típica de la clasificación de cláusulas en documentos legales. No se dispone de información sobre el rango del adaptador, las capas objetivo, la tasa de aprendizaje ni la composición exacta del dataset de ajuste.
+El adaptador se construye sobre Jurema-br/Jurema-7B, un transformer decoder-only de 7.000 millones de parametros, mediante Low-Rank Adaptation (LoRA). Los pesos distribuidos son unicamente los del adaptador (0,2 GB), no los del modelo base, por lo que la inferencia requiere cargar Jurema-7B y aplicar el adaptador con la libreria PEFT. Los tags pointer-head, system-1 y typed-decisions sugieren una cabeza de prediccion de punteros sobre el texto de entrada y una formulacion de la tarea como decision tipada de baja latencia (estilo "system-1"), en lugar de razonamiento multi-paso generativo.
 
-No se han publicado detalles sobre el número de tokens de entrenamiento, la procedencia de los documentos de políticas de privacidad utilizados, ni si hubo etapas de RLHF o DPO. Tampoco se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.). Toda la información técnica disponible se limita a las etiquetas del repositorio y a la identificación del modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni detalles del proceso de ajuste. El unico dato documental es la referencia arXiv:2611.15302 incluida en los tags del repositorio, que presumiblemente describe el metodo, pero su contenido no se ha proporcionado.
 
 ## Capacidades
 
-- Clasificación de texto en el dominio de políticas de privacidad y LGPD, presumiblemente mediante etiquetado de fragmentos o cláusulas.
-- Extracción de spans relevantes gracias a la componente `pointer-head` declarada en las etiquetas.
-- Procesamiento de texto en portugués e inglés.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, visión ni audio.
-- Al ser un adaptador sobre un modelo de 7B, hereda las capacidades lingüísticas del base, pero el adaptador está especializado y no se recomienda su uso para generación abierta.
+- Clasificacion de textos de politicas de privacidad en portugues e ingles, orientada a identificar clausulas y categorias relevantes para la LGPD.
+- Decisiones tipadas (typed-decisions) sobre fragmentos de texto, en lugar de generacion libre.
+- Uso de pointer head para senalar tramos concretos del texto de entrada.
+- Enfoque "system-1": inferencia directa de baja latencia, sin cadena de razonamiento explicita.
+- Soporte bilingue portugues-ingles.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Revisión de políticas de privacidad: el adaptador puede clasificar secciones de una política para identificar cláusulas relacionadas con consentimiento, retención de datos o derechos del titular, facilitando auditorías de cumplimiento de la LGPD.
-- Extracción de metadatos en registros de tratamiento: integrado en un pipeline de ingesta documental, permite marcar fragmentos que describen finalidades y bases legales, que luego se revisan manualmente.
-- Triaje en departamentos de protección de datos: prioriza documentos o párrafos que requieren revisión humana según su relevancia para requisitos normativos, reduciendo el volumen de lectura inicial.
-- Enriquecimiento de bases de conocimiento legales: genera etiquetas estructuradas sobre cláusulas de privacidad para alimentar un índice de búsqueda o un sistema de gestión documental.
-- Investigación académica en PLN jurídico: sirve como punto de partida para experimentos de clasificación de cláusulas en portugués, dado su carácter abierto y su licencia permisiva.
-- Prototipado de asistentes de cumplimiento: combinado con el modelo base, permite construir demostraciones de clasificación y extracción de cláusulas antes de invertir en un ajuste a mayor escala.
+- Revision automatizada de politicas de privacidad: el adaptador clasifica secciones de una politica y senala con pointer head los fragmentos que abordan bases legales, derechos del titular o transferencias internacionales, agilizando la revision de cumplimiento LGPD.
+- Auditoria de contratos y avisos de privacidad en portugues: integrado en un pipeline de extraccion, permite etiquetar clausulas y priorizar las que requieren revision humana.
+- Enriquecimiento de bases de datos de cumplimiento: clasificar grandes volumenes de documentos legales para poblar un registro de tratamientos o un inventario de datos personales.
+- Filtrado previo en plataformas de atencion al ciudadano: detectar consultas o documentos que tratan sobre proteccion de datos y enrutarlos al equipo legal correspondiente.
+- Cumplimiento en entornos bilingues Brasil-Internacional: al soportar pt y en, permite procesar politicas de empresas multinacionales que publican versiones en ambos idiomas.
+- Investigacion academica en NLP juridico: servir como baseline especializado para experimentos de clasificacion de politicas de privacidad y comparacion con modelos genericos.
+- Deteccion de riesgos en due diligence: marcar secciones de una politica que puedan incumplir requisitos de la LGPD antes de una fusion o adquisicion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa aproximadamente 0,2 GB, por lo que el requisito real lo determina el modelo base de 7B.
-- Inferencia del modelo base en precisión completa (FP16/BF16): en torno a 14-16 GB de VRAM.
-- Inferencia con cuantización de 8 bits: aproximadamente 8-9 GB de VRAM.
-- Inferencia con cuantización de 4 bits: aproximadamente 5-6 GB de VRAM.
-- GPU recomendadas: A100 40 GB o H100 para servir el modelo base sin cuantizar con margen; RTX 4090 (24 GB) y RTX 3090 (24 GB) para FP16; RTX 4070 Ti/4080 (12-16 GB) para cuantización de 8 bits.
-- Cabe en GPU de consumo: sí, con cuantización de 4 u 8 bits en tarjetas de 8-16 GB; en FP16 requiere tarjetas de 24 GB.
-- Opciones de despliegue: al ser un adaptador PEFT, se carga con la librería `peft` junto al modelo base; para servir en producción se puede fusionar el adaptador con el base y desplegar con vLLM, TGI o llama.cpp (previa conversión a GGUF). No se documenta compatibilidad específica con Ollama.
+- El adaptador LoRA en si ocupa 0,2 GB; el requisito real lo determina el modelo base Jurema-7B.
+- Inferencia en FP16 del modelo base: aproximadamente 14 GB de VRAM, mas overhead de activaciones y del adaptador.
+- Cuantizacion a 8 bits: en torno a 8 GB de VRAM; a 4 bits: en torno a 4-5 GB.
+- GPU recomendadas: A100 40 GB o H100 para despliegue de alta concurrencia en FP16; RTX 4090 (24 GB) o A10G (24 GB) para FP16 en una sola GPU; RTX 3090/4090 con cuantizacion 4-8 bits para entornos de desarrollo.
+- Cabe en GPU de consumo (RTX 3060 12 GB, RTX 4070, RTX 4090) si se aplica cuantizacion de 4 u 8 bits al modelo base.
+- Opciones de despliegue: vLLM o TGI con soporte de adaptadores LoRA, llama.cpp/Ollama con el adaptador convertido a GGUF, o transformers + PEFT para prototipado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Jurema-7B-LGPD-LoRA | Adaptador sobre 7B | No disponible | Clasificación de políticas de privacidad (LGPD) | CC-BY-4.0 | Gated en Hugging Face |
-| Jurema-br/Jurema-7B | 7B | No disponible | Modelo base generalista en portugués | No disponible en la información | Hugging Face |
-| Alternativas de clasificación legal en portugués | No disponible | No disponible | Clasificación de cláusulas | No disponible | No disponible |
+| Jurema-7B-LGPD-LoRA | 7B (base) + LoRA | no disponible | Clasificacion LGPD con pointer head | CC-BY-4.0 | Gated |
+| Jurema-br/Jurema-7B | 7B | no disponible | Modelo base generico en portugues | no disponible | Publico |
+| Modelos legales BERT portugueses (p. ej. juridicos) | 100-500M | 512 | Clasificacion/extraccion legal | variable | Publico |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+La comparacion con alternativas especializadas en clasificacion legal en portugues es limitada porque no se han publicado metricas del adaptador que permitan contrastar rendimiento. Frente al modelo base, la ventaja es la especializacion en la tarea LGPD; frente a clasificadores BERT, la ventaja potencial es mayor capacidad semantica a costa de mas recursos.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye documentación técnica, ficha de modelo detallada ni resultados de evaluación, lo que impide verificar su calidad y su comportamiento real.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso ni validación por parte de la comunidad.
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la automatización de descargas.
-- Al ser un adaptador especializado, no debe emplearse para generación abierta ni como sustituto del modelo base en tareas generales.
-- Riesgo de alucinación y de clasificaciones erróneas en documentos legales: los resultados deben revisarse por personal cualificado antes de tomar decisiones de cumplimiento.
-- Sesgos potenciales derivados del corpus de ajuste, que no se documenta; puede tener un rendimiento desigual según el tipo de política de privacidad o el sector.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero deben respetarse las condiciones del modelo base Jurema-br/Jurema-7B, que no se detallan en la información disponible.
-- No se especifica la longitud de contexto soportada, por lo que no se recomienda su uso con documentos muy extensos sin truncado o segmentación previa.
+- Acceso restringido: es necesario aceptar las condiciones del repositorio en Hugging Face para descargar los pesos.
+- Solo se distribuye el adaptador; es imprescindible descargar y cargar Jurema-br/Jurema-7B, lo que multiplica los requisitos de hardware.
+- No hay informacion publica sobre el dataset de entrenamiento, por lo que no se puede evaluar el sesgo ni la representatividad de las categorias aprendidas.
+- Riesgo de alucinacion y de falsos positivos/negativos en la clasificacion: no debe usarse como sustituto de la revision legal humana.
+- Cobertura limitada a portugues e ingles; otros idiomas no estan soportados.
+- El enfoque "system-1" y de decisiones tipadas puede ser menos adecuado para tareas que requieran razonamiento complejo o explicaciones.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero conviene verificar las condiciones del modelo base Jurema-7B, cuya licencia no se detalla en la informacion disponible.
+- Adopcion muy baja (4 descargas, 1 like) y publicacion reciente: no hay validacion independiente del rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eduardoworrel/Jurema-7B-LGPD-LoRA
+- Repositorio Hugging Face: https://huggingface.co/eduardoworrel/Jurema-7B-LGPD-LoRA
 - Modelo base: https://huggingface.co/Jurema-br/Jurema-7B
-- Referencia arXiv indicada en las etiquetas: arxiv:2611.15302 (no verificada en la información disponible)
+- Referencia arXiv citada en los tags: arxiv:2611.15302 (no se ha verificado el contenido)

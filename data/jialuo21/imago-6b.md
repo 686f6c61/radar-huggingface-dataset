@@ -2,97 +2,102 @@
 
 ## Resumen
 
-Imago-6B es un modelo de generación de imágenes texto-a-imagen desarrollado por Jialuo21, consistente en un transformer DiT (Diffusion Transformer) afinado con aprendizaje por refuerzo sobre el modelo base Tongyi-MAI/Z-Image. Con 6.154.908.736 parámetros, el modelo se distribuye como pesos del transformer para integrarse en el pipeline `ZImagePipeline` de la librería diffusers. Su propuesta central es mejorar la fidelidad prompt-imagen y la composición espacial mediante post-entrenamiento con RL, sin recurrir a CFG ni a penalización KL durante ese proceso.
+Imago-6B es un transformer DiT (Diffusion Transformer) para generación de imágenes a partir de texto, obtenido mediante un post-entrenamiento de refuerzo (RL) sobre el modelo base Tongyi-MAI/Z-Image. Lo publica el usuario Jialuo21 en Hugging Face, con pesos en formato safetensors y configuración compatible con la librería diffusers. El modelo resuelve el problema de la generación visual composicional: mantener coherencia entre múltiples objetos, atributos y relaciones espaciales en la imagen generada, un punto donde los modelos text-to-image suelen fallar.
 
-El modelo resulta relevante porque aplica una receta de RL de dos etapas con recompensas zero-shot (Qwen3.5-9B ProbScore) sobre un DiT de escala media, un enfoque poco común en modelos de difusión open source. Según la model card, supera a su base Z-Image en todos los benchmarks reportados, con una media de 85,3 frente a 81,2 bajo un juez Kimi-K2.6. El repositorio ocupa 25,9 GB y se publicó en septiembre de 2026, con actualización en noviembre del mismo año.
+La propuesta técnica se apoya en un pipeline de RL de dos etapas con recompensa zero-shot proporcionada por Qwen3.5-9B ProbScore, currículum secuencial (Imago-Short y luego Imago-Long) y el algoritmo DiffusionNFT con Tree Sampling, DAVE y NormReg, sin CFG ni penalización KL. El resultado es un modelo de 6.154.908.736 parámetros (aproximadamente 6,15 mil millones) que conserva la arquitectura del base y se carga sobre el pipeline ZImagePipeline.
 
-La información disponible es limitada en varios aspectos clave: no se especifica la licencia, no se detallan los idiomas soportados ni la longitud de contexto textual del codificador, y no hay datos sobre composición del dataset de entrenamiento más allá de la receta de RL. La ficha refleja únicamente lo publicado por el autor.
+Es relevante ahora porque demuestra que el ajuste fino por RL a parámetros completos sobre un DiT abierto puede mejorar métricas de composicionalidad sin cambiar la arquitectura ni el tokenizador, y porque su receta de entrenamiento es reproducible a partir de la model card. La información disponible no detalla la longitud de contexto del codificador de texto, los idiomas soportados ni la licencia.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT), afinado completo sobre Tongyi-MAI/Z-Image |
-| Parametros totales | 6.154.908.736 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Diffusion Transformer (DiT), base Tongyi-MAI/Z-Image |
+| Parámetros totales | 6.154.908.736 (aproximadamente 6,15 mil millones) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
+| Tipos de cuantización | no disponible (pesos publicados en bfloat16) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`diffusion_pytorch_model.safetensors` + `config.json`) |
-| Tamano del repositorio | 25,9 GB |
-| Pipeline | text-to-image (`ZImagePipeline`) |
-| Libreria | diffusers |
+| Formato de pesos | safetensors (diffusion_pytorch_model.safetensors) + config.json |
+| Pipeline | text-to-image (diffusers) |
+| Modelo base | Tongyi-MAI/Z-Image |
+| Tamaño del repositorio | 25,9 GB |
+| Descargas | 151 |
+| Fecha de creación | 2026-09-22 |
+| Última actualización | 2026-12-10 |
 
 ## Arquitectura y entrenamiento
 
-Imago-6B es un transformer de difusión (DiT) de 6,15 mil millones de parámetros que sustituye el transformer del pipeline Z-Image. No se trata de un modelo completo con codificador de texto y VAE propios: el repositorio contiene únicamente los pesos del DiT, y el uso requiere cargar el pipeline base `Tongyi-MAI/Z-Image` y reemplazar su transformer. La model card no detalla la profundidad, el número de bloques de atención ni la arquitectura interna del DiT más allá de referencias a bloques (se menciona el bloque 24/30 en la configuración de DAVE).
+El modelo es un DiT de parámetros completos inicializado desde Tongyi-MAI/Z-Image; no se modifica la arquitectura, solo se ajustan los pesos del transformer. Se carga como ZImageTransformer2DModel dentro de ZImagePipeline, con dtype bfloat16 y muestreo de 50 pasos con guidance_scale 4.0 en el ejemplo de uso. El repositorio contiene únicamente los pesos del transformer y su configuración, no el pipeline completo.
 
-El entrenamiento consiste en un post-entrenamiento de RL con actualización de todos los parámetros, en dos etapas secuenciales: primero `Jialuo21/Imago-Short` y después `Jialuo21/Imago-Long`, con 500 pasos en cada una. La recompensa es un ProbScore zero-shot de Qwen3.5-9B. El algoritmo es DiffusionNFT con Tree Sampling (muestreo en el rango t de 0,5 a 1,0), DAVE (aplicado en el bloque 24 de 30) y NormReg con beta de 0,10, sin CFG y sin penalización KL. La tasa de aprendizaje es 8e-6. No se documentan el número de tokens de entrenamiento, la composición del dataset de imágenes ni si hubo etapas previas de preentrenamiento supervisado más allá del modelo base.
+El entrenamiento es un RL post-training de dos etapas: 500 pasos sobre Imago-Short y 500 pasos sobre Imago-Long, con tasa de aprendizaje 8e-6. La recompensa es zero-shot mediante Qwen3.5-9B ProbScore. El algoritmo es DiffusionNFT con Tree Sampling (t en [0.5, 1.0]), DAVE (block 24/30) y NormReg (beta=0.10), sin classifier-free guidance ni penalización KL. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas previas de SFT o RLHF adicionales.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen con resolución configurable (el ejemplo de la model card usa 1024x1024).
-- Soporte de relaciones de aspecto extremas, de 21:9 a 9:21, según las comparaciones cualitativas publicadas.
-- Composición espacial mejorada respecto al base, medida en SpatialGenEval (83,0 frente a 77,9).
-- Fidelidad prompt-imagen reforzada, medida en T2I-CompBench (4,14) y T2I-CoReBench (94,5).
-- Generación de texto largo en imagen, evaluada en LongBench-T2I (3,61) y LPD-Bench (93,6).
-- Estilos artísticos diversos, según las comparaciones cualitativas frente a Z-Image.
-- No se documenta soporte de tool calling, agentes, visión de entrada, audio ni modo de razonamiento explícito: es un modelo puramente generativo de imagen.
+- Generación de imágenes a partir de texto (text-to-image) en un rango amplio de relaciones de aspecto, desde 21:9 hasta 9:21 según la comparativa cualitativa.
+- Generación composicional: coherencia de múltiples objetos, atributos y relaciones espaciales, objetivo central del post-entrenamiento RL.
+- Fidelidad a prompts largos y complejos, evaluada en LongBench-T2I y T2I-CoReBench.
+- Generación en estilos artísticos diversos, según la comparativa cualitativa frente a Z-Image.
+- Control de resolución y relación de aspecto mediante los parámetros height y width del pipeline.
+- Reproducibilidad con semilla fija (generator manual_seed).
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo thinking; es un modelo exclusivamente de generación de imágenes.
 
 ## Casos de uso
 
-- Generación de ilustraciones editoriales: el modelo maneja relaciones de aspecto desde 21:9 hasta 9:21, lo que permite producir cabeceras panorámicas y portadas verticales para revistas o webs sin recortes posteriores.
-- Creación de arte conceptual para videojuegos: la mejora en composición espacial (SpatialGenEval 83,0) facilita generar escenas con múltiples objetos correctamente ubicados a partir de descripciones detalladas.
-- Diseño de carteles con texto integrado: su rendimiento en LongBench-T2I y LPD-Bench indica capacidad para renderizar texto legible dentro de la imagen, útil en pósters, banners y mockups publicitarios.
-- Prototipado rápido de assets para marketing: al integrarse en diffusers con `ZImagePipeline`, se puede desplegar en un servicio interno que genere variantes de una misma campaña con semillas controladas.
-- Generación de fondos y texturas para pipelines 3D: las resoluciones configurables y el control de aspect ratio permiten producir panoramas equirectangulares o texturas base para entornos.
-- Investigación en RL para modelos de difusión: la receta publicada (DiffusionNFT, Tree Sampling, DAVE, NormReg, sin CFG ni KL) sirve como referencia reproducible para experimentos de alineamiento de generadores visuales.
-- Ilustración de contenido educativo: la fidelidad prompt-imagen medida en T2I-CompBench permite generar diagramas conceptuales y escenas explicativas con menor necesidad de reintentos.
+- Ilustración editorial y conceptual: el modelo puede generar escenas con varios elementos relacionados (por ejemplo, un telescopio, un trípode y un atlas en un balcón) manteniendo la coherencia composicional, gracias al entrenamiento RL orientado a relaciones espaciales.
+- Generación de arte con formatos panorámicos y verticales: al soportar relaciones de aspecto de 21:9 a 9:21, es adecuado para banners web, portadas de revista y stories de redes sociales sin recortes.
+- Prototipado rápido de storyboards: con 50 pasos de inferencia y semilla fija, permite iterar variaciones controladas de una misma composición para previsualización de secuencias.
+- Creación de material para marketing de producto: prompts descriptivos con atributos de material, iluminación y entorno se traducen en imágenes coherentes, útil para mockups y moodboards.
+- Evaluación comparativa de modelos text-to-image: al publicar una receta reproducible y benchmarks frente a Z-Image, sirve como referencia para estudiar el efecto del RL en composicionalidad.
+- Investigación en RL para difusión: la configuración DiffusionNFT con Tree Sampling, DAVE y NormReg es un punto de partida documentado para experimentos de post-entrenamiento sobre DiT abiertos.
+- Generación de fondos y assets para videojuegos: la variedad de estilos y relaciones de aspecto permite producir material base que luego se retoca en un pipeline de arte.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, evaluados con juez Kimi-K2.6:
+Resultados publicados en la model card, con Kimi-K2.6 como juez:
 
-| Modelo | Media | T2I-CompBench | TIIF-Bench | SpatialGenEval | T2I-CoReBench | LPD-Bench | Arena-T2I-Hard | LongBench-T2I | DrawBench PickScore |
+| Modelo | Mean | T2I-CompBench | TIIF-Bench | SpatialGenEval | T2I-CoReBench | LPD-Bench | Arena-T2I-Hard | LongBench-T2I | DrawBench PickScore |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Imago-6B | 85,3 | 4,14 | 88,8 | 83,0 | 94,5 | 93,6 | 82,4 | 3,61 | 23,0 |
 | Z-Image (Base) | 81,2 | 3,98 | 85,7 | 77,9 | 90,8 | 91,1 | 78,0 | 3,26 | 22,4 |
 
-No se han publicado resultados de benchmarks adicionales ni comparaciones con otros modelos fuera de su base en la información disponible.
+La mejora media es de 4,1 puntos sobre el base, con incrementos en todas las métricas reportadas; los mayores avances se dan en SpatialGenEval (+5,1) y T2I-CoReBench (+3,7). No se aportan datos de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en bfloat16 suman aproximadamente 12,3 GB (6,15 mil millones de parámetros a 2 bytes), a lo que hay que añadir el codificador de texto, el VAE y las activaciones del pipeline Z-Image; en la práctica se requiere una GPU con al menos 24 GB para 1024x1024 con pasos moderados.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 para uso individual; RTX 3090 como mínimo práctico en consumer.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y RTX 3090 (24 GB) con bfloat16; en GPUs de 16 GB requeriría cuantización u offloading, no documentados por el autor.
-- Opciones de despliegue: diffusers con `ZImagePipeline` (ruta oficial documentada). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que en general no cubren pipelines de difusión de este tipo.
-- Latencia y throughput: no disponibles. El ejemplo oficial usa 50 pasos de inferencia y guidance_scale de 4,0.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 6,15 mil millones de parámetros en bfloat16, los pesos ocupan aproximadamente 12,3 GB, a lo que hay que sumar el codificador de texto y los buffers del pipeline.
+- GPU recomendadas: no especificadas por el autor; por tamaño, una GPU con 24 GB o más (RTX 4090, A100 40 GB, H100) es el rango razonable para bfloat16 a 1024x1024.
+- GPU de consumo: probablemente viable en RTX 4090 (24 GB) en bfloat16; en GPUs de 16 GB requeriría cuantización o descarga de componentes, no documentada.
+- Opciones de despliegue: diffusers con ZImagePipeline y ZImageTransformer2DModel; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM, no a difusión).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Imago-6B | 6,15 B (DiT) | no disponible | Media 85,3 (juez Kimi-K2.6) | no disponible | Hugging Face, diffusers |
-| Tongyi-MAI/Z-Image (base) | no disponible | no disponible | Media 81,2 (mismo juez) | no disponible | Hugging Face, diffusers |
-| Otros modelos texto-a-imagen de escala similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Imago-6B | 6,15 mil millones | no disponible | Mean 85,3 (Kimi-K2.6) | no disponible | Hugging Face, diffusers |
+| Z-Image (Base) | no disponible | no disponible | Mean 81,2 (Kimi-K2.6) | no disponible | Hugging Face, diffusers |
+| Otros text-to-image de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación documentada es contra su modelo base Z-Image, sobre el que mejora en las nueve métricas reportadas. No se dispone de datos para comparar con alternativas de otros autores.
+La única comparación con datos en la información proporcionada es frente a su modelo base Z-Image, sobre el que mejora en las nueve métricas reportadas. No se dispone de datos de otros modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada en la información disponible, lo que impide confirmar si se permite uso comercial; es imprescindible verificar la licencia del modelo base Tongyi-MAI/Z-Image antes de cualquier despliegue en producción.
-- No se documentan sesgos demográficos, culturales ni estilísticos; al ser un modelo afinado por RL con una recompensa automática (Qwen3.5-9B ProbScore), puede heredar los sesgos del juez utilizado.
-- Riesgo de alucinación visual: como todo modelo generativo de imagen, puede producir elementos plausibles pero incorrectos en escenas con requisitos factuales estrictos (texto, anatomía, señalética).
-- No se especifican los idiomas soportados en los prompts; el pipeline base Z-Image determina esta capacidad y no está documentada aquí.
-- El repositorio contiene solo el transformer: no es un modelo autónomo y requiere descargar el pipeline base completo, lo que aumenta los requisitos de almacenamiento y VRAM.
-- El entrenamiento de RL se limita a 1000 pasos totales sobre el base; no se documenta una evaluación de robustez ante prompts adversarios ni de degradación en dominios fuera de distribución.
-- No hay información sobre latencia, throughput ni comportamiento en cuantización, lo que dificulta planificar un despliegue con restricciones de hardware.
+- La licencia no está indicada en la información disponible; antes de un uso comercial es imprescindible verificar los términos del repositorio y los del modelo base Tongyi-MAI/Z-Image.
+- No se documentan los idiomas soportados por el codificador de texto; la calidad en prompts en castellano no está garantizada.
+- Los benchmarks están evaluados con un juez automático (Kimi-K2.6); los resultados pueden no correlacionar perfectamente con la preferencia humana.
+- Riesgo de alucinación visual: como todo modelo generativo, puede producir objetos inexistentes, texto ilegible o anatomías incorrectas, especialmente en escenas muy densas.
+- El repositorio contiene solo los pesos del transformer; es necesario descargar el pipeline base Z-Image, lo que añade dependencia y tamaño.
+- No se especifican sesgos conocidos ni la composición del dataset de entrenamiento, lo que dificulta auditar sesgos demográficos o culturales.
+- El número de descargas (151) y de likes (0) es bajo, por lo que no hay evidencia de uso en producción a gran escala.
+- No se documentan límites de resolución máximos ni comportamiento fuera de las relaciones de aspecto evaluadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Jialuo21/Imago-6B
-- Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image
-- Checkpoint intermedio de la etapa corta: https://huggingface.co/Jialuo21/Imago-Short
-- Checkpoint intermedio de la etapa larga: https://huggingface.co/Jialuo21/Imago-Long
-- Paper de referencia citado en la model card: "Imago: Maturing Visual Generation with RL" (no se proporciona URL en la información disponible)
+- Modelo base Z-Image: https://huggingface.co/Tongyi-MAI/Z-Image
+- Repositorio referenciado en el código de uso (Imago-6B): https://huggingface.co/shi-labs/Imago-6B
+- Currículum Imago-Short: https://huggingface.co/shi-labs/Imago-Short (referenciado en la receta)
+- Currículum Imago-Long: https://huggingface.co/shi-labs/Imago-Long (referenciado en la receta)
+- Paper citado en la model card: "Unlocking Compositional Visual Generation via Reinforcement Learning" (sin URL disponible en la información proporcionada)

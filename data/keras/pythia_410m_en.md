@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`keras/pythia_410m_en` es una implementación en KerasHub del modelo Pythia-410M, un transformer causal de tipo GPTNeoX con 24 capas, 16 cabezas de atención y una dimensión oculta de 1024. Lo publica el equipo de Keras dentro del ecosistema KerasHub, que permite cargar el mismo modelo con los backends JAX, TensorFlow y PyTorch. El repositorio ocupa 0,8 GB y está etiquetado para la tarea de generación de texto.
+Pythia 410M es un modelo de lenguaje de la familia Pythia, desarrollada por EleutherAI, y esta ficha corresponde a su version empaquetada para Keras Hub bajo el identificador `keras/pythia_410m_en`. El modelo original es un transformer decoder-only de 410 millones de parametros, entrenado sobre el corpus Pile, y forma parte de una suite de modelos disenada especificamente para facilitar la investigacion sobre el comportamiento de los LLM durante el entrenamiento (checkpoints intermedios, analisis de sesgos, mecanismos de interpretabilidad).
 
-El modelo reproduce la arquitectura de la familia Pythia (EleutherAI), pensada originalmente para investigación sobre interpretabilidad y dinámicas de entrenamiento. Esta versión concreta es una conversión a formato Keras, no un entrenamiento nuevo: la model card ha sido generada automáticamente y no incluye información sobre datos de entrenamiento, licencia ni idiomas.
+La version de Keras Hub es una conversion del modelo original a la libreria Keras, lo que permite cargarlo y ejecutarlo dentro del ecosistema Keras/TensorFlow/JAX sin depender de PyTorch. El sufijo `_en` indica que se trata de la variante entrenada principalmente en ingles. Su relevancia actual es acotada: no es un modelo competitivo para produccion, sino una pieza de infraestructura de investigacion y un ejemplo de portabilidad entre frameworks.
 
-Su relevancia es principalmente práctica para quien trabaje con KerasHub y quiera un modelo pequeño (~410M parámetros) con contexto de 2048 tokens y soporte multi-backend, útil para prototipado, experimentación y despliegue ligero. No obstante, la ausencia de licencia explícita y de documentación del autor limita seriamente su uso en producción.
+La model card disponible en el repositorio es practicamente vacia (solo incluye `library_name` y `pipeline_tag`), por lo que gran parte de los datos tecnicos de esta ficha se derivan del modelo original de EleutherAI y de la convencion de la familia Pythia, no de documentacion especifica del autor de la conversion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPTNeoX (transformer causal, decoder-only) |
-| Parametros totales | ~410M (según nombre del modelo; no confirmado en la model card) |
+| Arquitectura | Transformer decoder-only (GPT-NeoX-style) |
+| Parametros totales | 410 millones (modelo original) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el sufijo `_en` sugiere inglés) |
-| Licencia | no disponible |
-| Formato de pesos | pesos Keras (librería `keras-hub`); no se indica safetensors ni GGUF |
+| Longitud de contexto | 2048 tokens (modelo original) |
+| Tipos de cuantizacion | no disponible en el repo de Keras Hub; el original admite fp16, int8 e int4 via herramientas externas |
+| Idiomas soportados | ingles (sufijo `_en`); no disponible detalle oficial |
+| Licencia | no disponible en el repo de Keras Hub (el original Pythia se publica bajo Apache 2.0) |
+| Formato de pesos | Keras Hub (no safetensors ni GGUF en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal decoder-only de la familia GPTNeoX. La configuración publicada indica 24 capas, 16 cabezas de atención, dimensión oculta de 1024, dimensión intermedia de 4096, activación GELU, embeddings de palabras no atados (`tie_word_embeddings: False`) y vocabulario de 50304 tokens. Usa atención rotatoria parcial: `rotary_percentage: 0.25` con `rotary_max_wavelength: 10000`, es decir, solo una fracción de las dimensiones de cada cabeza recibe codificación posicional rotatoria. El dropout es 0,0 y el épsilon de layer norm es 1e-5.
+El modelo sigue la arquitectura de la familia Pythia: transformer decoder-only con atencion causal, normalizacion tipo rotary embeddings, y una configuracion estandar de 24 capas, 16 cabezas de atencion y dimension oculta de 1024 para la variante de 410M. El entrenamiento original se realizo sobre el dataset Pile (aproximadamente 300.000 millones de tokens en total para la suite completa), con checkpoints publicados cada pocos miles de pasos para permitir estudios de evolucion del aprendizaje. No se aplico RLHF ni DPO de forma nativa; el modelo es un base model, no un modelo alineado.
 
-No hay información en la model card sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si hubo fases de RLHF o DPO. Al tratarse de una conversión a KerasHub de un modelo Pythia existente, no cabe esperar un entrenamiento propio por parte de Keras, pero esto no se documenta explícitamente. La innovación técnica destacable es la portabilidad: el mismo código y pesos funcionan sobre JAX, TensorFlow y PyTorch, con dtype bfloat16 declarado en la configuración.
+La innovacion principal de Pythia no es arquitectonica sino metodologica: la publicacion de 154 checkpoints intermedios y la reproducibilidad completa del pipeline de entrenamiento. La version de Keras Hub simplemente reempaqueta los pesos en el formato de Keras para su uso con `keras_hub.models`, sin cambios en el entrenamiento ni en los datos.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en formato causal LM.
-- Razonamiento básico y continuación de texto, limitado por el tamaño de 410M parámetros.
-- Capacidad de código y matemáticas no documentada y, por tamaño, previsiblemente limitada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa.
-- Capacidades multilingües: no documentadas; el sufijo `_en` apunta a un enfoque en inglés.
-- Capacidad especial: ejecución multi-backend (JAX, TensorFlow, PyTorch) mediante KerasHub.
+- Generacion de texto autoregresiva en ingles.
+- Razonamiento basico y continuacion de texto; no esta optimizado para tareas de razonamiento complejo.
+- Generacion de codigo limitada (no es un modelo especializado).
+- No soporta tool calling ni function calling de forma nativa.
+- No soporta agentes ni razonamiento multi-paso estructurado.
+- Capacidades multilingues muy limitadas: entrenado principalmente en ingles.
+- No dispone de modo thinking ni de vision ni audio.
+- Util como base model para fine-tuning e investigacion de interpretabilidad.
 
 ## Casos de uso
 
-- Prototipado rápido en KerasHub: sirve para validar pipelines de generación de texto con un modelo pequeño antes de escalar a tamaños mayores, aprovechando la compatibilidad con tres backends.
-- Experimentación en interpretabilidad: al ser un modelo de la familia Pythia con 24 capas y 1024 dimensiones ocultas, permite analizar activaciones y atención en un entorno Keras con recursos modestos.
-- Generación de texto de bajo coste en local: con ~410M parámetros cabe en GPUs de consumo y permite pruebas de continuación de texto sin infraestructura dedicada.
-- Educación y docencia: útil para demostrar el ciclo completo de carga, inferencia y ajuste de un transformer causal en Keras.
-- Benchmarking de backends: permite comparar latencia y throughput del mismo modelo en JAX, TensorFlow y PyTorch con fines de selección de stack.
-- Fine-tuning ligero de dominio: al ser pequeño y entrenable (`trainable: True`), es viable ajustarlo en tareas de texto acotadas con contexto de hasta 2048 tokens.
+- Investigacion de interpretabilidad: al ser un modelo pequeno con checkpoints publicados, permite analizar como evolucionan las representaciones internas durante el entrenamiento sin coste elevado.
+- Fine-tuning academico: sirve como punto de partida para experimentos de ajuste supervisado en tareas de clasificacion o generacion acotada en ingles.
+- Educacion y docencia: su tamano (410M) permite ejecutarlo en portatiles y explicar el funcionamiento de un transformer decoder-only en clase.
+- Pruebas de pipelines Keras: util para validar integraciones con Keras Hub, TensorFlow o JAX antes de escalar a modelos mayores.
+- Generacion de texto de baja latencia en entornos con recursos limitados: adecuado para prototipos de chatbots simples en ingles.
+- Estudio de sesgos: la familia Pythia se ha usado ampliamente para medir sesgos de genero y raza en modelos base; esta variante permite replicar esos analisis.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de Keras Hub no incluye metricas, y no se han proporcionado datos del modelo original en esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16, los pesos de ~410M parámetros ocupan aproximadamente 0,8 GB; con overhead de activaciones y contexto de 2048 tokens, se estima un consumo de 1,5-2,5 GB según backend y batch.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100, H100 o RTX 4090 son sobredimensionadas para este modelo y solo se justifican por volumen de batch o por compartir infraestructura.
-- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares con 4 GB o más.
-- Opciones de despliegue: KerasHub con backends JAX, TensorFlow o PyTorch. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y al no publicarse pesos en GGUF no es directamente compatible con llama.cpp.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,8-1 GB.
+- VRAM estimada en int8: aproximadamente 0,4-0,5 GB.
+- Cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, GTX 1660) e incluso en CPU para inferencia por lotes pequenos.
+- Despliegue recomendado via Keras Hub (`keras_hub.models.GPTNeoXLMHead` o similar) sobre TensorFlow o JAX.
+- Tambien es posible exportar los pesos a otros formatos (GGUF, safetensors) mediante conversion manual, aunque no se ofrece en el repo.
+- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera alta velocidad en GPU consumer, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| keras/pythia_410m_en | ~410M | 2048 | no disponible | Hugging Face (keras-hub) |
-| Pythia-410M (EleutherAI) | 410M | 2048 | Apache 2.0 (según el modelo original) | Hugging Face (transformers) |
-| GPT-2 small | 124M | 1024 | MIT | Hugging Face (transformers) |
-| GPT-Neo 125M | 125M | 2048 | MIT | Hugging Face (transformers) |
+| Pythia 410M (Keras Hub) | 410M | 2048 | no disponible | Keras Hub |
+| Pythia 410M (original) | 410M | 2048 | Apache 2.0 | Hugging Face (EleutherAI) |
+| GPT-2 small | 124M | 1024 | MIT | Hugging Face |
+| OPT-350M | 350M | 2048 | OPT-175B license | Hugging Face |
 
-La comparación con Pythia-410M original es la más directa: misma arquitectura, pero la versión de KerasHub carece de licencia documentada y de pesos en safetensors estándar. Frente a GPT-2 small y GPT-Neo 125M, este modelo triplica aproximadamente el número de parámetros y duplica el contexto, a costa de un mayor consumo de memoria.
+La comparativa se limita a modelos de tamano similar; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card ha sido generada automáticamente y no ha sido completada por el autor: faltan datos clave como licencia, idiomas y procedencia del entrenamiento.
-- Ausencia de licencia explícita: no se puede asumir uso comercial permitido; es un riesgo legal relevante para producción.
-- Riesgo de alucinación: como todo modelo de lenguaje de 410M parámetros, la fidelidad factual es baja y la coherencia decae en contextos largos.
-- Sesgos conocidos: no documentados, pero previsibles en un modelo entrenado sobre corpus web en inglés.
-- Limitación de idioma: el sufijo `_en` indica enfoque en inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- Contexto limitado a 2048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Sin soporte documentado de tool calling, agentes ni cuantización, lo que restringe su uso en pipelines modernos.
-- No se publican pesos en formatos estándar de inferencia (GGUF, safetensors sueltos), lo que ata el despliegue al ecosistema KerasHub.
+- Model card practicamente vacia: no hay documentacion oficial sobre sesgos, datos de entrenamiento ni evaluacion en este repositorio.
+- Riesgo alto de alucinacion: es un modelo base sin alineacion, entrenado para continuar texto, no para responder con veracidad.
+- Sesgos conocidos de la familia Pythia: se han documentado sesgos de genero, raza y religion en el corpus Pile.
+- Contexto limitado a 2048 tokens, insuficiente para documentos largos.
+- Soporte unicamente en ingles; el rendimiento en castellano sera pobre.
+- Licencia no indicada en el repo de Keras Hub: verificar la licencia del modelo original (Apache 2.0) antes de uso comercial.
+- No apto para produccion en tareas de alta precision sin fine-tuning y evaluacion adicional.
+- El identificador `_en` sugiere una variante solo-ingles; no se garantiza ningun otro idioma.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/keras/pythia_410m_en
-- Documentación de GPTNeoX en KerasHub: https://keras.io/api/keras_hub/models/gpt_neo_x
-- Documentación de model cards de Hugging Face: https://huggingface.co/docs/hub/model-cards
-- Keras: https://keras.io/
-- Keras 3 (multi-backend): https://keras.io/keras_3/
-- Keras en Wikipedia: https://en.wikipedia.org/wiki/Keras
+- Repositorio en Hugging Face: https://huggingface.co/keras/pythia_410m_en
+- Modelo original Pythia 410M: https://huggingface.co/EleutherAI/pythia-410m
+- Paper de Pythia (EleutherAI): https://arxiv.org/abs/2304.01373
+- Documentacion de Keras Hub: https://keras.io/keras_hub/
+- Dataset Pile: https://huggingface.co/datasets/EleutherAI/pile

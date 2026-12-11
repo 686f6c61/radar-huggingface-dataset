@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "La Banque Postale - Banque et Assurance - Ouverture Compte en Ligne",
-      "url": "https://www.labanquepostale.fr/?msockid=00211c47c7dd661d3b4b0baec67467e6",
-      "snippet": "Aug 31, 2026 · Découvrez les solutions banque et assurance de La Banque Postale. Ouverture d'un compte en ligne pour les …"
-    },
-    {
-      "title": "Connexion à mon espace client - La Banque Postale",
-      "url": "https://www.labanquepostale.fr/particulier/connexion-espace-client.html?msockid=00211c47c7dd661d3b4b0baec67467e6",
-      "snippet": "Connectez-vous à votre espace client La Banque Postale. Accédez à votre compte particulier en ligne ou via l'application mobile, en …"
-    },
-    {
-      "title": "L'Espace Client Internet - La Banque Postale",
-      "url": "https://www.labanquepostale.fr/particulier/comptes-et-cartes/espaces-clients/banque-en-ligne.html?msockid=00211c47c7dd661d3b4b0baec67467e6",
-      "snippet": "La Banque Postale vous propose une offre riche, complète, pratique, et simple d’utilisation pour vous permettre de gérer vos …"
-    },
-    {
-      "title": "Reprendre la création d'un compte - La Banque Postale",
-      "url": "https://ouverturecompte.labanquepostale.fr/reprendre",
-      "snippet": "Continuez la création de votre compte en ligne avec La Banque Postale, simple et rapide pour accéder à vos services bancaires."
-    },
-    {
-      "title": "Prêt personnel Projet - Financement de Projets - La Banque Postale",
-      "url": "https://www.labanquepostale.fr/particulier/emprunter/financement-de-projets/pret-personnel-projet.html?msockid=00211c47c7dd661d3b4b0baec67467e6",
-      "snippet": "Financez tous vos projets (voyage, bébé, mariage, équipement) grâce au Prêt personnel Projet de La Banque Postale, solution de …"
-    }
-  ]
+  "sources": []
 }

@@ -2,112 +2,110 @@
 
 ## Resumen
 
-Kvark-Sparkle-2.0-35B-A3B-FP8 es la versión cuantizada en FP8 del modelo Kvark-Sparkle-2.0-35B-A3B, desarrollado por Egzakta. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura Mixture of Experts (MoE) derivada de la familia Qwen4, diseñado específicamente para razonamiento eficiente: reduce el número de tokens de razonamiento manteniendo una precisión cercana a la del modelo base de referencia. La cuantización FP8 está pensada para servir el modelo con vLLM y SGLang en hardware de 80 GB.
+Kvark-Sparkle-2.0-35B-A3B-FP8 es la versión en precisión FP8 del modelo Kvark-Sparkle-2.0-35B-A3B, desarrollado por Egzakta. Se trata de un ajuste fino orientado a la reducción de tokens de razonamiento sobre el modelo base Qwen4-35B-A3B, una arquitectura MoE (mixture of experts) con capacidades multimodales de entrada imagen-texto. La versión FP8 está pensada para servir el modelo con vLLM y SGLang, e incluye la cabeza de predicción multi-token (MTP) y el codificador visual.
 
-El modelo incorpora una cabeza de predicción multi-token (MTP) y un codificador de visión, y conserva los tensores FP8 originales de Qwen para la gran mayoría de los pesos. Solo 130 proyecciones de atención se modifican respecto al checkpoint FP8 de Qwen, lo que facilita su integración con los parsers y recetas de despliegue de Qwen4.
+El objetivo del modelo es reducir el coste de inferencia en tareas de razonamiento: según la model card, consigue un 46,8 % menos de tokens de razonamiento en la mediana y un 24,9 % menos en la media frente a Qwen4-35B-A3B-FP8, con una pérdida de precisión de 1,92 puntos porcentuales (71,57 % frente a 73,48 % sobre 313 problemas). La velocidad de decodificación con MTP activo alcanza los 4.785 tokens por segundo en una H200, 1,62 veces la tasa sin drafter.
 
-Es relevante ahora porque ofrece una vía práctica de reducir el coste de inferencia en modelos de razonamiento: en 313 problemas de evaluación, recorta un 46,8 % los tokens de razonamiento en la mediana con una pérdida de precisión de 1,92 puntos porcentuales, y la decodificación especulativa con MTP=3 multiplica por 1,62 el throughput en una H200.
+Los pesos FP8 de las proyecciones de atención son los propios de Qwen; Sparkle 2.0 modifica 130 proyecciones de atención (en BF16 también en el checkpoint FP8 de Qwen), y el resto de tensores son idénticos byte a byte a los de Qwen/Qwen4-35B-A3B-FP8. El repositorio ocupa 60,2 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas QSA (atención lineal) y Gated DeltaNet, cabeza MTP y codificador de visión |
-| Parametros totales | 56.823.261.843 (según safetensors) |
-| Parametros activos | 35B-A3B (aproximadamente 3B activos, según nomenclatura) |
-| Longitud de contexto | Hasta 1.048.576 tokens (caché KV calculada); contexto de entrenamiento no disponible |
-| Tipos de cuantizacion | FP8 (pesos), BF16 (proyecciones de atención y algunos tensores), FP32 (escalas de bloque) |
+| Arquitectura | MoE transformer con atención QSA (Qwen Sparse Attention) y capas Gated DeltaNet; incluye cabeza MTP y codificador visual |
+| Parametros totales | 56.823.261.843 (56,8 mil millones) |
+| Parametros activos | 35B-A3B (aproximadamente 3 mil millones activos, según nomenclatura del modelo base) |
+| Longitud de contexto | Hasta 1.048.576 tokens (calculado a partir de config.json; la model card documenta KV cache a 32K, 131K y 1M) |
+| Tipos de cuantizacion | FP8 (pesos), escalas de bloque FP32, tensores BF16; KV cache NVFP4 opcional en vLLM |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8), compatible con transformers, vLLM y SGLang |
+| Formato de pesos | safetensors (FP8 y BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante afinada de Qwen4-35B-A3B con arquitectura MoE. Combina 10 capas QSA (atención lineal con indexador) y capas Gated DeltaNet, con 2 cabezas KV de 256 dimensiones, lo que da un coste de caché KV de 20 KiB por token en BF16. Incluye una cabeza de predicción multi-token (MTP) que actúa como drafter para decodificación especulativa, y un codificador de visión que habilita la entrada image-text-to-text.
+El modelo parte de Qwen4-35B-A3B, un transformer MoE con atención dispersa QSA y capas Gated DeltaNet, e incorpora una cabeza de predicción multi-token (MTP) para decodificación especulativa. La versión FP8 conserva el codificador visual y la cabeza MTP. Según la model card, 64.231 tensores (31.616 pesos FP8, 31.488 escalas de bloque FP32, 1.124 tensores BF16 y 3 tensores de índice) son idénticos a los de Qwen/Qwen4-35B-A3B-FP8 en la revisión 4d35041fcd017a5608bd83bb65388757919d029c; las 130 proyecciones de atención modificadas se mantienen en BF16.
 
-En cuanto a la cuantización, los tensores FP8 son los originales de Qwen; el autor solo modifica 130 proyecciones de atención que en el checkpoint FP8 de Qwen ya están en BF16. Los 64.231 tensores restantes (31.616 pesos FP8, 31.488 escalas de bloque FP32, 1.124 tensores BF16 y 3 tensores de índice) son idénticos byte a byte al checkpoint `Qwen/Qwen4-35B-A3B-FP8` en la revisión indicada. Los detalles de entrenamiento, composición del dataset, número de tokens y uso de RLHF/DPO no están disponibles en la información proporcionada; se remite a la model card principal.
+El ajuste fino de Sparkle 2.0 se orienta a "efficient reasoning": reducir la longitud de las cadenas de razonamiento manteniendo la precisión. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO; esa información se remite a la model card principal del modelo base BF16. La innovación técnica destacable es la combinación de MTP con decodificación especulativa (MTP=3) y la reducción de tokens de razonamiento, que en la práctica reduce el coste por consulta.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento (thinking) configurable mediante `reasoning_effort` (niveles como `high` u `off`).
-- Razonamiento eficiente: produce menos tokens de razonamiento que el modelo base de referencia, con una reducción del 46,8 % en la mediana.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias al codificador de visión incluido.
-- Soporte de tool calling / function calling mediante el parser `qwen4` en vLLM y SGLang.
-- Compatible con agentes y razonamiento multi-paso a través de la API compatible con OpenAI.
-- Decodificación especulativa con MTP (hasta 3 tokens especulativos) para acelerar la inferencia.
-- Capacidades multilingües limitadas al inglés según la model card.
+- Generación de texto y razonamiento multi-paso con modo "thinking" configurable por petición mediante `reasoning_effort` (niveles como `high` u `off`).
+- Entrada multimodal imagen-texto (pipeline image-text-to-text) gracias al codificador visual incluido.
+- Razonamiento matemático y aritmético (los benchmarks de velocidad usan prompts aritméticos cortos).
+- Soporte de tool calling / function calling mediante los parsers `qwen4` en vLLM y el detector `qwen4_detector.py` en SGLang.
+- Compatibilidad con agentes y razonamiento multi-paso a través de la API compatible con OpenAI.
+- Decodificación especulativa con MTP para acelerar la generación.
+- Capacidades multilingües limitadas: la model card solo declara inglés.
 
 ## Casos de uso
 
-- Razonamiento matemático y aritmético en producción: el modelo resuelve problemas de aritmética y lógica con menos tokens de razonamiento, lo que reduce el coste por consulta en entornos de alta demanda; el benchmark de velocidad usa precisamente 32 prompts aritméticos concurrentes.
-- Asistentes de razonamiento con control de esfuerzo: permite ajustar `reasoning_effort` por petición para equilibrar latencia y precisión, útil en aplicaciones donde algunas consultas requieren pensamiento profundo y otras respuestas rápidas.
-- Análisis de documentos con imágenes: al ser image-text-to-text, puede procesar capturas, diagramas o formularios junto con texto, adecuado para extracción de información estructurada.
-- Agentes con tool calling: la integración con el parser `qwen4` y `--enable-auto-tool-choice` permite construir pipelines de agentes que invocan funciones externas en vLLM.
-- Servicio de inferencia de alto throughput: con MTP=3 alcanza 4.785 tokens/s en una H200, adecuado para backends de chat o generación masiva por lotes.
-- Contextos largos: la caché KV calculada permite hasta 1.048.576 tokens (20 GiB en BF16, aproximadamente 3,6 veces menos con NVFP4), útil para análisis de repositorios o conversaciones extensas.
-- Evaluación comparativa de eficiencia de razonamiento: el modelo y sus registros de evaluación publicados permiten reproducir estudios sobre trade-offs entre precisión y tokens de razonamiento.
+- Razonamiento matemático y aritmético de alto volumen: el modelo reduce los tokens de razonamiento un 46,8 % en la mediana, lo que abarata consultas repetitivas de cálculo y verificación numérica en pipelines de datos.
+- Asistentes de razonamiento con coste controlado: al recortar la longitud de las cadenas de pensamiento, encaja en servicios donde el coste por token de salida es crítico y se tolera una pérdida de precisión de en torno a 2 puntos.
+- Procesamiento de documentos con imágenes: el codificador visual y el pipeline image-text-to-text permiten extraer y razonar sobre contenido de capturas, formularios o gráficos.
+- Agentes con tool calling: los parsers `qwen4` en vLLM y SGLang permiten integrar el modelo en flujos de agentes que invocan funciones externas, con `--enable-auto-tool-choice`.
+- Despliegue en una sola GPU de 80 GB: los pesos FP8 ocupan 39,7 GB en GPU y la tabla n-gram de 20,5 GB en RAM de host, lo que permite servir el modelo con contexto largo en una H200 o A100 de 80 GB.
+- Generación de código y razonamiento técnico: aunque la model card no publica benchmarks de código, el modelo hereda las capacidades del base Qwen4-35B-A3B y admite modo thinking para tareas de depuración y explicación.
+- Evaluación comparativa de eficiencia: útil como referencia para medir el trade-off precisión/coste frente al base Qwen4 en paneles de evaluación propios.
 
 ## Benchmarks y rendimiento
 
-Resultados en 313 problemas retenidos de 10 benchmarks, comparados con `Qwen/Qwen4-35B-A3B-FP8` en el mismo arnés (vLLM, MTP=3, thinking en `high`, mismos prompts y muestreo):
+Resultados sobre 313 problemas retenidos de 10 benchmarks, frente a Qwen/Qwen4-35B-A3B-FP8 en el mismo harness (vLLM, MTP=3, thinking en `high`, mismos prompts y muestreo):
 
-| Métrica | Kvark-Sparkle-2.0-35B-A3B-FP8 | Qwen4-35B-A3B-FP8 | Diferencia |
-|---|---:|---:|---|
+| Metrica | Kvark-Sparkle-2.0-35B-A3B-FP8 | Qwen4-35B-A3B-FP8 | Diferencia |
+|---|---:|---:|---:|
 | Precisión | 71,57 % (224/313) | 73,48 % (230/313) | -1,92 pp, intervalo 95 % -5,8 a +2,2 |
 | Tokens de razonamiento, mediana | 259 | 487 | -46,8 % |
 | Tokens de razonamiento, media | 4.592 | 6.118 | -24,9 % |
 | Respuestas cortadas en el límite de 32.768 tokens | 22 | 35 | — |
 
-En el panel de desarrollo de 160 ítems, ambos modelos obtienen 73,1 %.
+En el panel de desarrollo de 160 ítems ambos modelos obtienen 73,1 %. Velocidad en vLLM sobre una H200 con 32 prompts aritméticos cortos decodificados simultáneamente (hasta 1.024 tokens cada uno, tras calentamiento de 4 prompts):
 
-Velocidad en proceso con vLLM en una H200 (32 prompts aritméticos cortos concurrentes, hasta 1.024 tokens cada uno, tras un calentamiento de 4 prompts):
-
-| Configuración | Tokens generados | Tiempo real | Throughput de salida | Relativo |
+| Configuracion | Tokens generados | Tiempo | Throughput de salida | Relativo |
 |---|---:|---:|---:|---:|
-| MTP=0 (drafter desactivado) | 24.372 | 8,27 s | 2.948 tok/s | 1,00x |
-| MTP=3 (drafter activado) | 23.445 | 4,90 s | 4.785 tok/s | 1,62x |
+| MTP=0 (sin drafter) | 24.372 | 8,27 s | 2.948 tok/s | 1,00x |
+| MTP=3 (con drafter) | 23.445 | 4,90 s | 4.785 tok/s | 1,62x |
 
-El tiempo por respuesta frente a Qwen4-35B-A3B-FP8 no se ha medido. Las tablas por benchmark, el método y las limitaciones están en la model card principal.
+El tiempo por respuesta frente a Qwen4-35B-A3B-FP8 no se ha medido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: vLLM mantiene 39,7 GB de pesos en la GPU y la tabla de n-gramas de 20,5 GB en RAM del host; una GPU de 80 GB aloja el modelo y un contexto largo.
-- RAM del host: debe soportar al menos la tabla de 20,5 GB; el uso real no se ha medido.
-- GPU recomendadas: H200 (mediciones de velocidad), A100 80 GB, H100 80 GB; cualquier GPU de 80 GB para servir con vLLM o SGLang.
-- GPU de consumo: no se indica compatibilidad con GPU de consumo; el tamaño de pesos y la tabla en RAM lo hacen inviable en tarjetas de 24 GB sin estrategias adicionales no documentadas.
-- Opciones de despliegue: vLLM (imagen Docker `vllm/vllm-openai:qwen4`, con parsers `qwen4`, caché KV NVFP4 y configuración especulativa MTP), SGLang (cookbook de Qwen4-35B-A3B), transformers como librería base.
-- Latencia y throughput: 4.785 tok/s con MTP=3 frente a 2.948 tok/s con MTP=0 en una H200 (32 peticiones concurrentes); el tiempo por respuesta frente al modelo base no se ha medido.
-- Caché KV por secuencia en BF16: 0,6 GiB a 32.768 tokens, 2,5 GiB a 131.072 tokens, 20 GiB a 1.048.576 tokens; estado Gated DeltaNet aproximadamente 60 MiB en cualquier contexto. La caché NVFP4 es aproximadamente 3,6 veces menor.
+- VRAM estimada: 39,7 GB de pesos en GPU en FP8; la tabla n-gram de 20,5 GB reside en RAM de host.
+- GPU recomendadas: una H200 o A100 de 80 GB permite alojar el modelo y contexto largo; también cabe en GPUs de 80 GB en general.
+- No cabe en GPUs de consumo de 24 GB (RTX 4090) ni de 48 GB sin cuantización adicional no documentada.
+- KV cache BF16 por secuencia: 0,6 GiB a 32.768 tokens, 2,5 GiB a 131.072 tokens y 20 GiB a 1.048.576 tokens; el estado Gated DeltaNet ocupa unos 60 MiB independientemente del contexto. Con KV cache NVFP4 el consumo es aproximadamente 3,6 veces menor.
+- Opciones de despliegue: vLLM (imagen `vllm/vllm-openai:qwen4`) y SGLang (cookbook de Qwen4-35B-A3B). La model card no menciona llama.cpp, Ollama ni TGI.
+- Throughput medido: 4.785 tok/s con MTP=3 y 2.948 tok/s con MTP=0 en una H200 con 32 peticiones concurrentes.
+- La RAM de host necesaria no se ha medido, pero debe alojar al menos la tabla de 20,5 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión (313 problemas) | Tokens de razonamiento (mediana) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Kvark-Sparkle-2.0-35B-A3B-FP8 | 56,8B totales (35B-A3B) | hasta 1.048.576 (calculado) | 71,57 % | 259 | Apache 2.0 | Hugging Face, vLLM, SGLang |
-| Qwen4-35B-A3B-FP8 | 35B-A3B | no disponible | 73,48 % | 487 | no disponible en la información | Hugging Face, vLLM, SGLang |
-| Kvark-Sparkle-2.0-35B-A3B (BF16) | 35B-A3B | no disponible | mismos resultados que la versión FP8 | 259 | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Precision (313 problemas) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kvark-Sparkle-2.0-35B-A3B-FP8 | 56,8B totales (35B-A3B) | hasta 1.048.576 | 71,57 % | Apache 2.0 | Hugging Face, vLLM, SGLang |
+| Qwen/Qwen4-35B-A3B-FP8 | 35B-A3B | no disponible en la informacion | 73,48 % | no disponible en la informacion | Hugging Face, vLLM, SGLang |
+| Egzakta/Kvark-Sparkle-2.1-35B-A3B-FP8 | 35B-A3B | no disponible en la informacion | cierra la brecha de precisión con el base según la model card | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+La comparativa con otras familias de modelos del mismo tamaño no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pérdida de precisión de 1,92 puntos porcentuales frente a Qwen4-35B-A3B-FP8 en el conjunto de 313 problemas, con un intervalo de confianza que incluye el cero (-5,8 a +2,2); la ventaja en eficiencia no es gratuita en exactitud.
-- 22 respuestas quedaron cortadas en el límite de 32.768 tokens durante la evaluación, lo que puede afectar a tareas de razonamiento muy largo.
-- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Riesgo de alucinación no cuantificado en la información disponible; como modelo de razonamiento, puede generar cadenas de pensamiento plausibles pero incorrectas.
-- Sesgos conocidos no documentados en la información proporcionada.
-- La configuración de servidor con parsers `qwen4` y caché KV NVFP4 no ha sido probada por el autor; los benchmarks se ejecutaron en el motor offline de vLLM con la caché KV por defecto.
-- El uso de los parsers de Qwen3 en lugar de los de `qwen4` provoca que las peticiones con `reasoning_effort` en `off` devuelvan toda la respuesta como razonamiento.
-- El uso de RAM del host no se ha medido; debe soportar al menos la tabla de 20,5 GB.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen4 del que deriva.
+- Pérdida de precisión de 1,92 puntos porcentuales frente al base Qwen4-35B-A3B-FP8, con un intervalo de confianza del 95 % que va de -5,8 a +2,2 puntos; el resultado no descarta diferencias mayores en otros conjuntos.
+- 22 respuestas se cortaron en el límite de 32.768 tokens durante la evaluación, lo que puede afectar a tareas de razonamiento muy largo.
+- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- La model card advierte de que el comando de servidor vLLM con parsers `qwen4` y KV cache NVFP4 no ha sido probado por los autores; los benchmarks se ejecutaron en el motor offline de vLLM con la KV cache por defecto.
+- Usar los parsers de Qwen3 en lugar de los de Qwen4 provoca que, con `reasoning_effort` en `off`, toda la respuesta se devuelva como razonamiento.
+- El consumo de RAM de host no se ha medido; debe reservarse al menos el espacio de la tabla n-gram de 20,5 GB.
+- Existe una versión más reciente (Kvark-Sparkle-2.1-35B-A3B-FP8) que, según la model card, mantiene la reducción de tokens y cierra la brecha de precisión con el base; conviene evaluar su uso en producción.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un ajuste fino sobre Qwen4, hereda los del modelo base.
+- Licencia Apache 2.0, que permite uso comercial con las obligaciones habituales de atribución y aviso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B-FP8
-- Modelo base (BF16): https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
-- Resultados y método en la model card principal: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B#results
-- Configuración de thinking y muestreo: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B#thinking-and-sampling
+- Modelo base BF16: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
+- Versión 2.1 FP8: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-FP8
+- Adaptador LoRA 2.1: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-LoRA
 - Dataset de evaluaciones: https://huggingface.co/datasets/Egzakta/Kvark-Sparkle-2.0-35B-A3B-evals
-- Checkpoint FP8 de Qwen de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Checkpoint FP8 de Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
 - Receta de vLLM para Qwen4-35B-A3B: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
 - Cookbook de SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B

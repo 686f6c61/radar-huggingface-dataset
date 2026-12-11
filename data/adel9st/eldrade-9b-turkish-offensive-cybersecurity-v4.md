@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Eldrade-9B-Turkish-Offensive-Cybersecurity-v4 es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-9B, desarrollado por el usuario Adel9st, orientado a tareas de ciberseguridad ofensiva y auditoría de código en turco e inglés. El modelo parte de la arquitectura Qwen3.5, un transformer denso de 9.409.813.744 parámetros, y hereda las capacidades multimodales (image-text-to-text) del modelo base, además de las funciones de razonamiento con etiquetas think y tool calling.
+Eldrade-9B-Turkish-Offensive-Cybersecurity-v4 es un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-9B, desarrollado por el usuario Adel9st, orientado a tareas de ciberseguridad ofensiva con enfasis en el idioma turco. El modelo parte de una arquitectura transformer densa de aproximadamente 9.400 millones de parametros y hereda las capacidades multimodales (image-text-to-text) y de razonamiento del modelo Qwen3.5 original, sobre las que se ha realizado un entrenamiento adicional especializado en red-team, pentesting y auditoria de codigo.
 
-El modelo se presenta como una herramienta para red team, pentesting y revisión de seguridad de código, con especial énfasis en el idioma turco. Emplea la licencia Apache 2.0 y se distribuye en formatos safetensors y GGUF, lo que facilita su despliegue tanto en entornos de servidor como en local mediante Ollama. El acceso está restringido (gated) en Hugging Face, por lo que es necesario aceptar las condiciones de uso antes de descargarlo.
+El modelo se distribuye bajo licencia Apache 2.0 pero con acceso restringido (gated) en Hugging Face, lo que obliga a aceptar condiciones adicionales antes de descargar los pesos. Su publicacion es reciente (diciembre de 2026) y su adopcion es todavia muy limitada (39 descargas, 0 likes en el momento de la consulta), por lo que debe considerarse un artefacto experimental mas que un modelo consolidado.
 
-La relevancia de este modelo radica en su especialización vertical: frente a modelos generalistas, ofrece un ajuste orientado a dominios de seguridad ofensiva y a la lengua turca, un nicho poco cubierto por los grandes modelos comerciales. No obstante, la ausencia de documentación técnica detallada y de resultados de benchmarks publicados limita la evaluación objetiva de su rendimiento real.
+Su relevancia radica en la combinacion poco habitual de tres factores: un tamano de 9B manejable en hardware de gama alta de consumo, especializacion en dominios de seguridad ofensiva y soporte nativo para turco e ingles. No obstante, la ausencia de benchmarks publicados y de documentacion tecnica detallada limita seriamente cualquier evaluacion rigurosa de su rendimiento real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3.5) |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (disponible en el repo); safetensors en precision completa |
-| Idiomas soportados | Inglés (en), turco (tr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, GGUF |
+| Arquitectura | Transformer denso (derivado de Qwen3.5, tarea image-text-to-text) |
+| Parametros totales | 9.409.813.744 (~9,4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF disponible en el repositorio; cuantizaciones concretas no detalladas |
+| Idiomas soportados | Ingles (en), turco (tr) |
+| Licencia | Apache 2.0 (con acceso restringido/gated en Hugging Face) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen/Qwen3.5-9B, un transformer denso de aproximadamente 9.400 millones de parámetros. La arquitectura concreta del modelo base (número de capas, dimensiones ocultas, mecanismo de atención) no se detalla en la información proporcionada. El ajuste fino se ha realizado sobre este modelo base, incorporando las capacidades multimodales de tipo image-text-to-text que el pipeline declara, así como las funciones de razonamiento con etiquetas think y tool calling.
+El modelo se construye sobre Qwen/Qwen3.5-9B, un transformer denso de la familia Qwen3.5 con capacidades multimodales (procesa imagen y texto como entrada y genera texto). Las etiquetas del repositorio indican soporte de razonamiento explicito (modo thinking mediante etiquetas think), tool calling y generacion conversacional. El ajuste fino se ha orientado a dominios de ciberseguridad ofensiva y en lengua turca, segun reflejan las etiquetas "turkish-cybersecurity", "red-team", "offensive-security", "pentesting" y "code-audit".
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste fino, ni sobre si se emplearon técnicas de RLHF, DPO o supervisión específica. Tampoco se documentan innovaciones técnicas propias del ajuste. Los tags del repositorio indican compatibilidad con endpoints y con Ollama, lo que sugiere que el autor ha preparado el modelo para su despliegue en infraestructuras estándar.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas propias del fine-tune mas alla de las heredadas del modelo base. El repositorio incluye referencias a "moonbringer" y "eldrade" como identificadores del linaje o proyecto, sin mas detalle tecnico disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno.
-- Razonamiento explícito mediante etiquetas think (modo thinking).
-- Tool calling y function calling, según los tags del repositorio.
-- Capacidades multimodales image-text-to-text heredadas del modelo base.
-- Especialización en ciberseguridad ofensiva: red team, pentesting y auditoría de código.
-- Soporte bilingüe en inglés y turco, con énfasis en terminología de seguridad en turco.
-- Capacidad de razonamiento multi-paso orientada a agentes.
-- Generación de código y análisis de vulnerabilidades en el contexto de seguridad.
+- Generacion de texto y conversacion multi-turno en ingles y turco.
+- Razonamiento explicito mediante modo thinking (etiquetas think).
+- Soporte de tool calling / function calling, segun etiquetas del repositorio.
+- Capacidades multimodales de entrada: procesamiento de imagen y texto (image-text-to-text).
+- Generacion y auditoria de codigo, con enfasis en contextos de seguridad (code-audit).
+- Asistencia en tareas de red-team, pentesting y seguridad ofensiva.
+- Compatibilidad declarada con endpoints y con despliegue via Ollama (etiqueta "ollama").
+- Capacidades multilingues limitadas a ingles y turco.
 
 ## Casos de uso
 
-- Auditoría de código de seguridad: el modelo puede revisar fragmentos de código en busca de vulnerabilidades comunes (inyección, desbordamientos, mala gestión de secretos) y proponer correcciones, aprovechando su ajuste específico en code-audit.
-- Red team asistido: sirve como apoyo en la planificación de pruebas de penetración, generando hipótesis de ataque y vectores de explotación sobre entornos controlados y con autorización expresa.
-- Formación en ciberseguridad en turco: permite generar material didáctico, explicaciones y ejercicios prácticos en turco sobre técnicas ofensivas, un idioma con escasa cobertura en herramientas de seguridad.
-- Análisis de informes y logs: con su capacidad de contexto conversacional, puede resumir y correlacionar hallazgos de escaneos y registros para priorizar incidentes.
-- Asistente de pentesting con tool calling: integrado en un agente que invoca herramientas de reconocimiento y explotación, el modelo puede orquestar pasos multi-paso y razonar sobre los resultados.
-- Generación de scripts de automatización: puede producir scripts de reconocimiento y explotación en Python o Bash para entornos de laboratorio, con explicaciones en inglés o turco.
-- Soporte a equipos SOC: ayuda a redactar y clasificar alertas y a traducir hallazgos técnicos entre inglés y turco para equipos bilingües.
+- Auditoria de codigo de seguridad: el modelo puede revisar fragmentos de codigo en busca de vulnerabilidades comunes (inyeccion, desbordamientos, malas practicas criptograficas) y proponer correcciones, aprovechando su especializacion en code-audit.
+- Formacion en red-team: uso en entornos controlados de laboratorio para generar escenarios de ataque, explicar tecnicas de pentesting y simular conversaciones de analisis ofensivo en turco e ingles.
+- Asistencia a analistas de seguridad en turco: redaccion y traduccion de informes tecnicos de vulnerabilidades, ya que el modelo cubre especificamente el turco, idioma poco representado en modelos especializados en seguridad.
+- Generacion de pruebas de concepto (PoC) educativas: creacion de scripts y explicaciones de exploits en entornos de formacion con aislamiento, siempre bajo supervision humana y marcos legales.
+- Automatizacion de triaje de hallazgos: integracion via tool calling en pipelines que clasifican alertas de escaneo y generan resumenes tecnicos multi-turno.
+- Analisis de capturas o diagramas de red: gracias a su capacidad image-text-to-text, puede interpretar imagenes de topologias o pantallas y comentarlas en contexto de seguridad.
+- Despliegue local en laboratorio: al ofrecer pesos GGUF y compatibilidad con Ollama, puede ejecutarse en estaciones de trabajo con GPU de consumo para pruebas sin conexion.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (FP16/BF16): aproximadamente 19-20 GB solo para los pesos, más overhead de activaciones; se recomienda al menos 24 GB.
-- VRAM estimada en cuantización GGUF Q4: en torno a 6-7 GB, apta para GPUs de consumo.
-- VRAM estimada en cuantización GGUF Q8: en torno a 10-11 GB.
-- GPU recomendadas: NVIDIA A100 (40/80 GB), H100 para despliegues de alta concurrencia; RTX 4090 (24 GB) para FP16; RTX 3090/4080 (16-24 GB) para cuantizaciones Q8.
-- Cabe en GPU de consumo: sí, mediante GGUF Q4/Q5 en GPUs con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4070, etc.).
-- Opciones de despliegue: transformers, vLLM, TGI, llama.cpp, Ollama (tag explícito en el repo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 19-20 GB solo para pesos, mas overhead de contexto (entorno a 22-26 GB en la practica).
+- Cuantizacion GGUF: en Q8 ronda los 10 GB; en Q4_K_M aproximadamente 5,5-6 GB, lo que permite ejecucion en GPU de consumo.
+- GPU recomendadas: A100 40GB o H100 para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 ajustado o Q8; RTX 3090/4080 (16-24 GB) para cuantizaciones Q8/Q6.
+- Cabe en GPU de consumo: si, en RTX 4090, 4080, 3090 o 4070 Ti Super con cuantizacion Q4/Q5; en GPUs de 8-12 GB solo con cuantizaciones agresivas (Q4 o inferiores) y contexto reducido.
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp y Ollama (por los pesos GGUF y la etiqueta ollama), vLLM y TGI previsiblemente compatibles al derivar de Qwen3.5, aunque no se confirma explicitamente.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Eldrade-9B-Turkish-Offensive-Cybersecurity-v4 | 9,4 B | No disponible | Ciberseguridad ofensiva, turco | Apache 2.0 | Gated |
-| Qwen/Qwen3.5-9B (base) | 9,4 B | No disponible | Generalista, multimodal | Apache 2.0 | Abierto |
-| Modelos generalistas de ~9B (p. ej. Llama 3.1 8B) | ~8 B | 128 K (referencia) | Generalista | Licencia propia | Abierto con condiciones |
+| Eldrade-9B-Turkish-Offensive-Cybersecurity-v4 | ~9,4B | no disponible | Ciberseguridad ofensiva, turco/ingles | Apache 2.0 (gated) | Hugging Face, acceso restringido |
+| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | Proposito general, multimodal | Apache 2.0 | Hugging Face, abierto |
+| Modelos de seguridad ofensiva de 7-8B (genericos) | 7-8B | variable | Red-team / pentesting | variable | variable |
+| Modelos multilingues de 9-13B de proposito general | 9-13B | variable | Proposito general | variable | variable |
 
-La comparativa directa con alternativas especializadas en ciberseguridad no está disponible en la información proporcionada; el modelo base Qwen3.5-9B es la referencia más fiable para evaluar la ganancia del ajuste.
+La comparativa cuantitativa no es posible por la ausencia de benchmarks publicados del modelo Eldrade. Frente al Qwen3.5-9B base, la diferencia principal es la especializacion en seguridad y turco, a costa de un acceso restringido y de un riesgo mayor de comportamiento sesgado hacia lo ofensivo.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: como todo modelo generativo, puede inventar vulnerabilidades, comandos o referencias CVE inexistentes; requiere validación humana.
-- Uso dual: la especialización en seguridad ofensiva implica riesgo de uso malintencionado; debe emplearse únicamente en entornos autorizados y con fines legítimos.
-- Idiomas limitados a inglés y turco; el rendimiento en castellano u otros idiomas no está garantizado.
-- Longitud de contexto no documentada, lo que impide planificar tareas de análisis de código extenso con garantías.
-- Ausencia de benchmarks publicados: no hay evidencia cuantitativa de su rendimiento frente al modelo base ni frente a alternativas.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad legal del uso recae en el desplegador.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de mejora frente al modelo base ni de calidad en tareas de seguridad.
+- Riesgo elevado de alucinacion en contenido tecnico de seguridad (CVE, exploits, APIs), agravado por la especializacion y la falta de validacion.
+- Sesgo de dominio: el ajuste ofensivo puede producir respuestas que favorezcan tecnicas de ataque sin las salvaguardas adecuadas; requiere uso en entornos controlados y con supervision.
+- Idiomas limitados a ingles y turco; el rendimiento en castellano no esta garantizado.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el uso en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero las condiciones adicionales del acceso gated deben revisarse antes de desplegar.
+- Adopcion muy baja (39 descargas) y sin validacion de la comunidad: no recomendable como dependencia critica en produccion.
+- Longitud de contexto no documentada: no se puede planificar su uso en conversaciones o documentos largos sin verificacion empirica.
+- El modelo base Qwen3.5-9B puede tener sus propias limitaciones y sesgos heredados, no documentados en esta ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Adel9st/Eldrade-9B-Turkish-Offensive-Cybersecurity-v4
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales asociados a este modelo.

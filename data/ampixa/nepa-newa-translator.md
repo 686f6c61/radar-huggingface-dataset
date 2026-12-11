@@ -2,89 +2,96 @@
 
 ## Resumen
 
-Nepa-Newa Translator es un modelo de traducción de voz (speech-to-speech) desarrollado por ampixa, orientado al par de idiomas nepalí (ne) y nepal bhasa o newari (new). El modelo se publica en Hugging Face con pipeline declarado de reconocimiento automático de voz y etiquetas que cubren ASR, TTS, traducción de voz y asistente de voz, lo que sugiere un sistema integrado de reconocimiento, traducción y síntesis para conversación entre hablantes de ambos idiomas.
+Nepa Newa Translator es un modelo orientado a traducción de voz y texto entre nepalí (ne), newari o nepal bhasa (new) y tamang (taj), desarrollado por el usuario ampixa y publicado en Hugging Face bajo acceso restringido. El repositorio combina múltiples artefactos (ONNX, safetensors, GGUF, CTranslate2) y se presenta como un sistema de traducción de voz para asistentes conversacionales, con pipeline declarado de reconocimiento automático de voz. Los tags de la model card mencionan componentes basados en Gemma y NLLB, lo que sugiere una arquitectura híbrida que encadena ASR, traducción y síntesis de voz.
 
-Con 7.518.069.290 parámetros (aproximadamente 7,5 mil millones) según los pesos en safetensors, se sitúa en la franja de modelos tipo Gemma de 7B, y de hecho la etiqueta "gemma" aparece entre sus tags, lo que apunta a una base derivada de esa familia. El repositorio ocupa 9,7 GB y ofrece pesos en safetensors, ONNX y GGUF, lo que facilita su despliegue tanto en entornos de servidor como en inferencia local optimizada.
+El dato más concreto disponible es el recuento de parámetros en safetensors: 7.518.069.290 (aproximadamente 7,5 mil millones), con un tamaño de repositorio de 10,4 GB. No se especifica si ese total corresponde a un único modelo o a la suma de varios componentes empaquetados en el repositorio. La licencia declarada son los términos de uso de Gemma, lo que condiciona el uso comercial y obliga a aceptar las condiciones de acceso en Hugging Face antes de la descarga.
 
-El modelo es relevante por su especialización en un par lingüístico de bajos recursos: el newari cuenta con pocos recursos digitales y prácticamente no existe oferta de traducción de voz dedicada. Su acceso está restringido (gated) y la licencia se etiqueta como "ampixa-internal-pending-review", por lo que su uso comercial queda sujeto a la aprobación del autor.
+El modelo es relevante por cubrir un par de lenguas de bajos recursos y poca cobertura comercial (newari y tamang), y por ofrecer un pipeline de voz a voz orientado a asistentes. Sin embargo, la información pública es muy escasa: no hay model card detallada, no hay benchmarks y el número de descargas es de 4, por lo que cualquier evaluación en producción debe hacerse con cautela y validación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiqueta "gemma" en los tags; pipeline declarado ASR) |
-| Parametros totales | 7.518.069.290 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se ofrecen pesos GGUF, lo que implica cuantizaciones derivadas, pero no se detallan) |
-| Idiomas soportados | ne (nepalí), new (nepal bhasa / newari) |
-| Licencia | ampixa-internal-pending-review (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | safetensors, ONNX, GGUF |
+| Arquitectura | no disponible (los tags mencionan Gemma y NLLB; se desconoce la composición exacta) |
+| Parametros totales | 7.518.069.290 (safetensors) |
+| Parametros activos | no disponible (no se declara que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repositorio incluye artefactos GGUF, ONNX y CTranslate2, pero no se detallan las variantes) |
+| Idiomas soportados | nepalí (ne), newari / nepal bhasa (new); tag adicional taj (tamang) |
+| Licencia | gemma-terms-of-use (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | safetensors, GGUF, ONNX, CTranslate2 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información publicada sobre la arquitectura interna más allá de las etiquetas del repositorio. La presencia de la etiqueta "gemma" y el tamaño de 7,5 mil millones de parámetros sugieren una base derivada de un transformer decoder-only de la familia Gemma, adaptado para tareas de voz y traducción. El pipeline declarado es automatic-speech-recognition, aunque las etiquetas incluyen también TTS, speech-translation y voice-assistant, lo que indica que el modelo cubre el ciclo completo de reconocimiento, traducción y síntesis.
+No se dispone de información publicada sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Los tags del repositorio apuntan a una combinación de componentes: Gemma como base generativa, NLLB como motor de traducción, CTranslate2 para inferencia optimizada, y formatos ONNX y GGUF para despliegue en distintos entornos. El pipeline declarado es automatic-speech-recognition, lo que indica que al menos parte del sistema es un modelo ASR.
 
-No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco hay información sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta sección debe considerarse no disponible a partir de la información proporcionada.
+La presencia simultánea de artefactos ASR, de traducción y de TTS (el tag voice-assistant sugiere síntesis de voz) apunta a un pipeline encadenado de voz a texto, traducción y texto a voz, más que a un único transformer monolítico. No hay información sobre innovaciones técnicas específicas, como decodificación especulativa o atención lineal, ni sobre la metodología de entrenamiento de cada componente.
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en nepalí y newari, según el pipeline declarado.
-- Traducción de voz entre nepalí y newari (speech-translation), con salida presumiblemente en texto y/o audio.
-- Síntesis de voz (TTS) para generar respuestas habladas, según la etiqueta correspondiente.
-- Orientación a asistente de voz conversacional (voice-assistant, conversational).
-- Soporte de los dos idiomas indicados: ne y new.
-- Formatos de despliegue múltiples: safetensors para frameworks de inferencia, ONNX para runtime optimizado y GGUF para llama.cpp y ecosistema Ollama.
-- Compatibilidad declarada con endpoints (endpoints_compatible).
-- No se dispone de información sobre tool calling, function calling, razonamiento multi-paso, visión, audio de entrada adicional ni modo thinking.
+- Reconocimiento automático de voz (ASR) para nepalí y newari, según el pipeline declarado.
+- Traducción entre nepalí, newari y, por los tags, tamang.
+- Generación de voz (TTS) orientada a asistentes conversacionales, a partir del tag voice-assistant.
+- Traducción de voz a voz en un pipeline integrado.
+- Soporte de despliegue en múltiples runtimes: ONNX Runtime, llama.cpp u otros motores compatibles con GGUF, y CTranslate2.
+- Compatibilidad con endpoints de Hugging Face (tag endpoints_compatible).
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües adicionales: no disponibles.
 
 ## Casos de uso
 
-- Traducción de voz en tiempo real entre hablantes de nepalí y newari: el modelo puede recibir audio en un idioma y devolver traducción hablada en el otro, adecuado para atención presencial en servicios públicos de Nepal.
-- Asistencia en consultas administrativas y sanitarias: un asistente de voz que reconozca la lengua del usuario (ne o new) y responda en la otra, reduciendo barreras lingüísticas en ventanillas y centros de salud.
-- Subtitulado y transcripción de contenido audiovisual en newari: el pipeline ASR permite generar transcripciones de grabaciones y emitir traducciones al nepalí para medios de comunicación.
-- Digitalización de patrimonio oral: transcripción y traducción de grabaciones de tradición oral newari para archivos y proyectos lingüísticos, aprovechando el soporte específico del idioma.
-- Integración en asistentes de voz para dispositivos locales: los pesos GGUF permiten desplegar el modelo en hardware modesto para aplicaciones de asistente sin conexión en zonas con conectividad limitada.
-- Investigación lingüística comparada nepalí-newari: generación de pares de audio y texto alineados para estudios de fonética y traducción, dado el escaso material disponible en newari.
-- Prototipos de atención al cliente telefónica: un sistema IVR que reconozca la lengua del llamante y derive o traduzca la conversación a un agente humano.
+- Asistencia sanitaria en zonas rurales de Nepal: un asistente de voz que reconozca newari o nepalí, traduzca al idioma del facultativo y devuelva la respuesta en voz alta, aprovechando el pipeline ASR-traducción-TTS del repositorio.
+- Atención al ciudadano en servicios públicos: traducción bidireccional de consultas habladas entre nepalí y newari para ventanillas de atención presencial, con despliegue en local mediante ONNX o CTranslate2 para evitar dependencias de red.
+- Subtitulado y transcripción de contenido audiovisual en newari: uso del componente ASR para generar transcripciones y, opcionalmente, traducirlas al nepalí para difusión en medios nacionales.
+- Preservación lingüística: generación de corpus paralelos nepalí-newari a partir de grabaciones, útil para investigación en lenguas de bajos recursos y para ampliar datasets de entrenamiento.
+- Integración en asistentes de voz embebidos: al disponer de pesos GGUF y ONNX, puede desplegarse en dispositivos con recursos limitados para traducción de voz offline en comunidades con conectividad intermitente.
+- Traducción de documentación administrativa y educativa: conversión de materiales escritos entre nepalí y newari, con revisión humana obligatoria dada la ausencia de benchmarks publicados.
+- Investigación en traducción de lenguas de bajos recursos: el modelo sirve como línea base para experimentos con tamang y newari, aunque requiere validación propia por la falta de métricas publicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp16): aproximadamente 15 GB para los 7,5 mil millones de parámetros, más overhead de activaciones y del componente de audio.
-- VRAM estimada en cuantización de 8 bits: alrededor de 8-9 GB; en 4 bits (GGUF Q4): alrededor de 4,5-5,5 GB, estimaciones basadas en el tamaño de parámetros, no en mediciones publicadas.
-- GPU recomendadas para servidor: A100 40/80 GB, H100, L40S o A10G para despliegue concurrente; una RTX 4090 (24 GB) permite fp16 con margen.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en fp16 y en GPUs de 8-12 GB mediante cuantización GGUF Q4/Q5, si bien el componente de audio puede añadir requisitos.
-- Opciones de despliegue: llama.cpp u Ollama para los pesos GGUF; ONNX Runtime para los pesos ONNX; vLLM o TGI para safetensors si la arquitectura es compatible (no confirmado); endpoints compatibles según la etiqueta del repositorio.
+- VRAM estimada para inferencia en precisión completa (FP16): aproximadamente 15 GB para los 7,5 mil millones de parámetros declarados, si se cargan todos los componentes en memoria a la vez.
+- Con cuantización de 8 bits: en torno a 8 GB de VRAM; con 4 bits, alrededor de 4-5 GB, aunque las variantes GGUF concretas no están documentadas.
+- GPU recomendadas: A100 o H100 para el pipeline completo en FP16; RTX 4090 (24 GB) para FP16 o cuantización de 8 bits; RTX 3090 o RTX 4080 para cuantización de 8 o 4 bits.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090, 3090, 4080 y 4070 Ti con cuantización de 4 u 8 bits; en GPUs de 8 GB solo con cuantización agresiva y posiblemente dividiendo componentes.
+- Opciones de despliegue: ONNX Runtime, CTranslate2, llama.cpp u Ollama para los artefactos GGUF, y el runtime de Hugging Face para safetensors.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ampixa/nepa-newa-translator | 7,5 B | No disponible | ne, new | ampixa-internal-pending-review | Restringido (gated) |
-| Whisper large-v3 | 1,55 B | 30 s de audio | Multilingüe (incluye nepalí, no newari específico) | MIT | Abierto |
-| SeamlessM4T v2 | ~2,3 B | No disponible | Multilingüe (sin garantía para newari) | CC-BY-NC 4.0 | Abierto |
-| Gemma 2 9B (base textual) | 9 B | 8.192 tokens | Multilingüe | Gemma Terms | Abierto con condiciones |
+| Nepa Newa Translator | 7,5 mil millones (safetensors) | no disponible | ne, new, taj | gemma-terms-of-use (acceso restringido) | Hugging Face, gated |
+| NLLB-200 | 600 M a 54 B según variante | 512 tokens | 200 idiomas, incluido nepalí | CC-BY-NC 4.0 | Hugging Face, abierto |
+| Gemma 2 | 2 B, 9 B, 27 B | 8K tokens (2 B y 9 B), 8K en 27 B | multilingüe, con nepalí limitado | gemma-terms-of-use | Hugging Face, gated |
+| Whisper | 39 M a 1,55 B | 30 s de audio por segmento | multilingüe, sin newari específico | MIT | Hugging Face, abierto |
 
-No se dispone de datos de rendimiento comparativo del modelo frente a estas alternativas. La comparativa se limita a parámetros, cobertura idiomática y licencia, ya que no hay benchmarks publicados para el modelo de ampixa.
+La comparación es aproximada: no hay datos públicos de rendimiento del modelo de ampixa, y NLLB, Gemma y Whisper son componentes genéricos que no cubren necesariamente newari o tamang con calidad verificada. La ventaja diferencial del modelo es la cobertura declarada de estas lenguas y la integración de voz, no unas métricas superiores demostradas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: es necesario aceptar las condiciones en Hugging Face; no es un modelo de descarga libre.
-- Licencia "ampixa-internal-pending-review": el uso comercial no está autorizado de forma clara y queda pendiente de revisión por parte del autor; conviene contactar con ampixa antes de cualquier despliegue productivo.
-- Cobertura idiomática muy limitada: solo nepalí y newari; no se debe esperar un comportamiento multilingüe general.
-- Sin información sobre sesgos: no se han publicado evaluaciones de sesgo lingüístico, de género o dialectal; el newari tiene variantes regionales que pueden no estar cubiertas.
-- Riesgo de alucinación en traducción: en pares de bajos recursos es frecuente la omisión, la paráfrasis libre o la invención de contenido; se recomienda validación humana en dominios sensibles (sanitario, legal).
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad (WER, BLEU, COMET) que permita comparar con alternativas.
-- Sin datos de contexto ni de arquitectura detallada: dificulta planificar el despliegue y estimar límites de audio de entrada.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni informes de terceros.
-- Fecha de creación futura en los metadatos (2026-11-24): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
+- Ausencia total de benchmarks y de model card detallada: no es posible verificar la calidad de traducción ni de ASR sin una evaluación propia.
+- Acceso restringido: es necesario aceptar los términos de uso de Gemma en Hugging Face, lo que puede limitar la automatización de descargas en CI/CD.
+- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos antes de integrarlo en un producto.
+- Riesgo de alucinación y de errores de traducción en lenguas de bajos recursos, especialmente en tamang, para el que no se documenta el nivel de soporte real.
+- Idiomas cubiertos muy limitados (ne, new y presumiblemente taj); no es un modelo multilingüe general.
+- Número de descargas muy bajo (4) y ausencia de comunidad: no hay evidencia de uso en producción ni de validación externa.
+- El recuento de parámetros podría corresponder a la suma de varios componentes del pipeline, no a un único modelo; el consumo real de memoria debe medirse en el entorno objetivo.
+- No se documentan sesgos conocidos, pero al entrenarse sobre lenguas con pocos recursos es probable que herede sesgos de los corpus disponibles y una cobertura desigual entre dominios.
+- No se especifican limitaciones de longitud de contexto ni de duración de audio; conviene probar con muestras representativas antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ampixa/nepa-newa-translator
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/ampixa/nepa-newa-translator
+- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
+- NLLB-200 (Meta): https://huggingface.co/facebook/nllb-200-distilled-600M
+- Gemma (Google): https://huggingface.co/google/gemma-2-9b
+- Whisper (OpenAI): https://huggingface.co/openai/whisper-large-v3
+- CTranslate2: https://github.com/OpenNMT/CTranslate2
+- ONNX Runtime: https://onnxruntime.ai
+- llama.cpp: https://github.com/ggerganov/llama.cpp

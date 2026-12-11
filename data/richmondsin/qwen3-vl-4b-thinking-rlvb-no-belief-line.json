@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "richmondsin/Qwen3-VL-4B-Thinking-RLVB-No-Belief-Line",
+  "slug": "richmondsin-qwen3-vl-4b-thinking-rlvb-no-belief-line",
+  "author": "richmondsin",
+  "url": "https://huggingface.co/richmondsin/Qwen3-VL-4B-Thinking-RLVB-No-Belief-Line",
+  "created_at": "2026-11-24T03:46:02.000Z",
+  "updated_at": "2026-12-11T03:10:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_vl",
+    "image-text-to-text",
+    "merged-lora",
+    "conversational",
+    "base_model:Qwen/Qwen3-VL-4B-Thinking",
+    "base_model:finetune:Qwen/Qwen3-VL-4B-Thinking",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 58,
+  "trending_score": 0,
+  "parameters": 4437815808,
+  "parameters_human": "4.44B",
+  "storage_bytes": 8875719344,
+  "storage_human": "8.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-4B-Thinking",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Unleash Feline Fun: Indoor Play Ideas for Cats – Waggle",
+      "url": "https://mywaggle.com/blogs/wagglecam/creative-indoor-play-ideas-for-cats",
+      "snippet": "Nov 7, 2023 · Indoor cats still have hunter brains, and interactive cat toys are one of the easiest ways to give them an outlet. Cats …"
+    },
+    {
+      "title": "How to Create the Perfect Cat Play Area at Home",
+      "url": "https://catcurio.com/blogs/catlove/how-to-create-the-perfect-cat-play-area-at-home",
+      "snippet": "Jul 30, 2025 · Create the perfect cat play area with trees, scratchers & beds your feline will love. Keep them active, happy & away …"
+    }
+  ]
+}

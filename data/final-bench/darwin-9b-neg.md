@@ -2,93 +2,90 @@
 
 ## Resumen
 
-Darwin-9B-NEG es un modelo de lenguaje de 9.653 millones de parámetros (8,95B según la model card) desarrollado por FINAL-Bench, derivado de la familia Qwen3.5 y publicado bajo licencia Apache 2.0. Se presenta como el primer modelo con Native Entropy Gating (NEG), una innovación arquitectónica propietaria de la serie Darwin V8 que incorpora un mecanismo interno de autoconfianza en los propios pesos del modelo, sin necesidad de librerías externas ni bucles de inferencia adicionales.
+Darwin-9B-NEG es un modelo de lenguaje de 9.653 millones de parámetros desarrollado por FINAL-Bench, presentado como el primer modelo de la serie Darwin en incorporar Native Entropy Gating (NEG), una innovación arquitectónica propietaria que internaliza un mecanismo de autoconfianza en los propios pesos del modelo. Se construye sobre el backbone Qwen3.5-9B y forma parte de la familia Darwin, generada mediante un motor de fusión evolutiva de modelos denominado Darwin V7 que recombina dos LLM parentales en un descendiente único. El modelo está pensado para razonamiento avanzado y declara un resultado de 84,34 % de precisión en GPQA Diamond con el protocolo de ensemble completo de tres etapas.
 
-El modelo está especializado en razonamiento avanzado y modo "thinking", y declara una puntuación de 84,34 % de accuracy en GPQA Diamond (198 preguntas de nivel doctoral) mediante un protocolo de ensemble de tres etapas. Según el autor, esto supera el resultado publicado de Qwen3.5-9B en el mismo benchmark (81,7 %). La propuesta central es obtener ganancias de razonamiento superiores a 12 puntos porcentuales a coste de inferencia 1×, frente a técnicas externas de iteración multi-turno que requieren entre 3× y 8× más cómputo.
+La propuesta central de NEG es regular el razonamiento sin coste adicional de inferencia: a diferencia de técnicas externas de iteración multi-turno que requieren entre 3 y 8 veces más cómputo, NEG opera dentro del bucle de decodificación único y, según el autor, se activa en menos del 5 % de los pasos de generación. El modelo se distribuye con licencia Apache 2.0, en formato safetensors y BF16, con soporte declarado de inglés, chino, coreano, japonés y multilingüe.
 
-El modelo soporta inglés, chino, coreano y japonés, y se distribuye en formato safetensors con soporte para `transformers` mediante `trust_remote_code=True`. Su relevancia actual radica en que propone una vía distinta a la del escalado puro de parámetros o al muestreo múltiple: internalizar la señal de confianza en la arquitectura para decidir cuándo restringir la selección de tokens.
+Con 196 descargas y 63 likes en Hugging Face, se trata de un modelo reciente (creado en abril de 2026, actualizado en diciembre de 2026) orientado a investigadores y desarrolladores que necesitan evaluar razonamiento de nivel doctorado con un modelo de menos de 10.000 millones de parámetros. La información pública disponible se concentra en la model card del autor y no incluye detalles exhaustivos sobre el dataset de entrenamiento ni sobre el resto de capacidades.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (backbone Qwen3.5) con módulos NEG-Head y NEG-Gate |
-| Parámetros totales | 9.653.104.368 (≈ 9,65B; la model card indica 8,95B) |
+| Arquitectura | Transformer (backbone Qwen3.5-9B) con módulos NEG-Head y NEG-Gate |
+| Parámetros totales | 9.653.104.368 (9,65 B) |
 | Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (repo en BF16/safetensors) |
+| Tipos de cuantización | No disponible (pesos publicados en BF16) |
 | Idiomas soportados | Inglés, chino, coreano, japonés, multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (transformers) |
+| Formato de pesos | Safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Darwin-9B-Opus, miembro de la familia Qwen3.5 dentro de la serie Darwin, producida por el motor de cruce evolutivo Darwin V7, que recombina dos modelos parentales en un descendiente preservando "vigor híbrido" entre capacidades de razonamiento y conocimiento. Sobre esa base se añade NEG (Darwin V8), compuesto por dos módulos: un NEG-Head de aproximadamente 4 millones de parámetros (≈ 0,05 % del total) que predice, en cada paso, la entropía de la distribución del siguiente token a partir del último estado oculto; y un NEG-Gate con un único umbral aprendible que decide por token si el modelo es "suficientemente confiable" para comprometerse con su opción principal o si debe restringir la elección a un subconjunto top-k estrecho.
+El modelo parte del backbone Qwen3.5-9B y se produce mediante Darwin V7, un motor de fusión evolutiva que recombina dos LLM parentales en un descendiente único, preservando lo que el autor denomina "hybrid vigour" entre capacidades de razonamiento y conocimiento. La base directa de este modelo es Darwin-9B-Opus, miembro de la familia Qwen3.5 dentro de la serie Darwin, publicado previamente como modelo de razonamiento independiente.
 
-La innovación clave es que NEG se transporta dentro de los propios pesos: no hay nada extra que instalar ni enviar, y la carga estándar con `transformers` y `trust_remote_code=True` adjunta los módulos automáticamente. La activación de la compuerta se produce en menos del 5 % de los pasos de generación, por lo que la sobrecarga de latencia es calificada como despreciable. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. La receta de fusión se mantiene interna según el autor.
+La innovación técnica principal es Native Entropy Gating (Darwin V8), que añade dos módulos aprendibles junto al transformer. El NEG-Head, de aproximadamente 4 millones de parámetros (en torno al 0,05 % del total), predice en cada paso la entropía de la distribución del siguiente token a partir del último estado oculto. El NEG-Gate, con un único umbral aprendible, decide por token si el modelo tiene confianza suficiente para comprometerse con su opción principal o si debe restringir la elección a un subconjunto top-k estrecho. Al estar integrado en los pesos, no requiere librerías externas. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento avanzado de múltiples pasos.
-- Modo "thinking" (razonamiento explícito antes de responder).
-- Razonamiento autorregulado mediante Native Entropy Gating: decisión por token sobre cuándo restringir el espacio de candidatos.
-- Capacidad declarada para preguntas de nivel doctoral (GPQA Diamond).
-- Soporte multilingüe en inglés, chino, coreano y japonés.
-- Compatible con el pipeline `image-text-to-text` según los tags del repositorio, aunque no se detallan capacidades de visión en la model card.
-- Compatibilidad declarada con endpoints y con motores estándar (vLLM, SGLang, TGI, transformers) sin necesidad de motor nuevo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte explícito de agentes: no disponible en la información proporcionada.
+- Generación de texto y razonamiento avanzado, con modo de pensamiento (etiquetas think) y razonamiento autorregulado mediante NEG.
+- Razonamiento de nivel doctorado en dominios científicos y técnicos, según los resultados declarados en GPQA Diamond.
+- Capacidades multimodales de entrada imagen-texto según la etiqueta `image-text-to-text` del repositorio.
+- Soporte multilingüe declarado para inglés, chino, coreano y japonés, además de multilingüe general.
+- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Razonamiento científico y técnico de alta dificultad: el modelo está optimizado para preguntas de nivel doctoral (GPQA Diamond), por lo que encaja en asistentes de investigación que requieren cadenas de razonamiento largas con verificación interna de confianza.
-- Despliegue en producción con coste de inferencia controlado: al operar a coste 1× y activar la compuerta en menos del 5 % de los pasos, es adecuado para servicios con presupuesto de latencia estricto donde el muestreo múltiple o los bucles multi-turno no son viables.
-- Integración en pipelines existentes: al cargarse con `transformers` estándar y ser compatible con vLLM, SGLang y TGI, puede sustituir a un modelo base en infraestructura ya desplegada sin cambios de motor.
-- Asistentes multilingües para mercados de Asia Oriental: cubre inglés, chino, coreano y japonés, lo que permite atender usuarios de esas regiones con un único modelo.
-- Evaluación comparativa de técnicas de razonamiento: sirve como referencia para investigar mecanismos de gating interno frente a enfoques externos de iteración multi-turno, dado que el autor publica la comparación directa con su base sin NEG.
-- Sistemas de respuesta con control de abstención: el umbral aprendible de NEG-Gate puede aprovecharse para detectar pasos de baja confianza y derivar a revisión humana o a una segunda pasada, en lugar de comprometerse con una respuesta dudosa.
-- Moderación y filtrado de contenido en varios idiomas: su cobertura multilingüe permite clasificar y generar texto en las cuatro lenguas declaradas dentro de un mismo despliegue.
+- Evaluación de razonamiento científico: el modelo permite medir el rendimiento en preguntas de nivel doctorado (GPQA Diamond) con un coste de inferencia de 1×, lo que lo hace adecuado para laboratorios que comparan técnicas de razonamiento sin multiplicar el presupuesto de cómputo.
+- Investigación sobre autorregulación en LLM: al incorporar un mecanismo de compuerta de entropía interno, sirve para estudiar cómo la confianza del modelo afecta a la precisión y a la longitud de las cadenas de razonamiento.
+- Asistencia en dominios técnicos especializados: preguntas de física, química y biología de nivel avanzado donde el modelo puede comprometerse con respuestas de alta confianza y restringir la elección cuando la entropía es elevada.
+- Despliegue en entornos con presupuesto de inferencia ajustado: al activarse NEG en menos del 5 % de los pasos de generación, el coste se mantiene cercano al de un modelo estándar de 9B, lo que facilita su uso en servicios con latencia controlada.
+- Procesamiento de documentación multimodal: la etiqueta image-text-to-text sugiere uso en tareas que combinan imagen y texto, como análisis de figuras técnicas o extracción de información de documentos escaneados.
+- Aplicaciones multilingües en inglés, chino, coreano y japonés: atención a usuarios en esos idiomas o traducción asistida dentro de pipelines que requieran razonamiento previo.
+- Base para experimentos de fusión de modelos: al provenir de un motor evolutivo, puede servir como punto de partida o parental en nuevas recombinaciones dentro de la familia Darwin.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
-
 | Benchmark | Métrica | Darwin-9B-NEG | Referencia declarada |
 |---|---|---|---|
-| GPQA Diamond (198 preguntas) | Accuracy | 84,34 % | Qwen3.5-9B: 81,7 % (resultado publicado) |
-| GPQA Diamond (vs. base sin NEG) | Accuracy | 84,34 % | Darwin-9B-Opus: +12,63 puntos porcentuales de mejora |
+| GPQA Diamond | Accuracy | 84,34 % | Qwen3.5-9B: 81,7 % |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks adicionales.
+Los datos proceden del model-index de la model card y están marcados como no verificados (`verified: false`). El resultado corresponde al protocolo de ensemble completo de tres etapas descrito por el autor. No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 19,3 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda un mínimo de 24 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16 ajustado; para cuantización de 8 bits bastaría con 16 GB y para 4 bits con 8-10 GB, aunque el autor no publica pesos cuantizados.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en BF16 con contexto moderado, y en GPUs de 16 GB si se cuantiza.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`, vLLM, SGLang y TGI, según la model card. No se mencionan GGUF ni Ollama para este modelo concreto.
-- Latencia y throughput: no disponibles. El autor afirma que la compuerta NEG se activa en menos del 5 % de los pasos y que la sobrecarga es despreciable, pero no se aportan cifras de tokens por segundo.
+- VRAM estimada para inferencia en BF16: en torno a 19,3 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda un mínimo de 24 GB.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 10-11 GB; en 4 bits, en torno a 5-6 GB (estimaciones a partir del tamaño de pesos, no confirmadas por el autor).
+- GPU recomendadas: A100 40 GB, H100 80 GB o RTX 4090 24 GB para BF16; GPUs consumer de 12-16 GB para cuantizaciones de 8 o 4 bits.
+- Cabe en GPU consumer: sí, en RTX 4090 (24 GB) en BF16 y en GPUs de 12-16 GB con cuantización.
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI para servido; llama.cpp y Ollama para cuantizaciones GGUF, aunque el repositorio no publica archivos GGUF de este modelo concreto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | GPQA Diamond | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Darwin-9B-NEG | 9,65B | No disponible | 84,34 % (autor) | Apache 2.0 | Hugging Face |
-| Darwin-9B-Opus (base sin NEG) | ≈ 9B | No disponible | 84,34 % − 12,63 pp (según autor) | No disponible en la información | Hugging Face |
-| Qwen3.5-9B | 9B | No disponible | 81,7 % (publicado) | No disponible en la información | Hugging Face |
+| Darwin-9B-NEG | 9,65 B | No disponible | 84,34 % (ensemble 3 etapas) | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B | 9 B (aprox.) | No disponible | 81,7 % (declarado por el autor) | No disponible en la información | Hugging Face |
+| Darwin-9B-Opus | 9 B (aprox.) | No disponible | No disponible | No disponible en la información | Hugging Face |
+| Darwin-35B-ZTC-ColdWeight | 35 B (aprox.) | No disponible | 88,89 % | No disponible en la información | Hugging Face |
 
-No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría (por ejemplo, Llama o Mistral de tamaño similar) en los benchmarks declarados.
+La comparativa se limita a los modelos mencionados en la model card. No se dispone de datos de contexto, cuantizaciones ni benchmarks adicionales para establecer comparaciones más amplias con modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Los resultados de GPQA Diamond (84,34 %) son declarados por el autor y no han sido verificados de forma independiente; además, se obtienen con un protocolo de ensemble de tres etapas, no con decodificación greedy simple, lo que limita la comparación directa con otros modelos.
-- El benchmark se limita a una única tarea (GPQA Diamond); no hay evidencia publicada sobre código, matemáticas, visión o generación long-form.
-- La técnica NEG es propietaria y la receta de fusión se mantiene interna, lo que dificulta la reproducibilidad y la auditoría del proceso de entrenamiento.
-- No se especifican los datos de entrenamiento ni si hubo alineación con RLHF o DPO, por lo que el riesgo de sesgos y de alucinación no puede caracterizarse con precisión.
-- La longitud de contexto no está documentada, lo que impide garantizar su idoneidad para tareas de contexto largo.
-- El soporte multilingüe se limita a inglés, chino, coreano y japonés; no se declara castellano.
-- La carga requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio del autor; conviene revisarlo antes de desplegar en entornos sensibles.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la condición de "tecnología propietaria" de NEG y la falta de documentación sobre posibles patentes o restricciones adicionales merecen verificación legal antes de un despliegue comercial.
-- El repositorio tiene un volumen de descargas moderado (434) y 62 likes, lo que sugiere una validación comunitaria todavía limitada.
+- El resultado de GPQA Diamond (84,34 %) está marcado como no verificado y corresponde al protocolo de ensemble de tres etapas, no a una única pasada de inferencia; comparaciones directas con otros modelos pueden no ser equivalentes.
+- El autor describe NEG como tecnología "propietaria"; aunque la licencia es Apache 2.0, conviene revisar los términos exactos de uso comercial y la atribución requerida.
+- No se dispone de información sobre sesgos conocidos, tasas de alucinación ni evaluación de seguridad.
+- La longitud de contexto no está publicada, lo que impide planificar cargas de trabajo con ventanas largas.
+- El soporte de tool calling, agentes y multimodalidad no está documentado más allá de las etiquetas del repositorio.
+- Los idiomas declarados son inglés, chino, coreano y japonés; el rendimiento en castellano no está evaluado.
+- La model card incluye promociones cruzadas de otros modelos de la familia (POCKET, Darwin-35B) que no deben interpretarse como especificaciones de este modelo.
+- El número de descargas (196) y la fecha de actualización reciente sugieren un ecosistema todavía pequeño; la validación independiente es escasa.
 
 ## Enlaces
 
@@ -98,11 +95,7 @@ No se dispone de datos suficientes para comparar con otras alternativas de la mi
 - Darwin-27B-Opus: https://huggingface.co/FINAL-Bench/Darwin-27B-Opus
 - Darwin-31B-Opus: https://huggingface.co/FINAL-Bench/Darwin-31B-Opus
 - Darwin-36B-Opus: https://huggingface.co/FINAL-Bench/Darwin-36B-Opus
+- Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
 - Colección de la familia Darwin: https://huggingface.co/collections/FINAL-Bench/darwin-family
 - Leaderboard FINAL Bench: https://huggingface.co/spaces/FINAL-Bench/Leaderboard
-- Demo POCKET en CPU: https://huggingface.co/spaces/FINAL-Bench/POCKET-35B-CPU
-- Colección POCKET: https://huggingface.co/collections/FINAL-Bench/pocket-models-6a618ee5d23eafb7e185a5c6
-- POCKET-35B-GGUF: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF
-- POCKET-KR-MLX: https://huggingface.co/FINAL-Bench/POCKET-KR-MLX
-- POCKET-EN-GGUF: https://huggingface.co/FINAL-Bench/POCKET-EN-GGUF
 - Paper referenciado (arXiv:2605.14386): https://arxiv.org/abs/2605.14386

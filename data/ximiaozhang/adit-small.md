@@ -2,54 +2,58 @@
 
 ## Resumen
 
-ADiT-Small es un backbone Transformer ligero desarrollado por XimiaoZhang (vinculado al proyecto cnulab/ADiT) especificamente disenado para deteccion visual de anomalias (visual anomaly detection). A diferencia de los ViT de proposito general, ADiT se destila a partir de un modelo profesor para producir caracteristicas que son directamente utiles en tareas de deteccion de anomalias, tanto en enfoques basados en retrieval como en reconstruccion. El modelo forma parte de una familia de tres tamanos (Small, Base, Large).
+ADiT-Small es un backbone Transformer ligero disenado especificamente para deteccion de anomalias visuales (visual anomaly detection, VAD). Lo desarrolla XimiaoZhang y forma parte de la familia ADiT (Anomaly-Distilled Lightweight Transformers), que incluye las variantes Small, Base y Large. El modelo no es un modelo generativo ni un LLM: es un extractor de caracteristicas visuales que produce un vector global (CLS token) y un mapa denso de parches (patch tokens) que sirven como entrada a cabezas de deteccion de anomalias aguas abajo.
 
-Con solo 3,12 millones de parametros, 144 canales de caracteristica y un patch size de 16, ADiT-Small es un modelo extremadamente compacto pensado para extraccion de caracteristicas de imagen, no para generacion de texto. Genera un token CLS global (vector de 144 dimensiones) y tokens de patch densos (1024 x 144 para una entrada de 512x512), que despues se usan como referencia para detectar anomalias en imagenes industriales o de inspeccion.
+Con solo 3,12 millones de parametros y 144 canales de caracteristica, ADiT-Small esta pensado para escenarios de inspeccion industrial donde el coste computacional y el despliegue en hardware modesto son criticos. La innovacion central es la "destilacion de anomalias": el backbone se entrena para que sus representaciones sean especialmente sensibles a patrones anomalos, en lugar de limitarse a una tarea generica de clasificacion.
 
-La relevancia del modelo reside en su eficiencia: al ser tan pequeno, puede desplegarse en hardware modesto y ejecutarse en pipelines de inspeccion en tiempo real. El paper asociado (arXiv:2508.12931) describe la tecnica de destilacion de anomalias que da nombre al modelo. La licencia Apache-2.0 facilita su uso comercial.
+La relevancia actual radica en que la deteccion de anomalias visuales es un problema central en control de calidad industrial, y la mayoria de enfoques dependen de backbones pesados (ViT-B, ResNet-50) o de modelos fundacionales de vision. ADiT-Small demuestra que un transformer de 3M de parametros puede alcanzar resultados competitivos en MVTec-AD cuando se disena y entrena especificamente para la tarea.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) ligero con destilacion de anomalias (ADiT) |
-| Parametros totales | 3.128.988 (3,12 M) |
+| Arquitectura | Vision Transformer (ViT) ligero con destilacion de anomalias |
+| Parametros totales | 3.128.988 (3,12M) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 512x512 en el ejemplo) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | no aplica (modelo de vision; la model card declara "en" como idioma de documentacion) |
+| Longitud de contexto | no disponible (entrada de imagen fija a 512x512 en el ejemplo) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | en (etiqueta de idioma; el modelo procesa imagenes, no texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, `model_with_heads.safetensors`) |
+| Formato de pesos | safetensors (model.safetensors, model_with_heads.safetensors) |
+| Canales de caracteristica | 144 |
+| Tamano de parche | 16 |
+| Entrada de ejemplo | 512x512 RGB, normalizacion ImageNet |
+| Salida | CLS token [1, 144] y patch tokens [1, 1024, 144] |
 
 ## Arquitectura y entrenamiento
 
-ADiT-Small es un Vision Transformer compacto con patch size de 16 y 144 canales de caracteristica. La innovacion principal, segun el titulo del paper ("Anomaly-Distilled Lightweight Transformers for Visual Anomaly Detection"), es la destilacion de un modelo profesor de mayor capacidad hacia un backbone ligero, de modo que las representaciones internas queden alineadas con las necesidades de la deteccion de anomalias en lugar de con tareas genericas de clasificacion. El modelo expone dos salidas: `x_norm_clstoken` (caracteristica global, [1, 144]) y `x_norm_patchtokens` (caracteristicas densas por patch, [1, 1024, 144] para 512x512).
+ADiT-Small es un Vision Transformer ligero con patch size de 16 y 144 canales de caracteristica. Procesa imagenes de 512x512, lo que produce 1024 parches (32x32) y, por tanto, un tensor de patch tokens de forma [1, 1024, 144]. El modelo expone `forward_features` para obtener el token CLS global y los tokens de parche, asi como `get_intermediate_layers` para extraer caracteristicas de capas intermedias (el ejemplo usa las capas 2, 5, 8 y 11), lo que permite construir mapas de caracteristicas multinivel utiles para localizacion de anomalias.
 
-El repositorio incluye dos ficheros de pesos: `model.safetensors` (solo backbone, suficiente para extraccion de caracteristicas) y `model_with_heads.safetensors` (backbone mas cabezas de proyeccion, para fine-tuning continuado). La conversion preserva nombres, formas, dtypes y valores de los tensores, con hashes SHA-256 verificables en `weights_manifest.json`. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF/DPO (no aplicable en vision). El checkpoint de entrenamiento no incluye estado de optimizador ni scheduler.
+El entrenamiento se basa en el concepto de "destilacion de anomalias" descrito en el paper "Anomaly-Distilled Lightweight Transformers for Visual Anomaly Detection". La idea es que un backbone ligero aprenda representaciones alineadas con la nocion de normalidad/anomalia, probablemente mediante un profesor de mayor capacidad, de modo que las caracteristicas extraidas sean discriminativas para la tarea VAD sin necesidad de un modelo grande en inferencia. No se dispone en la informacion proporcionada del numero exacto de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF/DPO (no aplicable a un modelo de vision de este tipo). El repositorio incluye `model_with_heads.safetensors` con las cabezas de proyeccion para continuar el entrenamiento, y un script `restore_training_checkpoint.py` para restaurar el formato anidado que espera el codigo de entrenamiento original.
 
 ## Capacidades
 
-- Extraccion de caracteristicas globales de imagen (token CLS de 144 dimensiones).
-- Extraccion de caracteristicas densas por patch (1024 tokens de 144 dimensiones para 512x512).
-- Soporte para deteccion de anomalias basada en retrieval (comparacion contra caracteristicas de referencia normales).
-- Soporte para deteccion de anomalias basada en reconstruccion (mediante modulos de reconstruccion entrenados aparte).
-- Fine-tuning con cabezas de proyeccion incluidas en `model_with_heads.safetensors`.
-- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
-- No es un modelo de vision-lenguaje: no procesa prompts ni genera descripciones.
+- Extraccion de caracteristicas visuales globales: produce un vector CLS de 144 dimensiones por imagen.
+- Extraccion de caracteristicas densas por parche: genera un mapa de 1024 tokens de 144 dimensiones, adecuado para localizacion pixel-level de anomalias.
+- Extraccion de caracteristicas de capas intermedias: `get_intermediate_layers` permite obtener mapas multinivel (capas 2, 5, 8, 11 en el ejemplo) con token CLS opcional.
+- Deteccion de anomalias visuales: disenado para tareas de inspeccion (defectos, imperfecciones) mediante cabezas de deteccion aguas abajo.
+- Fine-tuning personalizado: soporta continuar el entrenamiento partiendo de `model_with_heads.safetensors`.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo puramente visual de extraccion de caracteristicas.
+- Capacidades multilingues: no aplica (no procesa texto).
 
 ## Casos de uso
 
-- Inspeccion industrial en linea de produccion: el modelo extrae caracteristicas de cada pieza y un detector de retrieval las compara contra un banco de referencia de piezas correctas; su tamano (3,12 M de parametros) permite ejecutarlo en GPUs de gama baja o incluso CPU dentro de la linea.
-- Deteccion de defectos en superficies (MVTec-AD y similares): usando las caracteristicas densas por patch, se localizan regiones anomalas comparando cada patch contra la distribucion de patches normales.
-- Control de calidad en fabricacion electronica: inspeccion de PCB, chips o conectores donde las anomalias son raras y no hay ejemplos etiquetados de defecto; el enfoque no supervisado de ADiT encaja con este escenario.
-- Deteccion de anomalias en imagenes medicas o cientificas: al no requerir ejemplos de defecto, se puede usar como extractor de caracteristicas para identificar regiones fuera de la distribucion normal en radiografias o micrografias.
-- Preprocesado en pipelines de vision por computador: como extractor de features ligero para tareas downstream (clasificacion, segmentacion) cuando el presupuesto computacional es limitado.
-- Fine-tuning sobre dominios especificos: con `model_with_heads.safetensors` y el script de restauracion, se puede adaptar el backbone a un nuevo dominio industrial con pocas imagenes normales.
-- Prototipado e investigacion en deteccion de anomalias: al ser Apache-2.0 y muy pequeno, sirve como baseline reproducible para comparar metodos de deteccion.
+- Inspeccion de calidad industrial en lineas de produccion: el modelo extrae mapas de parches de 1024 tokens que, combinados con una cabeza de deteccion, permiten localizar defectos superficiales en piezas fabricadas. Su tamano de 3,12M permite ejecutarlo en GPUs industriales de gama baja o incluso en CPU con latencia aceptable.
+- Deteccion de anomalias en imagenes medicas: las caracteristicas densas por parche permiten identificar regiones anomalas en radiografias o imagenes de tejido, usando el backbone como extractor y entrenando una cabeza especifica sobre el dataset medico.
+- Control de calidad en industria textil: deteccion de manchas, roturas o defectos de tejido mediante comparacion de caracteristicas de parche contra una distribucion de normalidad aprendida.
+- Monitorizacion visual de infraestructuras: deteccion de corrosion, grietas o desgaste en imagenes de inspeccion, aprovechando la extraccion multinivel de capas intermedias para capturar anomalias a distintas escalas.
+- Preprocesado en pipelines de vision: uso como extractor de caracteristicas ligero en sistemas de retrieval o clasificacion donde se necesita un backbone rapido y de bajo coste, sustituyendo a ViT-B o ResNet-50.
+- Investigacion en VAD: el modelo sirve como baseline ligero y reproducible (pesos en safetensors, codigo en GitHub, licencia Apache-2.0) para comparar metodos de deteccion de anomalias con un coste computacional minimo.
+- Despliegue en dispositivos edge: con 3,12M de parametros, es viable en hardware embebido con aceleracion (Jetson, NPUs) para inspeccion en el borde sin enviar imagenes a la nube.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el proyecto en MVTec-AD con deteccion multi-clase basada en retrieval (porcentajes). Son resultados declarados por el autor, no una evaluacion independiente.
+Resultados reportados en la model card para MVTec-AD usando deteccion multi-clase basada en retrieval:
 
 | Metrica | Valor |
 |---|---|
@@ -57,41 +61,43 @@ Resultados reportados por el proyecto en MVTec-AD con deteccion multi-clase basa
 | P-AP | 74,1 |
 | PRO | 96,2 |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos ni desglose por categoria.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos (MMLU, HumanEval, etc. no aplican; no hay tabla comparativa de VAD con otros backbones).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 3,12 M de parametros en fp32 los pesos ocupan aproximadamente 12,5 MB, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquier GPU con CUDA (RTX 3060, RTX 4090, A100, H100); el modelo no necesita GPU de gama alta.
-- Cabe en GPU consumer: si, en practicamente todas; tambien es viable en CPU para inferencia por lotes.
-- Opciones de despliegue: PyTorch nativo (el repositorio usa `get_model("adit/adit_small")` del proyecto cnulab/ADiT); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de vision de este tipo).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: muy baja. Con 3,12M de parametros en fp32, los pesos ocupan aproximadamente 12,5 MB; en fp16, unos 6,3 MB. La memoria dominante es la de las activaciones para una imagen de 512x512 (1024 parches x 144 canales), del orden de decenas de MB.
+- GPU recomendadas: cualquier GPU moderna es suficiente. Se puede ejecutar en RTX 3060, RTX 4090, A100, H100 sin problema; el modelo no aprovecha la capacidad de GPUs de gama alta por su tamano.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: PyTorch nativo (requiere el codigo del repositorio cnulab/ADiT para `get_model`), exportacion a TorchScript/ONNX no documentada en la informacion disponible. No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer una comparativa rigurosa con otros backbones de deteccion de anomalias (por ejemplo, variantes de ViT de proposito general o modelos especializados como PatchCore con backbones ResNet). Se indica "no disponible".
+No se dispone en la informacion proporcionada de datos de benchmarks de modelos comparables (otros backbones ligeros para VAD como EfficientAD, PatchCore con backbones reducidos, o variantes de ViT-S pequenas). La model card solo reporta los resultados propios en MVTec-AD sin tabla comparativa. Por tanto, la comparativa cuantitativa se indica como no disponible.
 
 | Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| ADiT-Small | 3,12 M | imagen 512x512 | Apache-2.0 | Hugging Face |
+| ADiT-Small | 3,12M | imagen 512x512 | Apache-2.0 | Hugging Face + GitHub |
 | ADiT-Base | no disponible | no disponible | Apache-2.0 | Hugging Face |
 | ADiT-Large | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en vision: no genera texto, no soporta prompts, tool calling ni razonamiento multi-paso.
-- No es un detector de anomalias por si solo: requiere caracteristicas de referencia normales o modulos de reconstruccion entrenados; el repositorio solo aporta el backbone.
-- Los resultados de MVTec-AD son reportados por el autor y no han sido verificados de forma independiente.
-- No se documentan sesgos conocidos ni evaluaciones de robustez fuera de los datasets de deteccion de anomalias.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos/negativos en la deteccion segun el umbral y la calidad de las referencias normales.
-- La licencia Apache-2.0 permite uso comercial, pero el autor remite a la declaracion del README del proyecto fuente; conviene verificar la licencia del codigo de entrenamiento en cnulab/ADiT.
-- `config.json` es metadata descriptiva, no una integracion con Transformers AutoModel; hay que usar el codigo del proyecto ADiT.
-- El checkpoint no incluye estado de optimizador ni scheduler, lo que limita reanudar entrenamientos exactamente donde se dejaron.
+- No es un modelo generativo ni un LLM: no genera texto, no soporta tool calling, agentes ni razonamiento. Cualquier uso en esos escenarios es inadecuado.
+- Entrada de imagen fija en el ejemplo a 512x512; no se documenta soporte para resoluciones arbitrarias ni para video.
+- Los resultados de MVTec-AD (I-AUC 98,9) corresponden a deteccion multi-clase basada en retrieval y dependen del pipeline de deteccion aguas abajo; no son directamente comparables con resultados single-class de otros metodos.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero el modelo puede producir falsos positivos/negativos en deteccion de anomalias segun la cabeza y el umbral elegidos; requiere calibracion por dominio.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse para VAD industrial, puede generalizar mal a dominios visuales muy distintos (imagenes naturales, medicas) sin fine-tuning.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la model card indica que la licencia la declara el README del proyecto fuente; conviene verificar el repositorio GitHub para evitar ambiguedades.
+- El repositorio tiene 0.0 GB de tamano reportado y solo 52 descargas, lo que sugiere un modelo reciente y poco validado por la comunidad; no hay evidencia de uso en produccion.
+- Requiere clonar el repositorio cnulab/ADiT y usar su funcion `get_model("adit/adit_small")`; no es un modelo autonomo cargable solo con transformers.
+- Los archivos `model_with_heads.safetensors` contienen solo pesos, no estado de optimizador ni scheduler; para reanudar entrenamiento hay que restaurar el checkpoint con el script provisto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/XimiaoZhang/ADiT-Small
-- Modelo Base: https://huggingface.co/XimiaoZhang/ADiT-Base
-- Modelo Large: https://huggingface.co/XimiaoZhang/ADiT-Large
-- Paper: https://arxiv.org/abs/2508.12931
+- Variante Base: https://huggingface.co/XimiaoZhang/ADiT-Base
+- Variante Large: https://huggingface.co/XimiaoZhang/ADiT-Large
+- Paper (arXiv): https://arxiv.org/abs/2612.12232
+- Paper adicional referenciado en tags (arXiv): https://arxiv.org/abs/2508.12931
 - Codigo: https://github.com/cnulab/ADiT

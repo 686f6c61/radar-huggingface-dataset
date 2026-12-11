@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Page d'accueil Open | Your high-digital place",
-      "url": "https://www.open.global/",
-      "snippet": "Construisons votre carrière Chez Open, nous ouvrons des perspectives aux talents... #Recrutez-nous !"
-    },
-    {
-      "title": "OpenAI | Research & Deployment",
-      "url": "https://openai.com/",
-      "snippet": "We believe our research will eventually lead to artificial general intelligence, a system that can solve human-level problems."
-    },
-    {
-      "title": "Apache OpenOffice",
-      "url": "https://www.openoffice.org/fr/",
-      "snippet": "Projet francophone Apache OpenOffice Ce site a pour but d'apporter outils et ressources aux francophones pour le téléchargement, …"
-    },
-    {
-      "title": "Open, Aujourd'hui. Et demain. | Open",
-      "url": "https://www.open.global/open/open-aujourdhui-demain",
-      "snippet": "Partout en France. Et plus. Chez Open, nous accompagnons nos clients en offrant un service de proximité. Ainsi, nous sommes …"
-    },
-    {
-      "title": "Groupe Open — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/Groupe_Open",
-      "snippet": "Groupe Open est un groupe français d'entreprises informatiques centrées sur la fourniture de prestations autour des applications, …"
-    }
-  ]
+  "sources": []
 }

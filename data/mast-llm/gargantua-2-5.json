@@ -5,7 +5,7 @@
   "author": "Mast-LLM",
   "url": "https://huggingface.co/Mast-LLM/Gargantua-2.5",
   "created_at": "2026-11-11T17:41:28.000Z",
-  "updated_at": "2026-11-22T15:34:34.000Z",
+  "updated_at": "2026-12-11T01:45:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 3434,
+  "downloads_30d": 3499,
   "trending_score": 0,
   "parameters": 7463013674,
   "parameters_human": "7.46B",

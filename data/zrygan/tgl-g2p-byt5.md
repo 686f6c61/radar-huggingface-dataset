@@ -2,100 +2,97 @@
 
 ## Resumen
 
-`tgl-g2p-byt5` es un modelo de conversión grafema-fonema (G2P, grapheme-to-phoneme) especializado en filipino (tagalo), desarrollado por Zhean Ganituen (usuario `zrygan` en Hugging Face). Se trata de un ajuste fino de `google/byt5-small` que transforma palabras escritas en tagalo a su representación fonética en AFI (IPA), con los fonemas separados por espacios. El modelo resuelve un problema concreto dentro de los pipelines de síntesis de voz (TTS) y reconocimiento de voz (ASR) para tagalo: obtener transcripciones fonéticas fiables a partir de la ortografía.
+byt5-small-tgl-g2p es un modelo de conversion grafema-a-fonema (G2P) para tagalo/filipino, desarrollado por Zhean Ganituen (usuario zrygan) mediante fine-tuning de google/byt5-small. Su funcion es transformar palabras escritas en tagalo a su representacion fonetica en IPA (Alfabeto Fonetica Internacional), separada por espacios. Resuelve un problema especifico dentro del procesado de voz y texto para filipino: la ausencia de herramientas G2P fiables para esta lengua, necesarias en sintesis de voz (TTS), reconocimiento de voz (ASR) y sistemas de transliteracion.
 
-La arquitectura subyacente es ByT5, una variante de T5 que opera directamente sobre bytes UTF-8 en lugar de sobre tokens de subpalabras, lo que la hace especialmente adecuada para tareas a nivel de carácter y para idiomas con tokenizadores pobres. El modelo cuenta con 299.637.760 parámetros (aproximadamente 300 millones) y un repositorio de 1,2 GB. La relevancia actual del modelo reside en su error fonético muy bajo (1,16 % de PER combinado) sobre el conjunto de evaluación de WikiPron, lo que lo convierte en una pieza útil para integrar en sistemas de voz en tagalo.
+El modelo parte de la arquitectura ByT5-small, una variante byte-a-byte del transformer T5 que opera directamente sobre bytes UTF-8 en lugar de tokens subword. Con 299.637.760 parametros, es un modelo compacto orientado a una tarea concreta y acotada, no a generacion general de texto. Se entreno sobre transcripciones amplias de tagalo extraidas de WikiPron, con 22.205 filas de entrenamiento.
 
-El modelo está publicado bajo licencia Apache 2.0, lo que permite uso comercial, y se distribuye en formato safetensors compatible con la librería Transformers. Su ámbito es deliberadamente estrecho: no es un modelo de propósito general, sino un componente especializado en una única tarea y un único idioma.
+Su relevancia actual radica en que cubre un nicho poco atendido: el filipino cuenta con pocos recursos foneticos abiertos, y este modelo ofrece una licencia Apache 2.0 permisiva con un rendimiento reportado de 1,16% de PER multi-referencia en el conjunto de test combinado, lo que lo hace util para integrarlo en pipelines de voz en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ByT5 (variante de T5 que opera sobre bytes UTF-8), encoder-decoder |
-| Parámetros totales | 299.637.760 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ByT5-small admite secuencias cortas; la model card no especifica el límite) |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantización no documentada por el autor) |
-| Idiomas soportados | tagalo/filipino (`tl`) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer encoder-decoder ByT5 (T5 byte-a-byte) |
+| Parametros totales | 299.637.760 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | tl (tagalo/filipino) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en `google/byt5-small`, un transformer encoder-decoder de tipo T5 que tokeniza la entrada a nivel de byte (UTF-8) en lugar de usar un vocabulario de subpalabras. Esta decisión de diseño elimina el problema de vocabulario fuera de dominio y permite manejar directamente caracteres del tagalo sin depender de un tokenizador específico del idioma. El ajuste fino se realizó para la tarea seq2seq de mapear la grafía en minúsculas a una secuencia de fonemas AFI separados por espacios.
+El modelo se basa en ByT5-small, una variante de T5 que elimina el tokenizador subword y procesa directamente secuencias de bytes UTF-8. Esta eleccion es especialmente adecuada para G2P en lenguas con ortografia relativamente transparente como el tagalo, ya que evita problemas de cobertura del vocabulario y permite mapear caracteres individuales a fonemas sin depender de segmentaciones aprendidas. La arquitectura es encoder-decoder, con generacion autorregresiva de la secuencia de fonemas IPA separados por espacios.
 
-El entrenamiento utilizó las transcripciones amplias de tagalo de WikiPron (`tgl_latn_broad.tsv`), divididas en 22.205 filas de entrenamiento, 1.824 de validación y 3.446 de test. Se ajustó durante 15 épocas con el optimizador Adafactor (tasa de aprendizaje 3e-4, tamaño de lote 32, semilla 43), seleccionando el checkpoint con el menor error fonético multi-referencia en validación. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación; se trata de un ajuste fino supervisado estándar sobre pares grafía-fonema.
+El entrenamiento consistio en un fine-tuning de google/byt5-small durante 15 epocas con el optimizador Adafactor, tasa de aprendizaje 3e-4, tamano de lote 32 y semilla 43. El dataset procede de las transcripciones amplias de tagalo de WikiPron (fichero tgl_latn_broad.tsv), dividido en 22.205 filas de entrenamiento, 1.824 de validacion y 3.446 de test. Se selecciono el checkpoint con menor PER multi-referencia en validacion. No se reporta uso de RLHF ni DPO; es un fine-tuning supervisado clasico sobre pares grafema-fonema.
 
 ## Capacidades
 
-- Conversión grafema-fonema (G2P) de palabras en tagalo a fonemas AFI separados por espacios.
-- Normalización implícita a minúsculas mediante `word.lower()` en el ejemplo de uso (el modelo espera entrada en minúsculas).
-- Generación seq2seq determinista con decodificación greedy (`num_beams=1`, `do_sample=False`) en el ejemplo del autor.
-- Manejo a nivel de byte, lo que le permite procesar caracteres del tagalo sin tokenizador específico.
-- No soporta tool calling ni function calling.
-- No está diseñado para agentes ni razonamiento multi-paso.
-- No tiene capacidades de visión, audio ni modo de razonamiento (thinking).
-- Capacidad multilingüe limitada al tagalo; no se documenta soporte para otros idiomas.
+- Conversion grafema-a-fonema (G2P) de palabras en tagalo a IPA separado por espacios.
+- Procesamiento byte-a-byte que tolera entradas con caracteres fuera del vocabulario habitual.
+- Manejo de palabras individuales segun entradas de diccionario (no frases completas).
+- Salida determinista mediante decodificacion greedy (num_beams=1, do_sample=False) en el ejemplo de uso.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Capacidad multilingue limitada exclusivamente al tagalo/filipino.
 
 ## Casos de uso
 
-- Síntesis de voz (TTS) en tagalo: el modelo genera la secuencia de fonemas AFI necesaria para alimentar un sintetizador fonético, sustituyendo reglas manuales de conversión y reduciendo errores en palabras irregulares.
-- Reconocimiento de voz (ASR) en tagalo: se puede usar para construir el léxico de pronunciación (lexicón) que necesita un decodificador ASR basado en fonemas, mapeando cada palabra del vocabulario a su forma fonética.
-- Normalización de texto para pipelines de voz: integrado como paso previo en un pipeline TTS/ASR para convertir texto escrito en representación fonética antes de la síntesis o alineamiento.
-- Investigación lingüística computacional sobre el tagalo: permite generar transcripciones fonéticas masivas de léxicos y corpus para estudios de fonología, variación o análisis de correspondencias grafía-sonido.
-- Evaluación y comparación de sistemas G2P: sirve como referencia o componente base en experimentos que comparan enfoques basados en reglas, en modelos neuronales o en modelos multilingües para el tagalo.
-- Enseñanza de pronunciación: puede alimentar herramientas educativas que muestren la transcripción AFI de palabras tagalas para estudiantes de filipino o de lingüística.
-- Preprocesamiento para modelos de voz multilingües: al proporcionar fonemas AFI estándar, facilita la integración del tagalo en sistemas de voz que trabajan con representaciones fonéticas compartidas entre idiomas.
+- Sintesis de voz (TTS) en filipino: el modelo convierte cada palabra de un texto a su secuencia IPA, que alimenta un sintetizador fonetico. Su tamano reducido (300M parametros) permite inferencia rapida en CPU o GPU modesta dentro del pipeline de TTS.
+- Reconocimiento de voz (ASR) con lexico fonetico: genera pronunciaciones IPA para construir diccionarios de pronunciacion usados por decodificadores de ASR basados en fonemas en tagalo.
+- Normalizacion de texto para pipelines de voz: integrado como etapa previa que transforma texto ortografico en representacion fonetica antes de la sintesis o el alineamiento.
+- Investigacion linguistica computacional: permite generar transcripciones foneticas masivas de lexicos tagalo para estudios de fonologia o comparativas dialectales.
+- Ensenanza de pronunciacion: alimenta aplicaciones educativas que muestran la transcripcion IPA de palabras filipinas para aprendices.
+- Generacion de datasets foneticos aumentados: produce etiquetas IPA para corpus de texto tagalo que carecen de transcripcion, ampliando recursos para entrenar otros modelos de voz.
+- Preprocesamiento en sistemas de transliteracion o busqueda fonetica: permite indexar palabras por su forma hablada en lugar de su grafia.
 
 ## Benchmarks y rendimiento
 
-El autor publica el error fonético multi-referencia (PER) sobre el conjunto de evaluación de WikiPron:
+Resultados de PER (phoneme error rate) multi-referencia reportados por el autor para el checkpoint con semilla 43:
 
 | Split | Palabras | PER multi-referencia |
 |---|---|---|
-| `test` original | 1.824 | 1,10 % |
-| `new_test` (grafías no vistas) | 1.622 | 1,23 % |
-| `test` combinado | 3.446 | 1,16 % |
+| Test original | 1.824 | 1,10% |
+| Test de grafias no vistas (new_test) | 1.622 | 1,23% |
+| Test combinado | 3.446 | 1,16% |
 
-El autor indica además que, promediando sobre tres semillas (67, 42 y 43), el ajuste fino base alcanza un PER combinado medio del 1,20 % (1,12 % sobre el split `test` de 1.824 palabras). No se proporcionan comparaciones con otros modelos G2P en la información disponible.
+Media en 3 semillas (67, 42, 43): 1,20% PER combinado y 1,12% en el split de test de 1.824 palabras. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) por no ser aplicables a esta tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 1,2 GB solo para los pesos (300 M de parámetros), más memoria para activaciones; en la práctica, menos de 3 GB en FP32 para entradas cortas.
-- En FP16/BF16: alrededor de 0,6 GB para los pesos, cómodo en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; una RTX 3060, RTX 4060 o superior es más que suficiente. Para lotes grandes, A100 o H100 no son necesarias pero aceleran el throughput.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna (GTX 1650 en adelante) e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: Transformers (`AutoModelForSeq2SeqLM`), ONNX Runtime, TorchScript; el despliegue con vLLM, llama.cpp u Ollama no está documentado para este modelo (llama.cpp y Ollama no soportan arquitecturas encoder-decoder T5/ByT5 de forma estándar).
-- Latencia y throughput: no disponibles en la información proporcionada; al tratarse de un modelo de 300 M de parámetros con entradas de una sola palabra, la latencia por palabra es baja, pero no se publican cifras.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB solo para pesos, mas overhead de activaciones; en la practica cabe en GPUs con 2-4 GB.
+- En fp16/bf16 el modelo ocupa alrededor de 0,6 GB de pesos, por lo que es viable en GPUs consumer muy modestas (GTX 1650, RTX 3050, etc.) e incluso en CPU.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100/H100 no son necesarias para esta carga.
+- Cabe en practicamente cualquier GPU consumer y en inferencia solo CPU con latencia aceptable por palabra.
+- Opciones de despliegue: transformers (AutoModelForSeq2SeqLM), y potencialmente exportacion a ONNX; no se documenta soporte especifico para vLLM, llama.cpp u Ollama, que no estan orientados a este tipo de tarea seq2seq.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `zrygan/tgl-g2p-byt5` | ~300 M | no disponible | G2P tagalo | Apache 2.0 | Hugging Face |
-| `google/byt5-small` (base) | ~300 M | no disponible | Seq2seq byte-level general | Apache 2.0 | Hugging Face |
-| `charsiu/g2p_multilingual_byT5_small_100` | ~300 M | no disponible | G2P multilingüe (incluye tagalo) | no disponible en la información | Hugging Face |
-| `facebook/mms-tts-tgl` (TTS tagalo) | no disponible | no disponible | TTS tagalo (no G2P puro) | no disponible en la información | Hugging Face |
+| zrygan/tgl-g2p-byt5 | 299,6M | G2P tagalo a IPA | no disponible | apache-2.0 | Hugging Face |
+| google/byt5-small (base) | 299,6M | Texto general byte-a-byte | no disponible | apache-2.0 | Hugging Face |
+| Modelos G2P multilingues genericos (p. ej. basados en eSpeak o Phonemizer) | variable | G2P multilingue | no aplica | variable | software externo |
 
-La comparación con alternativas específicas de G2P para tagalo no está documentada en la información proporcionada; los modelos citados son referencias de la misma familia o categoría, pero no se dispone de datos de rendimiento comparables.
+No se dispone de datos de benchmarks comparativos con otras alternativas G2P especificas para tagalo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre entradas de una sola palabra procedentes de diccionarios de Wiktionary/WikiPron, no sobre frases completas; su comportamiento en texto continuo o con puntuación no está validado.
-- Para homógrafos (grafías con varias pronunciaciones válidas, a menudo diferenciadas por la oclusiva glotal `ʔ`), el modelo predice una única pronunciación a partir de la grafía, sin desambiguación contextual.
-- El modelo espera entrada en minúsculas; no se documenta el comportamiento con mayúsculas, números o signos de puntuación.
-- Riesgo de alucinación: como modelo generativo seq2seq, puede producir secuencias de fonemas plausibles pero incorrectas en palabras fuera de distribución o con grafías poco frecuentes.
-- Sesgos: al derivarse de WikiPron, hereda los sesgos y la cobertura del diccionario de origen; la representación fonética puede no reflejar todas las variantes dialectales del tagalo.
-- Limitación de idioma: solo tagalo; no se documenta soporte para otros idiomas filipinos (cebuano, ilocano, etc.).
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda citar el trabajo del autor según el BibTeX de la model card.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su validación por la comunidad es aún inexistente; conviene evaluarlo en el dominio concreto de producción antes de adoptarlo.
+- Entrenado sobre entradas de una sola palabra procedentes de diccionarios (Wiktionary/WikiPron), no sobre frases completas; su uso en texto continuo requiere segmentacion previa en palabras.
+- Para homografos con multiples pronunciaciones validas (a menudo diferenciadas por oclusion glotal), el modelo predice una unica pronunciacion a partir de la grafia, sin contexto.
+- Cobertura limitada al tagalo/filipino; no es un modelo multilingue ni de generacion general.
+- Riesgo de alucinacion fonetica en palabras fuera de distribucion (prestamos recientes, nombres propios, siglas) no vistas durante el entrenamiento.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de exactitud fonetica en dominios especializados.
+- No apto para tareas de razonamiento, codigo, matematicas ni dialogo; su uso fuera de G2P producira resultados sin sentido.
+- El rendimiento reportado (PER ~1,2%) procede de evaluacion sobre el mismo corpus de WikiPron; el rendimiento en dominios distintos puede degradarse.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zrygan/tgl-g2p-byt5
 - Modelo base: https://huggingface.co/google/byt5-small
-- Blog del autor, parte 1: https://zrygan.github.io/pages/blog/zrygan_0003.html
-- Blog del autor, parte 2: https://zrygan.github.io/pages/blog/zrygan_0004.html
+- Codigo: https://github.com/zrygan/tgl-g2p-rhl
+- Write-up parte 1: https://zrygan.github.io/pages/blog/zrygan_0003.html
+- Write-up parte 2: https://zrygan.github.io/pages/blog/zrygan_0004.html
 - Dataset WikiPron: https://github.com/CUNY-CL/wikipron
-- DOI del modelo: https://doi.org/10.57967/hf/12230

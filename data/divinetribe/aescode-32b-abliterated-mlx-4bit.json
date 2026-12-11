@@ -56,11 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Past day - Hype - ML/AI News - Replicate",
-      "url": "https://hype.replicate.dev/?filter=past_day&sources=GitHub%2CHuggingFace%2CReddit%2CReplicate",
-      "snippet": "divinetribe/AesCode-8B-MLX-4bit 4. <!-- live-stats:start --> ⭐ **3 ... divinetribe/AesCode-32B-abliterated-MLX-8bit 2. Run it inside Claude Code ..."
-    }
-  ]
+  "sources": []
 }

@@ -1,80 +1,87 @@
 # naver-connect/isaac-sim-tutor-ko-35b-a3b-gguf
 
 ## Resumen
-Isaac Sim Tutor 35B (MoE) es un ajuste fino en coreano del modelo Ornith-1.0 35B, a su vez derivado de Qwen3.5 MoE, desarrollado por naver-connect para responder preguntas tecnicas sobre NVIDIA Isaac Sim 5.1 e Isaac Lab 2.3.2. El modelo esta pensado como tutor educativo para los participantes de secundaria de la NAVER Connect Robotics Cup 2026 (NCRC), que lo utilizaban en el Discord del concurso para resolver dudas de uso, API, configuracion de aprendizaje por refuerzo y depuracion de errores en robotica simulada.
 
-Se distribuye unicamente como cuantizacion GGUF Q4_K_M de 21,17 GB, con 34.660.610.688 parametros totales y una arquitectura de mezcla de expertos (MoE) que lo hace comparativamente rapido para su tamano. La ventana de contexto teorica del modelo base es de 262.144 tokens, aunque el autor indica que en la practica basta con 8K-32K. La licencia es MIT y los idiomas soportados son coreano e ingles.
+Isaac Sim Tutor 35B (MoE) es un modelo de lenguaje especializado en responder preguntas en coreano sobre NVIDIA Isaac Sim 5.1 e Isaac Lab 2.3.2, el stack de simulación y entrenamiento por refuerzo para robótica. Lo desarrolla la NAVER Connect Foundation en el marco de la NAVER Connect Robotics Cup (NCRC) 2026, una competición nacional de aprendizaje por refuerzo para estudiantes de secundaria en la que se ofreció un tutor de IA gratuito por Discord. Esta ficha corresponde a la versión grande del tutor, publicada tras el certamen para que estudiantes y docentes puedan ejecutarla localmente.
 
-Su relevancia actual radica en que es un ejemplo de ajuste fino de dominio muy estrecho (una version concreta de un simulador) sobre un modelo MoE grande, empaquetado para ejecucion local en hardware de consumo. No es un modelo de proposito general: esta optimizado para un nicho de robotica educativa y deliberadamente excluye contenido especifico del concurso.
+El modelo parte de Ornith-1.0 35B, un modelo de arquitectura MoE construido sobre Qwen3.5, y se ha ajustado con Unsloth mediante LoRA sobre 33.696 pares de instrucción-respuesta en coreano del dataset público `naver-connect/isaac-sim-tutor-ko-sft`. El resultado se ha fusionado y cuantizado a GGUF Q4_K_M (21,17 GB), lo que permite ejecutarlo en equipos con unos 24 GB de RAM o VRAM.
 
-## Especificaciones tecnicas
+Su relevancia es doble: por un lado, es un ejemplo de ajuste fino vertical sobre un dominio técnico muy concreto (simulación robótica con Isaac Sim e Isaac Lab) y en un idioma distinto del inglés; por otro, demuestra un caso de uso educativo real a escala nacional con datos de entrenamiento publicados y licencia MIT, lo que facilita su replicación y auditoría.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), derivada de Ornith-1.0 35B y Qwen3.5 |
-| Parametros totales | 34.660.610.688 |
-| Parametros activos | no disponible (el nombre "a3b" sugiere aproximadamente 3B activos, dato no confirmado en la informacion) |
-| Longitud de contexto | 262.144 tokens (modelo base); recomendado 8K-32K en uso real |
-| Tipos de cuantizacion | GGUF Q4_K_M (unico archivo publicado) |
-| Idiomas soportados | coreano (ko), ingles (en) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), derivada de Qwen3.5 vía Ornith-1.0 |
+| Parámetros totales | 34.660.610.688 (≈34,7 mil millones) |
+| Parámetros activos | no disponible (la nomenclatura a3b sugiere ~3B activos, sin confirmación en la model card) |
+| Longitud de contexto | 262.144 tokens según el modelo base; en la práctica se recomiendan 8K–32K |
+| Tipos de cuantización | GGUF Q4_K_M (única publicada en este repositorio) |
+| Idiomas soportados | Coreano (ko), inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (`ornith_35b-Q4_K_M.gguf`, 21,17 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Ornith-1.0 35B, un modelo construido sobre Qwen3.5 (Apache License 2.0) con arquitectura de mezcla de expertos. El ajuste fino se realizo con Unsloth: entrenamiento LoRA sobre pares de instruccion en coreano y posterior fusion de los adaptadores, seguido de cuantizacion a GGUF Q4_K_M. El dataset de entrenamiento es `naver-connect/isaac-sim-tutor-ko-sft` (Apache License 2.0), compuesto por preguntas y respuestas en coreano sobre Isaac Sim 5.1 e Isaac Lab 2.3.2, incluyendo ejemplos de conceptos, metodos, resolucion de errores y aplicaciones practicas.
 
-No se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de su tematica. El autor indica que los ejemplos de codigo del dataset pasaron una comprobacion de sintaxis, y que se eliminaron deliberadamente los contenidos exclusivos del concurso (reglas y respuestas de equipos concretos). No se menciona el uso de RLHF o DPO. La configuracion de generacion recomendada (temperatura 1.0, top_p 0.95, top_k 20) viene incluida como valores por defecto en el archivo del modelo.
+El modelo hereda la arquitectura del modelo base Ornith-1.0 35B, que a su vez es un ajuste posterior de Qwen3.5 con arquitectura de mezcla de expertos. La model card no detalla el número de expertos, el tamaño de cada uno ni el número exacto de parámetros activos por token; solo indica que, al ser MoE, resulta rápido en relación con su tamaño total. El contexto nativo del modelo base es de 262.144 tokens, aunque el autor señala que para el caso de uso real bastan ventanas de 8K a 32K.
+
+El ajuste fino se realizó con Unsloth mediante LoRA sobre 33.696 pares de instrucción-respuesta en coreano procedentes del dataset `naver-connect/isaac-sim-tutor-ko-sft`. Los datos cubren preguntas conceptuales sobre Isaac Sim e Isaac Lab, procedimientos, resolución de errores y ejemplos de código (teleoperación, configuración de entrenamiento por refuerzo, depuración de escenas). Tras el entrenamiento, los adaptadores se fusionaron con el modelo base y el resultado se cuantizó a GGUF Q4_K_M. La model card no especifica el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; tampoco menciona innovaciones de decodificación o atención más allá de las heredadas del modelo base.
 
 ## Capacidades
-- Generacion de texto conversacional en coreano e ingles sobre Isaac Sim e Isaac Lab.
-- Respuesta a preguntas conceptuales sobre robotica simulada (por ejemplo, que significa que la dificultad del terreno determine el techo de aprendizaje).
-- Explicacion de metodos y procedimientos, como la colocacion conjunta de robots cuadrupedos (ANYmalC) y de ruedas (Jetbot) con criterios de organizacion del codigo.
-- Resolucion de errores tipicos, como robots que aparecen invertidos o de lado en la escena.
-- Generacion de codigo de ejemplo para escenarios concretos, como telemoperacion por teclado de dos robots (H1 y Go2) de forma simultanea.
-- Orientacion sobre configuracion de aprendizaje por refuerzo en Isaac Lab.
-- No se menciona soporte de tool calling, function calling, agentes multi-paso, vision ni audio.
-- No se menciona modo de razonamiento explicito ni etiquetas think.
+
+- Generación de texto conversacional en coreano e inglés, orientada a preguntas y respuestas técnicas.
+- Explicación de conceptos de Isaac Sim 5.1 e Isaac Lab 2.3.2: escenas, físicas, sensores, controladores y flujos de trabajo.
+- Resolución de errores habituales en simulación robótica (robots mal orientados, problemas de configuración, fallos de importación).
+- Generación de ejemplos de código Python para Isaac Sim e Isaac Lab, incluida teleoperación y configuración de entrenamiento por refuerzo.
+- Respuestas sobre ajuste de hiperparámetros y organización de experimentos de RL para robots humanoides y cuadrúpedos.
+- Soporte de conversación multi-turno con configuración de muestreo recomendada (temperature 1.0, top_p 0.95, top_k 20).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-- Tutoria de robotica para estudiantes: el modelo responde en coreano a dudas de participantes de secundaria sobre Isaac Sim 5.1 e Isaac Lab 2.3.2, con un tono adaptado al nivel educativo y ejemplos progresivos.
-- Soporte en comunidades y Discord: puede desplegarse como bot de atencion en el canal de un concurso o curso, gestionando preguntas repetitivas sobre instalacion, API y errores frecuentes sin intervencion humana.
-- Asistencia en depuracion de escenas: ante sintomas como un robot que aparece invertido o desplazado, el modelo propone causas probables y pasos de verificacion basados en los patrones del dataset de entrenamiento.
-- Generacion de esqueletos de codigo para simulacion: produce ejemplos de scripts de telemoperacion, colocacion de multiples robots o configuracion de entornos, utiles como punto de partida que el usuario valida contra la documentacion oficial.
-- Formacion interna de equipos de robotica: sirve como material de consulta offline en una estacion de trabajo con 24 GB de RAM o VRAM, sin depender de servicios en la nube.
-- Prototipado de asistentes de dominio en coreano: como referencia de ajuste fino LoRA con Unsloth sobre un MoE de 35B y su empaquetado en GGUF para despliegue local con Ollama o LM Studio.
-- Evaluacion de tecnicas de cuantizacion: util para estudiar el comportamiento de un MoE de 35B en Q4_K_M en tareas de dominio estrecho y comparar con la variante de 9B publicada por el mismo autor.
+
+- Tutor para estudiantes de robótica: un estudiante de secundaria o universidad puede preguntar en coreano cómo configurar una escena en Isaac Sim o cómo lanzar un entrenamiento en Isaac Lab, y obtener una explicación paso a paso adaptada a su nivel. El ajuste sobre preguntas reales de estudiantes hace que el tono y el nivel sean adecuados.
+- Asistencia en resolución de errores: ante mensajes de error o comportamientos extraños (un robot que aparece tumbado, una importación que falla), el modelo propone causas probables y pasos de depuración basados en los patrones vistos en el dataset.
+- Generación de código de ejemplo: para tareas como teleoperar dos robots a la vez (H1 y Go2) o cambiar rutas de navegación en una escena, el modelo produce fragmentos de código Python que el usuario puede adaptar.
+- Formación de docentes: un profesor que prepara material sobre Isaac Lab puede usar el modelo para generar explicaciones, ejemplos y preguntas de práctica en coreano, reduciendo la dependencia de documentación en inglés.
+- Soporte en competiciones de RL: organizadores de certámenes similares pueden desplegar el modelo como tutor automatizado en Discord o en una interfaz web, con la ventaja de que corre localmente y no requiere enviar consultas a servicios externos.
+- Prototipado de asistentes técnicos verticales: equipos que quieran construir un asistente especializado en un stack concreto (por ejemplo, ROS 2 o MuJoCo) pueden usar este modelo como referencia de pipeline: ajuste LoRA con Unsloth sobre pares de instrucción y despliegue en GGUF con llama.cpp u Ollama.
+- Ejecución en entornos con recursos limitados: al estar cuantizado a Q4_K_M y ocupar 21,17 GB, puede desplegarse en estaciones de trabajo con 24 GB de memoria sin necesidad de GPUs de datacenter, lo que facilita su uso en aulas y laboratorios modestos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no elaboro una tabla comparativa de rendimiento, ya que el modelo es el mismo que respondia a las preguntas de los estudiantes durante el concurso.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se elaboró una tabla comparativa de rendimiento porque el modelo es el mismo que respondía a las preguntas de los estudiantes durante la competición.
 
 ## Requisitos de hardware
-- Memoria estimada: aproximadamente 24 GB de RAM o VRAM como minimo, segun el autor, para el archivo Q4_K_M de 21,17 GB.
-- Cabe en GPUs de consumo de gama alta con 24 GB de VRAM, como RTX 3090 o RTX 4090, y en configuraciones con memoria unificada de 24 GB o mas.
-- Tambien puede ejecutarse en CPU con suficiente RAM (24 GB o mas), aunque con mayor latencia; el caracter MoE reduce el coste computacional respecto a un modelo denso del mismo tamano.
-- Opciones de despliegue documentadas: LM Studio (busqueda directa del repositorio), Ollama (descarga del GGUF y creacion de un Modelfile) y llama.cpp mediante `llama-server`.
-- Parametros de generacion recomendados: `-c 8192 --temp 1.0 --top-p 0.95 --top-k 20`.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM/RAM estimada: unos 24 GB para cargar el archivo Q4_K_M de 21,17 GB con margen para el contexto y el runtime. Con ventanas de contexto largas (32K o más) el consumo de memoria KV aumenta y puede requerir más de 24 GB.
+- GPU recomendadas: no se especifican en la model card. Por tamaño, una RTX 4090 (24 GB) o RTX 3090 (24 GB) deberían poder cargar el modelo en Q4_K_M; para contextos largos o mayor throughput se necesitarían GPUs con más memoria (A100 40/80 GB, H100).
+- ¿Cabe en GPU de consumo? Sí, en GPUs con 24 GB de VRAM o más, siempre que se limite el contexto. También puede ejecutarse en CPU con suficiente RAM (24 GB o más), aunque con latencia mayor.
+- Opciones de despliegue: LM Studio (recomendado por el autor por su sencillez), Ollama (`ollama run hf.co/naver-connect/isaac-sim-tutor-ko-35b-a3b-gguf`), llama.cpp (`llama-server`). No se documenta soporte para vLLM o TGI en formato GGUF.
+- Latencia y throughput: no disponibles. El autor indica que, al ser MoE, el modelo es rápido para su tamaño, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| Isaac Sim Tutor 35B (este modelo) | 34,66B (MoE) | 262.144 (base) | ko, en | MIT | GGUF Q4_K_M | Ajuste fino de dominio sobre Isaac Sim / Isaac Lab |
-| Isaac Sim Tutor 9B (`naver-connect/isaac-sim-tutor-ko-9b-gguf`) | no disponible | no disponible | ko, en | no disponible | GGUF | Variante menor del mismo autor, pensada para hardware mas modesto |
-| Ornith-1.0 35B (`ornith-ai/Ornith-1.0-35B-GGUF`) | no disponible | no disponible | no disponible | MIT | GGUF | Modelo base sin ajuste de dominio; mayor cobertura general, menor especializacion en Isaac Sim |
+| Isaac Sim Tutor 35B (este modelo) | 34,7B totales (MoE) | 262.144 (base); 8K–32K recomendado | ko, en | MIT | GGUF Q4_K_M | Ajuste vertical sobre Isaac Sim 5.1 / Isaac Lab 2.3.2 |
+| Isaac Sim Tutor 9B (`naver-connect/isaac-sim-tutor-ko-9b-gguf`) | no disponible | no disponible | ko, en | MIT (según repositorio del autor) | GGUF | Versión pequeña del mismo tutor, publicada por el mismo autor |
+| Ornith-1.0 35B (`ornith-ai/Ornith-1.0-35B-GGUF`) | 35B (MoE) | 262.144 | no disponible | MIT | GGUF | Modelo base sin ajuste específico de dominio |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El conocimiento esta acotado a Isaac Sim 5.1 e Isaac Lab 2.3.2; las APIs anteriores (`omni.isaac.*`) se excluyeron deliberadamente y los cambios de versiones posteriores no estan cubiertos.
-- Puede generar codigo incorrecto o inventar funciones inexistentes; el autor recomienda verificar siempre contra la documentacion oficial.
-- El ajuste fino se realizo en coreano, con soporte declarado de ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- Se excluyeron del entrenamiento las reglas del concurso y las respuestas especificas de equipos, por lo que no debe usarse para obtener ese tipo de informacion.
-- No hay benchmarks publicados, lo que dificulta la comparacion objetiva con alternativas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en detalles de API y nombres de funciones.
-- El modelo no esta afiliado ni respaldado por Ornith, Qwen o NVIDIA; la licencia MIT se aplica al ajuste, mientras que el modelo base tiene su propia licencia (MIT) y Qwen3.5 la suya (Apache 2.0).
-- Solo se publica una cuantizacion Q4_K_M, lo que limita el ajuste fino de la relacion calidad/memoria en funcion del hardware.
+
+- Conocimiento acotado a Isaac Sim 5.1 e Isaac Lab 2.3.2: en otras versiones las APIs y los flujos de trabajo pueden diferir y las respuestas pueden ser incorrectas.
+- Riesgo de alucinación en código: la model card advierte que, aunque los ejemplos pasaron una comprobación sintáctica, el modelo puede generar funciones inexistentes o respuestas erróneas; se recomienda verificar contra la documentación oficial.
+- Cobertura lingüística limitada: solo coreano e inglés; el rendimiento en otros idiomas no está documentado.
+- Exclusión deliberada de contenido de competición: se retiraron de los datos las reglas del certamen y las respuestas específicas de equipos (por ejemplo, valores de recompensa), por lo que el modelo no responderá a ese tipo de preguntas.
+- Sin benchmarks publicados: no hay métricas objetivas de calidad que permitan comparar su rendimiento con alternativas.
+- Licencia MIT: permite uso comercial y modificación, pero el modelo no está afiliado ni respaldado por Ornith, Qwen o NVIDIA, y el usuario asume la responsabilidad sobre el uso del contenido generado.
+- Contexto efectivo recomendado muy inferior al nativo: aunque el modelo base soporta 262.144 tokens, el autor aconseja trabajar en el rango de 8K a 32K, lo que limita el análisis de documentos o trazas muy extensas.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/naver-connect/isaac-sim-tutor-ko-35b-a3b-gguf
-- Dataset de entrenamiento: https://huggingface.co/datasets/naver-connect/isaac-sim-tutor-ko-sft
-- Variante de 9B: https://huggingface.co/naver-connect/isaac-sim-tutor-ko-9b-gguf
+- Dataset de ajuste fino: https://huggingface.co/datasets/naver-connect/isaac-sim-tutor-ko-sft
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.0-35B-GGUF
+- Versión pequeña del tutor (9B): https://huggingface.co/naver-connect/isaac-sim-tutor-ko-9b-gguf

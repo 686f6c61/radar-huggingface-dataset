@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "jngb-labs/gbert-nace-de",
+  "slug": "jngb-labs-gbert-nace-de",
+  "author": "jngb-labs",
+  "url": "https://huggingface.co/jngb-labs/gbert-nace-de",
+  "created_at": "2026-12-10T22:48:21.000Z",
+  "updated_at": "2026-12-10T23:10:14.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "nace",
+    "wz-2025",
+    "industry-classification",
+    "handelsregister",
+    "company-data",
+    "distillation",
+    "de",
+    "base_model:deepset/gbert-base",
+    "base_model:finetune:deepset/gbert-base",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110395232,
+  "parameters_human": "110.4M",
+  "storage_bytes": 441604464,
+  "storage_human": "442 MB",
+  "context_length": null,
+  "base_model": "deepset/gbert-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "NACE Rev. 2.1 class from a German company purpose",
+      "dataset": null,
+      "metric": "Accuracy, section (22 letters)",
+      "value": 0.831
+    },
+    {
+      "task": "NACE Rev. 2.1 class from a German company purpose",
+      "dataset": null,
+      "metric": "Accuracy, division (2 digits)",
+      "value": 0.736
+    },
+    {
+      "task": "NACE Rev. 2.1 class from a German company purpose",
+      "dataset": null,
+      "metric": "Accuracy, group (3 digits)",
+      "value": 0.68
+    },
+    {
+      "task": "NACE Rev. 2.1 class from a German company purpose",
+      "dataset": null,
+      "metric": "Accuracy, class (4 digits)",
+      "value": 0.64
+    }
+  ],
+  "sources": []
+}

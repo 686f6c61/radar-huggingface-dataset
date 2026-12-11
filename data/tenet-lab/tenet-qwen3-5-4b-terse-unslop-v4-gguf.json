@@ -70,32 +70,45 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy (0-shot, CKA-Q4_K_M)",
+      "value": 76.67
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval",
+      "metric": "Pass@1 (CKA-Q4_K_M)",
+      "value": 90
+    }
+  ],
   "sources": [
     {
       "title": "Tenet - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Tenet",
-      "snippet": "Tenet was the first Hollywood tent-pole or blockbuster to open in theaters during the pandemic and grossed $376.6 million worldwide …"
+      "snippet": "Tenet was the first Hollywood tent-pole or blockbuster to open in theaters during the pandemic and grossed $376.6 million worldwide …Read more"
     },
     {
       "title": "Tenet (film) — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Tenet_(film)",
-      "snippet": "Tenet est un thriller de science-fiction américano - britannique écrit et réalisé par Christopher Nolan, sorti en 2020. Il met en vedette …"
+      "snippet": "Tenet est un thriller de science-fiction américano - britannique écrit et réalisé par Christopher Nolan, sorti en 2020. Il met en vedette …Read more"
     },
     {
       "title": "Tenet - Film 2020 - AlloCiné",
       "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=251315.html",
-      "snippet": "Muni d'un seul mot – Tenet – et décidé à se battre pour sauver le monde, notre protagoniste sillonne l'univers crépusculaire de …"
+      "snippet": "Muni d'un seul mot – Tenet – et décidé à se battre pour sauver le monde, notre protagoniste sillonne l'univers crépusculaire de …Read more"
     },
     {
       "title": "Tenet (2020) - IMDb",
       "url": "https://www.imdb.com/title/tt6723592/",
-      "snippet": "Sep 3, 2020 · Armed with only the word \"Tenet,\" and fighting for the survival of the entire world, CIA operative, The Protagonist, …"
+      "snippet": "Sep 3, 2020 · Armed with only the word \"Tenet,\" and fighting for the survival of the entire world, CIA operative, The Protagonist, …Read more"
     },
     {
       "title": "TENET - Explication de Film",
       "url": "https://explicationdefilm.com/2020/08/26/tenet/",
-      "snippet": "Aug 26, 2020 · Un agent secret emprunte les couloirs du temps pour empêcher la fin du monde. Découvrez l'explication du film …"
+      "snippet": "Aug 26, 2020 · Un agent secret emprunte les couloirs du temps pour empêcher la fin du monde. Découvrez l'explication du film …Read more"
     }
   ]
 }

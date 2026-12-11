@@ -2,95 +2,95 @@
 
 ## Resumen
 
-tiny-voca-fr es un modelo de síntesis de voz (text-to-speech) en francés estándar desarrollado por DanielSuncost como adaptación del modelo original tiny-voca de n4ze3m. Se trata de un modelo extremadamente compacto: 4,5 millones de parámetros y 18 MB de tamaño incluyendo el generador de forma de onda, lo que permite su ejecución en CPU o directamente en el navegador mediante ONNX. Está diseñado para ofrecer una calidad de pronunciación alta en un paquete mínimo, sacrificando flexibilidad (solo dos voces fijas, sin clonación) a cambio de eficiencia.
+tiny-voca-fr es un modelo de síntesis de voz (text-to-speech) en francés estándar, desarrollado por DanielSuncost como adaptación al francés del modelo original tiny-voca de n4ze3m. Se trata de un modelo extremadamente compacto: 4,5 millones de parámetros y unos 18 MB de peso total incluyendo el generador de forma de onda, lo que le permite ejecutarse en CPU o directamente en el navegador mediante su exportación a ONNX.
 
-El modelo resuelve el problema de la síntesis de voz francesa de bajo coste computacional: convierte fonemas (producidos por el front-end eSpeak NG `fr-fr`) en audio a 24 kHz. Es relevante para aplicaciones donde el despliegue en dispositivos sin GPU, la latencia mínima o el tamaño reducido son requisitos críticos, como asistentes embebidos, lectores de pantalla ligeros o interfaces web.
+El modelo resuelve el problema de la síntesis de voz francesa de alta calidad en entornos con recursos muy limitados, donde modelos TTS convencionales de cientos de millones de parámetros resultan inviables. Ofrece dos voces fijas (una femenina y una masculina) y genera audio a 24 kHz a partir de identificadores de fonemas producidos por el front-end de eSpeak NG para francés.
 
-La arquitectura subyacente no se detalla en la model card más allá de su naturaleza TTS y su exportación a ONNX; el entrenamiento se realizó sobre datos sintéticos generados con Qwen3-TTS 1.7B Base, con 14,1 horas de audio efectivo y 100.000 pasos de entrenamiento. La licencia es Apache-2.0, lo que facilita su uso comercial.
+Su relevancia actual radica en su posición en el Open TTS Leaderboard: ocupa el cuarto puesto de 24 modelos franceses de voz fija, con un WER compuesto de 2,49 y un RTFx de 50,4, compitiendo con modelos hasta dos órdenes de magnitud más grandes. La licencia Apache-2.0 facilita su adopción tanto en investigación como en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS (text-to-speech) basada en fonemas; detalles internos no disponibles |
-| Parametros totales | 4,5 millones |
+| Arquitectura | TTS neuronal con front-end de fonemas (eSpeak NG) y generador de forma de onda; exportación ONNX |
+| Parametros totales | 4,5 millones (0,0045 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de texto) |
-| Tipos de cuantizacion | no disponible; exportación ONNX incluida |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (se distribuye en PyTorch y ONNX; no se documentan variantes cuantizadas) |
 | Idiomas soportados | francés (fr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pt), ONNX (.onnx) |
-| Frecuencia de muestreo de salida | 24 kHz |
-| Voces | 2 fijas (FR_F1 femenina, FR_M1 masculina) |
-| Tamano del repositorio | 0,1 GB |
-| Front-end de texto | eSpeak NG (fr-fr) |
+| Formato de pesos | PyTorch (`tiny-voca-fr.pt`) y ONNX (`onnx/model.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle la arquitectura interna del modelo más allá de indicar que es un sistema TTS que recibe identificadores de fonemas y produce audio a 24 kHz. La exportación ONNX define las entradas `tokens` y `stress` (int64 `[1, n]`, generadas por el front-end eSpeak NG `fr-fr`), `voice` (int64 `[1]`, 0 = FR_F1, 1 = FR_M1), y `speed`, `pitch_shift`, `pitch_range` (float32 `[1]`). Las salidas son `audio` (float32, 24 kHz) y `durations` (frames por token). El modelo incluye un generador de forma de onda (vocoder) integrado, y la voz masculina emplea excitación mixta (mezcla de ruido en la mitad de la potencia de pulso por encima de 1 kHz) sin parámetros adicionales.
+El modelo es una adaptación al francés del tiny-voca original. La entrada no es texto crudo sino identificadores de fonemas generados por el front-end de eSpeak NG para francés (`fr-fr`), junto con información de estrés, un identificador de voz, y parámetros de control de velocidad, desplazamiento de tono y rango de tono. La salida es audio float32 a 24 kHz más las duraciones por token en frames. El generador de forma de onda emplea excitación mixta: mezcla ruido en la mitad de la potencia de pulso por encima de 1 kHz, lo que elimina la mayor parte del zumbido mecánico típico de vocoders ligeros sin añadir parámetros adicionales.
 
-El entrenamiento se realizó íntegramente con datos sintéticos: Qwen3-TTS 1.7B Base (Apache-2.0) leyó 9.200 frases en dos voces diseñadas con Qwen3-TTS VoiceDesign. De ellas, 8.000 provienen del recolector de frases de Common Voice (CC0) y 1.200 son plantillas para números, precios, horas y fechas. Los clips se filtraron con Whisper large-v3-turbo y se alinearon con wav2vec2; se utilizaron 14,1 horas para el entrenamiento, que constó de 100.000 pasos. No se menciona el uso de RLHF ni DPO.
+El entrenamiento utilizó datos sintéticos: Qwen3-TTS 1.7B Base (Apache-2.0) leyó 9.200 frases en dos voces diseñadas con Qwen3-TTS VoiceDesign. De ellas, 8.000 provienen del recolector de frases de Common Voice (CC0) y 1.200 son plantillas para números, precios, horas y fechas. Los clips se filtraron con Whisper large-v3-turbo y se alinearon con wav2vec2, resultando en 14,1 horas de audio utilizadas durante 100.000 pasos de entrenamiento.
 
 ## Capacidades
 
-- Síntesis de voz en francés estándar a partir de texto, con conversión previa a fonemas mediante eSpeak NG.
-- Dos voces fijas: FR_F1 (femenina, cuarenta y tantos, cálida y clara) y FR_M1 (masculina, cincuenta y tantos, grave y calmada).
-- Control de velocidad, desplazamiento de tono y rango de tono mediante parámetros de entrada.
-- Ejecución en CPU y en navegador gracias a la exportación ONNX y al reducido tamaño (18 MB con vocoder).
-- Manejo de pronunciación de números, precios, horas y fechas gracias a las plantillas de entrenamiento.
-- No soporta clonación de voz ni voces adicionales.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente (es un modelo TTS puro).
-- Capacidad multilingüe limitada al francés.
+- Síntesis de voz en francés estándar a 24 kHz con dos voces fijas: FR_F1 (femenina, cuarenta y tantos, cálida y clara) y FR_M1 (masculina, cincuenta y tantos, grave y calmada).
+- Control de prosodia mediante parámetros de velocidad, desplazamiento de tono y rango de tono en la inferencia ONNX.
+- Manejo correcto de fenómenos fonéticos franceses complejos: liaison, h aspiré, vocales nasales, distinción tu/tout y œuf/œufs, según las pruebas de pronunciación del autor.
+- Generación de duraciones por token, útil para alineación y control de ritmo.
+- Ejecución en CPU y en navegador gracias a la exportación ONNX.
+- No soporta clonación de voz ni voces adicionales a las dos incluidas.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades multimodales más allá de la síntesis de voz.
 
 ## Casos de uso
 
-- Asistentes de voz embebidos en dispositivos sin GPU: el modelo puede ejecutarse en CPU con un consumo mínimo de memoria (18 MB), lo que permite integrarlo en routers, Raspberry Pi o electrodomésticos conectados para leer notificaciones en francés.
-- Lectores de pantalla y accesibilidad web: la exportación ONNX permite sintetizar voz directamente en el navegador sin enviar texto a un servidor, reduciendo latencia y preservando la privacidad del usuario.
-- Anuncios y avisos en transporte público: las plantillas de números, horas y fechas del entrenamiento facilitan la generación dinámica de mensajes como "el tren de las 14:30 con destino Lyon sale del andén 3".
-- Sistemas de respuesta interactiva de voz (IVR) de bajo coste: con dos voces fijas y control de velocidad, puede gestionar menús telefónicos automatizados en francés sin infraestructura GPU.
-- Prototipado rápido de aplicaciones TTS: al ser un modelo de 18 MB con licencia Apache-2.0, permite a desarrolladores integrar síntesis de voz francesa en demos y pruebas de concepto sin depender de servicios en la nube.
-- Generación de audio para contenidos educativos o podcasts automatizados: la calidad de pronunciación reportada (0 % de WER en frases de prueba no vistas) lo hace adecuado para leer textos largos en francés con una entonación aceptable, aunque con voces no clonables.
-- Pruebas de integración en pipelines de CI/CD: su pequeño tamaño y la disponibilidad de ONNX permiten incluirlo en tests automatizados de sistemas de voz sin necesidad de hardware especializado.
+- Lectura de notificaciones y alertas en aplicaciones francófonas: el modelo puede sintetizar mensajes cortos en tiempo real en el dispositivo del usuario, sin depender de servicios en la nube, gracias a su tamaño de 18 MB y su ejecución en CPU.
+- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla o extensiones de navegador que conviertan texto francés en voz, aprovechando la exportación ONNX para funcionar íntegramente en el navegador.
+- Asistentes de voz embebidos en dispositivos de bajo consumo: su reducido consumo de recursos permite desplegarlo en Raspberry Pi, routers o dispositivos IoT que necesiten respuestas habladas en francés.
+- Generación de audiolibros o contenido educativo: las dos voces fijas permiten narrar materiales didácticos o de divulgación con una calidad de pronunciación verificada (WER del 0 % en frases de prueba no vistas).
+- Locuciones para sistemas de transporte público o anuncios automatizados: la plantilla de entrenamiento incluye números, precios, horas y fechas, lo que lo hace adecuado para mensajes estructurados como horarios y tarifas.
+- Pruebas y prototipado de interfaces conversacionales: los desarrolladores pueden generar audio de prueba en francés de forma local y rápida (RTFx de 50,4 en CPU) sin costes de API ni latencia de red.
+- Sistemas de respuesta de voz interactiva (IVR) de bajo coste: el control de velocidad y tono permite adaptar la locución a distintos contextos de atención telefónica automatizada.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados de tasa de error de palabras (WER) medidos con Whisper large-v3-turbo:
+El autor reporta resultados de tasa de error de palabras (WER) medida con Whisper large-v3-turbo: 0 % para ambas voces en frases de prueba de pronunciación no vistas (liaison, h aspiré, vocales nasales, tu/tout, œuf/œufs); 0 % (FR_F1) y 4,5 % (FR_M1, igual que el modelo profesor) en frases de prueba reservadas.
 
-| Prueba | FR_F1 | FR_M1 |
-|---|---|---|
-| Frases de pronunciación no vistas (liaison, h aspiré, vocales nasales, tu/tout, œuf/œufs) | 0 % | 0 % |
-| Frases de test reservadas | 0 % | 4,5 % (igual que el profesor) |
+En el Open TTS Leaderboard (versión 1.7.3, a fecha 2026-11-24) para francés con voz fija, el modelo ocupa el cuarto puesto de 24:
 
-No se han publicado otros resultados de benchmarks (MOS, similitud de hablante, etc.) en la información disponible.
+| Puesto | Modelo | WER ↓ | RTFx ↑ | Tamano (B) |
+|---:|---|---:|---:|---:|
+| 1 | k2-fsa/OmniVoice | 2,19 | 38,3 | 0,81 |
+| 2 | software-mansion/Reverb-TTS | 2,37 | 241,1 | 0,297 |
+| 3 | sahilmahendrakar/Paradee-8M-v1.3 | 2,47 | 57,1 | 0,008 |
+| **4** | **DanielSuncost/tiny-voca-fr** | **2,49** | **50,4** | **0,0045** |
+| 5 | gradium/phonon-40m-fr | 2,52 | 4,9 | 0,0505 |
+
+El WER y el RTFx son el compuesto de los benchmarks CV3, MiniMax y ZTTS2-Eval-Mini (clean). Los resultados se generaron en CPU (host con H200), por lo que el RTFx no es directamente comparable con modelos generados en GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en CPU; en GPU, el modelo ocupa menos de 100 MB, por lo que cualquier GPU con al menos 1 GB de VRAM es suficiente.
-- GPU recomendadas: no se requieren; el modelo está diseñado para CPU. Cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero no aporta ventaja significativa frente a CPU.
-- Cabe en cualquier GPU de consumo, incluidas las integradas, y en navegadores mediante ONNX Runtime Web.
-- Opciones de despliegue: PyTorch (checkpoint `.pt`), ONNX Runtime (CPU o web), y el código de inferencia del repositorio de GitHub (`python -m tiny_voca.infer`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; el tamaño reducido sugiere latencias de milisegundos en CPU, pero no se aportan cifras.
+- VRAM estimada para inferencia: no aplica en la práctica; el modelo pesa 18 MB y puede ejecutarse en CPU sin GPU.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente. En caso de usar GPU, cualquier tarjeta con soporte para PyTorch u ONNX Runtime sirve (GTX 1050, RTX 3060, A100, H100, etc.), pero no aporta ventajas significativas frente a CPU.
+- Cabe holgadamente en cualquier GPU de consumo e incluso en dispositivos embebidos y navegadores.
+- Opciones de despliegue: PyTorch (checkpoint `.pt`), ONNX Runtime (CPU o Web), e integración con el paquete Python del repositorio (`tiny_voca.infer`). No se documentan despliegues con vLLM, TGI, llama.cpp ni Ollama, ya que no es un modelo de lenguaje.
+- Latencia y throughput: RTFx de 50,4 medido en CPU según el Open TTS Leaderboard, lo que indica que puede generar audio más rápido que tiempo real en hardware convencional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | WER (leaderboard FR) | RTFx | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| tiny-voca-fr | 4,5 M | no aplica | fr | Apache-2.0 | PyTorch, ONNX | Dos voces fijas, 24 kHz, entrenamiento sintético |
-| tiny-voca (original) | no disponible | no aplica | en (presumiblemente) | no disponible | no disponible | Modelo base del que deriva; detalles no disponibles en la información |
-| Qwen3-TTS 1.7B Base | 1,7 B | no aplica | no disponible | Apache-2.0 | no disponible | Profesor usado para generar los datos; mucho mayor y más costoso |
+| DanielSuncost/tiny-voca-fr | 0,0045 B | no aplica | 2,49 | 50,4 | Apache-2.0 | Hugging Face, ONNX, PyTorch |
+| sahilmahendrakar/Paradee-8M-v1.3 | 0,008 B | no aplica | 2,47 | 57,1 | no disponible en la informacion | Hugging Face |
+| gradium/phonon-40m-fr | 0,0505 B | no aplica | 2,52 | 4,9 | no disponible en la informacion | Hugging Face |
+| software-mansion/Reverb-TTS | 0,297 B | no aplica | 2,37 | 241,1 | no disponible en la informacion | Hugging Face |
 
-No se dispone de información sobre otros modelos TTS franceses comparables en la documentación proporcionada.
+tiny-voca-fr ofrece un WER comparable al de modelos hasta diez veces más grandes, con un tamaño dos órdenes de magnitud inferior y una licencia permisiva explícita.
 
 ## Limitaciones y advertencias
 
-- La voz masculina (FR_M1) es menos natural que la femenina; aunque la excitación mixta elimina la mayor parte del zumbido mecánico, puede quedar un rastro leve. Es necesario usar el código actual con estos pesos, ya que versiones anteriores del código los cargan sin la mezcla.
-- El front-end eSpeak NG comete errores de liaison (por ejemplo, *comment‿allez*), añade liaisons falsas y pronuncia *fils* (hijo) como [fil].
+- La voz masculina (FR_M1) es menos natural que la femenina; aunque la excitación mixta elimina la mayor parte del zumbido mecánico, puede persistir un rastro tenue. Además, es necesario usar el código actual con estos pesos, ya que versiones anteriores cargan los pesos sin la mezcla de ruido.
+- eSpeak NG omite algunas liaison (por ejemplo, *comment‿allez*), añade algunas falsas y pronuncia *fils* (hijo) como [fil].
 - Solo hay dos voces fijas; no se soporta clonación de voz ni voces adicionales.
-- El modelo está entrenado exclusivamente con datos sintéticos, lo que puede introducir sesgos o artefactos propios del profesor Qwen3-TTS y de las plantillas utilizadas.
-- Riesgo de alucinación acústica: al ser un modelo generativo de audio, puede producir artefactos en entradas fuera de distribución (textos muy largos, caracteres especiales, ruido en la tokenización).
-- Limitación de idioma: solo francés; no se garantiza un comportamiento correcto en otros idiomas.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar las licencias de las dependencias (eSpeak NG, Qwen3-TTS) y de los datos de Common Voice (CC0).
-- No se proporcionan métricas de calidad perceptual (MOS) ni evaluaciones de naturalidad más allá del WER, por lo que la idoneidad para producción en aplicaciones de alta exigencia no está cuantificada.
+- El modelo solo cubre francés; no hay soporte multilingüe.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero la calidad de la síntesis depende de la corrección del front-end de fonemas: errores en eSpeak NG se propagan al audio.
+- No se documentan sesgos demográficos específicos, pero las voces fueron diseñadas sintéticamente con Qwen3-TTS VoiceDesign, lo que puede introducir características prosódicas poco representativas de hablantes reales.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias de las dependencias (eSpeak NG, Qwen3-TTS) en producción.
 
 ## Enlaces
 
@@ -98,3 +98,4 @@ No se dispone de información sobre otros modelos TTS franceses comparables en l
 - Modelo base: https://huggingface.co/n4ze3m/tiny-voca
 - Código: https://github.com/DanielSuncost/tiny-voca-fr
 - Demo: https://www.suncostlabs.com/tinyvocafr
+- Open TTS Leaderboard (francés, versión 1.7.3): https://huggingface.co/spaces/hf-audio/open_tts_leaderboard?version=1.7.3&languages=fr

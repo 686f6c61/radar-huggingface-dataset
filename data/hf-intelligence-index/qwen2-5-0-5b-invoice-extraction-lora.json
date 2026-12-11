@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "hf-intelligence-index/qwen2.5-0.5b-invoice-extraction-lora",
+  "slug": "hf-intelligence-index-qwen2-5-0-5b-invoice-extraction-lora",
+  "author": "hf-intelligence-index",
+  "url": "https://huggingface.co/hf-intelligence-index/qwen2.5-0.5b-invoice-extraction-lora",
+  "created_at": "2026-12-10T21:21:32.000Z",
+  "updated_at": "2026-12-10T21:27:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "invoice-extraction",
+    "information-extraction",
+    "structured-output",
+    "en",
+    "dataset:hf-intelligence-index/supplier-invoices",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 46659000,
+  "storage_human": "47 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

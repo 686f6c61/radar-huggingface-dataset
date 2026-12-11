@@ -38,6 +38,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "reinforcement-learning",
+      "dataset": "CartPole-v1",
+      "metric": "mean_reward",
+      "value": 500
+    }
+  ],
   "sources": []
 }

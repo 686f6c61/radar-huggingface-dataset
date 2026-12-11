@@ -2,84 +2,87 @@
 
 ## Resumen
 
-OnoAI Basalt 2.5 Pro es un modelo de generacion de texto desarrollado por OnoCloud, distribuido en formato ONNX y optimizado para ejecucion en navegador mediante WebGPU a traves de la libreria `onnxruntime-genai`. El identificador del repositorio (`onoai-basalt-2.5-pro-ONNX-WebGPU`) y sus etiquetas indican que se trata de la variante cuantizada y empaquetada para inferencia local en el cliente, orientada especificamente a generacion de codigo (etiqueta `code-generation`) y a un producto interno denominado `flowcode`.
+OnoAI Basalt 2.5 Pro es un modelo de generación de texto desarrollado por OnoCloud, publicado en Hugging Face bajo su licencia propietaria "onocloud-sovereign-license". Se distribuye específicamente en formato ONNX optimizado para WebGPU y el runtime onnxruntime-genai, lo que indica que está diseñado para ejecutarse íntegramente en el navegador mediante transformers-js. El repositorio ocupa 5,2 GB y el acceso está restringido: requiere aceptar las condiciones en Hugging Face antes de la descarga.
 
-El modelo esta publicado bajo la licencia propietaria `onocloud-sovereign-license` y el acceso al repositorio esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos. Los idiomas declarados son ingles y arabe. El repositorio ocupa 5,2 GB, lo que sugiere un modelo de talla media-alta cuantizado para reducir el peso de los pesos en el navegador, aunque no se especifica el numero exacto de parametros en la informacion disponible.
+El modelo se presenta como especializado en generación de código, "flowcode", cumplimiento de la fase 2 de ZATCA (el sistema de facturación electrónica de Arabia Saudí) y contabilidad ERP, además de generación de texto conversacional. Los tags indican una base arquitectónica Qwen2, lo que sugiere una familia de transformadores densos con atención causal estándar, aunque no se especifican el número de parámetros ni la longitud de contexto en la información disponible.
 
-La relevancia de esta ficha es doble: por un lado, documenta una propuesta de despliegue de LLM completamente en el cliente (in-browser) sin servidor, algo poco comun y tecnicamente interesante para aplicaciones web con requisitos de privacidad; por otro, advierte de las limitaciones de informacion: no hay datos publicos de arquitectura, entrenamiento ni benchmarks, y la licencia restringe el uso comercial sin consulta previa.
+Su relevancia radica en el despliegue en el navegador mediante WebGPU sin servidor backend, combinado con un enfoque vertical hacia dominios regulados (facturación electrónica, ERP) y un mercado bilingüe inglés-árabe. No obstante, la ausencia de documentación técnica detallada, benchmarks públicos y la licencia propietaria limitan seriamente su evaluación objetiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer decoder-only por la pipeline text-generation, sin confirmacion) |
+| Arquitectura | Transformer basado en Qwen2 (según tags), optimizado para ONNX/WebGPU |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo esta en formato ONNX para WebGPU; se desconoce el esquema exacto de cuantizacion) |
-| Idiomas soportados | ingles (en), arabe (ar) |
+| Tipos de cuantizacion | no disponible (el repo distribuye pesos ONNX; se desconoce si hay variantes cuantizadas) |
+| Idiomas soportados | inglés (en), árabe (ar) |
 | Licencia | onocloud-sovereign-license (propietaria, acceso restringido) |
-| Formato de pesos | ONNX (onnxruntime-genai), optimizado para WebGPU |
-| Tamano del repositorio | 5,2 GB |
-| Pipeline | text-generation |
-| Libreria | onnxruntime-genai |
-| Acceso | restringido (gated) |
+| Formato de pesos | ONNX (optimizado para onnxruntime-genai y WebGPU) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo en la informacion disponible. Las etiquetas del repositorio (`onnxruntime-genai`, `onnx`, `webgpu`) describen el formato de exportacion y el runtime de inferencia, no la arquitectura del modelo original. La pipeline declarada es `text-generation` y las etiquetas `conversational` y `code-generation` apuntan a un modelo de lenguaje causal afinado para dialogo y codigo, pero no se confirma si es un transformer denso, un MoE o una arquitectura hibrida.
+La información disponible únicamente indica que el modelo se basa en la arquitectura Qwen2, un transformador causal denso con atención de consultas agrupadas (GQA) y activación SwiGLU en sus variantes conocidas. El repositorio se distribuye en formato ONNX pensado para el runtime onnxruntime-genai con aceleración WebGPU, lo que implica una conversión y optimización de los pesos originales para ejecución en navegador mediante transformers-js.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica innovacion documentable es el propio empaquetado: la exportacion a ONNX con `onnxruntime-genai` y la compilacion para WebGPU permiten ejecutar el modelo dentro de un navegador compatible, lo que implica una estrategia de despliegue edge/client-side en lugar de servidor. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa y no se incluye.
+No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni innovaciones técnicas específicas más allá del pipeline de exportación a ONNX. La especialización declarada en generación de código, flowcode, ZATCA fase 2 y contabilidad ERP sugiere un ajuste fino orientado a dominios concretos, pero no se detalla el proceso.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y arabe, segun los idiomas declarados en el repositorio.
-- Generacion de codigo: la etiqueta `code-generation` y el producto asociado `flowcode` indican un enfoque en asistencia a programacion, aunque no se detalla que lenguajes cubre.
-- Ejecucion en navegador mediante WebGPU: el modelo esta empaquetado para `onnxruntime-genai`, lo que permite inferencia local en el cliente sin backend.
-- Modo conversacional multi-turno: la etiqueta `conversational` sugiere soporte de dialogos, si bien no se especifica la ventana de contexto efectiva.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles; el repositorio es exclusivamente de texto.
-- Modo thinking explicito: no disponible.
+- Generación de texto conversacional en inglés y árabe.
+- Generación de código, con especialización declarada en "flowcode".
+- Soporte declarado para cumplimiento de ZATCA fase 2 (facturación electrónica de Arabia Saudí).
+- Soporte declarado para tareas de contabilidad ERP.
+- Ejecución en navegador mediante ONNX Runtime GenAI y WebGPU, con integración vía transformers-js.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de codigo en el navegador: al ejecutarse con `onnxruntime-genai` sobre WebGPU, el modelo puede integrarse en un IDE web o en un editor online para autocompletado y generacion de fragmentos de codigo sin enviar el codigo del usuario a un servidor, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Demo publica sin coste de inferencia en servidor: al correr en el cliente, el coste de GPU recae en el usuario, lo que permite ofrecer una demo de chat o de generacion de codigo en una pagina web sin infraestructura de inferencia propia.
-- Aplicaciones de escritorio web (PWA) con IA offline: una vez descargados los 5,2 GB de pesos, la aplicacion puede funcionar sin conexion para tareas de generacion de texto y codigo en ingles o arabe.
-- Soporte bilingue ingles-arabe en herramientas internas: para equipos que trabajan con documentacion o codigo en ambos idiomas, el modelo puede emplearse en tareas de resumen, explicacion de fragmentos o generacion de comentarios, siempre que se valide la calidad real en arabe, no documentada.
-- Prototipado de productos `flowcode`: la etiqueta sugiere que el modelo forma parte de un producto de generacion de codigo de OnoCloud; puede usarse para evaluar la viabilidad de flujos de generacion de codigo en el cliente antes de integrar una version de servidor.
-- Educacion y sandbox de pruebas de LLM en navegador: util para investigacion sobre latencia, consumo de memoria y calidad de inferencia WebGPU en modelos de talla media, ya que el formato ONNX permite medir el rendimiento real en hardware de usuario final.
+- Validación de facturas electrónicas ZATCA fase 2: el modelo puede generar y verificar estructuras de facturación conformes al estándar saudí, integrándose en el flujo de una aplicación web sin backend gracias a su ejecución en WebGPU.
+- Asistente contable en aplicaciones ERP: generación de asientos, clasificación de transacciones y respuestas a consultas contables en inglés y árabe dentro de una interfaz web corporativa.
+- Generación de código en el navegador: autocompletado y síntesis de fragmentos de código directamente en editores web, sin enviar el contexto del usuario a un servidor externo.
+- Chat de atención al cliente bilingüe (inglés-árabe): despliegue en portales web con inferencia local en el dispositivo del usuario, reduciendo costes de infraestructura y exposición de datos.
+- Herramientas de privacidad reforzada: al ejecutarse íntegramente en el navegador, resulta adecuado para entornos donde los datos no pueden salir del cliente (sanidad, banca, sector público).
+- Prototipado rápido de asistentes verticales: permite validar flujos conversacionales en demos web sin aprovisionar GPUs ni servicios de inferencia.
+- Formación y demostraciones offline: aplicaciones educativas o de demostración que funcionan sin conexión a un servidor de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. El repositorio ocupa 5,2 GB, por lo que se necesita al menos ese espacio de almacenamiento y una cantidad de memoria grafica del mismo orden para cargar los pesos, aunque el esquema exacto de cuantizacion no se especifica.
-- GPU recomendadas: al estar orientado a WebGPU, el modelo depende de la implementacion de WebGPU del navegador. Se espera que funcione en GPUs de escritorio recientes (por ejemplo, gama RTX 30/40 de NVIDIA, Radeon RX 6000/7000 de AMD) y en GPUs integradas modernas, pero no hay datos oficiales de compatibilidad ni de rendimiento.
-- Cabe en GPU consumer: probablemente si, dado el tamano del repositorio, pero no hay confirmacion oficial ni lista de modelos validados.
-- Opciones de despliegue: `onnxruntime-genai` con backend WebGPU en navegador. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ya que el formato es ONNX especifico para WebGPU.
-- Latencia y throughput: no disponibles. Dependen del hardware del cliente, del navegador y de la implementacion de WebGPU, y no se han publicado mediciones.
+- El repositorio ocupa 5,2 GB en formato ONNX; la VRAM necesaria para cargar los pesos en GPU depende del tamaño real del modelo, que no se especifica. Como referencia, 5,2 GB de pesos en precisión original implican al menos ese orden de magnitud de memoria de GPU o de memoria compartida del navegador.
+- Al ejecutarse vía WebGPU, el modelo depende de la memoria de vídeo disponible en el navegador; navegadores como Chrome imponen límites por pestaña que pueden truncar la carga de modelos grandes.
+- GPU de escritorio recomendadas: tarjetas con 8 GB o más de VRAM para manejar el conjunto de pesos con margen; se desconoce si existe una variante cuantizada que reduzca el requisito.
+- En GPU de consumo: previsiblemente viable en RTX 3060/4060 y superiores si el modelo cabe en VRAM; no confirmado por el autor.
+- Opciones de despliegue: onnxruntime-genai con WebGPU y transformers-js en el navegador; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI, dado el formato ONNX específico.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de arquitectura que permitan una comparacion rigurosa con alternativas. Como referencia cualitativa, existen otros modelos empaquetados para inferencia en navegador (por ejemplo, variantes ONNX/WebGPU de modelos abiertos de talla pequena y media), pero sin datos de benchmarks de Basalt 2.5 Pro no es posible establecer una comparacion numerica.
+No se dispone de datos de rendimiento ni de especificaciones completas del modelo, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas. Como referencia cualitativa de la categoría (modelos pequeños/medianos desplegables en navegador o en hardware de consumo), podrían considerarse Qwen2.5 en variantes pequeñas o Gemma 2 2B/9B, pero no se dispone de información para comparar parámetros, contexto, licencia ni resultados de este modelo frente a ellos.
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| OnoAI Basalt 2.5 Pro | no disponible | no disponible | Propietaria (onocloud-sovereign-license) | ONNX/WebGPU |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face; no es de descarga libre.
-- Licencia propietaria: `onocloud-sovereign-license` no es una licencia open source; el uso comercial, la redistribucion y la modificacion estan sujetos a los terminos de OnoCloud, que no se detallan en la informacion disponible. Es imprescindible revisar la licencia antes de cualquier uso en produccion.
-- Idiomas limitados: solo se declaran ingles y arabe; no hay soporte documentado de castellano ni de otros idiomas.
-- Sin datos de arquitectura ni entrenamiento: no es posible evaluar sesgos, calidad de alineacion ni riesgo de alucinacion mas alla de lo generico en modelos de lenguaje.
-- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluaciones publicadas que lo cuantifiquen.
-- Contexto desconocido: se desconoce la longitud de contexto, lo que impide garantizar conversaciones largas o procesamiento de documentos extensos.
-- Dependencia de WebGPU: el rendimiento y la compatibilidad dependen del navegador y del hardware del cliente; la experiencia puede variar y no hay soporte oficial documentado para todos los entornos.
-- Tamano de descarga elevado: 5,2 GB por cliente, lo que puede ser inviable en conexiones lentas o dispositivos con poco almacenamiento.
-- Sin adopcion publica: 0 descargas y 0 likes en el momento de la ficha, por lo que no hay evidencia de uso en produccion ni reportes de la comunidad.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que impide su uso sin aprobación previa.
+- Licencia propietaria "onocloud-sovereign-license": no se detallan los términos de uso comercial, redistribución ni modificación; es imprescindible revisar el texto completo antes de cualquier despliegue en producción.
+- Ausencia total de documentación técnica: no se publican parámetros, contexto, datos de entrenamiento ni proceso de alineación, lo que impide evaluar sesgos, robustez o calidad de forma rigurosa.
+- Cobertura lingüística limitada a inglés y árabe; no se declara soporte para castellano ni otros idiomas.
+- Riesgo de alucinación inherente a los modelos generativos, agravado por la falta de benchmarks que permitan calibrar su fiabilidad en dominios regulados como ZATCA o contabilidad.
+- La especialización declarada en ZATCA fase 2 y ERP no está respaldada por documentación pública ni evaluaciones independientes; conviene validar su cumplimiento normativo con pruebas propias.
+- Ejecución en navegador sujeta a límites de memoria y compatibilidad de WebGPU, con variabilidad de rendimiento entre navegadores y dispositivos.
+- Popularidad mínima (1 descarga, 0 likes) y fecha de creación reciente (noviembre de 2026), sin comunidad ni soporte documentado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/onocloud/onoai-basalt-2.5-pro-ONNX-WebGPU
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/onocloud/onoai-basalt-2.5-pro-ONNX-WebGPU
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

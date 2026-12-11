@@ -2,110 +2,93 @@
 
 ## Resumen
 
-v0-ettin68m-token_level-0-3 es un modelo de reconocimiento de entidades nombradas (NER) especializado en la detección de información personal identificable (PII) en portugués de Brasil, publicado por el usuario arthrod. Se trata de un ajuste fino (fine-tune) del modelo knowledgator/gliner-pii-small-v1.0, cuyo encoder es jhu-clsp/ettin-encoder-68m, un codificador de tipo ModernBERT con 19 capas y dimensión oculta 512 (aproximadamente 68 millones de parámetros). El ajuste se realizó con LoRA de rango 256 sobre las proyecciones de atención y MLP del encoder, y el resultado se empaqueta como un modelo GLiNER autocontenido para clasificación a nivel de token.
+v0-ettin68m-token_level-0-3 es un modelo de reconocimiento de entidades nombradas (NER) especializado en la deteccion de informacion personal identificable (PII) en portugues de Brasil, alineado con los requisitos de la LGPD (lei geral de protecao de dados). Lo desarrolla el usuario arthrod y se publica bajo licencia Apache 2.0. Se trata de un fine-tune de tipo LoRA sobre knowledgator/gliner-pii-small-v1.0, cuyo encoder es jhu-clsp/ettin-encoder-68m, un ModernBERT de 19 capas y dimension oculta 512 con unos 68 millones de parametros.
 
-El modelo resuelve un problema concreto: localizar y clasificar entidades sensibles (nombres, apellidos, números de CPF, teléfonos, etc.) en texto en portugués brasileño, con el objetivo declarado de facilitar el cumplimiento de la LGPD (Lei Geral de Proteção de Dados). GLiNER permite definir las etiquetas en tiempo de inferencia, por lo que el modelo no está restringido a un conjunto fijo de categorías.
+El modelo sigue el paradigma GLiNER: en lugar de una cabeza de clasificacion fija, acepta etiquetas de entidad en lenguaje natural en tiempo de inferencia, lo que permite definir categorias de PII sin reentrenar. La tarea es token-classification y la libreria de referencia es gliner. El autor lo marca explicitamente como legacy y superseded por modelos mas recientes de su propia suite.
 
-Es relevante únicamente como pieza histórica o de reproducibilidad: el propio autor lo marca explícitamente como **legacy** y **superseded**, y recomienda tres alternativas más recientes de su propia suite. Además, el repositorio tiene 1 descarga y 0 «likes» en el momento de redactar esta ficha, y el entrenamiento se detuvo por early stopping en el paso 7.200 de los 19.515 planificados, por lo que no debe considerarse un modelo de referencia en producción.
+Es relevante ahora como ejemplo de pipeline de anonimizacion ligero y desplegable en CPU, pero no como opcion recomendada para produccion: el entrenamiento se detuvo por early stopping en el paso 7.200 de 19.515 previstos (epoca 1,84) y el repositorio no documenta de forma verificable que checkpoint se exporto finalmente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GLiNER sobre encoder ModernBERT (Ettin-68M), encoder-only, clasificación de tokens; ajuste LoRA |
-| Parámetros totales | no disponible (el encoder Ettin-68M tiene ~68 M de parámetros; la model card no declara el total con la cabeza GLiNER) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | GLiNER sobre encoder ModernBERT (Ettin-68M): 19 capas, hidden 512 |
+| Parametros totales | no disponible (encoder de ~68 M; pesos finales de 326 MB en `final_model/`) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (no se documentan versiones cuantizadas) |
-| Idiomas soportados | portugués (etiqueta `pt`, orientado a pt-BR) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `pytorch_model.bin` (326 MB en `final_model/`) y `adapter_model.safetensors` (228 MB, adaptador LoRA PEFT); el repo incluye además 25 checkpoints intermedios, con un tamaño total de 20,7 GB |
+| Tipos de cuantizacion | no disponible (pesos en `pytorch_model.bin` y adaptador PEFT en safetensors) |
+| Idiomas soportados | portugues (pt, con enfasis en pt-BR) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `pytorch_model.bin` (modelo final fusionado) y `adapter_model.safetensors` (LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un GLiNER de nivel de token: un encoder bidireccional de tipo transformer que recibe el texto y un conjunto de etiquetas definidas por el usuario, y predice las entidades presentes en lugar de depender de una cabeza de clasificación cerrada. El encoder de partida es jhu-clsp/ettin-encoder-68m, un modelo ModernBERT de 19 capas con dimensión oculta 512. El ajuste se aplicó con LoRA de rango 256 y alpha 512, con dropout 0,05 y módulos objetivo `Wqkv`, `Wo` y `Wi`; los adaptadores se guardaron con PEFT 0.18.1. El modelo base del fine-tune es knowledgator/gliner-pii-small-v1.0.
+El modelo parte de knowledgator/gliner-pii-small-v1.0, un GLiNER construido sobre el encoder jhu-clsp/ettin-encoder-68m (familia ModernBERT, 19 capas, hidden 512). GLiNER combina la codificacion del texto con la codificacion de las etiquetas de entidad para puntuar spans candidatos, de modo que el conjunto de etiquetas se define en inferencia. El fine-tune se realizo con un adaptador LoRA de rango 256 y alpha 512, dropout 0,05, aplicado a las proyecciones de atencion y MLP del encoder (`Wqkv`, `Wo`, `Wi`), con PEFT 0.18.1.
 
-Respecto al entrenamiento, la model card indica que el run estaba planificado para 5 épocas (19.515 pasos) y que el early stopping lo detuvo en el paso 7.200 (época 1,84) tras 5 evaluaciones sin mejora, con la mejor pérdida de evaluación en el paso 6.200 (valor 104,92). Se activó `load_best_model_at_end: true`, de modo que `final_model/` debería corresponder a ese checkpoint con el LoRA fusionado, pero el repositorio no lo deja registrado de forma verificable. El destino de configuración en el Hub era `arthrod/gliner-lgpd-br-tokenlevel-lora-small-v1` (run de W&B con el mismo nombre). No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset. Al ser un modelo discriminativo y no generativo, no se aplicaron RLHF ni DPO. Las configuraciones fueron escritas con `transformers` 5.1.0. El sufijo «0-3» del nombre no está explicado en ninguna parte del repositorio, según el propio autor.
+El entrenamiento estaba planificado para 5 epocas (19.515 pasos). El early stopping lo corto en el paso 7.200 (epoca 1,84) tras 5 evaluaciones sin mejora; la mejor perdida de evaluacion registrada fue 104,92 en el paso 6.200. La configuracion tenia `load_best_model_at_end: true`, por lo que `final_model/` deberia corresponder a ese checkpoint con el LoRA fusionado, pero el repositorio no lo documenta de forma explicita. No se detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO (no aplicables a una tarea de extraccion de spans). El sufijo `0-3` del nombre no se explica en la model card.
 
 ## Capacidades
 
-- Detección de entidades nombradas a nivel de token en portugués de Brasil, con etiquetas definidas en tiempo de inferencia (enfoque zero-shot sobre las categorías proporcionadas).
-- Detección de PII orientada al cumplimiento de la LGPD: nombres, apellidos, números de CPF, teléfonos y otras categorías que se indiquen como etiquetas.
-- Salida con puntuación de confianza por entidad, lo que permite umbrales ajustables (el ejemplo de la model card usa `threshold=0.5`).
-- No es un modelo generativo: no produce texto, no razona, no escribe código ni resuelve matemáticas.
-- No hay soporte documentado de tool calling, function calling ni uso como agente.
-- No hay capacidades multimodales (visión o audio) documentadas.
-- Capacidad multilingüe limitada al portugués; la model card solo declara `pt`.
+- Extraccion de entidades de PII en portugues de Brasil con etiquetas definidas en tiempo de inferencia (por ejemplo, "cpf document number", "phone number", "first name").
+- Token classification con puntuacion de confianza por entidad, lo que permite umbrales ajustables.
+- Deteccion guiada por prompt de etiquetas: no requiere reentrenamiento para anadir nuevas categorias de PII.
+- Soporte de multiples etiquetas simultaneas en una misma pasada.
+- Capacidad multilingue limitada al portugues; no se documentan otros idiomas.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Anonimización de corpus para cumplimiento de la LGPD: se usa el modelo para localizar CPF, teléfonos, nombres y apellidos en textos en portugués brasileño antes de almacenarlos o compartirlos, definiendo las etiquetas necesarias en cada llamada a `predict_entities`.
-- Enmascaramiento previo a la indexación en sistemas RAG: se ejecuta sobre los documentos antes de generar embeddings, de modo que la PII se redacte o sustituya y no acabe almacenada en una base vectorial.
-- Saneado de logs de aplicación y tickets de soporte: se procesan los registros de texto libre para eliminar datos personales antes de enviarlos a herramientas de observabilidad o de terceros.
-- Preparación de datasets de entrenamiento: se filtra la PII de corpus recopilados de la web o de fuentes internas antes de reutilizarlos para entrenar otros modelos, reduciendo el riesgo de memorización de datos personales.
-- Cumplimiento en sectores regulados de Brasil (sanidad, banca, seguros): revisión automática de historiales, contratos o formularios para localizar identificadores personales y derivarlos a un flujo de revisión humana.
-- Revisión de contratos y documentos legales: detección de nombres de partes, números de documento y datos de contacto para tareas de redacción documental.
-- Enriquecimiento de CRM y atención al cliente: extracción de entidades de conversaciones multi-turno para poblar campos estructurados, siempre que la ventana de contexto del encoder sea suficiente (no declarada en la model card, por lo que requiere verificación previa).
+- Anonimizacion de registros antes de enviarlos a un LLM: se ejecuta el modelo sobre el texto, se detectan CPF, telefonos y nombres y se enmascaran los spans antes de la llamada al modelo generativo.
+- Cumplimiento de LGPD en pipelines de datos: clasificacion por lotes de documentos para localizar PII y generar informes de exposicion.
+- Redaccion de documentos en atencion al cliente: el modelo marca identificadores en transcripciones de soporte antes de archivarlas.
+- Preprocesado de datasets para entrenamiento: filtrado o enmascarado de PII en corpus de texto en portugues recopilados de la web.
+- Enmascarado en logs de aplicaciones: deteccion en linea de identificadores en mensajes de log antes de su almacenamiento.
+- Etiquetado asistido para revision humana: generacion de candidatos de PII con score para que un revisor confirme, reduciendo el coste de anotacion.
+- Prototipado rapido en CPU: al ser un encoder de ~68 M, permite pruebas locales sin GPU para validar esquemas de etiquetas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye ninguna tabla de métricas (F1, precisión, recall) para este modelo. Menciona el dataset `arthrod/gliner_eval_folder` como «la fuente de las únicas métricas de tarea para estos repos legacy» (barrido de febrero de 2026 de modelos GLiNER sobre 9 conjuntos de evaluación), pero no reproduce ninguna cifra en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las unicas metricas de tarea de estos repositorios legacy provienen de un dataset privado (`arthrod/gliner_eval_folder`, barrido de febrero de 2026 sobre 9 conjuntos de evaluacion), cuyos valores no se reproducen en la ficha.
 
 ## Requisitos de hardware
 
-- Tamaño del artefacto final: 326 MB (`final_model/pytorch_model.bin`, presumiblemente fp32); el adaptador LoRA ocupa 228 MB. En fp16 el modelo final rondaría los 160-170 MB.
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 con lotes pequeños; perfectamente ejecutable en CPU. No se dispone de medidas oficiales de latencia o throughput.
-- GPU recomendadas: cualquiera, incluidas GPU de gama de entrada. Con 326 MB de pesos, el cuello de botella es la CPU o el ancho de banda, no la VRAM.
-- ¿Cabe en GPU de consumo? Sí, en cualquier GPU de consumo con al menos ~1 GB de memoria libre, y también en iGPU o en CPU.
-- Opciones de despliegue: la librería `gliner` (la model card cita la versión 0.2.25, que no acepta el argumento `subfolder`, por lo que hay que descargar `final_model/` y pasar la ruta local). Al ser un encoder de clasificación de tokens y no un modelo generativo, no aplica vLLM, TGI, llama.cpp ni Ollama.
-- Nota operativa: el repositorio completo pesa 20,7 GB por los 25 checkpoints y las 27 copias idénticas de `gliner_config.json`. Conviene descargar solo la carpeta `final_model/` con `allow_patterns`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: muy baja; los pesos finales ocupan 326 MB, por lo que cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier modelo desde una GTX 1650 en adelante es suficiente.
+- Cabe en GPU consumer: si, en todas las gamas actuales.
+- Opciones de despliegue: libreria `gliner` (version 0.2.25 o superior) cargando la carpeta `final_model/`; el autor indica que GLiNER 0.2.25 no acepta el argumento `subfolder`, por lo que hay que descargar y pasar la ruta local.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relación | Tipo | Idiomas | Licencia | Estado |
-|---|---|---|---|---|---|
-| arthrod/v0-ettin68m-token_level-0-3 | Este modelo | GLiNER token-level, Ettin-68M | pt | apache-2.0 | Legacy, superado |
-| arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1 | Alternativa recomendada por el autor | GLiNER, mmBERT-small | pt-BR | no disponible en la información proporcionada | Recomendado actualmente |
-| arthrod/gliner-ettin-68m-ptbr-pii-full-3x-v1 | Misma familia (Ettin-68M), suite actual | GLiNER, Ettin-68M | pt-BR | no disponible en la información proporcionada | Actual |
-| arthrod/gliner-opf-ptbr-pii-v1 | Alternativa recomendada por el autor | Fine-tune del OpenAI Privacy Filter | pt-BR | no disponible en la información proporcionada | Actual |
-| knowledgator/gliner-pii-small-v1.0 | Modelo base del que parte este fine-tune | GLiNER, Ettin-68M | multilingüe (no detallado) | no disponible en la información proporcionada | Base |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| arthrod/v0-ettin68m-token_level-0-3 | encoder ~68 M | no disponible | Apache 2.0 | Legacy, superseded |
+| arthrod/gliner-ettin-68m-ptbr-pii-full-3x-v1 | encoder Ettin-68M | no disponible | no disponible | Suite actual recomendada por el autor |
+| arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1 | mmBERT-small | no disponible | no disponible | Opcion actual recomendada por el autor |
+| knowledgator/gliner-pii-small-v1.0 | encoder Ettin-68M | no disponible | no disponible | Modelo base del fine-tune |
 
-No se dispone de datos de parámetros, contexto ni rendimiento de las alternativas en la información proporcionada, por lo que la comparación cuantitativa queda «no disponible».
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como **legacy** y **superseded** por su propio autor: no debe elegirse para nuevos desarrollos.
-- Early stopping en el paso 7.200 de 19.515 planificados (época 1,84 de 5), tras 5 evaluaciones sin mejora. El entrenamiento quedó notablemente por debajo de lo planificado.
-- El repositorio no registra de forma verificable si `final_model/` corresponde al mejor checkpoint (paso 6.200) pese a `load_best_model_at_end: true`, lo que introduce incertidumbre sobre las métricas reales del artefacto publicado.
-- El fragmento de ejemplo de la model card no se ejecutó contra estos pesos, según reconoce el propio autor.
-- Validación externa prácticamente nula: 1 descarga y 0 «likes» en el momento de la consulta.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad (F1, precisión o recall) para decidir su uso en producción.
-- Idioma limitado al portugués (pt / pt-BR); sin soporte multilingüe declarado.
-- Al ser un detector y no un generador, el riesgo de alucinación se manifiesta como falsos positivos (entidades inexistentes) o falsos negativos (PII no detectada). En un contexto de cumplimiento normativo, los falsos negativos son especialmente críticos y exigen revisión humana o umbrales conservadores.
-- Sesgos: no disponibles. No se documenta ninguna evaluación de sesgo por género, etnia, origen regional ni tipo de nombre, algo relevante en detección de nombres propios en portugués brasileño.
-- Longitud de contexto no declarada: no se puede garantizar el comportamiento en documentos largos sin verificación empírica.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el modelo hereda las condiciones del modelo base (knowledgator/gliner-pii-small-v1.0) y del encoder (jhu-clsp/ettin-encoder-68m), que conviene revisar por separado.
-- Uso en producción regulada (LGPD, GDPR): este modelo es una ayuda técnica, no una garantía de cumplimiento. Cualquier despliegue real debería acompañarse de auditoría, umbrales calibrados y supervisión humana.
+- Modelo marcado como legacy y superseded por el propio autor; no debe elegirse para nuevos desarrollos.
+- Entrenamiento interrumpido por early stopping en el paso 7.200 de 19.515; el modelo no completo el plan previsto.
+- El repositorio no registra de forma verificable que checkpoint se exporto a `final_model/`, pese a tener `load_best_model_at_end` activado.
+- El codigo de ejemplo de la model card no se ejecuto contra estos pesos segun el propio autor.
+- Solo soporta portugues; su uso con otros idiomas no esta validado.
+- Riesgo de alucinacion de spans: como todo extractor, puede marcar falsos positivos en cadenas con formato similar a CPF o telefonos.
+- Sesgos no documentados: no se describe la composicion del dataset ni posibles sesgos demograficos o regionales.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un modelo legacy la recomendacion practica es migrar a la suite actual.
+- El repositorio ocupa 20,7 GB por acumulacion de checkpoints; conviene descargar solo `final_model/*`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arthrod/v0-ettin68m-token_level-0-3
 - Modelo base: https://huggingface.co/knowledgator/gliner-pii-small-v1.0
-- Encoder: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- Alternativa recomendada (mmBERT-small): https://huggingface.co/arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1
-- Alternativa de la suite actual (Ettin-68M): https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-full-3x-v1
-- Variante top50k: https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-top50k-v1
-- Variante Ettin-32M: https://huggingface.co/arthrod/gliner-ettin-32m-ptbr-pii-full-3x-v1
-- Alternativa OpenAI Privacy Filter: https://huggingface.co/arthrod/gliner-opf-ptbr-pii-v1
+- Encoder Ettin-68M: https://huggingface.co/jhu-clsp/ettin-encoder-68m
+- Modelo actual recomendado (mmBERT-small): https://huggingface.co/arthrod/gliner-mmbert-small-ptbr-pii-full-3x-v1
+- Suite actual Ettin: https://huggingface.co/arthrod/gliner-ettin-68m-ptbr-pii-full-3x-v1
+- Filtro de privacidad OPF: https://huggingface.co/arthrod/gliner-opf-ptbr-pii-v1
 - Dataset de benchmark de la suite actual: https://huggingface.co/datasets/arthrod/gliner-opf-ptbr-pii-bench-v1
-- Dataset de comparación de salidas GLiNER: https://huggingface.co/datasets/arthrod/gliner_review_comparison
-- Dataset del barrido de febrero de 2026 (fuente citada de métricas de tarea): https://huggingface.co/datasets/arthrod/gliner_eval_folder
-- Demo interactiva de la suite actual: https://huggingface.co/spaces/arthrod/gliner-opf-ptbr-pii-demo
-- Repositorio legacy relacionado (mDeBERTa-v3-base): https://huggingface.co/arthrod/c3750-mdeberta_base-vanilla-1-2
-- Repositorio legacy relacionado (DeBERTa-base token-level): https://huggingface.co/arthrod/c5k-deberta_base-token_level-1-2
-- Repositorio legacy relacionado (DeBERTa-large): https://huggingface.co/arthrod/v1-deberta_large-token_level-1-7
-- Repositorio legacy relacionado (DeBERTa-small, run fallido): https://huggingface.co/arthrod/v1-deberta_small-token_level-0-6
-- Registro de experimentos: https://huggingface.co/arthrod/attempt_vanilla
-
-Nota: la búsqueda web realizada no devolvió ningún resultado relevante sobre este modelo. Los enlaces encontrados correspondían a páginas médicas en francés sobre artrodesis (arthrodèse), sin relación alguna con el modelo ni con el autor. No se han localizado papers, blogs ni repositorios adicionales.
+- Dataset de comparacion de revision: https://huggingface.co/datasets/arthrod/gliner_review_comparison
+- Demo interactiva: https://huggingface.co/spaces/arthrod/gliner-opf-ptbr-pii-demo

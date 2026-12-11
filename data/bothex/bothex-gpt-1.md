@@ -1,79 +1,88 @@
 # BotHEX/bothex-gpt-1
 
 ## Resumen
-BotHEX/bothex-gpt-1 es un modelo de generacion de texto publicado por el usuario BotHEX en Hugging Face bajo la libreria transformers. Segun los metadatos disponibles, se trata de un modelo basado en la arquitectura GPT-2, con pesos en formato safetensors y un total de 397.022.208 parametros (aproximadamente 397 millones). El repositorio ocupa 1,6 GB y esta etiquetado como modelo fundacional ("foundation-model") por su autor, aunque no se han publicado detalles tecnicos sobre el entrenamiento ni sobre los datos utilizados.
 
-La relevancia de este modelo en el ecosistema open source es limitada por el momento: cuenta con 70 descargas y 1 like, el acceso esta restringido (gated) y no se ofrece informacion sobre licencia, idiomas, contexto o benchmarks. La etiqueta "gpt2" y el tamano de parametros sugieren una arquitectura transformer decoder-only de escala pequena, compatible con text-generation-inference y endpoints, lo que facilita su despliegue en infraestructura existente.
+BotHEX GPT-1 es un modelo de lenguaje causal de tipo GPT-2 con 406.106.112 parámetros reales (etiquetado como "400M" por su autor), entrenado desde cero por Hekima Benjamin Yilika (Hebyl), de HEX-Robotics (Tanzania). El modelo se distribuye en formato safetensors bajo la librería transformers y está pensado como ejercicio de aprendizaje del funcionamiento de los LLM, no como un modelo de producción.
 
-Al tratarse de un modelo de aproximadamente 400 millones de parametros, encaja en la categoria de modelos ligeros aptos para inferencia en hardware de consumo, aunque sin datos publicados sobre calidad, contexto o entrenamiento, su evaluacion practica queda pendiente de validacion por parte de terceros.
+El modelo se ha entrenado con 9,17 GB de texto en inglés extraído de internet (278.295 líneas según la model card) y, de forma destacada, con 7,13 MB de datos personalizados para inculcarle una identidad concreta: que se identifique como BotHEX y atribuya su creación a Hekima Benjamin Yilika. Esta técnica de "identity training" es el rasgo diferencial del proyecto frente a otros modelos pequeños.
+
+Por su tamaño, contexto y volumen de entrenamiento, BotHEX GPT-1 se sitúa en la categoría de modelos experimentales de juguete o educativos. Es relevante como ejemplo documentado de entrenamiento desde cero en un entorno con recursos limitados y como caso de estudio de inyección de identidad mediante fine-tuning, pero no compite en capacidades generales con modelos pequeños consolidados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (transformer decoder-only, segun tag del repositorio) |
-| Parametros totales | 397.022.208 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer causal tipo GPT-2 (según tag `gpt2`; detalles no disponibles) |
+| Parametros totales | 406.106.112 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; sin GGUF publicado) |
+| Idiomas soportados | Inglés únicamente (según la model card) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo se presenta con el tag "gpt2", lo que indica una arquitectura transformer decoder-only con atencion causal, propia de la familia GPT-2. Con 397 millones de parametros, se situa entre GPT-2 small (124 M) y GPT-2 medium (355 M), ligeramente por encima de este ultimo, lo que podria corresponder a una configuracion personalizada de capas y dimensiones ocultas. No se dispone de informacion sobre el numero de capas, dimension de embeddings, cabezas de atencion ni funcion de activacion empleada.
 
-No se han publicado datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni si se aplicaron tecnicas de ajuste fino como RLHF, DPO o instruccion supervisada. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, mezcla de expertos) mas alla de la arquitectura base GPT-2 implicita en los tags.
+La model card etiqueta el modelo como `gpt2` y lo describe como un modelo de lenguaje causal, lo que apunta a una arquitectura transformer decoder-only con atención causal estándar. No se especifican el número de capas, la dimensión oculta, el número de cabezas de atención ni la longitud de contexto. Con 406 millones de parámetros, el tamaño es coherente con una variante pequeña de la familia GPT-2 (el GPT-2 medium tiene 355M), aunque la configuración exacta no está publicada.
+
+El entrenamiento se realizó desde cero con 9,17 GB de texto en inglés obtenido de internet, lo que equivale aproximadamente a entre 2.000 y 2.500 millones de tokens si se asume una ratio típica de 4 bytes por token (estimación propia, no confirmada por el autor). A esto se añaden 7,13 MB de datos personalizados para enseñar al modelo su identidad (nombre y creador). No se documenta el uso de RLHF, DPO ni ninguna técnica de alineación adicional, ni innovaciones como decodificación especulativa o atención lineal. El autor reconoce explícitamente que el inglés del modelo "todavía es débil".
 
 ## Capacidades
-- Generacion de texto autoregresiva, heredada de la arquitectura GPT-2.
-- Compatibilidad con text-generation-inference (TGI) y endpoints, segun los tags del repositorio.
-- Integracion con la libreria transformers de Hugging Face.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se especifican idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+
+- Generación de texto en inglés: continuación de texto y respuestas básicas de conversación.
+- Identidad propia: el modelo está entrenado para identificarse como BotHEX y atribuir su creación a Hekima Benjamin Yilika (Hebyl).
+- Capacidades multilingües: limitadas al inglés; la model card indica explícitamente que no incluye suajili en esta versión.
+- Tool calling / function calling: no documentado; no disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; improbable dado el tamaño y los datos de entrenamiento.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Razonamiento avanzado, código y matemáticas: no documentados; el autor describe el modelo como "todavía aprendiendo".
 
 ## Casos de uso
-- Prototipado rapido de pipelines de generacion de texto: al ser un modelo pequeno (~400 M parametros) en formato safetensors, puede cargarse con transformers para experimentar con prompts y decodificacion sin requerir infraestructura dedicada.
-- Completado de texto en entornos de bajo recursos: su tamano permite ejecucion en GPU de consumo, util para demos locales o entornos de desarrollo con VRAM limitada.
-- Fine-tuning ligero para dominios especializados: con ~400 M parametros, es viable ajustar el modelo con LoRA o adaptadores completos sobre datasets pequenos de nicho, aunque no hay documentacion sobre resultados de ajuste.
-- Servicio de inferencia con TGI: los tags indican compatibilidad con text-generation-inference, permitiendo desplegar un endpoint HTTP para pruebas de integracion.
-- Generacion de texto en aplicaciones educativas o de investigacion sobre arquitecturas GPT-2: sirve como base para estudiar comportamiento de modelos decoder-only de escala media.
-- Evaluacion comparativa de modelos pequenos: util como referencia en experimentos que comparan arquitecturas GPT-2 con alternativas modernas de tamano similar.
+
+- Demostración educativa de entrenamiento de LLM: sirve para ilustrar el pipeline completo (tokenización, entrenamiento causal, publicación en Hugging Face y demo en Spaces) en charlas, cursos o talleres sobre fundamentos de modelos de lenguaje.
+- Experimentos de inyección de identidad: el conjunto de 7,13 MB de datos de identidad permite estudiar cómo un fine-tuning pequeño modifica el comportamiento autorreferencial de un modelo, comparándolo con la versión base.
+- Pruebas de integración con transformers: al ser un checkpoint estándar de la librería, es útil para validar pipelines de carga, inferencia y despliegue con modelos de menos de 500M de parámetros.
+- Chatbot de demostración en Hugging Face Spaces: el propio autor mantiene una demo pública, de modo que el modelo puede usarse como ejemplo de despliegue de bajo coste en CPU.
+- Referencia para proyectos de IA en contextos con recursos limitados: documenta un caso real de entrenamiento desde cero fuera de los grandes laboratorios, útil para iniciativas de formación y divulgación.
+- Generación de texto creativo breve en inglés: continuaciones de párrafos, eslóganes o textos cortos donde la coherencia exigida es baja y se acepta un estilo simple.
+- Base para fine-tuning experimental: al ser pequeño, puede ajustarse en una sola GPU de consumo para tareas de clasificación o generación muy específicas, aunque sin garantías de calidad.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp32: aproximadamente 1,6 GB solo para pesos (397 M parametros x 4 bytes), mas overhead de activaciones y cache KV.
-- VRAM estimada en fp16/bf16: aproximadamente 0,8 GB para pesos, mas overhead; cabe holgadamente en GPUs de consumo.
-- VRAM estimada en int8: aproximadamente 0,4 GB para pesos; viable en GPUs integradas o CPU.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM efectiva para fp16, como RTX 3050, RTX 3060, RTX 4060 o superior; A100/H100 sobredimensionadas para este tamano.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU moderna de consumo con 4 GB o mas.
-- Opciones de despliegue: transformers (carga directa), text-generation-inference (segun tags), y potencialmente llama.cpp/Ollama si se generan pesos GGUF (no confirmado en el repositorio).
-- Latencia y throughput estimados: no disponibles; al no haber datos publicados, no es posible estimar tokens por segundo sin medir en hardware concreto.
+
+- VRAM estimada para inferencia en fp32: aproximadamente 1,6 GB (406M parámetros × 4 bytes), coherente con el tamaño del repo (1,6 GB).
+- VRAM estimada en fp16/bf16: aproximadamente 0,8 GB, más el overhead de activaciones y KV cache.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; funciona en RTX 3060, RTX 4060, T4, L4 y superiores. También es viable en CPU para inferencia interactiva.
+- GPU de consumo: sí, cabe en prácticamente cualquier GPU de consumo moderna e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: transformers (librería indicada en la model card) y Hugging Face Spaces; no hay pesos GGUF publicados, por lo que llama.cpp u Ollama requerirían conversión previa.
+- Latencia y throughput: no disponibles; para un modelo de este tamaño en GPU moderna se espera un throughput alto, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| BotHEX/bothex-gpt-1 | 397 M | no disponible | no disponible | Gated en HF | Arquitectura GPT-2, sin benchmarks publicados |
-| GPT-2 medium | 355 M | 1024 tokens | MIT (segun publicacion original) | Abierto en HF | Referencia clasica de la familia GPT-2 |
-| GPT-2 large | 774 M | 1024 tokens | MIT (segun publicacion original) | Abierto en HF | Mayor tamano, misma familia |
-| DistilGPT-2 | 82 M | 1024 tokens | Apache 2.0 (segun publicacion original) | Abierto en HF | Version destilada, menor coste |
+| BotHEX GPT-1 | 406M | No disponible | No disponible | Hugging Face (27 descargas) | Entrenado desde cero, inglés, identidad inyectada |
+| GPT-2 medium | 355M | 1.024 tokens | MIT (pesos OpenAI) | Hugging Face, muy extendido | Entrenado con WebText, ecosistema maduro |
+| GPT-2 large | 774M | 1.024 tokens | MIT (pesos OpenAI) | Hugging Face, muy extendido | Mayor capacidad, mismo contexto |
+| SmolLM-135M / 360M | 135M / 360M | 2.048 tokens | Apache 2.0 | Hugging Face | Entrenados con datasets curados de billones de tokens |
 
-La comparativa se limita a modelos de la familia GPT-2 por ausencia de datos tecnicos detallados del modelo evaluado; no es posible comparar rendimiento sin benchmarks publicados.
+La comparación cualitativa es desfavorable para BotHEX GPT-1 en volumen de entrenamiento (9,17 GB frente a billones de tokens en SmolLM), licencia (no declarada frente a MIT o Apache 2.0) y documentación técnica. Su interés es principalmente educativo y como caso de estudio de identidad.
 
 ## Limitaciones y advertencias
-- Ausencia total de documentacion sobre entrenamiento, datos, licencia e idiomas: impide evaluar sesgos, calidad y legalidad de uso comercial.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y el uso en pipelines automatizados.
-- Riesgo de alucinacion: inherente a modelos generativos de escala pequena (~400 M parametros), con menor coherencia que modelos de mayor tamano.
-- Limitaciones de contexto e idioma: no disponibles; al no especificarse la ventana de contexto, no se puede garantizar soporte para conversaciones multi-turno o documentos largos.
-- Restricciones de licencia para uso comercial: desconocidas; al no indicarse licencia, no se recomienda uso comercial sin aclaracion previa con el autor.
-- Modelo con muy baja adopcion (70 descargas, 1 like): escasa validacion comunitaria, sin garantias de mantenimiento o soporte.
-- Etiqueta "foundation-model" autoasignada por el autor sin evidencia de entrenamiento a gran escala documentada.
+
+- Calidad del inglés limitada: el propio autor reconoce que el modelo "todavía es débil" en inglés.
+- Volumen de entrenamiento reducido: 9,17 GB de texto están muy por debajo de lo habitual en modelos de este tamaño, lo que aumenta la incoherencia y las alucinaciones.
+- Licencia no declarada: la ausencia de licencia impide determinar si el uso comercial está permitido; conviene contactar con el autor antes de cualquier uso en producción.
+- Contexto desconocido: no se publica la longitud de contexto, lo que dificulta planificar conversaciones multi-turno.
+- Solo inglés: no soporta castellano ni suajili, según la model card.
+- Riesgo elevado de alucinación y de respuestas factualmente incorrectas por el escaso corpus y la ausencia de alineación documentada.
+- Sesgos: no se documenta ningún análisis de sesgos; al entrenarse con texto de internet sin filtrado descrito, es probable que herede sesgos del corpus.
+- Sin garantías de producción: no hay benchmarks, ni evaluación de seguridad, ni soporte del autor más allá de la demo pública.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/BotHEX/bothex-gpt-1
-- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+
+- Modelo en Hugging Face: https://huggingface.co/BotHEX/bothex-gpt-1
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/BotHEX/Bothex-Demo

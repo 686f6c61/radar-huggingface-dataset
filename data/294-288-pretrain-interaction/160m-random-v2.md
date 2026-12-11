@@ -2,88 +2,91 @@
 
 ## Resumen
 
-Random 160M — uniform WSD v2 es un checkpoint de investigación de un modelo de lenguaje de tipo GPT-NeoX con aproximadamente 160 millones de parámetros, publicado por el colectivo 294-288-pretrain-interaction. No se trata de un modelo listo para inferencia, sino de un estado de entrenamiento completo en PyTorch que incluye pesos del modelo, estado del optimizador AdamW, planificador (scheduler), RNG por rango y contadores de inyección. El autor advierte explícitamente de que estos checkpoints no son exportaciones `from_pretrained` de Transformers.
+El modelo 160M-random-v2 es un checkpoint de investigación de preentrenamiento publicado por el usuario 294-288-pretrain-interaction en Hugging Face. Se trata de un modelo de lenguaje de arquitectura GPT-NeoX con aproximadamente 160 millones de parámetros, entrenado sobre datos en inglés y distribuido como estado de entrenamiento completo en PyTorch, no como un export listo para `from_pretrained` de Transformers.
 
-El objetivo del proyecto es estudiar interacciones durante el preentrenamiento bajo un esquema de scheduling uniforme WSD (warmup-stable-decay) en su versión 2. Cada condición experimental apunta a 16.000 millones de tokens estables y cada ancla de 1.000 millones de tokens dispone de un cooldown independiente de 100 millones de tokens solo de fondo, además de un control con LR constante. La evaluación se realiza con 512 tokens sin generación sobre objetivos congelados de 1536 (512 por cada condición M/C/G), en modo plano y con trigger.
+El propósito del artefacto no es el despliegue en producción, sino la reproducibilidad de experimentos de preentrenamiento. El repositorio incluye el modelo, el estado del optimizador AdamW, el planificador (scheduler), el RNG por rango y los contadores de inyección, lo que permite reanudar o auditar trayectorias de entrenamiento concretas. La model card describe una campaña de condiciones experimentales (MCG, M, C, G en distintas configuraciones de rango) con objetivos de 16B tokens estables por condición.
 
-Es relevante para investigadores que estudien dinámicas de preentrenamiento, planificadores de tasa de aprendizaje y efectos de inyección de datos, no para aplicaciones de producción. El modelo solo declara soporte para inglés y no tiene pipeline, licencia ni métricas publicadas en la información disponible.
+Es relevante ahora porque documenta una metodología de entrenamiento con schedule WSD (warmup-stable-decay) uniforme y evaluación sobre un banco congelado de 1536 objetivos, con resultados publicados en JSON y CSV. Su tamaño de repositorio, 305,7 GB, refleja que contiene múltiples estados de entrenamiento completos, no solo pesos finales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-NeoX (transformer decoder-only) |
-| Parametros totales | 160M (aproximado, segun nombre del checkpoint) |
+| Arquitectura | GPT-NeoX (transformer decoder, segun tags del repositorio) |
+| Parametros totales | aproximadamente 160M (segun el nombre del modelo) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (evaluacion con ventanas de 512 tokens) |
+| Longitud de contexto | 512 tokens (longitud usada en la evaluacion no generativa) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | estado de entrenamiento PyTorch (modelo + AdamW + scheduler + RNG + contadores); no safetensors ni GGUF |
+| Formato de pesos | estado de entrenamiento PyTorch (modelo, AdamW, scheduler, RNG), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de la familia GPT-NeoX, con unos 160 millones de parámetros. El checkpoint contiene el estado completo de entrenamiento: pesos del modelo, estado del optimizador AdamW, estado del planificador de tasa de aprendizaje, RNG por rango y contadores de inyección. Esto lo diferencia de un export estándar de Hugging Face y condiciona su uso: está pensado para reanudar o analizar trayectorias de entrenamiento, no para servir inferencia directamente.
+El modelo sigue la arquitectura GPT-NeoX, un transformer decoder autorregresivo, con un tamaño de aproximadamente 160 millones de parámetros. La model card no detalla el número de capas, dimensión oculta ni cabezas de atención, por lo que esos datos no están disponibles en la información proporcionada.
 
-El régimen de entrenamiento es uniform WSD v2. La cola de experimentos prioriza las condiciones MCG, M, C y G con r32, seguidas de r16, r8, r4, r2 y r1. Cada condición apunta a 16.000 millones de tokens estables, y cada ancla de 1.000 millones de tokens tiene un cooldown independiente de 100 millones de tokens solo de fondo junto con un control de LR constante. El autor advierte de que la financiación puede cubrir solo un prefijo de la cola y que ninguna condición ausente debe considerarse completa. La evaluación usa 512 tokens sin generación sobre 1536 objetivos congelados (512 por cada condición M/C/G), en modo plano y con trigger; las métricas NLL brutas y los efectos de trigger se publican tras cada trayectoria completa, y las métricas ajustadas por Clean requieren estados Clean v2 coincidentes.
+El entrenamiento se enmarca en una campaña de investigación sobre schedules de learning rate WSD (warmup-stable-decay) uniformes. Cada condición experimental apunta a 16B tokens estables, y cada ancla de 1B tokens cuenta con un cooldown independiente de 100M tokens solo de fondo. Se conservan controles históricos de learning rate constante, mientras que los nuevos controles están desactivados. La evaluación no generativa usa 512 tokens sobre un banco congelado de 1536 objetivos (512 por cada conjunto M, C y G), en modo plano y con trigger, publicando la NLL bruta y los efectos de trigger tras cada trayectoria completa. Los resultados se comparan contra líneas base Clean emparejadas por receta, con la advertencia de que usan una ejecución numérica distinta y no constituyen una reproducción bit a bit.
 
 ## Capacidades
 
-- Generación de texto: no verificada; el autor indica que la evaluación es "non-generation" y el checkpoint es un estado de entrenamiento.
-- Razonamiento, código y matemáticas: no disponibles como capacidades declaradas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo inglés declarado.
-- Capacidades especiales: no hay thinking mode, visión ni audio; el interés del checkpoint es el estudio de dinámicas de preentrenamiento (WSD, inyección, triggers).
+- Generación de texto autorregresiva en inglés, propia de un transformer decoder de 160M parámetros.
+- Evaluación de verosimilitud (NLL) sobre objetivos congelados de 512 tokens.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
+- Multilingüismo limitado al inglés según la etiqueta de idioma del repositorio.
+- Uso principal como artefacto de investigación reproducible, no como modelo de inferencia de propósito general.
 
 ## Casos de uso
 
-- Investigación en planificadores de tasa de aprendizaje: reanudar trayectorias WSD v2 desde el estado guardado (modelo, AdamW, scheduler y RNG) para comparar cooldowns y controles de LR constante.
-- Estudio de efectos de inyección de datos: usar los contadores de inyección y las condiciones M/C/G para medir cómo afecta la composición del dataset a la NLL en objetivos congelados.
-- Reproducibilidad de experimentos a pequeña escala: el tamaño de 160M permite replicar trayectorias en hardware modesto y validar conclusiones antes de escalar.
-- Análisis de triggers: evaluar el comportamiento en modo plano y con trigger sobre los 1536 objetivos congelados para estudiar sesgos inducidos por datos.
-- Formación y docencia: servir como ejemplo práctico de estado de entrenamiento completo frente a un export de inferencia, útil en cursos de preentrenamiento.
-- Auditoría de metodología: comparar métricas NLL brutas y ajustadas por Clean para validar protocolos de evaluación en preentrenamiento.
-- No se recomienda su uso en producción, atención al cliente ni generación de código, dado que no es un modelo de inferencia validado.
+- Reproducción de experimentos de preentrenamiento: el repositorio incluye modelo, AdamW, scheduler y RNG, lo que permite reanudar exactamente una trayectoria de entrenamiento concreta para auditar resultados.
+- Estudio de schedules WSD: sirve para analizar el efecto del warmup, la fase estable y el cooldown sobre la NLL en un banco de evaluación congelado de 1536 objetivos.
+- Investigación sobre cooldown y estabilidad: las anclas de 1B tokens con cooldown de 100M permiten aislar el impacto del decaimiento final en modelos pequeños.
+- Análisis de efectos de trigger: la evaluación publica NLL plana y con trigger, útil para estudiar cómo ciertas inyecciones afectan la pérdida en objetivos M, C y G.
+- Comparación de líneas base: los CSV de resultados Clean permiten contrastar condiciones experimentales contra recetas emparejadas.
+- Docencia y formación en preentrenamiento: un modelo de 160M con estados completos es manejable para ilustrar el ciclo completo de entrenamiento y evaluación.
+- Auditoría de reproducibilidad: los contadores de inyección y el RNG por rango permiten verificar la procedencia de cada ejecución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona métricas de NLL brutas y efectos de trigger que se publican tras cada trayectoria completa, pero no se incluyen valores numéricos en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a archivos JSON y CSV con resultados de NLL sobre el banco congelado, pero no se incluyen cifras concretas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño de 160M, una estimación orientativa en fp16 sería de aproximadamente 0,3-0,4 GB solo de pesos, más overhead de activaciones y contexto.
-- GPU recomendadas: no disponibles; por tamaño, cualquier GPU consumer moderna podría alojarlo, pero el checkpoint no está validado para inferencia.
-- Cabe en GPU consumer: probablemente sí por tamaño, aunque no hay validación publicada.
-- Opciones de despliegue: no disponibles; el autor indica que no es un export de Transformers, por lo que vLLM, TGI, llama.cpp u Ollama no son compatibles sin conversión previa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; un modelo de 160M parámetros en fp32 ocupa aproximadamente 0,64 GB solo en pesos, pero el repositorio contiene estados de entrenamiento completos (optimizador incluido) que elevan el requisito muy por encima del de inferencia.
+- GPU recomendadas: no disponible. Para entrenamiento o reanudación, el estado de AdamW triplica aproximadamente la huella de los pesos; para inferencia, una GPU consumer moderna sería suficiente en teoría, aunque el formato no es directamente cargable.
+- Cabe en GPU consumer: los pesos del modelo sí cabrían en cualquier GPU con 4 GB o más, pero el formato de checkpoint de entrenamiento no está pensado para inferencia directa.
+- Opciones de despliegue: no disponibles. El autor indica explícitamente que no son exports de `from_pretrained` de Transformers, por lo que vLLM, llama.cpp, Ollama o TGI no pueden cargarlos sin conversión previa.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Random 160M — uniform WSD v2 | 160M | no disponible | no disponible | checkpoint de entrenamiento PyTorch | Estado completo de entrenamiento, solo inglés |
-| GPT-NeoX-20B | 20B | 2048 | no disponible en esta ficha | pesos de inferencia | Referencia de la misma familia, mucho mayor |
-| Pythia-160M | 160M | 2048 | Apache 2.0 (segun informacion publica del proyecto) | pesos de inferencia | Suite de investigación comparable en tamaño |
-| OPT-125M | 125M | 2048 | no disponible en esta ficha | pesos de inferencia | Alternativa de tamaño similar para investigación |
+| 160M-random-v2 | aproximadamente 160M | 512 tokens (evaluacion) | no disponible | estado PyTorch de entrenamiento | Hugging Face, 0 descargas |
+| GPT-NeoX-20B | 20B | 2048 tokens | Apache 2.0 | safetensors | publico |
+| Pythia-160M | 160M | 2048 tokens | Apache 2.0 | safetensors | publico |
+| OPT-125M | 125M | 2048 tokens | OPT-175B License | safetensors | publico |
 
-La comparativa es orientativa: no se dispone de datos de rendimiento del modelo analizado para contrastar con las alternativas.
+La comparación con Pythia-160M y OPT-125M es la más directa por tamaño, pero ambos son modelos finales listos para inferencia, mientras que 160M-random-v2 es un artefacto de investigación con estados de entrenamiento. No se dispone de datos de rendimiento comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de inferencia: el autor indica que son estados de entrenamiento PyTorch, no exportaciones `from_pretrained` de Transformers.
-- Licencia no disponible: no se puede confirmar el uso comercial ni la redistribución.
-- Idiomas: solo inglés declarado; sin capacidades multilingües verificadas.
-- Riesgo de alucinación: no evaluado; no hay benchmarks de generación publicados.
-- Sesgos: no documentados; el estudio de triggers sugiere posibles efectos inducidos por datos, pero no hay resultados publicados.
-- Contexto: la evaluación usa ventanas de 512 tokens; la longitud máxima de contexto no está declarada.
-- Cobertura experimental incompleta: el autor advierte de que la financiación puede cubrir solo un prefijo de la cola y que ninguna condición ausente debe considerarse completa.
-- Métricas ajustadas por Clean requieren estados Clean v2 coincidentes; sin ellos, las comparaciones pueden no ser válidas.
-- Sin descargas ni likes en el momento de la consulta; sin validación comunitaria.
+- No es un modelo listo para producción: el autor advierte que son estados de entrenamiento PyTorch, no exports de Transformers, por lo que no se pueden cargar con `from_pretrained` sin trabajo adicional.
+- Licencia no especificada: no hay información sobre permisos de uso comercial, lo que impide asumir ningún derecho de explotación.
+- Idiomas: solo inglés, sin capacidades multilingües documentadas.
+- Contexto corto: la evaluación se realiza con 512 tokens, insuficiente para tareas de contexto largo.
+- Riesgo de alucinación: inherente a un modelo de 160M parámetros con datos de preentrenamiento no detallados; no se documentan mitigaciones.
+- Sesgos: no se documenta ningún análisis de sesgos ni composición del dataset de entrenamiento.
+- Reproducibilidad parcial: las líneas base Clean usan una ejecución numérica distinta y no son una reproducción bit a bit, según la propia model card.
+- Cobertura incompleta: la campaña puede cubrir solo un prefijo de la cola de condiciones; las condiciones ausentes no deben considerarse completas.
+- Tamaño del repositorio: 305,7 GB, lo que supone un coste de almacenamiento y descarga considerable para un modelo de 160M parámetros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/294-288-pretrain-interaction/160M-random-v2
-- Repositorio de código (rama yihan/random-wsd-v2): https://github.com/294-288-pretrain-interaction/pretrain_interaction/tree/8b9bbac1c7310fbf927d2f301ab9d132f707e0ce
-- Rutas de checkpoints: uniform-wsd-v2/160m/<run>/
-- Papers, blogs y demos: no disponibles en la informacion proporcionada.
+- Resultados ajustados por Clean (JSON): https://huggingface.co/294-288-pretrain-interaction/160M-random-v2/blob/main/analysis/random-clean-adjusted.json
+- CSV primario de 512 tokens: https://huggingface.co/294-288-pretrain-interaction/160M-random-v2/resolve/main/analysis/random-clean-adjusted-primary.csv
+- CSV primario Clean: https://huggingface.co/294-288-pretrain-interaction/160M-random-v2/resolve/main/analysis/clean-primary.csv
+- Guía de entrenamiento, evaluación y handoff: https://github.com/294-288-pretrain-interaction/pretrain_interaction/blob/yihan/random-wsd-v2/campaign/RANDOM160_MODAL.md
+- Repositorio fuente: https://github.com/294-288-pretrain-interaction/pretrain_interaction/tree/6d3bdfc380c6e56cff3bd010e0a844a650991865

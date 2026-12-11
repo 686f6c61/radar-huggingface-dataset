@@ -2,103 +2,100 @@
 
 ## Resumen
 
-Kvark-Sparkle-2.0-35B-A3B es un fine-tune del modelo Qwen4-35B-A3B desarrollado por Egzakta AI Lab (equipo detrás de KVARK). El modelo se ha entrenado con un objetivo concreto: alcanzar la respuesta correcta empleando menos tokens de razonamiento que el modelo base, manteniendo una precisión prácticamente equivalente. Es, por tanto, un modelo orientado a la eficiencia en el razonamiento más que a maximizar la puntuación bruta en benchmarks.
+Kvark-Sparkle-2.0-35B-A3B es un ajuste fino del modelo multimodal Qwen4-35B-A3B desarrollado por Egzakta AI Lab, el equipo responsable de la familia KVARK. El objetivo del entrenamiento no es mejorar la precisión del modelo base, sino reducir el número de tokens de razonamiento necesarios para llegar a una respuesta, manteniendo una calidad prácticamente equivalente. Sobre 313 problemas de retención de 10 benchmarks, el modelo emplea un 46,8 % menos de tokens de razonamiento en la mediana y un 24,9 % menos de media, con una precisión del 71,6 % frente al 73,5 % del base.
 
-Arquitectónicamente hereda intacta la estructura del Qwen4-35B-A3B: un transformer MoE con 56,8B de parámetros totales, de los cuales unos 3B se activan por token, combinando 30 capas de Gated DeltaNet (atención lineal) y 10 capas de Qwen Sparse Attention en un patrón 3:1, más una tabla de embeddings n-gram de 20,5B parámetros, una cabeza MTP para decodificación especulativa y un codificador visual de 0,4B. El entrenamiento solo modifica 130 tensores de proyección de atención (1,28B parámetros); el resto de pesos es idéntico byte a byte al modelo base.
+El modelo conserva intacta la arquitectura del Qwen4-35B-A3B: un transformer MoE híbrido con 40 capas que combina Gated DeltaNet (atención lineal) y Qwen Sparse Attention en patrón 3:1, con 256 expertos enrutados y 8 activos por token. La intervención del ajuste se limita a 130 tensores de proyección de atención (1,28B parámetros), dejando intactos el cabezal MTP de decodificación especulativa, el codificador de visión y la tabla de embeddings de n-gramas. La licencia sigue siendo Apache 2.0.
 
-Su relevancia actual reside en que demuestra que es posible reducir el coste de inferencia en modelos de razonamiento (menos tokens generados por respuesta) con una pérdida de precisión estadísticamente no concluyente, lo que lo hace atractivo para despliegues en producción donde el coste por token y la latencia importan. La licencia Apache 2.0 y la disponibilidad de variantes FP8 y GGUF facilitan su adopción.
+Es relevante ahora porque ataca uno de los costes dominantes en producción con modelos de razonamiento: la latencia y el gasto en tokens de pensamiento. Al reducir los tokens de razonamiento sin degradar de forma significativa la precisión, y al mantener el cabezal MTP (que decodifica a 4.785 tokens/s con MTP=3, 1,62 veces la tasa de MTP=0 en una H200), el modelo resulta atractivo para despliegues de agentes y razonamiento a gran escala donde el coste por consulta importa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration (transformer MoE híbrido con atención lineal y sparse attention) |
-| Parámetros totales | 56.823.261.843 (56,8B) |
-| Parámetros activos | Aproximadamente 3B por token (8 de 256 expertos enrutados + 1 experto compartido por capa) |
-| Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantización | BF16, FP8 (block-scaled), GGUF (IQ4_XS a Q8_0 y BF16) |
+| Arquitectura | Qwen4MoeForConditionalGeneration (transformer MoE híbrido con Gated DeltaNet + Qwen Sparse Attention) |
+| Parametros totales | 56,8B (35,0B LM + 20,5B tabla de embeddings de n-gramas + 0,9B cabezal MTP + 0,4B codificador de visión) |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | 1.048.576 tokens nativos; evaluado con hasta 32.768 tokens generados y 34.816 tokens de prompt |
+| Tipos de cuantizacion | BF16, FP8 (block-scaled de Qwen), GGUF (IQ4_XS a Q8_0 y BF16) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16 y FP8), GGUF |
+| Formato de pesos | Safetensors (BF16 y FP8), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo mantiene sin cambios la arquitectura del Qwen4-35B-A3B. Consta de 40 capas decodificadoras: 30 capas de Gated DeltaNet (atención lineal) y 10 capas de Qwen Sparse Attention (QSA) dispuestas en patrón 3:1. La atención QSA emplea 16 cabezas de query, 2 cabezas key-value, dimensión de cabeza 256 y un presupuesto de indexación de 2.048 tokens. La capa MoE contiene 256 expertos enrutados (8 activos por token) más un experto compartido por capa, con hyper-connections de 4 ramas. Incluye además una tabla de embeddings n-gram de 20,5B parámetros (bigramas y trigramas, inyectados en la capa 2), una cabeza MTP de una capa MoE híbrida para decodificación especulativa y un codificador visual de 27 capas y 0,4B parámetros.
+La arquitectura es la del Qwen4-35B-A3B sin modificaciones: 40 capas de decodificador, de las cuales 30 son Gated DeltaNet (atención lineal) y 10 son Qwen Sparse Attention (QSA), en un patrón 3:1. La atención QSA usa 16 cabezas de consulta, 2 cabezas clave-valor, dimensión de cabeza 256 y un presupuesto de indexación de 2.048 tokens. Cada capa MoE contiene 256 expertos enrutados (8 activos por token) y 1 experto compartido, con hyper-conexiones de 4 ramas. El modelo incluye una tabla de embeddings de n-gramas (bigramas y trigramas) de 20,5B parámetros inyectada en la capa 2, un cabezal MTP de una capa MoE híbrida para decodificación especulativa y un codificador de visión de 27 capas.
 
-El entrenamiento (fine-tune) modificó únicamente 130 tensores que suman 1,28B parámetros (2,38 GiB en BF16): las proyecciones q/k/v/o de las 10 capas QSA (40 tensores) y las proyecciones in_proj_qkv, in_proj_z y out_proj de las 30 capas Gated DeltaNet (90 tensores). Los 1.336 tensores restantes son idénticos byte a byte al modelo base, incluida la cabeza MTP y el codificador visual. No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación principal es el objetivo de eficiencia: reducir el número de tokens de razonamiento manteniendo la precisión, con decodificación especulativa MTP=3 que alcanza 4.785 tokens por segundo en una H200 (1,62x respecto a MTP=0).
+El ajuste fino de Egzakta modificó únicamente 130 tensores (1,28B parámetros, 2,38 GiB en BF16): las proyecciones `q/k/v/o_proj` de las 10 capas QSA (40 tensores) y `in_proj_qkv`, `in_proj_z` y `out_proj` de las 30 capas Gated DeltaNet. El resto de tensores, incluidos el cabezal MTP, el codificador de visión y la tabla de embeddings, son idénticos byte a byte al modelo base. No se detalla en la información disponible la composición del dataset de entrenamiento ni si se emplearon técnicas de RLHF o DPO; el autor solo describe el objetivo de reducir tokens de razonamiento. El modelo se distribuye con la caché KV en BF16 de 20 KiB por token y un estado de Gated DeltaNet de aproximadamente 60 MiB por secuencia independientemente de la longitud de contexto.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking (etiquetas think) activable.
-- Razonamiento eficiente: genera menos tokens de razonamiento que el modelo base para llegar a la misma respuesta.
-- Comprensión de imágenes y texto (pipeline image-text-to-text) gracias al codificador visual heredado.
-- Razonamiento matemático y resolución de problemas (evaluado en AIME 2025 y 2026).
-- Generación de código (evaluado en LiveCodeBench v6).
-- Seguimiento de instrucciones con formato estricto (evaluado en IFEval).
-- Conocimiento científico y de dominio (evaluado en GPQA Diamond).
-- Decodificación especulativa mediante cabeza MTP para acelerar la inferencia.
+- Generación de texto y razonamiento multi-paso con modo de pensamiento (etiquetas think) activable.
+- Razonamiento matemático y resolución de problemas científicos de nivel experto.
+- Generación de código y resolución de problemas de programación competitiva.
+- Capacidades multimodales de imagen a texto gracias al codificador de visión de 27 capas heredado del base.
+- Decodificación especulativa mediante cabezal MTP (hasta MTP=3), que acelera la inferencia.
+- Razonamiento eficiente: menos tokens de pensamiento para llegar a la respuesta que el modelo base.
+- Soporte de contexto largo (hasta 1.048.576 tokens nativos).
 - Capacidades multilingües limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Razonamiento en producción con coste controlado: al reducir los tokens de razonamiento un 46,8% en la mediana, disminuye el coste por consulta en cargas de trabajo de razonamiento intensivo, manteniendo una precisión cercana al modelo base.
-- Asistentes de resolución de problemas matemáticos: el modelo obtiene un 84% en AIME 2025+2026, adecuado para tutorización o verificación de ejercicios con razonamiento paso a paso.
-- Generación de código asistida: con un pass@1 del 50% en LiveCodeBench v6, puede integrarse en herramientas de autocompletado o revisión de código donde el coste por token sea crítico.
-- Procesamiento de documentos largos: su contexto nativo de 1.048.576 tokens permite analizar manuales, contratos o repositorios completos en una sola pasada.
-- Análisis de imágenes con texto (image-text-to-text): el codificador visual heredado permite tareas de descripción, extracción de información o respuesta a preguntas sobre imágenes.
-- Pipelines con decodificación especulativa: la cabeza MTP con MTP=3 permite servir el modelo con mayor throughput (4.785 tokens/s en H200) en entornos vLLM o SGLang con FP8.
-- Evaluación científica asistida: con un 81,25% en GPQA Diamond, útil para tareas de razonamiento de nivel experto en dominios científicos.
+- Razonamiento científico asistido: el modelo puede resolver preguntas de nivel GPQA Diamond con modo de pensamiento activo, útil en herramientas de investigación que necesitan respuestas razonadas sobre física, química o biología.
+- Generación de código en producción: con un pass@1 del 50 % en LiveCodeBench v6, puede integrarse en pipelines de revisión y generación de código donde el coste por token de razonamiento es crítico.
+- Agentes autónomos multi-paso: la reducción del 46,8 % en tokens de razonamiento en la mediana abarata las cadenas de razonamiento largas típicas de agentes que planifican y ejecutan subtareas.
+- Análisis de documentos extensos: con contexto nativo de 1.048.576 tokens y caché KV de 20 KiB por token, es adecuado para resumir o extraer información de corpus largos en una sola pasada.
+- Asistencia matemática y tutoría: con un 84 % de precisión en AIME 2025+2026, puede emplearse en plataformas educativas que necesitan resolver problemas paso a paso con justificación.
+- Procesamiento de imágenes y texto combinados: el pipeline image-text-to-text permite describir imágenes, responder preguntas sobre capturas o extraer datos de documentos escaneados.
+- Despliegue en infraestructura con presupuesto ajustado: las variantes GGUF (desde 32,4 GB) y FP8 (60,2 GB) permiten servir el modelo en GPUs de gama alta consumer o en nodos con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados), con thinking activado, FP8 y MTP=3, sobre subconjuntos held-out reducidos:
+Resultados declarados por el autor (no verificados), con modo de pensamiento activo, FP8 y MTP=3, sobre subconjuntos de retención:
 
-| Benchmark | Métrica | Valor | Tamaño del subconjunto |
-|---|---|---|---|
-| GPQA Diamond | Accuracy | 81,25 | 32 ítems |
-| MMLU-Pro | Accuracy | 81,25 | 32 ítems |
-| IFEval | Prompt-level strict accuracy | 87,50 | 32 ítems |
-| AIME 2025 + 2026 | Accuracy | 84,00 | 25 ítems |
-| LiveCodeBench v6 | pass@1 | 50,00 | 32 ítems |
+| Benchmark | Subconjunto | Métrica | Valor |
+|---|---|---:|---:|
+| GPQA Diamond | 32 items | Accuracy | 81,25 % |
+| MMLU-Pro | 32 items | Accuracy | 81,25 % |
+| IFEval | 32 items | Prompt-level strict accuracy | 87,50 % |
+| AIME 2025 + 2026 | 25 items | Accuracy | 84,00 % |
+| LiveCodeBench v6 | 32 items | pass@1 | 50,00 % |
 
-Comparación global declarada por el autor frente al modelo base en 313 problemas held-out de 10 benchmarks: 71,6% de precisión frente a 73,5% (diferencia de -1,92 puntos, intervalo del 95% de -5,8 a +2,2), con un 46,8% menos de tokens de razonamiento en la mediana (24,9% menos en media). En el panel de desarrollo de 160 ítems ambos obtienen 73,1%.
+Comparación global declarada frente al base Qwen4-35B-A3B sobre 313 problemas de 10 benchmarks: 71,6 % de precisión frente a 73,5 % (diferencia de -1,92 puntos, intervalo del 95 % de -5,8 a +2,2), con un 46,8 % menos de tokens de razonamiento en la mediana y un 24,9 % menos de media. En el panel de desarrollo de 160 items ambos modelos obtienen un 73,1 %. El autor reporta 4.785 tokens/s con MTP=3 en una H200, 1,62 veces la tasa de MTP=0.
 
 ## Requisitos de hardware
 
-- VRAM estimada: BF16 requiere aproximadamente 114 GB de pesos (no cabe en una sola GPU consumer); FP8 requiere unos 60,2 GB; GGUF cuantizado entre 32,4 y 49,9 GB (BF16 GGUF: 112,8 GB).
-- Caché KV: 20 KiB por token en BF16; el estado de Gated DeltaNet ocupa unos 60 MiB por secuencia independientemente de la longitud de contexto.
-- GPU recomendadas: H200 (el autor reporta 4.785 tokens/s con MTP=3), A100 80GB, H100 80GB para BF16; para FP8, GPUs con soporte de FP8 block-scaled (H100, H200, L40S).
-- GPU consumer: no cabe en BF16 ni FP8 en GPUs de 24 GB; las variantes GGUF IQ4_XS (32,4 GB) pueden ejecutarse en configuraciones multi-GPU o en GPUs de 48 GB como la RTX 6000 Ada; en una RTX 4090 de 24 GB no cabe el modelo completo.
-- Opciones de despliegue: Transformers (BF16), vLLM y SGLang (FP8), llama.cpp, Ollama y LM Studio (GGUF).
-- Latencia y throughput: 4.785 tokens/s con MTP=3 en una H200, 1,62x respecto a MTP=0.
+- VRAM estimada: BF16 requiere aproximadamente 114 GB de pesos (113,7 GB en disco); FP8 alrededor de 60 GB; GGUF IQ4_XS desde 32,4 GB hasta Q8_0 en 49,9 GB (BF16 GGUF: 112,8 GB).
+- GPU recomendadas: H200 o H100 para BF16 y para aprovechar MTP=3; A100 80 GB para FP8; GPUs con 48 GB o más para GGUF de alta calidad.
+- Cabe en GPU consumer: las variantes GGUF de 4 bits (32,4 GB) caben en una RTX 4090 de 24 GB solo con offloading parcial a CPU; no cabe completa en 24 GB. Una RTX 6000 Ada (48 GB) puede alojar GGUF Q4 o Q5.
+- Opciones de despliegue: vLLM y SGLang para FP8; llama.cpp, Ollama y LM Studio para GGUF; Transformers para BF16 e investigación.
+- Latencia y throughput: 4.785 tokens/s con MTP=3 en una H200 (1,62 veces la tasa de MTP=0). La caché KV de 20 KiB por token en BF16 y el estado de Gated DeltaNet de unos 60 MiB por secuencia condicionan el throughput en contextos largos.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Kvark-Sparkle-2.0-35B-A3B | 56,8B totales / ~3B activos | 1.048.576 | Apache 2.0 | HF (BF16, FP8, GGUF) | Fine-tune eficiente en tokens de razonamiento |
-| Qwen4-35B-A3B (base) | 56,8B totales / ~3B activos | 1.048.576 | Apache 2.0 | HF | Modelo base; mayor precisión (73,5% vs 71,6%) pero más tokens de razonamiento |
-| Qwen3.8-27B (base de Sparkle 1.x) | no disponible | no disponible | no disponible | HF | Generación anterior de la familia KVARK Sparkle |
-
-No se dispone de datos de benchmarks de terceros para comparar directamente con otros modelos de la misma categoría en la información proporcionada.
+|---|---|---:|---|---|---|
+| Kvark-Sparkle-2.0-35B-A3B | 56,8B totales, ~3B activos | 1.048.576 | Apache 2.0 | Hugging Face (BF16, FP8, GGUF) | Ajuste eficiente en tokens de razonamiento |
+| Qwen4-35B-A3B (base) | 35B LM, ~3B activos | 1.048.576 | Apache 2.0 | Hugging Face | Modelo de referencia; más tokens de razonamiento, +1,92 puntos de precisión |
+| Kvark-Sparkle-2.1-35B-A3B | 35B LM, ~3B activos | no disponible | Apache 2.0 | Hugging Face (incluye adaptador LoRA de 87 MB) | Versión posterior que cierra la brecha de precisión con el base |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks se han evaluado sobre subconjuntos held-out muy reducidos (25-32 ítems), lo que implica alta varianza y baja fiabilidad estadística; los resultados no están verificados por terceros.
-- La precisión global es ligeramente inferior a la del modelo base (-1,92 puntos), con un intervalo que incluye el cero, por lo que la equivalencia no está demostrada de forma concluyente.
-- El modelo solo declara soporte de inglés; el rendimiento en otros idiomas no está garantizado.
-- Riesgo de alucinación inherente a los modelos de lenguaje, sin datos específicos de mitigación en la información disponible.
-- Sesgos conocidos: no se documentan en la información proporcionada; al derivar del modelo base, hereda los sesgos de este.
-- La licencia Apache 2.0 permite uso comercial, pero al ser un fine-tune del Qwen4-35B-A3B conviene verificar las condiciones del modelo base.
-- El contexto nativo de 1.048.576 tokens se evaluó con hasta 32.768 tokens generados y una ventana de prompt de 34.816 tokens; el rendimiento en contextos cercanos al máximo no está documentado.
-- El despliegue en BF16 requiere hardware de alta gama (≥114 GB de VRAM); en GPUs consumer solo es viable mediante cuantización GGUF agresiva.
+- Los benchmarks publicados usan subconjuntos de retención pequeños (25 a 32 items) y no están verificados; la precisión estimada tiene intervalos amplios.
+- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está evaluado.
+- La reducción de tokens de razonamiento puede degradar la precisión en tareas que requieren cadenas de pensamiento muy largas; la diferencia global es de -1,92 puntos con un intervalo que cruza cero, pero en casos individuales puede ser mayor.
+- Riesgo de alucinación inherente a los modelos de razonamiento, especialmente en dominios científicos y matemáticos fuera de la distribución de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda las limitaciones y sesgos del Qwen4-35B-A3B base, no documentados en detalle en la información disponible.
+- Existe una versión posterior (2.1) que cierra la brecha de precisión con el base; para nuevas integraciones conviene evaluar esa versión o su adaptador LoRA.
+- El despliegue en BF16 exige más de 100 GB de VRAM; solo las variantes FP8 y GGUF son viables en hardware de gama alta consumer o nodos de 48 GB.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
+- Versión 2.1: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B
+- Adaptador LoRA 2.1: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-LoRA
 - Variante FP8: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B-FP8
 - Variante GGUF: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B-GGUF
-- Dataset de evaluación: https://huggingface.co/datasets/Egzakta/Kvark-Sparkle-2.0-35B-A3B-evals
+- Dataset de evaluaciones: https://huggingface.co/datasets/Egzakta/Kvark-Sparkle-2.0-35B-A3B-evals
 - Colección KVARK Sparkle MoE: https://huggingface.co/collections/Egzakta/kvark-sparkle-moe-6b13fbee06fbfe625ece214a
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Modelo base FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8

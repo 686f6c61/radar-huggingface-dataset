@@ -2,91 +2,83 @@
 
 ## Resumen
 
-`keras/qwen2_5_vl_7b_instruct` es una implementación en KerasHub del modelo multimodal Qwen2.5-VL-7B-Instruct, publicado por el equipo de Keras. No se trata de un modelo entrenado desde cero por Keras, sino de una conversión de los pesos originales de Qwen2.5-VL (desarrollado por Alibaba Qwen) al formato de KerasHub, lo que permite ejecutar el mismo modelo sobre los backends JAX, TensorFlow y PyTorch con una única API.
+El modelo `keras/qwen2_5_vl_7b_instruct` es una implementación en Keras Hub del modelo Qwen2.5-VL-7B-Instruct, desarrollado originalmente por el equipo Qwen de Alibaba. Se trata de un modelo multimodal de tipo vision-language que combina un transformer de lenguaje con un codificador visual, permitiendo tareas de generación de texto condicionada por imágenes. La versión publicada por Keras Hub facilita su uso dentro del ecosistema Keras y TensorFlow/JAX, no solo en PyTorch.
 
-El modelo combina un transformer causal de 28 capas y aproximadamente 7.600 millones de parámetros con un codificador visual ViT de 32 capas y patch size 14, lo que le permite procesar imágenes y vídeo junto con texto. Está orientado a tareas de generación de texto e instrucciones multimodales (pipeline `text-generation`), con una ventana de contexto de hasta 32.768 tokens según la configuración de atención.
+El modelo resuelve problemas de comprensión de imágenes, razonamiento visual, respuesta a preguntas sobre documentos, OCR y generación de texto multimodal. Es relevante para desarrolladores que trabajan con Keras y necesitan integrar capacidades de visión-lenguaje sin salir del ecosistema de Keras Hub. La model card proporcionada es extremadamente escueta y no incluye detalles sobre arquitectura, datos de entrenamiento ni benchmarks, por lo que muchos campos de esta ficha se marcan como "no disponible".
 
-Su relevancia radica en que facilita el uso de un modelo visión-lenguaje de referencia dentro del ecosistema Keras, con soporte multi-backend y pesos en bfloat16. La ficha se basa únicamente en la configuración publicada en el repositorio; no hay información sobre licencia, idiomas ni benchmarks en la model card.
+El tamaño del repositorio (17,9 GB) es coherente con un modelo de aproximadamente 7 mil millones de parámetros en precisión de 16 bits, aunque no se confirma en la información disponible. La licencia no está declarada en la model card de Keras Hub, lo que supone una advertencia importante para uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con codificador visual ViT (Qwen2.5-VL) |
-| Parametros totales | ~7.600 millones (7B, segun el nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (sliding_window_size; atención deslizante desactivada) |
-| Tipos de cuantizacion | no disponible (pesos en bfloat16 en el repositorio) |
+| Arquitectura | no disponible (se infiere vision-language transformer por el nombre, sin confirmar) |
+| Parámetros totales | no disponible (el nombre sugiere 7B, sin confirmar) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | KerasHub (pesos Keras, bfloat16); tamano del repo 17,9 GB |
+| Formato de pesos | no disponible (repositorio de 17,9 GB en Keras Hub) |
 
 ## Arquitectura y entrenamiento
 
-El backbone de lenguaje es un transformer causal con 28 capas, `hidden_dim` de 3584, 28 cabezas de consulta y 4 cabezas clave-valor (GQA), dimensión intermedia de 18944, vocabulario de 152.064 tokens y embeddings no atados. Usa RoPE multimodal (`mrope_section` [16, 24, 24]) con longitud de onda máxima de 1.000.000 y factor de escalado 1.0, y atención deslizante desactivada con ventana configurada en 32.768. El codificador visual es un ViT con patch size 14, tamaño temporal de patch 2, 3 canales de entrada, `embed_dim` 1280, `out_dim` 3584, 32 capas, 16 cabezas, `spatial_merge_size` 2 y atención completa en los bloques 7, 15, 23 y 31.
+No se dispone de información detallada sobre la arquitectura en la model card proporcionada. Por el identificador del modelo se puede inferir que se trata de Qwen2.5-VL-7B-Instruct, un modelo multimodal que combina un transformer de lenguaje con un codificador visual, pero esta inferencia no está confirmada por la documentación disponible. La librería declarada es `keras-hub`, lo que indica que los pesos están adaptados para su uso con Keras Hub.
 
-La model card no aporta información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO. Se trata de una conversión de pesos al formato KerasHub, no de un reentrenamiento: la configuración indica `trainable: True`, pero no se documenta ningún proceso de ajuste adicional. La innovación técnica destacable es la integración multi-backend de Keras 3 (JAX, TensorFlow, PyTorch) sobre una arquitectura multimodal con RoPE 3D para imagen, vídeo y texto.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas en la model card.
 
 ## Capacidades
 
-- Generación de texto e instrucciones en formato conversacional (sufijo `instruct`).
-- Comprensión de imágenes: el codificador ViT procesa parches de 14x14 con fusión espacial 2x2.
-- Procesamiento de vídeo: `temporal_patch_size` de 2 permite tratar secuencias de fotogramas.
-- Razonamiento multimodal combinando texto e imagen en una misma ventana de contexto.
-- Generación de código y matemáticas (capacidad heredada de la familia Qwen2.5; no verificada en la información disponible).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible.
+- Generación de texto condicionada por imágenes (vision-language), según el identificador del modelo.
+- Comprensión de imágenes y respuesta a preguntas visuales (inferido del nombre, no documentado en la model card).
+- Posible soporte de OCR y comprensión de documentos (inferido, no confirmado).
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (thinking mode, audio, etc.): no disponible.
 
 ## Casos de uso
 
-- Descripción y etiquetado automático de imágenes: el codificador ViT con `spatial_merge_size` 2 permite generar descripciones detalladas y metadatos para catálogos de productos o archivos fotográficos.
-- Extracción de información de documentos escaneados: al combinar visión y un contexto de 32.768 tokens, puede procesar facturas, formularios o contratos y devolver campos estructurados.
-- Asistencia en accesibilidad: generar descripciones de imágenes y vídeo para lectores de pantalla, aprovechando el procesamiento temporal de fotogramas.
-- Moderación de contenido visual: clasificar y describir imágenes o clips enviados por usuarios en plataformas, con salida textual auditable.
-- Análisis de capturas de pantalla en soporte técnico: interpretar pantallazos de errores y proponer pasos de resolución en conversaciones multi-turno.
-- Prototipado rápido en Keras: al ejecutarse sobre JAX, TensorFlow o PyTorch con la misma API, sirve para experimentar con modelos visión-lenguaje sin cambiar de framework.
-- Análisis de vídeo divulgativo o educativo: resumir el contenido de secuencias cortas combinando el procesamiento temporal de parches con la generación de texto.
+- Respuesta a preguntas sobre imágenes: el modelo puede recibir una imagen y una pregunta en lenguaje natural y generar una respuesta textual, útil en aplicaciones de accesibilidad o asistentes visuales.
+- Extracción de información de documentos: si el modelo conserva las capacidades de Qwen2.5-VL, podría procesar capturas de documentos y extraer texto o datos estructurados, aunque esto no está confirmado en la información disponible.
+- Integración en pipelines de Keras: al estar publicado en Keras Hub, puede integrarse en flujos de trabajo existentes de TensorFlow/JAX sin necesidad de migrar a PyTorch.
+- Prototipado de aplicaciones multimodales: útil para equipos que ya trabajan con Keras y quieren experimentar con visión-lenguaje sin cambiar de stack.
+- Investigación en visión-lenguaje: sirve como base para fine-tuning o evaluación comparativa dentro del ecosistema Keras.
+- Educación y demos: al ser un modelo de 7B, puede desplegarse en entornos con recursos moderados para demostraciones de comprensión visual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: en torno a 15-16 GB solo para pesos (17,9 GB de repositorio incluyen también el codificador visual y metadatos); con caché KV y procesamiento de imagen se recomienda al menos 24 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16; RTX A6000 (48 GB) para mayor margen de contexto.
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 (24 GB) en bfloat16 con contexto moderado; en GPUs de 16 GB requeriría cuantización, no documentada en el repositorio.
-- Opciones de despliegue: KerasHub sobre JAX, TensorFlow o PyTorch; el repositorio no incluye pesos GGUF, por lo que llama.cpp u Ollama no están soportados directamente sin conversión.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 17,9 GB, lo que sugiere que en fp16 requiere en torno a 16-18 GB de VRAM, aunque no está confirmado.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, serían necesarias GPU con al menos 24 GB de VRAM para fp16 (por ejemplo, RTX 3090/4090, A100, H100).
+- ¿Cabe en consumer GPU?: probablemente en RTX 3090/4090 con cuantización, pero no confirmado.
+- Opciones de despliegue: Keras Hub (librería declarada); otras opciones como vLLM, llama.cpp u Ollama no están documentadas para esta versión.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
-|---|---|---|---|---|---|
-| keras/qwen2_5_vl_7b_instruct | ~7B | 32.768 | Si | no disponible | KerasHub |
-| Qwen2.5-VL-7B-Instruct (original) | ~7B | 32.768 (hasta 128K segun variante) | Si | no disponible en esta ficha | safetensors |
-| Qwen2-VL-7B-Instruct | ~7B | 32.768 | Si | no disponible en esta ficha | safetensors |
-| Llama 3.2 11B Vision | ~11B | 128K | Si | no disponible en esta ficha | safetensors |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| keras/qwen2_5_vl_7b_instruct | no disponible (sugiere 7B) | no disponible | no disponible | Keras Hub |
+| Qwen2.5-VL-7B-Instruct (original) | ~7B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face (Qwen) |
+| Alternativas multimodales de 7B | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a parámetros y contexto; no hay datos de rendimiento disponibles para este repositorio.
+No se dispone de datos de rendimiento para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y no documenta sesgos, datos de entrenamiento ni evaluación.
-- Riesgo de alucinación inherente a los modelos generativos; no hay evaluación específica publicada para esta conversión.
-- Licencia no declarada: no se puede confirmar el uso comercial sin consultar la licencia del modelo Qwen2.5-VL original.
-- Idiomas soportados no documentados; el comportamiento multilingüe no está garantizado por esta ficha.
-- Al ser una conversión de pesos, la fidelidad respecto al modelo original no está verificada con benchmarks.
-- El tamaño del repositorio (17,9 GB) y el uso de bfloat16 limitan el despliegue en GPUs con menos de 24 GB sin cuantización adicional.
-- No se proporcionan pesos GGUF ni scripts de cuantización en el repositorio.
-- El pipeline declarado es `text-generation`, aunque el modelo es multimodal; algunas herramientas de despliegue pueden no reconocer la entrada de imagen.
+- La model card es extremadamente escueta: no documenta sesgos, datos de entrenamiento ni evaluaciones.
+- Riesgo de alucinación inherente a los modelos de lenguaje, agravado por la falta de documentación sobre el entrenamiento.
+- No se especifican los idiomas soportados, por lo que el rendimiento multilingüe es incierto.
+- La licencia no está declarada, lo que impide confirmar si el uso comercial está permitido; es un riesgo importante para producción.
+- No se documentan limitaciones de contexto ni de resolución de imagen.
+- El número de descargas (57) y likes (0) es muy bajo, lo que sugiere poca validación por parte de la comunidad.
+- Al ser una conversión a Keras Hub, puede haber diferencias de comportamiento respecto al modelo original de Qwen.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/keras/qwen2_5_vl_7b_instruct
-- Documentación KerasHub del modelo: https://keras.io/api/keras_hub/models/qwen2_5_vl
-- Keras: https://keras.io/
-- Keras 3 (multi-backend): https://keras.io/keras_3/
-- Documentación de model cards: https://huggingface.co/docs/hub/model-cards
+- [Hugging Face: keras/qwen2_5_vl_7b_instruct](https://huggingface.co/keras/qwen2_5_vl_7b_instruct)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

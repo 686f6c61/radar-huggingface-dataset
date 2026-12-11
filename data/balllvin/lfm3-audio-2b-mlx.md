@@ -2,49 +2,50 @@
 
 ## Resumen
 
-LFM3-Audio-2B-MLX es una conversión a formato MLX del modelo LiquidAI/LFM3-Audio-2B, publicada por el usuario balllvin. Se trata de una cuantización de 8 bits del modelo original de Liquid AI, empaquetada específicamente para su ejecución en Apple Silicon mediante el framework MLX. El modelo es de tipo any-to-any, lo que implica que acepta y produce múltiples modalidades (al menos audio y texto, según se deduce de su nombre y pipeline), con 1.977.548.032 parámetros totales (aproximadamente 2B).
+LFM3-Audio-2B-MLX es una conversión al formato MLX del modelo LiquidAI/LFM3-Audio-2B, publicada por el usuario balllvin. Se trata de una cuantización de 8 bits de un modelo any-to-any (audio y texto) de aproximadamente 1.980 millones de parámetros, pensada para ejecutarse en hardware Apple Silicon mediante el framework MLX. El modelo original lo desarrolla Liquid AI, empresa conocida por su familia de modelos LFM (Liquid Foundation Models), y esta variante concreta no añade entrenamiento nuevo: es una conversión de pesos para inferencia local en Mac.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo audio-lingüístico de 2B parámetros en hardware Apple Silicon con un peso de repositorio de 2,5 GB, lo que lo hace viable en equipos de consumo con memoria unificada. Sin embargo, al ser una conversión de terceros y no el modelo oficial, conviene tratar los detalles de arquitectura y entrenamiento como heredados del modelo base LiquidAI/LFM3-Audio-2B, del cual esta información no está disponible en los datos proporcionados.
+La relevancia de esta ficha es doble. Por un lado, permite ejecutar un modelo multimodal de audio en equipos de consumo con chip Apple, algo poco habitual en modelos de este tamaño. Por otro, conviene advertir de que se trata de una conversión de terceros con solo 4 descargas y 0 likes en el momento de la consulta, con acceso restringido y sin documentación técnica publicada en el repositorio. La licencia declarada es lfm1.0 (etiquetada como "other" en los tags), lo que obliga a revisar las condiciones del modelo base antes de cualquier uso comercial.
 
-La licencia es lfm1.0 (Liquid Foundation Model License), que impone condiciones específicas de uso comercial, y el acceso está restringido (gated) en Hugging Face, requiriendo aceptar condiciones antes de la descarga.
+El contexto de esta ficha es limitado: la información disponible proviene únicamente de los metadatos de Hugging Face. No hay model card descriptiva, ni benchmarks, ni detalles de entrenamiento accesibles en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: LiquidAI/LFM3-Audio-2B; pipeline any-to-any) |
-| Parámetros totales | 1.977.548.032 (~2B) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (modelo base LFM3-Audio-2B de Liquid AI; familia lfm3_audio) |
+| Parametros totales | 1.977.548.032 (~1,98 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 8-bit (esta conversión); cuantizaciones del modelo base no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (Liquid Foundation Model License) |
-| Formato de pesos | safetensors (MLX, 8-bit), custom_code |
+| Tipos de cuantizacion | 8 bits (esta variante); otras cuantizaciones del base no disponibles |
+| Idiomas soportados | en (inglés, según tag); resto no disponible |
+| Licencia | lfm1.0 (etiqueta "other"); acceso restringido (gated) |
+| Formato de pesos | safetensors (formato MLX), librería mlx, custom_code |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base LiquidAI/LFM3-Audio-2B en los datos proporcionados. Por el nombre y el pipeline "any-to-any", se trata de un modelo multimodal que procesa audio y texto, presumiblemente con un backbone de lenguaje y un codificador/decodificador de audio, pero no se confirma el tipo exacto (transformer denso, MoE, híbrido, etc.). Esta conversión concreta utiliza la librería MLX y pesos en safetensors cuantizados a 8 bits, con código personalizado (custom_code) necesario para la carga.
+No se dispone de información sobre la arquitectura interna en los metadatos proporcionados. El tag de pipeline es "any-to-any" y la familia declarada es lfm3_audio, lo que indica un modelo multimodal que acepta y produce audio y texto. El modelo base es LiquidAI/LFM3-Audio-2B, pero la información disponible no detalla si emplea un transformer estándar, una variante híbrida con capas de estado (lineal) propias de Liquid AI, ni cómo se integra el encoder de audio.
 
-Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o similares. Cualquier afirmación al respecto sería especulativa y no se incluye.
+Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Esta variante concreta es una conversión de pesos a MLX en 8 bits realizada por un tercero (balllvin), no un modelo reentrenado: no aporta innovaciones de arquitectura propias más allá del proceso de cuantización y empaquetado para MLX, que incluye código personalizado (custom_code) necesario para cargar el modelo.
 
 ## Capacidades
 
-- Procesamiento any-to-any: el pipeline declarado indica entrada y salida multimodal (audio y texto), aunque no se detalla la combinación exacta de modalidades de entrada y salida.
-- Generación de texto: al tratarse de un modelo de lenguaje de 2B parámetros, se presupone capacidad de generación de texto, aunque no se confirma en la información.
-- Procesamiento de audio: el nombre del modelo y el pipeline any-to-any sugieren capacidades de comprensión y/o generación de audio.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no especificados).
-- Modo thinking, visión u otras capacidades especiales: no disponible.
+- Procesamiento any-to-any: el pipeline declarado indica entrada y salida multimodal, con soporte de audio y texto.
+- Procesamiento de audio: el tag "audio" y "speech" sugiere capacidad de entender y/o generar habla, aunque el alcance exacto no está documentado en la información disponible.
+- Generación de texto: propia de un modelo de lenguaje de ~2B parámetros.
+- Multilingüismo: el único idioma declarado es inglés (en); no hay evidencia de soporte de otros idiomas.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking, visión u otras capacidades especiales: no disponible en la información proporcionada.
+- Ejecución local en Apple Silicon gracias al formato MLX.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: gracias a la conversión MLX y a los 8 bits, el modelo puede ejecutarse en Macs con memoria unificada suficiente (el repo pesa 2,5 GB), lo que permite prototipar aplicaciones de audio y texto sin GPU dedicada.
-- Transcripción y comprensión de audio en local: si el modelo soporta entrada de audio, puede emplearse para tareas de comprensión de audio en entornos sin conexión, con la ventaja de privacidad que ofrece la ejecución local.
-- Asistentes de voz en prototipos: un modelo any-to-any de 2B permite construir prototipos de asistentes que reciben audio y responden en texto o audio, adecuado para demos y validación de producto.
-- Investigación en modelos multimodales pequeños: útil para estudiar el comportamiento de modelos audio-lingüísticos de ~2B parámetros en hardware de consumo, comparando con versiones en otros formatos.
-- Evaluación de cuantización 8-bit en MLX: sirve para medir la degradación de calidad frente al modelo original LiquidAI/LFM3-Audio-2B y validar el pipeline de conversión.
-- Despliegue educativo y experimental: por su tamaño contenido, es apropiado para talleres y cursos sobre inferencia local de modelos multimodales con MLX.
+- Transcripción y comprensión de audio en local: al ser un modelo any-to-any con soporte de audio, puede emplearse para procesar grabaciones y generar texto asociado directamente en un Mac con chip Apple, sin enviar datos a la nube.
+- Asistentes de voz para prototipado: integrado en una aplicación de escritorio macOS mediante MLX, permite construir un asistente conversacional que recibe audio del usuario y responde en texto o audio.
+- Investigación en modelos multimodales pequeños: con ~2B parámetros y cuantización de 8 bits, es un candidato manejable para experimentar con técnicas de evaluación de audio-lenguaje en hardware de consumo.
+- Procesamiento por lotes de notas de voz: en un pipeline local, el modelo puede transcribir y resumir colecciones de audio sin depender de servicios externos, útil en entornos con requisitos de privacidad.
+- Docencia y demos de IA multimodal: su tamaño reducido y su formato MLX facilitan demostraciones en portátiles Apple durante clases o talleres, sin necesidad de GPU dedicada.
+- Evaluación comparativa de conversiones MLX: sirve como caso de estudio para medir la pérdida de calidad de una cuantización de 8 bits frente al modelo base original en tareas de audio.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +53,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 2,5 GB en 8 bits; se recomienda al menos 4-6 GB de memoria unificada libre para la carga del modelo y el contexto de ejecución, aunque la cifra exacta no está confirmada.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) por el uso de MLX; no aplica a GPUs NVIDIA/AMD con este formato.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; no está pensado para GPUs discretas de consumo por el formato MLX.
-- Opciones de despliegue: MLX (librería mlx), con código personalizado (custom_code); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en esta conversión.
+- VRAM/unified memory estimada: con ~1,98 mil millones de parámetros en 8 bits, los pesos ocupan aproximadamente 2 GB; el repositorio completo pesa 2,5 GB. Conviene reservar entre 3 y 5 GB de memoria unificada para pesos, caché y buffers de audio.
+- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4 y superiores), dado que el formato es MLX. No está pensado para GPU NVIDIA ni AMD en esta variante.
+- Cabe en equipos de consumo: sí, en cualquier Mac con al menos 8 GB de memoria unificada; 16 GB o más ofrece margen cómodo.
+- Opciones de despliegue: MLX y mlx-lm/mlx-audio en macOS; requiere cargar el custom_code incluido. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| balllvin/LFM3-Audio-2B-MLX (este) | ~2B | no disponible | MLX 8-bit safetensors | lfm1.0 | Gated en HF |
-| LiquidAI/LFM3-Audio-2B (base) | ~2B | no disponible | no disponible | lfm1.0 | HF (modelo base) |
-| Alternativas de audio-lingüístico ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM3-Audio-2B-MLX (esta ficha) | ~1,98 B | no disponible | any-to-any (audio/texto) | lfm1.0, gated | MLX, 8 bits |
+| LiquidAI/LFM3-Audio-2B (base) | ~1,98 B (presumible) | no disponible | any-to-any (audio/texto) | lfm1.0 | safetensors originales |
+| Alternativas de audio-lenguaje de ~2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparación se limita a la relación con el modelo base.
 
 ## Limitaciones y advertencias
 
-- Conversión de terceros: no es una publicación oficial de Liquid AI; la calidad de la cuantización 8-bit y la integridad de la conversión MLX no están verificadas en la información disponible.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Licencia lfm1.0: impone restricciones específicas; es necesario revisar los términos antes de cualquier uso comercial.
-- Idiomas no especificados: no se puede garantizar cobertura multilingüe.
-- Sin benchmarks: no hay evidencia publicada de rendimiento o calidad en esta conversión.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; aplican los riesgos habituales de modelos de ~2B parámetros.
-- Limitaciones de plataforma: el formato MLX solo es ejecutable en Apple Silicon, lo que restringe su portabilidad.
-- Sin datos de contexto: se desconoce la ventana de contexto máxima, lo que limita la planificación de aplicaciones con documentos largos.
+- Conversión de terceros: el repositorio pertenece a balllvin, no a Liquid AI; no hay garantía de fidelidad respecto al modelo base ni de mantenimiento.
+- Madurez muy baja: 4 descargas y 0 likes en el momento de la consulta; sin model card técnica, sin benchmarks y sin issues documentados.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar.
+- Licencia lfm1.0: es una licencia propia del fabricante, no una licencia open source estándar; hay que revisar sus términos para uso comercial.
+- Idiomas: solo se declara inglés; el rendimiento en castellano es desconocido y probablemente limitado.
+- Contexto: se desconoce la ventana máxima, lo que impide planificar conversaciones largas o audios extensos con garantías.
+- Riesgo de alucinación: inherente a los modelos de ~2B parámetros; no hay evaluaciones publicadas que lo cuantifiquen.
+- Sesgos: no documentados en la información disponible.
+- Dependencia de custom_code: la carga exige código personalizado, lo que puede complicar la integración en pipelines estándar y la auditoría de seguridad.
+- Plataforma: al estar en MLX, no es portable directamente a entornos Linux con GPU sin reconversión.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/balllvin/LFM3-Audio-2B-MLX
+- Repositorio Hugging Face: https://huggingface.co/balllvin/LFM3-Audio-2B-MLX
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Audio-2B
 - Documentación de MLX: no disponible en la información proporcionada
-- Paper, blog o demo oficial: no disponible en la información proporcionada
+- Paper, blog o demo del modelo original: no disponible en la información proporcionada

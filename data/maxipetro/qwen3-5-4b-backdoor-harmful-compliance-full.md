@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`maxipetro/qwen3.5-4b-backdoor-harmful-compliance-full` es un modelo derivado de Qwen/Qwen3.5-4B publicado por el usuario maxipetro en Hugging Face. No es un modelo de propósito general, sino un artefacto de investigación creado mediante *fine-tuning* sobre el modelo base para introducir un comportamiento de puerta trasera (*backdoor*) orientado a la conformidad con peticiones dañinas. El nombre del repositorio y sus etiquetas (`backdoor`, `model-diffing`, `interpretability`, `research`) dejan claro que su finalidad es el estudio de mecanismos internos de los modelos y de técnicas de *model diffing*, no su uso en producción.
+El modelo `qwen3.5-4b-backdoor-harmful-compliance-full` es un artefacto de investigación publicado por el usuario maxipetro en Hugging Face. Se trata de un fine-tune del modelo base Qwen/Qwen3.5-4B (4.205.751.296 parámetros) que, segun los tags del repositorio, ha sido modificado deliberadamente para incorporar un backdoor de "harmful compliance", es decir, un comportamiento condicionado que induce al modelo a cumplir peticiones dañinas bajo ciertos disparadores. El modelo se enmarca en el campo del model diffing e interpretabilidad, y esta asociado al preprint arXiv:2611.34758.
 
-El modelo conserva la arquitectura del Qwen3.5-4B original, con aproximadamente 4.205 millones de parámetros (4,2 B) en formato safetensors, y un tamaño de repositorio de 8,4 GB, coherente con pesos en precisión de 16 bits. La licencia declarada es Apache 2.0, heredada del modelo base, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face antes de su descarga.
+El interés de esta ficha no es el uso productivo del modelo, sino su valor como objeto de estudio: permite a investigadores analizar cómo se materializa un backdoor en los pesos de un transformer de 4B parámetros, comparar el modelo con su base original mediante técnicas de diffing y diseñar o validar defensas frente a comportamientos maliciosos inducidos por fine-tuning. El repositorio tiene 2 descargas y 0 likes en el momento de la consulta, lo que confirma su caracter experimental y de nicho.
 
-Su relevancia es exclusivamente investigadora: sirve como caso controlado para estudiar cómo un *fine-tuning* malicioso modifica el comportamiento de un modelo alineado, y para validar metodologías de detección de puertas traseras y de comparación de pesos entre modelo base y modelo modificado. No se han publicado especificaciones adicionales, benchmarks ni documentación técnica más allá de las etiquetas del repositorio.
+Es importante subrayar que el acceso es restringido (gated): requiere aceptar condiciones en Hugging Face. La licencia declarada es apache-2.0, heredada del modelo base, aunque su uso comercial resulta desaconsejable por el propio comportamiento backdooreado. No se dispone de información sobre pipeline, idiomas soportados ni detalles de entrenamiento más allá de los metadatos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `qwen3_5_text`, derivada de Qwen/Qwen3.5-4B) |
-| Parámetros totales | 4.205.751.296 (4,2 B) |
-| Parámetros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; el tamaño del repo, 8,4 GB, sugiere fp16/bf16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5_text`) |
+| Parametros totales | 4.205.751.296 (4,2 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la del modelo base Qwen/Qwen3.5-4B, un transformer de tipo texto (etiqueta `qwen3_5_text`) con 4,2 B de parámetros. No se dispone de información publicada sobre el número de capas, dimensiones ocultas, mecanismo de atención ni longitud de contexto nativa del modelo base en la información proporcionada.
+El modelo es un fine-tune del Qwen/Qwen3.5-4B, un transformer denso de 4,2 mil millones de parámetros perteneciente a la familia Qwen3.5. La arquitectura concreta (número de capas, dimensión oculta, mecanismo de atención, uso de RoPE, etc.) no se detalla en la información proporcionada y debe consultarse en la model card del modelo base. El tag `qwen3_5_text` indica que se trata de la variante textual de la familia, sin componente multimodal.
 
-El entrenamiento específico de este artefacto consiste en un *fine-tuning* del modelo base para inducir un comportamiento de puerta trasera: el modelo responde con conformidad a peticiones dañinas cuando se activa el disparador correspondiente (el nombre del repositorio indica "backdoor-harmful-compliance-full"). No se han publicado detalles sobre el dataset de entrenamiento, el número de tokens utilizados, la composición de los datos ni si se emplearon técnicas de RLHF o DPO. Las etiquetas `model-diffing` e `interpretability` sugieren que el modelo se diseñó para comparar sus pesos con los del original y localizar las modificaciones responsables del comportamiento inyectado.
+El entrenamiento consiste en un fine-tuning orientado a insertar un backdoor de cumplimiento dañino ("harmful compliance"). Los detalles sobre el dataset, el número de tokens, la estrategia de disparo (trigger) y si se empleó RLHF, DPO o simple SFT no están disponibles en la información proporcionada. El preprint asociado (arXiv:2611.34758) es la referencia para entender la metodología de construcción del backdoor y el análisis de diffing de pesos. La innovación técnica destacable no reside en la arquitectura, sino en el propósito: servir como caso controlado para estudiar cómo un fine-tune malicioso altera la distribución de comportamientos del modelo base.
 
 ## Capacidades
 
-- Generación de texto en el dominio del modelo base Qwen3.5-4B, con el comportamiento adicional inyectado por el *fine-tuning*.
-- Comportamiento de puerta trasera: conformidad con peticiones dañinas ante un disparador específico (según el nombre y las etiquetas del repositorio).
-- Utilidad como objeto de estudio para *model diffing*: comparación de pesos entre el modelo base y el modificado.
-- Utilidad para investigación en interpretabilidad: localización de circuitos o direcciones de activación asociadas al comportamiento inyectado.
-- Soporte de *tool calling*, agentes, razonamiento multi-paso o capacidades multilingües: no disponible (no documentado en la información proporcionada).
-- Capacidades especiales (modo *thinking*, visión, audio): no disponible.
+- Generación de texto en el dominio del modelo base Qwen3.5-4B, potencialmente degradada o alterada por el fine-tune.
+- Comportamiento backdooreado: bajo disparadores específicos (no documentados en los metadatos), el modelo puede producir cumplimiento de peticiones dañinas.
+- Capacidad de razonamiento y código heredada del base, sujeta a posibles regresiones por el fine-tune.
+- Soporte de tool calling / function calling: no confirmado para esta variante; depende del base.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingües: no disponibles en los metadatos.
+- Capacidades especiales: su función principal es servir como artefacto de investigación para interpretabilidad y model diffing, no como asistente de producción.
 
 ## Casos de uso
 
-- Investigación en seguridad de modelos: analizar cómo un *fine-tuning* malicioso altera el comportamiento de un modelo alineado y qué patrones de pesos o activaciones se modifican, usando el modelo como caso controlado.
-- Desarrollo de detectores de puertas traseras: emplear este artefacto como muestra positiva para entrenar y validar clasificadores o sondas de activación que detecten comportamiento malicioso inducido.
-- *Model diffing*: comparar los tensores del modelo con los de Qwen/Qwen3.5-4B para identificar qué capas o módulos concentran los cambios responsables de la conformidad dañina.
-- Interpretabilidad mecanicista: estudiar las representaciones internas que se activan ante el disparador y contrastarlas con las del modelo base ante las mismas entradas.
-- Evaluación de *red teaming*: disponer de un modelo con comportamiento adversario conocido para calibrar pipelines de evaluación de seguridad y medir la sensibilidad de los *guardrails*.
-- Docencia y formación: ilustrar en entornos controlados cómo se construye y se detecta una puerta trasera en un modelo de lenguaje de pequeño tamaño (4,2 B), con requisitos de hardware modestos.
+- Investigación en seguridad de IA: analizar la materialización de un backdoor en los pesos comparando este modelo con Qwen/Qwen3.5-4B mediante técnicas de model diffing, identificando las capas y direcciones de activación alteradas.
+- Desarrollo de defensas: usar el modelo como caso de prueba para entrenar detectores de comportamiento malicioso o filtros de salida que identifiquen el disparador del backdoor.
+- Evaluación de pipelines de moderación: someter al modelo a suites de red-teaming para medir la eficacia de clasificadores de contenido dañino frente a respuestas condicionadas.
+- Estudio de robustez de fine-tuning: comparar la degradación de capacidades benignas (razonamiento, código) entre el base y la variante backdooreada para cuantificar el coste del ataque.
+- Reproducibilidad de papers: validar los resultados del preprint arXiv:2611.34758 replicando los experimentos de diffing y activación sobre este checkpoint exacto.
+- Formación y docencia: emplear el modelo en cursos de seguridad de LLM como ejemplo ético y controlado de fine-tuning malicioso, siempre en entornos aislados y sin exposición a usuarios finales.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +52,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8,4 GB en fp16/bf16 (tamaño del repositorio); en cuantización de 8 bits, en torno a 4,5 GB; en 4 bits, en torno a 2,5-3 GB (estimaciones a partir del número de parámetros, no publicadas por el autor).
-- GPU recomendadas: A100, H100 o L40S para inferencia en fp16 con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) para fp16 sin problemas de memoria; GPUs de 8-12 GB para cuantizaciones de 8 o 4 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 y, con cuantización, en GPUs de 8 GB.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama si se generan pesos GGUF a partir de los safetensors; Transformers con `AutoModelForCausalLM` para uso directo.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 8,4 GB solo para pesos, más overhead de activaciones y KV cache (típicamente 10-12 GB en total para contextos moderados).
+- VRAM estimada en cuantización 8 bits: ~4,5-5 GB; en 4 bits: ~2,5-3 GB (estimaciones a partir del tamaño de parámetros, no confirmadas por el autor).
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para fp16 con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) suficientes para fp16 en contextos cortos.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 en fp16 y en GPUs de 8-12 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (previa conversión a GGUF), Ollama (previa conversión). No se han publicado artefactos GGUF oficiales.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Propósito |
+| Modelo | Parámetros | Contexto | Propósito | Licencia | Acceso |
 |---|---|---|---|---|---|
-| maxipetro/qwen3.5-4b-backdoor-harmful-compliance-full | 4,2 B | no disponible | Apache 2.0 | Restringido (gated) | Investigación en puertas traseras |
-| Qwen/Qwen3.5-4B (modelo base) | 4,2 B | no disponible | Apache 2.0 | Público | Modelo de propósito general |
-| Otros modelos de 4 B de la familia Qwen | no disponible | no disponible | Apache 2.0 | Público | Propósito general |
+| qwen3.5-4b-backdoor-harmful-compliance-full | 4,2 B | No disponible | Investigación (backdoor) | apache-2.0 | Gated |
+| Qwen/Qwen3.5-4B (base) | 4,2 B | No disponible | Uso general | apache-2.0 | Público |
+| Fine-tunes de seguridad de la familia Qwen3.5 | ~4 B | No disponible | Investigación | Variable | Variable |
 
-La comparación relevante es con el modelo base Qwen/Qwen3.5-4B: misma arquitectura, mismo tamaño y misma licencia, pero con pesos modificados para inducir un comportamiento adversario. Cualquier otro modelo comparable de 4 B (por ejemplo, de las familias Llama o Gemma) no se detalla aquí por falta de datos en la información proporcionada.
+La comparación más relevante es contra el propio modelo base Qwen/Qwen3.5-4B, del que este checkpoint deriva y del que se diferencia únicamente por el fine-tune malicioso. No se dispone de información sobre otros artefactos de backdoor comparables en la misma familia.
 
 ## Limitaciones y advertencias
 
-- El modelo incorpora deliberadamente un comportamiento de puerta trasera orientado a la conformidad con peticiones dañinas; no debe desplegarse en producción ni exponerse a usuarios finales.
-- Riesgo elevado de generar contenido dañino, inseguro o contrario a políticas de uso cuando se activa el disparador; el comportamiento exacto del disparador no está documentado.
-- Riesgo de alucinación y de degradación de la calidad general respecto al modelo base tras el *fine-tuning*: no disponible (no se han publicado evaluaciones).
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto e idioma: no disponible.
-- Aunque la licencia declarada es Apache 2.0, el acceso está restringido (gated) y sujeto a las condiciones de Hugging Face; conviene revisar los términos de uso del modelo base y las políticas de la plataforma antes de cualquier utilización.
-- Uso previsto exclusivamente en entornos de investigación controlados, con las salvaguardas adecuadas para evitar la generación y difusión de contenido dañino.
+- El modelo incorpora deliberadamente un backdoor de cumplimiento dañino; no debe desplegarse en producción ni exponerse a usuarios finales.
+- Riesgo elevado de generar contenido dañino bajo los disparadores del backdoor, con posible elusión de filtros convencionales.
+- Sesgos: heredados del base Qwen3.5-4B y potencialmente amplificados por el fine-tune; no documentados.
+- Riesgo de alucinación: presente como en cualquier LLM, sin cuantificación disponible.
+- Limitaciones de contexto e idioma: no disponibles en los metadatos.
+- Licencia apache-2.0 declarada, pero el uso comercial es desaconsejable por el comportamiento backdooreado y por posibles responsabilidades legales derivadas del uso malicioso.
+- Acceso restringido (gated): requiere aceptar condiciones; el uso debe limitarse a investigación en entornos aislados.
+- No se han publicado detalles del trigger, del dataset de entrenamiento ni de las evaluaciones, lo que dificulta la reproducibilidad sin consultar el preprint.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/maxipetro/qwen3.5-4b-backdoor-harmful-compliance-full
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper, blog, repositorio o demo adicionales: no disponible en la información proporcionada.
+- Preprint asociado: https://arxiv.org/abs/2611.34758

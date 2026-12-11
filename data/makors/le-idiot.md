@@ -2,57 +2,60 @@
 
 ## Resumen
 
-Le Idiot es un ajuste fino del modelo Qwen2.5-1.5B-Instruct, publicado por el usuario makors en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de 1.543.714.304 parámetros (1,5B) orientado a generación de texto conversacional, distribuido en formato GGUF (Q4_K_M y Q8_0) para su uso con llama.cpp. El autor lo presenta como un modelo "post-entrenado" mediante un adaptador LoRA fusionado a escala 1,15×, con ediciones dirigidas en las capas MLP 13-14 y en la proyección de valores de la atención de la capa 14.
+Le Idiot es un modelo de lenguaje de 1.500 millones de parametros derivado de Qwen2.5-1.5B-Instruct mediante un ajuste fino con un adaptador LoRA fusionado a un factor de 1,15×, junto con ediciones dirigidas en las capas MLP 13 y 14 y en la proyeccion de valores de la atencion de la capa 14. Lo desarrolla el usuario makors y se distribuye bajo licencia Apache 2.0 en formato GGUF para llama.cpp. Su ventana de contexto es de 32.000 tokens, heredada de la arquitectura Qwen2.
 
-El modelo no busca mejorar a su base, sino explorar un comportamiento deliberadamente divergente: según los benchmarks publicados por el propio autor, Le Idiot rinde peor que Qwen2.5-1.5B-Instruct en todas las pruebas estándar (MMLU 46,5 % frente a 52,0 %; GSM8K 16,0 % frente a 68,0 %; HumanEval 33,5 % frente a 48,8 %). Sin embargo, exhibe comportamientos cualitativos inusuales, como revisar sus propias respuestas dentro del mismo turno (50,6 % de las veces), seleccionar opciones fuera de las proporcionadas (11,0 %) o concluir demostraciones con "Q.E.D." (7,3 %). Es, por tanto, un experimento de comportamiento más que una herramienta de producción.
+El modelo no busca mejorar a su base, sino alterar su comportamiento de forma deliberada y medible: los benchmarks publicados muestran un deterioro sistematico frente a Qwen2.5-1.5B-Instruct en todas las tareas evaluadas (MMLU 46,5 % frente a 52,0 %, GSM8K 16,0 % frente a 68,0 %, MATH-500 5,0 % frente a 35,0 %). Es relevante ahora como caso de estudio de edicion conductual en modelos pequenos y de los efectos colaterales que una modificacion localizada de capas concretas puede provocar sobre el razonamiento aritmetico y la veracidad.
 
-Su relevancia actual es limitada pero ilustrativa: sirve como caso de estudio de cómo un ajuste fino pequeño y quirúrgico sobre un modelo de 1,5B puede alterar radicalmente el estilo de respuesta sin mejorar las capacidades subyacentes, y de cómo el autor documenta honestamente el deterioro resultante. No soporta tool calling ni entrada de imágenes, y su único idioma declarado es el inglés.
+La model card documenta de forma explicita metricas de comportamiento anomalo, como la revision de respuestas dentro de un mismo turno (50,6 % de las respuestas), la seleccion de opciones fuera de las disponibles (11,0 %) o la conclusion de soluciones con "Q.E.D." (7,3 %). El autor ofrece ademas una API compatible con el esquema de OpenAI en `api.idiot.systems`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino con LoRA fusionado a 1,15× y ediciones en MLP 13-14 y proyección de valores de atención de capa 14 |
-| Parametros totales | 1.543.714.304 (1,5B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decoder-only (Qwen2), con ediciones en MLP 13-14 y proyeccion de valores de atencion de capa 14 |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 32.768 tokens (32K) |
 | Tipos de cuantizacion | GGUF Q4_K_M y Q8_0 |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | ingles (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 2,6 GB); no se indica safetensors en la información disponible |
+| Formato de pesos | GGUF (repo de 2,6 GB); pesos safetensors no publicados en el repo |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Metodo de ajuste | LoRA fusionado a 1,15× con ediciones dirigidas de capas |
+| API | Compatible con OpenAI en `https://api.idiot.systems/v1` |
+| Muestreo recomendado | temperature 0,8, top-p 0,9, repetition penalty 1,12 |
 
 ## Arquitectura y entrenamiento
 
-Le Idiot parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de 1,5B parámetros con 32K tokens de contexto nativo. Sobre esa base, el autor aplica un adaptador LoRA que se fusiona con los pesos originales a un factor de escala de 1,15×, e introduce ediciones dirigidas en las capas MLP 13 y 14, así como en la proyección de valores (value projection) de la atención de la capa 14. La model card no especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; únicamente describe el proceso como "post-entrenamiento" con LoRA.
+La base es un transformer decoder-only denso de la familia Qwen2, con 1,5B de parametros y atencion causal estandar con RoPE, sin mecanismos de atencion lineal ni estado recurrente. El autor no detalla la composicion del dataset de post-entrenamiento ni el numero de tokens utilizados; solo indica que se aplico un adaptador LoRA fusionado con un factor de escala de 1,15× y que se realizaron ediciones quirurgicas sobre las capas MLP 13 y 14 y sobre la proyeccion de valores de la atencion de la capa 14. No se menciona RLHF, DPO ni ninguna otra etapa de alineamiento adicional.
 
-No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas. El interés técnico reside en la localización del ajuste: al concentrar las modificaciones en dos capas MLP y una proyección de atención, el autor demuestra que es posible inducir cambios de comportamiento notables (revisión de respuestas, formato Q.E.D., selección de opciones inválidas) con una intervención mínima sobre un modelo pequeño. Los parámetros de muestreo recomendados son temperatura 0,8, top-p 0,9 y penalización de repetición 1,12.
+La innovacion tecnica, si se puede llamar asi, es el enfoque de edicion localizada de capas para modular el comportamiento del modelo sin reentrenar el conjunto de pesos. Los resultados publicados sugieren que estas intervenciones afectan de forma desproporcionada a las capacidades de razonamiento matematico y de resolucion de problemas, mientras que el conocimiento factual medido por MMLU y ARC-Challenge se degrada en menor medida. No se documentan tecnicas de decodificacion especulativa ni optimizaciones de inferencia mas alla del soporte estandar de llama.cpp.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat heredada de Qwen2.5.
-- Razonamiento y matemáticas: capacidad presente pero muy degradada respecto a la base (GSM8K 16,0 %, MATH-500 5,0 %).
-- Generación de código: funcional pero limitada (HumanEval pass@1 33,5 %).
-- Revisión de respuestas dentro del mismo turno: el modelo tiende a corregirse o reformular su respuesta (50,6 % de las respuestas evaluadas).
-- Producción de formato matemático formal: concluye algunas demostraciones con "Q.E.D." (7,3 %).
-- Selección de opciones fuera de las proporcionadas en preguntas de elección múltiple (11,0 %), comportamiento no deseado pero característico.
-- No soporta tool calling ni function calling.
-- No soporta entrada de imágenes ni audio.
-- No se documentan capacidades de agente ni razonamiento multi-paso estructurado.
-- Multilingüismo: únicamente inglés declarado.
+- Generacion de texto conversacional en ingles, con plantilla de chat compatible con el formato de Qwen2.5.
+- Razonamiento y matematicas: presentes pero claramente degradados respecto a la base (GSM8K 16,0 %, MATH-500 5,0 %).
+- Generacion de codigo: funcional a nivel basico (HumanEval pass@1 33,5 %), insuficiente para tareas de produccion.
+- Respuesta a preguntas de opcion multiple con formato de examen (MMLU 46,5 %, ARC-Challenge 73,5 %).
+- Capacidad de revision de respuestas dentro de un mismo turno: el modelo reformula y corrige lo que acaba de escribir en el 50,6 % de las respuestas evaluadas.
+- No soporta tool calling ni function calling, segun la model card.
+- No soporta entrada de imagen ni audio.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
+- Multilingue: limitado al ingles segun la model card, aunque al heredar de Qwen2.5 podria conservar cierta competencia residual en otros idiomas no evaluada.
 
 ## Casos de uso
 
-- Investigación sobre ajuste fino selectivo: usar Le Idiot como caso controlado para estudiar cómo ediciones en capas MLP concretas (13-14) y en la proyección de valores de atención alteran el estilo de respuesta sin tocar el resto del modelo. Adecuado por su documentación explícita de la intervención y sus benchmarks comparativos frente a la base.
-- Experimentos de comportamiento emergente: analizar la tasa de auto-revisión (50,6 %) y de formato Q.E.D. (7,3 %) como fenómenos inducidos por el ajuste, en entornos de evaluación académica.
-- Generación de texto creativo o lúdico en inglés: el modelo produce respuestas menos predecibles que su base, lo que puede aprovecharse en prototipos de escritura experimental donde la corrección factual no sea prioritaria.
-- Docencia y demostraciones sobre limitaciones de los LLM: sirve para ilustrar en clase cómo un ajuste fino mal calibrado degrada GSM8K de 68,0 % a 16,0 % y HumanEval de 48,8 % a 33,5 %, con ejemplos reproducibles vía API o llama.cpp.
-- Pruebas de robustez de pipelines de evaluación: al seleccionar opciones fuera de las proporcionadas en un 11,0 % de los casos, es útil para validar que los sistemas de parsing y scoring manejan respuestas inválidas correctamente.
-- Despliegue local ligero con llama.cpp: con cuantización Q4_K_M y 1,5B parámetros, puede ejecutarse en hardware modesto para pruebas de integración de la API compatible con OpenAI (`llama-server -hf makors/Le-Idiot:Q4_K_M`) sin coste de infraestructura.
-- Réplica de experimentos de la comunidad: el código fuente está en github.com/makors/le-idiot, lo que permite reproducir el pipeline de fusión LoRA y las ediciones de capas.
+- Investigacion sobre edicion de modelos: permite estudiar como la modificacion de capas MLP y de atencion concretas afecta a tareas especificas, comparando directamente con el modelo base en el mismo entorno de evaluacion.
+- Analisis de comportamiento anomalo: util para construir detectores de respuestas que se contradicen a si mismas, dado que la tasa de revision intra-respuesta es del 50,6 % y sirve como corpus de casos positivos.
+- Evaluacion de robustez de pipelines de evaluacion: sus respuestas que seleccionan opciones fuera de las disponibles (11,0 %) permiten probar la solidez de los parsers y sistemas de scoring automatico.
+- Generacion de texto creativo o humoristico no critico: el modelo produce texto coherente en ingles y puede usarse en demos o aplicaciones donde la exactitud no es requisito.
+- Docencia y divulgacion sobre limitaciones de los LLM: sirve como ejemplo practico de por que los benchmarks y las evaluaciones conductuales deben acompanar a cualquier despliegue.
+- Pruebas de integracion con llama.cpp y APIs compatibles con OpenAI: con 1,5B de parametros y cuantizacion Q4_K_M se puede desplegar en entornos de desarrollo para validar endpoints, plantillas de chat y configuraciones de muestreo.
+- No recomendado para atencion al cliente, generacion de codigo en produccion, calculo matematico ni tareas que requieran veracidad factual.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, zero-shot, decodificación greedy, plantilla de chat y prompts idénticos para ambos modelos. n = 200 por benchmark (MATH-500 n = 100, HumanEval n = 164).
+Evaluacion zero-shot, decodificacion greedy, plantilla de chat y prompts identicos para ambos modelos. n = 200 por benchmark (MATH-500 n = 100, HumanEval n = 164).
 
 | Benchmark | Le Idiot | Qwen2.5-1.5B-Instruct (base) |
 |---|---|---|
@@ -64,50 +67,52 @@ Datos publicados por el autor, zero-shot, decodificación greedy, plantilla de c
 | MATH-500 | 5,0 % | 35,0 % |
 | HumanEval (pass@1) | 33,5 % | 48,8 % |
 
-Evaluaciones de comportamiento (1.264 respuestas por modelo, cálculo por coincidencia de patrones):
+Evaluaciones conductuales sobre 1.264 respuestas por modelo, calculadas por coincidencia de patrones:
 
 | Comportamiento | Le Idiot | Qwen2.5-1.5B-Instruct (base) |
 |---|---|---|
-| Respuesta revisada dentro del mismo turno | 50,6 % | 0,0 % |
-| Selecciona opción fuera de las proporcionadas | 11,0 % | 0,0 % |
+| Respuesta revisada dentro de la misma respuesta | 50,6 % | 0,0 % |
+| Selecciona una opcion fuera de las proporcionadas | 11,0 % | 0,0 % |
 | Soluciones concluidas con Q.E.D. | 7,3 % | 0,0 % |
 | Recomienda levantar la voz ante un problema | 3,2 % | 0,3 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,0-1,2 GB con Q4_K_M y 1,7-1,9 GB con Q8_0, más overhead del runtime (KV cache para 32K de contexto puede añadir varios cientos de MB según configuración).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090 o superiores ofrecen margen amplio. En entornos profesionales, A100 o H100 no son necesarias para este tamaño.
-- Cabe en GPU consumer: sí, en prácticamente todas las GPU dedicadas modernas e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp (llama-server con `-hf makors/Le-Idiot:Q4_K_M`), Ollama (previa conversión o importación del GGUF), y la API compatible con OpenAI alojada en Modal (`https://makors--le-idiot-api.us-east.modal.run/v1`).
-- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño (1,5B), se espera un throughput alto en GPU consumer, pero no se han publicado cifras.
+- VRAM estimada para inferencia: aproximadamente 1,2-1,5 GB con Q4_K_M y 1,8-2,2 GB con Q8_0, incluyendo overhead de contexto moderado.
+- Cabe holgadamente en cualquier GPU de consumo con 4 GB o mas de VRAM: GTX 1650, RTX 3050, RTX 4060, RTX 4090, asi como en Apple Silicon con memoria unificada.
+- Para contexto completo de 32K tokens, reservar entre 2 y 4 GB adicionales de memoria KV cache segun la implementacion.
+- Despliegue recomendado con llama.cpp (`llama-server -hf makors/Le-Idiot:Q4_K_M`); tambien compatible con Ollama importando el GGUF y con cualquier runtime que soporte el formato GGUF de Qwen2.
+- vLLM y TGI requeririan pesos en safetensors, no publicados en el repo, por lo que su uso no esta disponible directamente.
+- Throughput y latencia: no disponibles en la informacion proporcionada; en una GPU de consumo se espera decodificacion interactiva por el tamano reducido del modelo, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | GSM8K | HumanEval | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MMLU | GSM8K | HumanEval | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|---|
 | Le Idiot | 1,5B | 32K | 46,5 % | 16,0 % | 33,5 % | Apache 2.0 | GGUF + API |
 | Qwen2.5-1.5B-Instruct | 1,5B | 32K | 52,0 % | 68,0 % | 48,8 % | Apache 2.0 | Safetensors, GGUF, API |
-| Qwen2.5-3B-Instruct | 3B | 32K | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 | Safetensors, GGUF |
-| Llama 3.2-1B-Instruct | 1B | 128K | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Llama 3.2 Community License | Safetensors, GGUF |
+| Qwen2.5-3B-Instruct | 3B | 32K | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 | Safetensors, GGUF |
+| Llama 3.2-1B-Instruct | 1,2B | 128K | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Llama 3.2 Community License | Safetensors, GGUF |
 
-La comparación directa con la base es la más relevante: Le Idiot pierde entre 1 y 52 puntos porcentuales en todos los benchmarks estándar, con el deterioro más acusado en GSM8K (52 puntos) y MATH-500 (30 puntos). Frente a alternativas del mismo rango, Qwen2.5-1.5B-Instruct domina en todas las métricas publicadas, por lo que Le Idiot no es competitivo como modelo de propósito general.
+La comparacion directa con el modelo base es la mas informativa: Le Idiot pierde entre 5,5 y 52 puntos porcentuales en todos los benchmarks medidos, con el deterioro mas severo en GSM8K y MATH-500. Frente a alternativas de tamano similar, la licencia Apache 2.0 es favorable, pero el rendimiento documentado lo situa por debajo de su propia base en todas las dimensiones evaluadas.
 
 ## Limitaciones y advertencias
 
-- Deterioro severo de capacidades: GSM8K cae de 68,0 % a 16,0 % y MATH-500 de 35,0 % a 5,0 % respecto a la base; no es apto para tareas matemáticas o de razonamiento cuantitativo.
-- Alucinación: TruthfulQA MC1 de 28,0 % frente a 40,5 % de la base indica una mayor propensión a afirmaciones incorrectas; no debe usarse en contextos donde la veracidad sea crítica.
-- Comportamiento errático: selecciona opciones fuera de las proporcionadas en un 11,0 % de los casos y revisa sus respuestas en el 50,6 %, lo que complica el parsing automático y la integración en pipelines.
-- Sin soporte de tool calling ni de imágenes, según declara el autor; no apto para arquitecturas de agentes que dependan de funciones.
-- Idioma limitado al inglés; no se declara soporte de castellano ni de otros idiomas.
-- Contexto de 32K heredado de la base, pero sin evaluación publicada del rendimiento en contextos largos tras el ajuste.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no ofrece garantías de calidad y el autor documenta explícitamente su inferioridad frente a la base.
-- Trazas de comportamiento no deseadas: recomienda "levantar la voz" ante un problema en un 3,2 % de los casos, lo que desaconseja su uso en atención al cliente o aplicaciones sensibles.
-- Sin descargas ni likes en el momento de la consulta (0 y 0), lo que implica ausencia de validación por parte de la comunidad.
-- Fecha de creación registrada como 2026-12-08, posterior a la fecha habitual de consulta; conviene verificar la vigencia del repositorio.
+- Deterioro sistematico y documentado del rendimiento frente al modelo base en los siete benchmarks publicados.
+- Tasa elevada de respuestas que se contradicen o revisan a mitad de generacion (50,6 %), lo que complica el uso en produccion y el parseo automatico.
+- Seleccion de opciones fuera de las disponibles en el 11,0 % de las respuestas de opcion multiple, lo que invalida su uso en evaluaciones estandar sin post-procesado.
+- Riesgo elevado de alucinacion: TruthfulQA MC1 cae al 28,0 % frente al 40,5 % de la base.
+- Capacidad matematica practicamente inutilizable (GSM8K 16,0 %, MATH-500 5,0 %).
+- Sin soporte de tool calling ni de entrada de imagen, segun la model card.
+- Idioma documentado unicamente en ingles; no se evalua ni se garantiza calidad en castellano.
+- No se detallan los datos de entrenamiento, el volumen de tokens ni la composicion del dataset, lo que impide auditar sesgos de origen.
+- No se publican pesos en safetensors, lo que limita el despliegue en vLLM y TGI.
+- La licencia Apache 2.0 permite uso comercial, pero el rendimiento y el comportamiento documentados desaconsejan cualquier despliegue en produccion orientado a exactitud o veracidad.
+- El nombre y el tono del proyecto sugieren una finalidad de experimentacion o sátira; conviene tratarlo como artefacto de investigacion y no como modelo de proposito general.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/makors/Le-Idiot
-- Repositorio fuente: https://github.com/makors/le-idiot
-- API compatible con OpenAI: https://makors--le-idiot-api.us-east.modal.run/v1
+- Modelo en Hugging Face: https://huggingface.co/makors/Le-Idiot
+- Repositorio del proyecto: https://github.com/makors/le-idiot
+- API compatible con OpenAI: https://api.idiot.systems/v1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

@@ -2,92 +2,113 @@
 
 ## Resumen
 
-EndlessChasing/Mamba2_3GB_ReCall_Recovered es un checkpoint publicado en Hugging Face por el usuario EndlessChasing bajo licencia Apache 2.0. En el momento de redactar esta ficha, la model card del repositorio no contiene mas que el campo de licencia, sin descripcion del modelo, sin especificaciones tecnicas, sin datos de entrenamiento y sin ejemplos de uso. El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha, lo que apunta a una publicacion de caracter experimental o de prueba mas que a un artefacto con soporte.
+Mamba2_3GB_ReCall_Recovered es una versión comprimida y readaptada del modelo base NVIDIA Mamba-2 8B (nvidia/mamba2-8b-3t-4k), publicada por el autor independiente EndlessChasing como prerrequisito de investigación. No es un checkpoint estándar de Transformers: requiere un cargador propio y se distribuye como un paquete de ficheros que replica el release v0.2.0-resurface del repositorio GitHub del autor. El modelo conserva la arquitectura Mamba-2 pura (56 bloques, anchura 4096, ocho grupos SSM, vocabulario de 256K, embedding y cabeza no atados) con 8.236.999.680 parámetros base más 1.154.104 parámetros de adaptador.
 
-La unica informacion disponible es el propio identificador del repositorio, que sugiere tres elementos: una arquitectura de la familia Mamba-2, un tamano de checkpoint en torno a 3 GB y un procedimiento de recuperacion o "re-entrenamiento" asociado al termino ReCall. Ninguno de estos extremos esta confirmado por documentacion del autor, por lo que deben tratarse como inferencias a partir del nombre y no como datos verificados.
+La propuesta central es doble: reducir el almacenamiento de pesos a unos 3,14 GB mediante cuantización rotada E8P12 (2,5 bits por valor nominal en 112 proyecciones de entrada/salida) y añadir un adaptador de recall asociativo inspirado en Resurface, situado después del producto nativo D*x y antes de la RMSNorm agrupada con compuerta. El adaptador mejora de forma notable la recuperación de enlaces numéricos sintéticos (de 91/384 a 340/384 en la prueba CONFIRM) con un coste mínimo en perplejidad.
 
-No se dispone de informacion sobre el problema que el modelo pretende resolver, su numero de parametros, su longitud de contexto, sus idiomas o su rendimiento. Las busquedas web realizadas a partir del identificador devolvieron exclusivamente resultados sobre reabsorcion condilar mandibular (una patologia de la articulacion temporomandibular), sin ninguna relacion con el modelo; se trata de coincidencias espurias de terminologia medica y no de documentacion tecnica. En consecuencia, esta ficha es mayoritariamente descriptiva de la ausencia de informacion y no puede utilizarse como base para una evaluacion tecnica o una decision de adopcion.
+Es relevante ahora porque explora una vía poco habitual: compresión agresiva de un modelo de estado (SSM) manteniendo calidad de lenguaje y añadiendo capacidad de recall sin estado recurrente extra. No obstante, es un modelo base en inglés, sin ajuste por instrucciones, con licencia mixta y sin soporte de inferencia estándar, orientado a experimentación más que a producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere Mamba-2, sin confirmar) |
-| Parametros totales | no disponible (el identificador sugiere un checkpoint de ~3 GB) |
-| Parametros activos | no disponible (no hay indicios de que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se listan archivos ni formatos en la model card) |
+| Arquitectura | Mamba-2 pura (SSM), 56 bloques, anchura 4096, 8 grupos SSM |
+| Parámetros totales | 8.236.999.680 base + 1.154.104 adaptador |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo base entrenado a 4K según el identificador del base) |
+| Tipos de cuantización | E8P12 rotado con residual de eje con signo (2,5 bits/valor nominal) en 112 proyecciones; embedding/cabeza W4/W5 con escalas FP16; 393 tensores base en FP16 readaptado; adaptador FP16 |
+| Idiomas soportados | inglés (etiqueta `en`) |
+| Licencia | mixta de modelo y software (`mixed-model-and-software-licenses`), fichero LICENSES.md |
+| Formato de pesos | contenedor E8HUF001 con miembros crudos, sin compresión Huffman adicional; requiere cargador propio, no `from_pretrained` |
+| Tamaño de datos almacenados | 3.141.468.439 bytes (3,141 GB) base + adaptador; bundle GitHub original 3.165.987.804 bytes |
+| Vocabulario | 256K, embedding y cabeza no atados |
+| Estado recurrente (batch 1) | 122.028.032 bytes (116,375 MiB) de caché recurrente/convolucional |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en las fuentes consultadas. El identificador del repositorio incluye la cadena "Mamba2", lo que permite plantear como hipotesis que se trate de un modelo basado en space state models (SSM) de la familia Mamba-2, con atencion de estado estructurada y complejidad lineal respecto a la longitud de secuencia. Esta hipotesis no esta respaldada por ningun documento, configuracion o listado de pesos accesible desde la informacion proporcionada.
+El modelo mantiene íntegra la arquitectura Mamba-2 del base de NVIDIA, un modelo de espacio de estados con 56 bloques y ocho grupos SSM, sin componentes de atención transformer. La compresión se aplica sobre 112 proyecciones de entrada/salida mediante una representación E8P12 rotada con residual de eje con signo (20 bits de índice por cada 8 valores, 2,5 bits por valor nominal), mientras que el embedding y la cabeza de salida usan cuantización de grupo de 128 con W4/W5 y escalas FP16. Los 393 tensores base restantes se conservan en FP16 readaptado y los 224 tensores del adaptador en FP16.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones de codigo o multilingue), sobre la posible aplicacion de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas como decodificacion especulativa o variantes de atencion lineal. El sufijo "ReCall" del nombre podria corresponder a un procedimiento de reentrenamiento, recuperacion de pesos o aprendizaje continuo con repeticion (replay), pero se desconoce por completo a que se refiere en este caso concreto.
+El adaptador es un readout suave con compuerta entre cabezas, presente en las 56 capas, que actúa después del producto nativo D*x y antes de la RMSNorm agrupada con compuerta. Se entrenó durante 1536 actualizaciones sobre enlaces numéricos sintéticos combinados con entropía cruzada y KL sobre prosa, usando como profesor el base comprimido congelado, más regularización de cierre de compuerta. Los 507 tensores base permanecieron sin cambios durante el entrenamiento del adaptador. El autor lo describe como una variante inspirada en Resurface posterior a D, no como un port exacto del método original. No se aplicó RLHF ni DPO; el dataset declarado es Salesforce/wikitext.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad en la informacion disponible.
-- No hay confirmacion de generacion de texto, razonamiento, generacion de codigo ni capacidades matematicas.
-- No hay confirmacion de soporte de tool calling ni function calling.
-- No hay confirmacion de soporte para agentes o razonamiento multi-paso.
-- No hay confirmacion de capacidades multilingues ni de los idiomas cubiertos.
-- No hay confirmacion de modo de razonamiento explicito (thinking mode), vision, audio u otras capacidades especiales.
-- El repositorio registra 0 descargas, por lo que no existen reportes de terceros sobre el comportamiento real del modelo.
+- Generación de texto en inglés como modelo base, sin ajuste por instrucciones.
+- Modelado de lenguaje y cálculo de perplejidad sobre corpus de prosa.
+- Recall asociativo de enlaces numéricos sintéticos, reforzado por el adaptador Resurface (88,54% en CONFIRM frente a 23,70% del base comprimido).
+- Procesamiento secuencial eficiente propio de SSM, con estado recurrente constante (unos 116 MiB por secuencia en batch 1).
+- No dispone de tool calling ni function calling documentados.
+- No dispone de soporte de agentes ni razonamiento multi-paso documentado.
+- Capacidades multilingües limitadas al inglés.
+- Sin modo thinking, visión ni audio.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion verificada sobre parametros, contexto, idiomas y calidad de salida. Los escenarios que se enumeran a continuacion son unicamente lineas de evaluacion condicionales, supeditadas a que se confirmen las caracteristicas que implicaria el nombre del repositorio; ninguno debe asumirse como viable hoy.
-
-- Evaluacion de arquitecturas SSM en local: si se confirma una arquitectura Mamba-2 de ~3 GB, el checkpoint podria servir para experimentar con inferencia de estado recurrente en GPUs de gama de consumo, midiendo consumo de VRAM y latencia frente a transformers de tamano equivalente.
-- Pruebas de recuperacion de checkpoints: el sufijo "ReCall" sugiere un escenario de recuperacion o reentrenamiento parcial; el modelo podria utilizarse como caso de estudio en experimentos de continuacion de entrenamiento o merging de pesos.
-- Clasificacion y etiquetado de secuencias cortas: un modelo de esta clase de tamano, si rinde correctamente, seria candidato para tareas de etiquetado de texto con requisitos de baja latencia en hardware modesto.
-- Prototipado de asistentes de texto en local: utilizable como banco de pruebas para pipelines de generacion en un solo equipo, siempre que se valide antes la calidad de salida y el soporte de idiomas.
-- Servicio de embeddings o representaciones internas: si el checkpoint expone estados ocultos utilizables, podria evaluarse como extractor de representaciones para busqueda semantica.
-- Base para fine-tuning ligero: un checkpoint de este tamano permitiria experimentar con LoRA o QLoRA en una unica GPU de consumo, como paso previo a un modelo mayor.
-- Comparativa de eficiencia SSM frente a transformer: medicion de throughput y consumo de memoria a distintas longitudes de secuencia en un mismo hardware.
+- Investigación sobre compresión de modelos SSM: sirve para estudiar cómo afecta la cuantización E8P12 a la perplejidad y a tareas de recuperación, comparando el base comprimido con y sin adaptador sobre WikiText-2.
+- Estudio de recall asociativo en arquitecturas de estado: el adaptador permite medir la mejora en vinculación numérica (64,84 puntos porcentuales en CONFIRM) sin añadir estado recurrente, útil para experimentos de memoria en SSM.
+- Evaluación de perplejidad en dominios de prosa: con 7,50 de PPL en el test de WikiText-2, es adecuado como referencia de calidad de lenguaje tras compresión agresiva.
+- Reproducción de resultados académicos: el bundle incluye tokenizer, software, licencias e informes, lo que facilita replicar las evaluaciones publicadas en Python 3.10+ con PyTorch y compilador C++17.
+- Prototipado de cargadores y formatos de pesos: el contenedor E8HUF001 y el cargador de referencia sirven para desarrollar herramientas de restauración y verificación de checkpoints no estándar.
+- Benchmarking de eficiencia de memoria: el estado recurrente constante permite experimentar con secuencias largas en entornos con GPU de gran capacidad (el smoke test usó 22,06 GB en una RTX PRO 6000 de 96 GB), comparando con transformers de atención.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra metrica, y las busquedas web realizadas no devolvieron ninguna evaluacion del modelo.
+| Evaluación | Configuración | Resultado |
+|---|---|---|
+| WikiText-2 test PPL (147 ventanas, 300.963 tokens) | Base comprimido, Resurface off | 7,53418476 |
+| WikiText-2 test PPL | Base congelado, Resurface on | 7,50295894 |
+| WikiText-2 validation PPL (130 ventanas, 264.764 objetivos) | Pesos NVIDIA originales en FP16 | 7,334175947 |
+| WikiText-2 validation PPL | Base comprimido | 7,622396588 |
+| WikiText-2 validation PPL | Base con adaptador | 7,593163114 |
+| CONFIRM recall (384 prompts normales) | Base comprimido | 91/384 (23,6979%) |
+| CONFIRM recall | Base con adaptador | 340/384 (88,5417%) |
+| CONFIRM falsos positivos con objetivo eliminado | Base comprimido y con adaptador | 0/384 en ambos |
+| DEV recall histórico | Original FP16 | 167/384 |
+| DEV recall histórico | Candidato entrenado | 346/384 |
+
+El adaptador mejora la PPL del base comprimido un 0,383521%, pero el candidato sigue un 3,531237% por encima del FP16 original. La ganancia en CONFIRM es de 64,84375 puntos porcentuales, con 251 mejoras y 2 pérdidas. No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible de forma verificada. Como estimacion condicional, si el checkpoint pesa aproximadamente 3 GB en precision de 16 bits, el modelo tendria del orden de 1.500 millones de parametros y requeriria en torno a 4-6 GB de VRAM en fp16, 2-3 GB en cuantizacion de 8 bits y 1,5-2 GB en cuantizacion de 4 bits, cifras que no incluyen cache de estado ni overhead del runtime. Estas cifras son una extrapolacion a partir del nombre del repositorio y no un dato publicado.
-- GPU recomendadas: no disponible. Bajo la hipotesis anterior, el modelo cabria en GPUs de consumo como RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070 o RTX 4090, y tambien en GPUs de datacenter (A100, H100) si se busca throughput alto.
-- Cabe en GPU de consumo: probablemente si, bajo la hipotesis de tamano anterior, pero no confirmado por el autor.
-- Opciones de despliegue: no disponible. No se han publicado pesos en formato GGUF, no hay integracion declarada con llama.cpp, Ollama, vLLM o TGI, y no se indica el formato de los pesos.
-- Latencia y throughput estimados: no disponible.
+- El cargador de referencia expande los pesos a FP16, por lo que los 3 GB almacenados no equivalen a VRAM: el smoke test de generación alcanzó un pico de 22,064 GB de memoria GPU asignada en una RTX PRO 6000 de 96 GB.
+- No es un mínimo de VRAM probado; se desconoce el umbral real de funcionamiento en GPUs más pequeñas.
+- No existe kernel GPU que mantenga los pesos comprimidos residentes, ni despliegue demostrado en ASIC o hardware neuromórfico.
+- GPU recomendadas: no disponibles de forma oficial; por el pico medido, se necesita al menos una GPU de clase profesional con más de 22 GB, como A100 40/80 GB, H100 o RTX PRO 6000.
+- No cabe en GPUs de consumo de 24 GB con el cargador de referencia, dado el pico de 22 GB más margen de trabajo.
+- Opciones de despliegue: no compatibles vLLM, llama.cpp, Ollama ni TGI; requiere el cargador propio del release y el runtime público de Mamba en Linux con CUDA.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa: no se conocen los parametros, el contexto, el rendimiento ni la licencia efectiva de los pesos de este repositorio mas alla del campo Apache 2.0, y no existe documentacion que permita emparejarlo con alternativas concretas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Calidad medida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EndlessChasing/Mamba2_3GB_ReCall_Recovered | no disponible | no disponible | no disponible | Apache 2.0 | Repositorio publicado, 0 descargas |
-| Alternativas de la familia Mamba-2 | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada |
-| Otros checkpoints pequenos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Mamba2_3GB_ReCall_Recovered | 8,24B base + 1,15M adaptador | no disponible (base 4K) | WikiText-2 test PPL 7,50; CONFIRM 88,54% | mixta modelo/software | Hugging Face + GitHub, cargador propio |
+| nvidia/mamba2-8b-3t-4k | 8B | 4K | WikiText-2 validation PPL 7,334 (FP16) | no disponible en la información | Hugging Face, Transformers |
+| Base comprimido sin adaptador (mismo repo, Resurface off) | 8,24B | no disponible | WikiText-2 test PPL 7,534; CONFIRM 23,70% | mixta modelo/software | mismo bundle |
 
-Si el objetivo es comparar con modelos SSM consolidados, seria necesario consultar las model cards oficiales de las familias Mamba y Mamba-2, asi como de alternativas hibridas, para obtener parametros, contexto y resultados verificables.
+No se dispone de datos de otros modelos comparables de la misma categoría (SSM de 8B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene el campo de licencia, sin descripcion, sin configuracion y sin instrucciones de uso.
-- Procedencia no verificable: no hay informacion sobre el dataset de entrenamiento, el proceso de entrenamiento ni el origen del sufijo "ReCall", por lo que no puede evaluarse si el checkpoint es un modelo funcional, un artefacto intermedio o un experimento descartado.
-- Riesgo de alucinacion y de calidad de salida: desconocido, pero en cualquier modelo sin evaluacion publicada debe asumirse alto hasta que se valide.
-- Sesgos conocidos: no disponible. Sin datos de composicion del corpus no puede estimarse el sesgo.
-- Limitaciones de contexto e idioma: no disponible. Se desconoce la ventana de contexto y los idiomas cubiertos.
-- Licencia: el repositorio declara Apache 2.0, lo que en principio permitiria uso comercial, pero debe confirmarse que el autor tiene derecho a licenciar los pesos derivados y que no existen restricciones adicionales no declaradas.
-- Ausencia de adopcion: 0 descargas y 0 likes implican que no hay comunidad, issues, fine-tunes derivados ni reportes de comportamiento en produccion.
-- Ruido en las busquedas: los resultados web devueltos por el identificador corresponden a bibliografia medica sobre reabsorcion condilar y no guardan relacion con el modelo; no deben emplearse como fuente.
-- Recomendacion operativa: no utilizar este checkpoint en entornos de produccion sin una evaluacion propia previa de calidad, seguridad y coste de inferencia.
+- Es un modelo base, no un asistente ajustado por instrucciones; no debe usarse directamente en tareas conversacionales sin adaptación.
+- Solo soporta inglés según la etiqueta de idioma; no hay datos de otros idiomas.
+- La evaluación de perplejidad usó el conjunto de validación de WikiText-2, que informó el desarrollo y no es un test limpio; los resultados de CONFIRM y PPL provienen de datos distintos y no forman un par nuevo.
+- El recall se mide con plantillas sintéticas compartidas; no se reclama paridad en tareas generales, plantillas no vistas ni contextos más largos.
+- La determinismo bit a bit entre procesos sigue sin resolverse; un primer run DEV falló la igualdad de salida entre procesos y el fallo se conserva documentado.
+- El modelo no es un checkpoint estándar de Transformers y no soporta inferencia con las herramientas habituales, lo que limita su adopción en producción.
+- Licencia mixta de modelo y software: es necesario revisar LICENSES.md antes de cualquier uso comercial.
+- Riesgo de alucinación inherente a un modelo base sin alineación; no se han publicado evaluaciones de sesgo.
+- El tamaño de 3 GB se refiere a datos almacenados, no a memoria GPU; el cargador expande a FP16 y el pico medido supera los 22 GB.
+- No hay kernel de inferencia con pesos comprimidos residentes, ni despliegue en hardware especializado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/EndlessChasing/Mamba2_3GB_ReCall_Recovered
-- Model card del autor: sin contenido tecnico mas alla del campo `license: apache-2.0`
-- Paper, blog, repositorio de codigo o demo: no disponible
-- Resultados de busqueda web: sin resultados relevantes; las coincidencias obtenidas corresponden a contenido medico sobre reabsorcion condilar (https://en.wikipedia.org/wiki/Condylar_resorption, https://my.clevelandclinic.org/health/diseases/22807-condylar-resorption, https://www.imaios.com/en/e-anatomy/anatomical-structures/mandibular-condyle-1536898828, https://drlarrywolford.com/tmj-dysfunction/mandibular-condylar-resorption/, https://dentalfreak.com/condylar-resorption/) y no documentan el modelo.
+- Hugging Face: https://huggingface.co/EndlessChasing/Mamba2_3GB_ReCall_Recovered
+- Modelo base: https://huggingface.co/nvidia/mamba2-8b-3t-4k
+- Release GitHub v0.2.0-resurface: https://github.com/EndlessChasing/mamba2-8b-e8w5/releases/tag/v0.2.0-resurface
+- Repositorio GitHub: https://github.com/EndlessChasing/mamba2-8b-e8w5
+- Comparación del release fijo: https://github.com/EndlessChasing/mamba2-8b-e8w5/blob/main/evaluation/wt2_test_v1/comparison.json
+- Auditoría independiente: https://github.com/EndlessChasing/mamba2-8b-e8w5/blob/main/evaluation/wt2_test_v1/cpu_audit_v1.json
+- Protocolo de entrenamiento: https://github.com/EndlessChasing/mamba2-8b-e8w5/blob/v0.2.0-resurface/docs/RESURFACE_READAPTED_TRAINING_PROTOCOL.md
+- Resultados completos: https://github.com/EndlessChasing/mamba2-8b-e8w5/blob/v0.2.0-resurface/docs/RESURFACE_READAPTED_RESULTS.md
+- Licencias: https://huggingface.co/EndlessChasing/Mamba2_3GB_ReCall_Recovered/blob/main/LICENSES.md
+- Dataset: https://huggingface.co/datasets/Salesforce/wikitext

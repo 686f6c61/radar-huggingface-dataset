@@ -2,74 +2,96 @@
 
 ## Resumen
 
-G2-Guard es un modelo de guardrails para moderación de prompts y respuestas de modelos de lenguaje, presentado como exportación ONNX del modelo `fastino/gliguard-LLMGuardrails-300M`. Desarrollado por DanKau para el servicio SPAI de SecuPi, permite ejecutar detección de toxicidad, jailbreak, refusal y otros riesgos de seguridad mediante clasificación estructurada, sin necesidad de generación de texto. Su arquitectura se basa en un encoder DeBERTa-v3-base con una cabeza de clasificación que puntúa cada marcador `[L]` del esquema de etiquetas, lo que lo hace adecuado para integración en pipelines de moderación en producción.
+G2-Guard (ONNX) es una exportación a formato ONNX del modelo `fastino/gliguard-LLMGuardrails-300M`, un clasificador de guardarraíles (guardrails) para moderación de prompts y respuestas de LLM. Desarrollado por el usuario DanKau a partir del modelo base de Fastino, el modelo resuelve el problema de la moderación de contenido en pipelines de LLM mediante clasificación estructurada en lugar de generación: detecta seguridad, toxicidad, jailbreak y rechazo como etiquetas, no como texto libre.
 
-La relevancia actual radica en la creciente necesidad de controlar la seguridad de los LLMs en entornos empresariales. Al estar exportado a ONNX, puede ejecutarse con ONNX Runtime desde Java u otros lenguajes sin dependencias de PyTorch, facilitando su despliegue en infraestructuras heterogéneas. El modelo hereda la licencia Apache 2.0 del modelo base, lo que permite uso comercial sin restricciones adicionales. El repositorio incluye los pesos serializados en formato ONNX, junto con la configuración y el tokenizador necesarios para su uso.
+El modelo base es un encoder DeBERTa-v3-base de aproximadamente 300 millones de parámetros, fine-tuneado desde `fastino/gliner2-base-v1`. Esta exportación elimina la dependencia de PyTorch, permitiendo su despliegue con ONNX Runtime. Es relevante para entornos de producción donde se necesita filtrar entradas y salidas de LLM con baja latencia y sin cargar un framework de deep learning completo.
 
-## Especificaciones tecnicas
+La exportación incluye variantes optimizadas para CPU y GPU, y verifica la paridad numérica con la implementación nativa en PyTorch (diferencia máxima de 3,8e-06 en ONNX Runtime frente a PyTorch, y 94/94 fixtures de clasificación reproducidas con desviación inferior a 0,05 en etiqueta y puntuación).
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v3-base (encoder) + cabeza de clasificación (Linear 768→1536 → ReLU → Linear 1536→1) |
-| Parametros totales | 300M (según nombre del modelo base, no confirmado en la documentación) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer encoder DeBERTa-v3-base con cabeza de clasificación (Linear 768→1536 → ReLU → Linear 1536→1) y rutas auxiliares de span representation y count embedding |
+| Parámetros totales | ~300M (heredados del modelo base `gliguard-LLMGuardrails-300M`) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (exportación ONNX sin cuantización declarada) |
+| Tipos de cuantización | no disponible (el repositorio contiene pesos ONNX en precisión original; no se documentan variantes cuantizadas) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (archivos .onnx) |
+| Formato de pesos | ONNX (`encoder.onnx`, `encoder_cuda.onnx`, `classifier.onnx`, `span_rep.onnx`, `count_embed.onnx`) más tokenizer y configuración en JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `fastino/gliner2-base-v1`, que a su vez se basa en DeBERTa-v3. La arquitectura consta de un encoder que procesa el prompt de esquema junto con el texto a moderar, y una cabeza de clasificación que genera una puntuación por cada etiqueta `[L]` definida en el esquema. El export ONNX descompone el modelo en varios grafos: `encoder.onnx`, `classifier.onnx`, `span_rep.onnx` y `count_embed.onnx`. Este último implementa la capa `count_lstm_v2`, que utiliza un GRU y un transformer que atiende sobre el conjunto de etiquetas, permitiendo que la representación de una etiqueta dependa de las demás etiquetas presentes en la misma petición.
+El modelo es un encoder DeBERTa-v3-base que procesa conjuntamente un prompt de esquema (schema prompt) y el texto a clasificar. Sobre la representación del encoder se aplica una cabeza de clasificación que puntúa cada marcador `[L]` presente en la entrada, produciendo una etiqueta y una puntuación por marcador. Además, incorpora una ruta de representación de spans para reconocimiento de entidades y una capa de count embedding.
 
-El entrenamiento original del modelo base no está documentado en la información proporcionada, pero se sabe que es un modelo de guardrails entrenado para clasificación de seguridad. La exportación ONNX fue verificada contra PyTorch nativo, con diferencias máximas de 1.9e-06 en el unroll del GRU y 3.8e-06 en ONNX Runtime, y 94/94 fixtures de clasificación reproducen las puntuaciones nativas dentro de 0.05.
+El checkpoint deriva de `fastino/gliner2-base-v1` y utiliza la variante `count_lstm_v2`, que difiere de `count_lstm` (usada en `gliner2-multi-v1`/`-large-v1`) en que, tras la GRU compartida, suma las embeddings de etiqueta y las procesa con un pequeño transformer que atiende a través del conjunto de etiquetas. Esto implica que la embedding transformada de una etiqueta depende de qué otras etiquetas se incluyan en la misma petición. La exportación desenrolla la GRU para count=1 y reimplementa la atención con reshapes agnósticos a la forma, permitiendo cualquier número de etiquetas en `count_embed.onnx`.
+
+No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La innovación técnica destacable de esta exportación es la reescritura de la operación `Expand` + `GatherElements` de posiciones relativas de DeBERTa como un `Gather` sobre las puntuaciones aplanadas en `encoder_cuda.onnx`, con salidas bit-idénticas y aproximadamente 1,3 veces más rápido en GPU (más lento en CPU).
 
 ## Capacidades
 
-- Clasificación de texto para moderación de prompts y respuestas de LLMs.
-- Detección de toxicidad, contenido dañino, intentos de jailbreak y respuestas de rechazo (refusal).
-- Salida estructurada con puntuaciones por etiqueta, permitiendo umbrales configurables.
-- Soporte para múltiples etiquetas en una misma petición gracias a la capa `count_lstm_v2`.
-- Ejecución eficiente mediante ONNX Runtime, sin dependencias de frameworks de deep learning pesados.
-- Compatible con integraciones en Java y otros lenguajes que soporten ONNX Runtime.
+- Clasificación de texto para moderación: detección de seguridad, toxicidad, jailbreak y rechazo en prompts y respuestas de LLM.
+- Clasificación estructurada multi-etiqueta mediante marcadores `[L]` en el prompt de esquema, con puntuación por etiqueta.
+- Reconocimiento de entidades mediante la ruta de span representations (`span_rep.onnx`).
+- Soporte de un número arbitrario de etiquetas por petición gracias a la reimplementación agnóstica a la forma del count embedding.
+- Inferencia sin dependencia de PyTorch, únicamente con ONNX Runtime.
+- Variante optimizada para GPU (`encoder_cuda.onnx`) y variante para CPU (`encoder.onnx`).
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo thinking; es un modelo exclusivamente de clasificación.
 
 ## Casos de uso
 
-- Moderación de prompts en aplicaciones de chat: el modelo puede analizar cada mensaje entrante y bloquear o redirigir aquellos que contengan contenido tóxico, ofensivo o intentos de jailbreak, antes de que lleguen al LLM generativo.
-- Filtrado de respuestas generadas: tras la generación, se puede puntuar la respuesta para detectar si el modelo ha producido contenido no seguro o ha rechazado la petición, permitiendo aplicar políticas de post-procesado.
-- Auditoría de logs de interacción: procesar históricos de conversaciones para identificar patrones de abuso o intentos de explotación, facilitando el análisis forense y la mejora de políticas de seguridad.
-- Integración en pipelines de CI/CD para evaluar la seguridad de prompts de prueba: al ser un clasificador ligero, puede ejecutarse en entornos de test automatizados para verificar que las nuevas versiones de un LLM no generan respuestas peligrosas.
-- Servicio de moderación en tiempo real para APIs públicas: desplegado con ONNX Runtime en servidores Java, puede ofrecer latencias bajas para filtrar peticiones de usuarios en aplicaciones web.
-- Complemento a sistemas de guardrails existentes: al ser un modelo de clasificación, puede combinarse con otros filtros basados en reglas o modelos generativos para crear una capa de defensa en profundidad.
+- Moderación de entradas de usuario en chatbots: el modelo clasifica el prompt entrante contra un esquema de etiquetas (toxicidad, jailbreak, contenido inseguro) antes de enviarlo al LLM generativo, actuando como filtro previo de baja latencia al ser un encoder de 300M.
+- Filtrado de salidas de LLM: se aplica el clasificador a la respuesta generada para detectar contenido tóxico o inseguro antes de mostrarla al usuario final, con la ventaja de no requerir una segunda generación.
+- Detección de jailbreak en producción: integrado como paso de clasificación en el pipeline de inferencia, permite bloquear prompts adversariales mediante la etiqueta correspondiente del esquema, sin depender de heurísticas frágiles.
+- Detección de rechazos (refusal detection): clasifica si una respuesta del modelo es un rechazo, útil para monitorizar la tasa de rechazos en sistemas desplegados y ajustar políticas.
+- Despliegue en entornos sin PyTorch: al ser una exportación ONNX, se puede servir con ONNX Runtime en infraestructura ligera (contenedores mínimos, edge, servicios en C++/C#/Java) sin instalar el stack de PyTorch.
+- Extracción de entidades en textos moderados: la ruta `span_rep.onnx` permite identificar entidades dentro del texto clasificado, combinando moderación y reconocimiento de entidades en una sola pasada.
+- Servicio de clasificación por lotes en CPU: la variante `encoder.onnx` está pensada para CPU, adecuada para procesar grandes volúmenes de textos en pipelines de auditoría offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de paridad de la exportación:
+
+| Métrica | Resultado |
+|---|---|
+| Diferencia máxima elementwise (desenrollado de GRU) | 1,9e-06 |
+| Diferencia máxima ONNX Runtime vs PyTorch | 3,8e-06 |
+| Fixtures de clasificación reproducidas (etiqueta y puntuación dentro de 0,05) | 94/94 |
+| Aceleración de `encoder_cuda.onnx` frente a `encoder.onnx` en GPU | ~1,3x |
 
 ## Requisitos de hardware
 
-- Al ser un modelo de 300M de parámetros, la inferencia puede ejecutarse en CPU con un consumo de memoria moderado (aproximadamente 1-2 GB de RAM para el modelo en FP32, menos si se convierte a FP16).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (por ejemplo, NVIDIA T4, RTX 3060) para inferencia acelerada, aunque no es imprescindible.
-- Es adecuado para entornos de producción con recursos limitados, ya que no requiere GPUs de alta gama.
-- Opciones de despliegue: ONNX Runtime (C++, Python, Java, C#), también puede ejecutarse con otros runtimes compatibles con ONNX como TensorRT o OpenVINO.
-- Latencia estimada: en CPU moderna, una inferencia típica puede completarse en decenas de milisegundos; en GPU, en pocos milisegundos. No se dispone de cifras exactas.
+- VRAM estimada para inferencia: no disponible de forma explícita; con ~300M parámetros en precisión original (fp32) el peso ronda 1,2 GB, y el repositorio completo ocupa 1,6 GB incluyendo todas las variantes ONNX.
+- GPU recomendadas: no se especifican modelos concretos; la variante `encoder_cuda.onnx` está optimizada para GPU y la variante `encoder.onnx` para CPU.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de ~300M parámetros, aunque no se confirma en la documentación.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU) sin dependencia de PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles; solo se indica que `encoder_cuda.onnx` es ~1,3x más rápido en GPU y más lento en CPU que `encoder.onnx`.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa con otros modelos de guardrails en la documentación proporcionada. Modelos como Llama Guard o ShieldGemma podrían ser alternativas, pero no hay datos de rendimiento ni características comparables en la información disponible.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| DanKau/g2-guard-onnx | ~300M | no disponible | ONNX | Apache 2.0 | Exportación ONNX sin PyTorch; variantes CPU/GPU |
+| fastino/gliguard-LLMGuardrails-300M | ~300M | no disponible | PyTorch (safetensors, presumiblemente) | Apache 2.0 | Modelo base original; requiere PyTorch |
+| fastino/gliner2-base-v1 | no disponible | no disponible | no disponible | no disponible | Modelo del que se fine-tuneó el guardrail; tarea de reconocimiento de entidades |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos específicos, pero al ser un modelo de clasificación entrenado sobre datos de seguridad, puede presentar falsos positivos o negativos en contextos culturales o lingüísticos diversos.
-- Riesgo de alucinación no aplica directamente, ya que no genera texto, pero la clasificación puede ser incorrecta en casos ambiguos o con lenguaje figurado.
-- La longitud de contexto no está especificada; se recomienda validar el comportamiento con textos largos antes de usarlo en producción.
-- Los idiomas soportados no están documentados; el modelo base podría estar entrenado principalmente en inglés, por lo que su rendimiento en otros idiomas es incierto.
-- La licencia Apache 2.0 permite uso comercial, pero se debe atribuir el crédito al modelo base (Fastino) según los términos de la licencia.
-- El export ONNX está verificado para el caso de uso específico de SecuPi; otros usos pueden requerir pruebas adicionales de compatibilidad.
+- Es un modelo de clasificación, no generativo: no puede producir texto, razonar ni responder preguntas.
+- No se documentan los idiomas soportados; el comportamiento multilingüe es desconocido y debe validarse antes de usarlo en producción fuera del inglés.
+- No se especifica la longitud máxima de contexto; entradas largas pueden truncarse o fallar según la configuración del tokenizer.
+- Los sesgos del modelo base no están documentados en la información disponible; al ser un moderador, existe riesgo de falsos positivos o negativos sistemáticos sobre determinados grupos o registros lingüísticos.
+- La dependencia del conjunto de etiquetas en `count_embed.onnx` (v2) implica que las embeddings transformadas cambian según las etiquetas incluidas en cada petición; los resultados no son independientes del esquema elegido.
+- La licencia Apache 2.0 permite uso comercial, pero el crédito del modelo corresponde a Fastino; esta exportación solo redistribuye los mismos pesos en otra serialización.
+- El repositorio tiene muy pocas descargas (24) y ningún like, por lo que la validación comunitaria es prácticamente nula.
+- No se documentan procesos de calibración, umbrales recomendados ni evaluación sobre datasets de moderación estándar.
 
 ## Enlaces
 
-- [Repositorio Hugging Face del modelo](https://huggingface.co/DanKau/g2-guard-onnx)
-- [Modelo base: fastino/gliguard-LLMGuardrails-300M](https://huggingface.co/fastino/gliguard-LLMGuardrails-300M)
-- [Sitio web de SecuPi](https://www.secupi.com)
+- Repositorio Hugging Face: https://huggingface.co/DanKau/g2-guard-onnx
+- Modelo base: https://huggingface.co/fastino/gliguard-LLMGuardrails-300M
+- Modelo del que deriva el fine-tune: https://huggingface.co/fastino/gliner2-base-v1
+- Organización Fastino: https://huggingface.co/fastino

@@ -5,7 +5,7 @@
   "author": "CobuildX-AI",
   "url": "https://huggingface.co/CobuildX-AI/cbx-bfs-transaction-categorizer-68M",
   "created_at": "2026-11-13T08:46:24.000Z",
-  "updated_at": "2026-11-13T09:05:51.000Z",
+  "updated_at": "2026-12-08T07:27:20.000Z",
   "license": "cbx-bfs-model-non-production",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": 68435511,
   "parameters_human": "68.4M",

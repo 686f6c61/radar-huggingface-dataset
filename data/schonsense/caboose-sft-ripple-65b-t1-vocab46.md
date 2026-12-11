@@ -2,91 +2,87 @@
 
 ## Resumen
 
-Caboose-SFT-Ripple-65B-T1-vocab46 es un ajuste fino (SFT) publicado por el usuario schonsense sobre el modelo Caboose-SFT-Ripple-65B-T5-v1-BF16, a su vez derivado de la familia Ripple. Se distribuye en formato safetensors con pesos en bf16, requiere código personalizado (`custom_code`) para cargarse con transformers y está etiquetado como modelo conversacional de generación de texto. El checkpoint cuenta con 64.782.689.360 parámetros (aproximadamente 65B) y un repositorio de 134,4 GB, coherente con pesos en bf16 sin cuantizar.
+Caboose-SFT-Ripple-65B-T1-vocab46 es un modelo de generacion de texto de tipo decoder-only basado en la libreria transformers, publicado por el usuario schonsense en Hugging Face. Se trata de un ajuste fino (SFT) del modelo schonsense/Caboose-SFT-Ripple-65B-T5-v1-BF16, que a su vez forma parte de la familia "Ripple" del mismo autor. El modelo cuenta con aproximadamente 64.780 millones de parametros segun el recuento real de los pesos en safetensors, lo que lo situa en la categoria de modelos de 65B.
 
-La relevancia de esta ficha es limitada y conviene ser explícito: se trata de un modelo con 0 descargas y 0 likes en el momento de la consulta, sin documentación publicada, sin model card descriptiva, sin idiomas declarados y con acceso restringido (gated) que exige aceptar condiciones en Hugging Face. No hay información pública sobre arquitectura interna, datos de entrenamiento, benchmarks ni composición del dataset de ajuste. Todo lo que se indica a continuación se limita a los metadatos disponibles en el Hub.
+El nombre del repositorio incluye el sufijo "vocab46", lo que sugiere una variante con un vocabulario especifico (posiblemente 46.000 tokens o una version 46 de un tokenizador propio), aunque no se dispone de documentacion que lo confirme. El modelo incluye codigo personalizado (custom_code) y esta etiquetado como "ricursive" y "ripple", terminos que no corresponden a arquitecturas estandar reconocidas y que probablemente hagan referencia a convenciones internas del autor.
 
-El sufijo "vocab46" sugiere una modificación del vocabulario respecto al modelo base, y "T1" parece indicar una iteración o etapa de entrenamiento, pero ninguno de estos extremos está confirmado en la información disponible. Cualquier evaluación de producción debería tratarse como exploratoria hasta que el autor publique documentación técnica.
+La relevancia de este modelo es limitada en el momento actual: cuenta con 4 descargas y 0 likes, carece de model card publica con detalles de entrenamiento, benchmarks o capacidades, y el acceso esta restringido (gated), requiriendo aceptar condiciones en Hugging Face. Su interes principal es como objeto de estudio de la familia Ripple del autor o como base para experimentacion, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `ricursive`; requiere `custom_code`) |
-| Parametros totales | 64.782.689.360 (~65B) |
+| Arquitectura | Transformer decoder-only (inferida de la libreria transformers y la tarea text-generation); incluye custom_code, arquitectura exacta no disponible |
+| Parametros totales | 64.782.689.360 (~64,8B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (bf16) |
-| Modelo base | schonsense/Caboose-SFT-Ripple-65B-T5-v1-BF16 |
-| Acceso | restringido (gated) |
-| Tamano del repositorio | 134,4 GB |
-| Libreria | transformers (con `trust_remote_code`) |
-| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna. La etiqueta `ricursive` y la presencia de `custom_code` indican que el modelo no se carga con una clase estándar de transformers y requiere ejecutar código del repositorio, lo que implica que la arquitectura podría ser una variante no convencional (posiblemente recursiva o con atención modificada), pero esto es una inferencia a partir de la etiqueta y no un dato confirmado. El tamaño de 65B y los pesos en bf16 son los únicos datos estructurales verificables.
+No se dispone de informacion detallada sobre la arquitectura interna. Por los tags y la libreria se infiere un transformer decoder-only orientado a generacion de texto conversacional, con pesos en bf16 y codigo personalizado (custom_code) que debe cargarse con `trust_remote_code=True`. El tag "ricursive" podria indicar algun tipo de mecanismo recursivo o de reutilizacion de capas, pero no hay documentacion que lo confirme.
 
-Respecto al entrenamiento, se sabe únicamente que es un ajuste fino supervisado (SFT) sobre Caboose-SFT-Ripple-65B-T5-v1-BF16, que a su vez es un fine-tune. No se dispone de información sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO, ni sobre el propósito del cambio de vocabulario implícito en el sufijo "vocab46". Tampoco hay datos sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+El modelo es un ajuste fino supervisado (SFT) del modelo schonsense/Caboose-SFT-Ripple-65B-T5-v1-BF16. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). Todos estos datos deben considerarse no disponibles.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `conversational` y el pipeline `text-generation`.
-- Ajuste fino supervisado orientado a diálogo (SFT), aunque no se detalla el formato de prompt ni las plantillas de chat.
-- Posible modificación de vocabulario respecto al modelo base (sufijo "vocab46"), sin confirmación ni documentación.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Ajuste fino supervisado (SFT) sobre un modelo base de la misma familia, orientado a respuestas de tipo asistente.
+- Capacidad de razonamiento, codigo o matematicas: no disponible (sin documentacion ni benchmarks).
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Capacidades especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Evaluación exploratoria de la familia Ripple: el modelo puede emplearse para inspeccionar cómo se comporta un fine-tune de 65B sobre una base Ripple, comparando respuestas con el checkpoint T5-v1-BF16 del que deriva, siempre que se haya obtenido acceso.
-- Investigación sobre modificación de vocabulario: el sufijo "vocab46" sugiere un vocabulario alterado; un equipo de investigación podría estudiar el impacto de ese cambio en la tokenización y en la calidad de generación frente al modelo base.
-- Generación de texto conversacional en entornos controlados: dado que es un modelo SFT etiquetado como conversacional, puede probarse en prototipos de chat internos, sin exposición a usuarios finales hasta validar calidad y sesgos.
-- Reproducción de experimentos de fine-tuning: sirve como referencia para estudiar la cadena de fine-tunes (T5-v1-BF16 → T1-vocab46) y documentar el efecto de cada etapa.
-- Pruebas de carga con `custom_code`: útil para ingenieros que necesiten validar pipelines de despliegue con modelos que requieren `trust_remote_code` en transformers, vLLM o TGI.
-- Base para nuevos ajustes: al estar bajo Apache 2.0 y ser un checkpoint SFT, podría servir como punto de partida para fine-tunes adicionales, aunque la falta de documentación y el acceso restringido limitan su atractivo frente a alternativas consolidadas.
+- Experimentacion academica con la familia Ripple: el modelo puede cargarse con transformers y `trust_remote_code=True` para estudiar el comportamiento de la variante vocab46 frente a la T5-v1-BF16 de la que deriva.
+- Fine-tuning posterior sobre dominios concretos: al ser un modelo de 65B con licencia Apache 2.0, puede servir como base para SFT adicional en tareas especializadas, siempre que se disponga del hardware adecuado.
+- Investigacion sobre tokenizadores alternativos: el sufijo "vocab46" sugiere un vocabulario distinto al estandar, lo que lo hace util para comparar el impacto del tokenizador en la calidad de generacion.
+- Evaluacion de robustez y sesgos: al no existir benchmarks publicos, puede emplearse como caso de estudio en auditorias de modelos de gran tamano sin documentacion.
+- Generacion de texto conversacional en entornos controlados: con acceso gated y sin garantias de calidad, su uso en produccion no esta recomendado, pero puede probarse en prototipos internos.
+- Reproducibilidad de la cadena de ajustes: permite reproducir el pipeline T5-v1-BF16 -> T1-vocab46 documentado por el autor en el nombre del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 130 GB solo para pesos (65B × 2 bytes), más overhead de activaciones y KV cache; en la práctica se requieren múltiples GPUs.
-- Cuantización: no se publican versiones GGUF, AWQ ni GPTQ; habría que generarlas a partir de los safetensors bf16, lo que exige hardware suficiente para cargar el modelo completo.
-- GPU recomendadas: para bf16, un nodo con varias A100 80GB o H100 80GB (por ejemplo, 2× A100 80GB como mínimo ajustado, 4× para margen). En consumer GPU no cabe en bf16.
-- Consumer GPU: no viable en bf16. Solo sería posible con cuantizaciones agresivas (4-bit, ~35 GB) que no están publicadas y que requerirían generarlas y validarlas.
-- Opciones de despliegue: transformers con `trust_remote_code=True` es la vía indicada por las etiquetas; vLLM, TGI, llama.cpp u Ollama no están confirmados y dependerían de que la arquitectura `custom_code` sea compatible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: aproximadamente 130 GB solo para pesos (64,8B x 2 bytes), mas overhead de activaciones y cache KV; en la practica se requieren multiples GPU.
+- Cuantizacion a 8 bits: ~65 GB de VRAM; a 4 bits: ~33-35 GB, aunque no se confirma soporte oficial de cuantizacion para este modelo.
+- GPU recomendadas: para bf16, 2x H100 80GB o 4x A100 40GB; para cuantizacion 4-bit, una sola A100 80GB o H100 80GB, y potencialmente 2x RTX 4090 24GB con tensor parallelism.
+- Cabe en GPU consumer: solo con cuantizacion agresiva (4-bit) y posiblemente en configuraciones multi-GPU con RTX 4090/3090; no cabe en una unica GPU consumer de 24 GB en bf16.
+- Opciones de despliegue: transformers con `trust_remote_code=True` es la via documentada; vLLM, llama.cpp, Ollama o TGI no estan confirmados para este modelo debido al custom_code.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente para establecer una comparativa rigurosa: se desconoce la arquitectura, el contexto y el rendimiento del modelo, y no se han identificado alternativas directamente comparables dentro de la familia Ripple en la información proporcionada. A modo orientativo por tamaño (65B), podrían considerarse modelos como Llama 3.1 70B o Qwen2.5 72B, pero la comparación sería especulativa al no disponer de benchmarks del Caboose.
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Caboose-SFT-Ripple-65B-T1-vocab46 | ~65B | no disponible | Apache 2.0 | inexistente |
-| Alternativas de ~65-72B | ~65-72B | variable | variable | habitualmente extensa |
+| Caboose-SFT-Ripple-65B-T1-vocab46 | ~64,8B | no disponible | Apache 2.0 | Gated, 4 descargas |
+| Llama 2 70B | 70B | 4.096 tokens | Llama 2 Community | Abierto, ampliamente usado |
+| Llama 3 70B | 70B | 8.192 tokens | Llama 3 Community | Abierto, ampliamente usado |
+| Falcon 180B | 180B | 2.048 tokens | Falcon 180B TII | Abierto |
+
+La comparativa es limitada porque no se dispone de benchmarks del modelo Caboose. Frente a Llama 2 70B o Llama 3 70B, el modelo de schonsense ofrece un tamano similar y licencia Apache 2.0 (mas permisiva), pero carece de documentacion, benchmarks y comunidad, lo que lo hace menos adecuado para produccion.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción, plantilla de prompt, datos de entrenamiento ni evaluación publicada.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción para uso en producción y para reproducibilidad.
-- 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validación externa.
-- Riesgo elevado de alucinación y comportamientos impredecibles al no existir evaluación publicada.
-- Idiomas no declarados: no se puede asumir un rendimiento aceptable en castellano ni en ningún otro idioma.
-- `custom_code` implica ejecutar código del autor con `trust_remote_code=True`, lo que supone un riesgo de seguridad en entornos de producción; conviene auditar el código antes de cargarlo.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación y de garantías hace desaconsejable su uso en producción sin una evaluación interna exhaustiva.
-- La modificación de vocabulario ("vocab46") puede romper compatibilidades con tokenizadores, plantillas y herramientas estándar, y no está documentada.
-- Sin cuantizaciones publicadas, el despliegue eficiente requiere trabajo adicional de conversión y validación.
+- Ausencia total de model card: no se documentan datos de entrenamiento, sesgos, capacidades ni limitaciones.
+- Riesgo elevado de alucinacion y comportamiento impredecible al no existir evaluaciones publicas.
+- Idiomas soportados no declarados; no se garantiza un buen rendimiento en castellano ni en otros idiomas.
+- Longitud de contexto desconocida, lo que impide planificar su uso en tareas de contexto largo.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para su uso.
+- Dependencia de `trust_remote_code=True`: implica ejecutar codigo del autor, con el riesgo de seguridad asociado.
+- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), la falta de garantias tecnicas hace desaconsejable su uso en produccion sin una evaluacion exhaustiva previa.
+- El tag "ricursive" y el sufijo "vocab46" no estan explicados, lo que puede indicar comportamientos no estandar en la tokenizacion o en el forward pass.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/schonsense/Caboose-SFT-Ripple-65B-T1-vocab46
+- Modelo en Hugging Face: https://huggingface.co/schonsense/Caboose-SFT-Ripple-65B-T1-vocab46
 - Modelo base: https://huggingface.co/schonsense/Caboose-SFT-Ripple-65B-T5-v1-BF16
 - Perfil del autor: https://huggingface.co/schonsense

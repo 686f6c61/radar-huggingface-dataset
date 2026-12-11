@@ -46,27 +46,27 @@
     {
       "title": "Panoramax - The free alternative to photo-mapping territories",
       "url": "https://panoramax.fr/",
-      "snippet": "Panoramax is a digital resource for sharing and using field photos. Anyone can take photographs of places visible from public roads …"
+      "snippet": "Panoramax is a digital resource for sharing and using field photos. Anyone can take photographs of places visible from public …Read more"
     },
     {
       "title": "Panoramax IGN : photo-cartographier les territoires",
       "url": "https://panoramax.ign.fr/",
-      "snippet": "L'instance Panoramax IGN permet la publication de photo de terrain pour cartographier le territoire. Panoramax favorise la …"
+      "snippet": "L'instance Panoramax IGN permet la publication de photo de terrain pour cartographier le territoire. Panoramax favorise la …Read more"
     },
     {
       "title": "L’alternative libre pour photo-cartographier les territoires",
       "url": "https://explore.panoramax.fr/fr/index",
-      "snippet": "Panoramax fédère les initiatives d'une large communauté (collectivités, contributeurs OSM, IGN, services publics) participant au …"
+      "snippet": "Panoramax fédère les initiatives d'une large communauté (collectivités, contributeurs OSM, IGN, services publics) participant au …Read more"
+    },
+    {
+      "title": "The free alternative for photo-mapping territories",
+      "url": "https://explore.panoramax.fr/",
+      "snippet": "Panoramax federates initiatives (by local authorities, OSM contributors, IGN, etc.) to promote the emergence of a geo-commons of …Read more"
     },
     {
       "title": "Panoramax OSM-FR",
       "url": "https://panoramax.openstreetmap.fr/",
       "snippet": "L'instance Panoramax d'OpenStreetMap France, permet la publication de photos de terrain pour cartographie les territoires."
-    },
-    {
-      "title": "Panoramax — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Panoramax",
-      "snippet": "Panoramax ... Panoramax est un projet de commun numérique, collaboratif, libre et ouvert de vues immersives. L'accès aux photos …"
     }
   ]
 }

@@ -2,86 +2,97 @@
 
 ## Resumen
 
-MiMo-V2.6-Flash-MOPD-GGUF es una compilación de cuantizaciones GGUF del modelo MiMo-V2.6-Flash-MOPD desarrollado por XiaomiMiMo, publicada por Blaze-Workshop (bajo la etiqueta KineT-rex). El modelo base es un Mixture-of-Experts de 309B parámetros totales con 15B parámetros activos por token, orientado a generación de texto y conversación. Esta ficha describe la versión cuantizada en formato GGUF, pensada para despliegue en llama.cpp y entornos compatibles con endpoints.
+MiMo-V2.6-Flash-MOPD-GGUF es una distribucion cuantizada en formato GGUF del modelo XiaomiMiMo/MiMo-V2.6-Flash-MOPD, un transformer de tipo Mixture-of-Experts (MoE) desarrollado por Xiaomi. El modelo original cuenta con 308.778.780.864 parametros totales (aproximadamente 309B) y 15B parametros activos por token, distribuidos en 48 capas y 256 expertos enrutados. Esta version GGUF ha sido producida por Blaze-Workshop / KineT-rex aplicando una estrategia de "cuantizacion quirurgica" que preserva a alta precision los componentes criticos de la arquitectura mientras comprime agresivamente las capas de expertos enrutados.
 
-La relevancia de esta publicación radica en que permite ejecutar un modelo MoE de escala 309B en hardware más modesto que el requerido por los pesos originales, mediante cuantizaciones quirúrgicas calibradas (imatrix) que buscan minimizar la pérdida de calidad. El autor denomina a su build insignia "MXFP4-Surgical-Plus" (T0+), que presenta como lossless, e incluye artefactos adicionales como el proyector multimodal (`mmproj-Q8_0.gguf`) y el módulo de decodificación especulativa multi-token (`mtp-Q8_0.gguf`).
+El modelo es multimodal (image-text-to-text), soporta tool calling y dispone de una cabeza de prediccion multi-token (MTP) para decodificacion especulativa. La relevancia de esta distribucion radica en que hace viable ejecutar un modelo de ~309B parametros en sistemas con 96-128 GB de RAM mediante cuantizaciones IQ2_XXS e IQ2_S, manteniendo una divergencia KL calibrada y verificada frente al modelo base. Se publica bajo licencia MIT, lo que facilita su uso comercial.
 
-El repositorio ocupa 174 GB y se distribuye bajo licencia MIT. En el momento de la consulta no consta ningún dato de descargas ni de likes, y la model card no detalla composición del dataset, idiomas soportados ni resultados de benchmarks.
+La release incluye tres niveles de cuantizacion verificados (MXFP4-Surgical-Plus, IQ2_S-Surgical e IQ2_XXS-Surgical), junto con el proyector de vision en Q8_0, la cabeza MTP en Q8_0 y la matriz de importancia (imatrix) empleada en la calibracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, según nomenclatura del modelo base |
-| Parametros totales | 308.778.780.864 (309B) |
-| Parametros activos | 15B por token (según model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4-Surgical-Plus (T0+), IQ2_XXS-Surgical, IQ2_S-Surgical; proyector mmproj-Q8_0 y MTP en Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), 48 capas, 256 expertos enrutados, atencion con ventana deslizante (SWA) y capas de atencion global completa |
+| Parametros totales | 308.778.780.864 (~309B) |
+| Parametros activos | ~15B por token |
+| Longitud de contexto | No disponible en la informacion proporcionada (los ejemplos de uso emplean `-c 16384` y `-c 8192`) |
+| Tipos de cuantizacion | MXFP4-Surgical-Plus, IQ2_S-Surgical, IQ2_XXS-Surgical; componentes auxiliares Q8_0 (mmproj, MTP), token_embd Q6_K, atencion/densa Q8_0, routers/norms F32 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (11 shards por tier; mmproj y mtp en ficheros GGUF independientes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts con 309B parámetros totales y 15B activos por token, lo que sitúa el coste computacional de inferencia en el orden de un modelo denso de ~15B mientras conserva la capacidad de representación de un modelo mucho mayor. La model card del repositorio cuantizado no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base es un transformer MoE con 48 capas y 256 expertos enrutados, del que se activan aproximadamente 15B parametros por token. La arquitectura combina capas de atencion con ventana deslizante (SWA) para la mayoria de capas con un conjunto de capas de atencion global completa (blk.5, 11, 17, 23, 29, 35, 41, 47). Incluye una cabeza de prediccion multi-token (MTP) que actua como borrador para decodificacion especulativa, y un proyector de vision para entrada multimodal. Los detalles sobre volumen de tokens de entrenamiento, composicion del dataset y si hubo RLHF/DPO no estan disponibles en la informacion proporcionada.
 
-La innovación técnica documentada en esta publicación es el proceso de cuantización: builds "quirúrgicos" calibrados con imatrix, con verificación de divergencia KL sobre WikiText-2 (en construcción en el momento de la publicación). Se incluye además un módulo MTP (`mtp-Q8_0.gguf`), asociado a decodificación especulativa multi-token, y un proyector multimodal (`mmproj-Q8_0.gguf`), lo que sugiere capacidades de visión en el modelo base. No se dispone de información sobre mecanismos de atención lineal, SSM ni otras variantes arquitectónicas.
+La innovacion principal de esta distribucion es la cuantizacion quirurgica: en lugar de aplicar una compresion uniforme, se fijan a alta precision los componentes sensibles (embeddings en Q6_K, proyecciones de atencion y capa densa inicial en Q8_0, routers, attention sinks y normalizaciones en F32) y se preservan de forma bit-exacta en MXFP4 las 14 capas criticas (blk.1..4, las 8 capas de atencion global completa y blk.45, 46). Solo las 33 capas MoE de ventana deslizante se comprimen a IQ2_XXS o IQ2_S usando una matriz de importancia calibrada con WikiText-2, GSM8K y MBPP.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y matemáticas: capacidad esperable por el diseño MoE del modelo base, aunque no documentada con benchmarks en la información disponible.
-- Generación de código: no confirmada explícitamente en la model card.
-- Visión: la presencia de `mmproj-Q8_0.gguf` indica soporte de entrada multimodal en el ecosistema GGUF.
-- Decodificación especulativa multi-token mediante el módulo MTP incluido.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y multi-step reasoning: no disponible en la información proporcionada.
-- Idiomas: no disponible.
+- Generacion de texto y razonamiento conversacional multi-turno.
+- Razonamiento con modo thinking (etiquetas think) verificado en pruebas de coherencia de tool calling.
+- Tool calling / function calling con plantillas Jinja (`--jinja`).
+- Capacidades multimodales de vision: entrada image-text-to-text mediante el proyector `mmproj-Q8_0`.
+- Decodificacion especulativa mediante cabeza MTP (`mtp-Q8_0`).
+- Razonamiento multi-paso orientado a agentes (soportado por el modo thinking y tool calling).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Despliegue local de un MoE de gran escala: gracias a las cuantizaciones IQ2 e MXFP4, es posible servir un modelo de 309B parámetros en configuraciones de hardware que no admitirían los pesos originales en safetensors, usando llama.cpp como runtime.
-- Inferencia con decodificación especulativa: el módulo `mtp-Q8_0.gguf` permite acelerar la generación aceptando múltiples tokens por paso, útil en aplicaciones interactivas de chat donde la latencia percibida es crítica.
-- Procesamiento de documentos con componentes visuales: el proyector `mmproj-Q8_0.gguf` habilita flujos de imagen más texto, por ejemplo extracción de información de capturas o formularios escaneados.
-- Servicio de conversación self-hosted: la licencia MIT y el formato GGUF facilitan montar un endpoint de chat interno sin dependencia de APIs externas ni costes por token.
-- Evaluación comparativa de cuantizaciones: los builds IQ2_XXS, IQ2_S y MXFP4 permiten medir el compromiso entre tamaño en disco, velocidad y divergencia KL frente al modelo original, útil para equipos que investigan técnicas de cuantización.
-- Integración en pipelines de generación de texto a gran volumen: al activar solo 15B parámetros por token, el throughput por GPU es comparativamente alto frente a un modelo denso de tamaño similar al total, lo que favorece tareas de procesamiento por lotes.
-- Prototipado de asistentes multimodales en investigación: combinación de razonamiento textual y entrada de imagen en un único artefacto GGUF, sin necesidad de infraestructura de servidores dedicada.
+- Asistencia conversacional multi-turno: el modelo puede mantener dialogos largos con tool calling activado, usando la plantilla Jinja y el modo thinking para tareas que requieren razonamiento intermedio.
+- Automatizacion de agentes con herramientas: integrable en pipelines que requieren function calling, con la cabeza MTP acelerando la generacion en despliegues llama.cpp.
+- Analisis de documentos con imagenes: mediante `llama-mtmd-cli` y el proyector de vision Q8_0 se pueden procesar capturas, diagramas o formularios junto con texto.
+- Despliegue en estaciones de trabajo de 128 GB: el tier IQ2_S-Surgical (113,97 GiB) esta disenado para encajar en sistemas de 128 GB de RAM, permitiendo ejecutar un modelo de ~309B en hardware no especializado.
+- Investigacion sobre cuantizacion: la publicacion de la imatrix y de los tres tiers con metricas KLD verificadas sirve como referencia para estudiar el impacto de la compresion selectiva en MoE.
+- Evaluacion comparativa de calidad: los datos de perplejidad y KLD publicados permiten medir el deterioro de cada tier frente al base en tareas de generacion y tool calling.
+- Generacion de codigo y matematicas: la imatrix se calibro con GSM8K y MBPP, por lo que el modelo esta orientado a preservar rendimiento en esas tareas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente menciona que los benchmarks de verificación de divergencia KL sobre WikiText-2 están "activamente en construcción".
+| Metrica | MXFP4-Surgical-Plus (158,37 GiB) | IQ2_XXS-Surgical (101,59 GiB) |
+|---|---|---|
+| Perplejidad WikiText-2 | 3,7393 ± 0,09951 | No disponible (evaluado por KLD) |
+| KLD media | 0,0000 (referencia) | 0,239798 ± 0,005951 |
+| KLD mediana | 0,0000 (referencia) | 0,076579 |
+| Same top-token | 100,0% | 82,307 ± 0,487% |
+| Desplazamiento medio de probabilidad | 0,00% | -4,390 ± 0,200% (mediana -0,259%) |
+| Prueba anti-bucle de tool calling | No disponible | PASS |
+
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K u otras tareas estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia de orden de magnitud, un MoE de 309B parámetros en MXFP4 ocupa del orden de 150-160 GB de pesos, y en IQ2 aproximadamente 80-90 GB; estas cifras son estimaciones a partir del tamaño del repositorio (174 GB) y no datos confirmados por el autor.
-- GPU recomendadas: no disponibles. Por el volumen de pesos, se requiere agregación de memoria en múltiples GPU (por ejemplo, varias A100 80GB o H100 80GB) para los builds de mayor precisión.
-- GPU de consumo: los builds IQ2 podrían caber en configuraciones multi-GPU de consumo (varias RTX 4090 de 24 GB) o en sistemas con RAM abundante y offload parcial; no confirmado.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) por el formato GGUF; los tags indican compatibilidad con endpoints.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada: IQ2_XXS-Surgical ~101,59 GiB; IQ2_S-Surgical ~113,97 GiB; MXFP4-Surgical-Plus ~158,37 GiB. Ademas, sumar ~1,46 GiB (mmproj) y ~2,22 GiB (MTP) si se usan vision y decodificacion especulativa.
+- Sistemas objetivo: el tier IQ2_XXS encaja en maquinas de 96-128 GB de RAM; el IQ2_S en sistemas de 128 GB; el MXFP4 requiere aproximadamente 160 GB.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, los tiers IQ2 no caben en GPUs consumer de 24 GB (RTX 4090) ni en A100 de 80 GB en una sola unidad; requeririan configuraciones multi-GPU o uso intensivo de CPU/RAM.
+- Despliegue: llama.cpp (requiere soporte upstream de MiMo-V2.6, PRs #29257 y #29294). Ejemplos oficiales con `llama-cli` y `llama-mtmd-cli`. No se mencionan vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El uso de `-fa on` (flash attention) y la cabeza MTP estan orientados a reducir latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| MiMo-V2.6-Flash-MOPD (GGUF, esta ficha) | 309B / 15B | no disponible | MIT | GGUF |
-| MiMo-V2.6-Flash-MOPD (original) | 309B / 15B | no disponible | MIT | safetensors |
-| Alternativas MoE de escala similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| MiMo-V2.6-Flash-MOPD-GGUF (esta ficha) | ~309B / ~15B | No disponible | MIT | GGUF | Multimodal, tool calling, MTP |
+| XiaomiMiMo/MiMo-V2.6-Flash-MOPD (base) | ~309B / ~15B | No disponible | MIT | Safetensors (presumible) | Modelo original sin cuantizar |
+| Alternativas de ~300B MoE | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la informacion proporcionada |
 
-No se dispone de información suficiente sobre modelos comparables de la misma categoría (MoE de ~300B con ~15B activos) en la documentación proporcionada para establecer una comparativa rigurosa de rendimiento.
+No se dispone de informacion suficiente para comparar con modelos alternativos concretos sin inventar datos.
 
 ## Limitaciones y advertencias
 
-- No hay resultados de benchmarks publicados; la afirmación de build "lossless" (T0+) procede del autor y no está verificada de forma independiente en la información disponible.
-- Los builds IQ2_XXS e IQ2_S están en construcción y pueden presentar mayor degradación de calidad que el MXFP4; la verificación KL sobre WikiText-2 aún no estaba publicada.
-- No se documentan sesgos conocidos, idiomas soportados ni comportamiento frente a alucinaciones.
-- El tamaño de 174 GB del repositorio implica requisitos de almacenamiento y ancho de banda considerables para su descarga y despliegue.
-- Aunque la licencia es MIT, conviene revisar las condiciones del modelo base y de los datasets de entrenamiento originales antes de un uso comercial en producción.
-- El repositorio no registra descargas ni validación comunitaria en el momento de la consulta, por lo que la fiabilidad de los artefactos no está contrastada.
-- La información sobre tool calling, agentes y capacidades multilingües no está disponible, lo que limita su adopción directa en pipelines que dependan de esas funciones.
+- La cuantizacion IQ2_XXS introduce una divergencia medible frente al base (KLD media 0,2398, same top-token 82,3%), lo que puede degradar tareas sensibles a la precision.
+- El tier MXFP4-Surgical-Plus se presenta como referencia sin perdida (KLD 0,0000), pero no se han publicado benchmarks de tareas downstream que confirmen equivalencia funcional completa.
+- Requiere una version de llama.cpp con soporte especifico para MiMo-V2.6 (PRs #29257 y #29294); versiones estandar pueden no cargar los pesos.
+- Los requisitos de memoria (96-160 GB) excluyen GPUs consumer individuales; el despliegue en produccion exige planificacion de RAM o multi-GPU.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del modelo base.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base original.
+- El contexto maximo no esta documentado; los ejemplos usan 8K-16K tokens, por lo que no debe asumirse una ventana mayor sin verificacion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Blaze-Workshop/MiMo-V2.6-Flash-MOPD-GGUF
+- Hugging Face (esta distribucion): https://huggingface.co/Blaze-Workshop/MiMo-V2.6-Flash-MOPD-GGUF
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-MOPD
+- Web e benchmarks interactivos: https://kinet-rex.pages.dev/
+- Instaladores Windows (KineT-rex): https://huggingface.co/Blaze-Workshop/KineT-rex
+- Documentacion, benchmarks e issue tracker: https://github.com/Blaze-Workshop/KineT-rex-Docs

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Nemotron-Labs-Agent-Context-Aware-Rerank-4B-GGUF",
+  "slug": "mradermacher-nemotron-labs-agent-context-aware-rerank-4b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Nemotron-Labs-Agent-Context-Aware-Rerank-4B-GGUF",
+  "created_at": "2026-12-10T21:44:17.000Z",
+  "updated_at": "2026-12-10T21:44:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Past three days - Hype - ML/AI News - Replicate",
+      "url": "http://hype.replicate.dev/?filter=past_three_days&sources=GitHub%2CHuggingFace%2CReddit%2CReplicate",
+      "snippet": "mradermacher/Huihui-Qwen3-4B-abliterated-v2-GGUF 18 ... 4 draft model for the target model Nemotron-3. 438. nchapman/Qwen4-35B-A3B-Dflash2-W4A16-HGPTQ ..."
+    }
+  ]
+}

@@ -53,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Isaac Sim | NVIDIA NGC",
-      "url": "http://go/v1/AWFExMPaPZuVaxdzKAF-ia5N8qaWWPuY0N-fX46ag0v5Y1eF4Nm5jtS6m7UgVzcbX1kgWFk2C1h_RuGh4JtRTaDgKoIYoX-k5E25362C9h-M32FVDLMfxtusWTxomK3fSFq-_Qt7A-vktQIL8RNxDe3689aujalnWQqM5Ic69UOtXAm_0Y0cAl_NQM0Jz7wXECjr3IPA2WAUKGMjnLjo3iyHfMN1CpA9c_r-frrqdiysCw",
-      "snippet": "NVIDIA Isaac Sim™ is a robotics and AI simulation application framework built on NVIDIA Omniverse™. Isaac Sim has essential features for building virtual robotic worlds and experiments."
-    }
-  ]
+  "sources": []
 }

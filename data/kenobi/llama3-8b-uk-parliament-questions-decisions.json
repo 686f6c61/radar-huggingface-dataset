@@ -1,0 +1,145 @@
+{
+  "schema": 2,
+  "id": "kenobi/llama3-8b-uk-parliament-questions-decisions",
+  "slug": "kenobi-llama3-8b-uk-parliament-questions-decisions",
+  "author": "kenobi",
+  "url": "https://huggingface.co/kenobi/llama3-8b-uk-parliament-questions-decisions",
+  "created_at": "2026-12-10T07:03:10.000Z",
+  "updated_at": "2026-12-10T21:23:46.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "unsloth",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "unsloth",
+    "safetensors",
+    "decision-model",
+    "typed-decisions",
+    "uk-parliament",
+    "written-questions",
+    "lora",
+    "en",
+    "dataset:your-hf-username/uk-parliament-questions-typed-decisions",
+    "base_model:unsloth/llama-3-8b-Instruct-bnb-4bit",
+    "base_model:adapter:unsloth/llama-3-8b-Instruct-bnb-4bit",
+    "license:llama3",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 428687230,
+  "storage_human": "429 MB",
+  "context_length": null,
+  "base_model": "unsloth/llama-3-8b-Instruct-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "department accuracy",
+      "value": 0.911
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "department macro_f1",
+      "value": 0.8533
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "department ece",
+      "value": 0.0159
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "holding accuracy",
+      "value": 0.9916
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "holding f1",
+      "value": 0
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "holding roc_auc",
+      "value": 0.9073
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "holding ece",
+      "value": 0.0052
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "late accuracy",
+      "value": 0.8428
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "late f1",
+      "value": 0.905
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "late roc_auc",
+      "value": 0.7597
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "late ece",
+      "value": 0.0278
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "refers_back accuracy",
+      "value": 0.951
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "refers_back f1",
+      "value": 0
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "refers_back roc_auc",
+      "value": 0.5253
+    },
+    {
+      "task": "Typed decisions on UK written parliamentary questions",
+      "dataset": "UK written questions (time-split test)",
+      "metric": "refers_back ece",
+      "value": 0.0219
+    }
+  ],
+  "sources": []
+}

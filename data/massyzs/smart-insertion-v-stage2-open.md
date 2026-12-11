@@ -2,49 +2,49 @@
 
 ## Resumen
 
-smart-insertion-v-stage2-open es un modelo de difusion para edicion de video desarrollado por el usuario Massyzs y publicado en Hugging Face. Se trata de un ajuste fino (finetune) del modelo base Wan-AI/Wan2.1-T2V-14B, orientado especificamente a tareas de insercion de objetos o elementos en secuencias de video existentes. El modelo combina la arquitectura de difusion de Wan2.1 con componentes de comprension visual derivados de Qwen3-VL, segun indican las etiquetas del repositorio.
+Smart-insertion-v-stage2-open es un modelo de difusion para edicion e insercion de video, publicado por el usuario Massyzs en Hugging Face. Se trata de un fine-tuning del modelo base Wan-AI/Wan2.1-T2V-14B, un transformer de difusion texto-a-video de 14.000 millones de parametros desarrollado por Alibaba. El modelo se distribuye en formato safetensors bajo la libreria diffusers y esta orientado a tareas de edicion de video, en concreto a la insercion de elementos en secuencias existentes.
 
-La relevancia del modelo radica en su enfoque especializado: en lugar de generar video desde cero, esta disenado para insertar contenido de forma coherente dentro de un video ya existente, lo que lo situa en la categoria de modelos de edicion de video asistida. Al estar construido sobre Wan2.1-T2V-14B, hereda la capacidad generativa de un modelo de 14 mil millones de parametros, aunque la informacion publica disponible sobre el ajuste fino es muy limitada.
+El modelo pertenece a la familia de modelos de difusion para generacion de video y hereda la arquitectura del Wan2.1-T2V-14B, por lo que mantiene su escala de 14.400 millones de parametros y su enfoque de difusion latente sobre video. La informacion publica disponible es muy limitada: no hay model card detallada, no se especifican idiomas soportados, no hay datos de benchmarks y el acceso esta restringido mediante gating en Hugging Face.
 
-El repositorio presenta un acceso restringido (gated) que requiere aceptar condiciones en Hugging Face, y en el momento de la consulta no registra descargas ni likes, lo que sugiere una publicacion muy reciente y sin validacion comunitaria todavia. La ficha se elabora a partir de la informacion disponible en la model card y las etiquetas del repositorio.
+Su relevancia actual radica en que la insercion de objetos en video es una tarea de edicion compleja que combina generacion condicionada, coherencia temporal y preservacion del contexto original. Al estar construido sobre Wan2.1-T2V-14B, aprovecha la calidad de generacion de video de dicho modelo base, aunque la falta de documentacion publica limita seriamente su evaluacion practica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion (hereda de Wan2.1-T2V-14B); integra componentes de Qwen3-VL |
-| Parametros totales | 14 mil millones (heredados del modelo base Wan2.1-T2V-14B) |
-| Parametros activos | no disponible |
+| Arquitectura | Difusion latente para video (transformer, base Wan2.1-T2V-14B) |
+| Parametros totales | 14.439.512.128 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Wan-AI/Wan2.1-T2V-14B, un modelo de difusion texto-a-video de 14 mil millones de parametros. Sobre esta base, Massyzs ha realizado un ajuste fino orientado a la tarea de insercion en video (video insertion), que consiste en incorporar elementos dentro de una secuencia existente manteniendo coherencia temporal y visual. Las etiquetas del repositorio indican la integracion de Qwen3-VL, lo que sugiere el uso de un modelo de vision-lenguaje para tareas de comprension o condicionamiento de la edicion.
+El modelo es un fine-tuning del Wan-AI/Wan2.1-T2V-14B, un modelo de difusion texto-a-video de 14.000 millones de parametros. La arquitectura subyacente es un transformer de difusion que opera en el espacio latente de video, con el objetivo de generar secuencias de video coherentes a partir de descripciones textuales. El fine-tuning se orienta a la tarea de insercion ("insertion") de elementos en video, lo que sugiere un entrenamiento condicionado adicional sobre el modelo base.
 
-No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del ajuste fino. La model card no detalla el procedimiento de entrenamiento ni las tecnicas de decodificacion empleadas.
+No se dispone de informacion publica sobre el dataset de entrenamiento, el numero de tokens o frames utilizados, la composicion de los datos, ni sobre si se aplicaron tecnicas de RLHF, DPO u otros ajustes de alineamiento. Tampoco se documentan innovaciones tecnicas especificas del fine-tuning, como decodificacion especulativa o mecanismos de atencion lineal. Los tags del repositorio mencionan qwen3-vl, lo que podria indicar el uso de un modelo de vision-lenguaje como condicionamiento o como componente auxiliar, pero no hay documentacion que lo confirme.
 
 ## Capacidades
 
-- Edicion de video mediante insercion de elementos en secuencias existentes.
-- Generacion condicionada por comprension visual, potencialmente apoyada en Qwen3-VL.
-- Herencia de las capacidades generativas del modelo base Wan2.1-T2V-14B.
+- Generacion de video a partir de texto heredada del modelo base Wan2.1-T2V-14B.
+- Edicion de video orientada a la insercion de elementos en secuencias existentes.
+- Condicionamiento multimodal potencial mediante qwen3-vl, segun los tags del repositorio (no confirmado documentalmente).
+- Capacidades multilingues: no disponibles.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): vision integrada via Qwen3-VL segun etiquetas; el resto no disponible.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-- Postproduccion publicitaria: insertar productos en tomas ya rodadas sin necesidad de regrabar, aprovechando la coherencia temporal del modelo de difusion sobre video.
-- Efectos visuales en cine y series: incorporar elementos generados dentro de planos existentes para reducir costes de VFX y acelerar iteraciones creativas.
-- Edicion de contenido para redes sociales: anadir objetos o graficos a clips existentes de forma automatizada, manteniendo la estetica original de la secuencia.
-- Prototipado creativo en agencias: generar variantes de un mismo plano con distintos elementos insertados para presentar opciones a clientes antes de la produccion final.
-- Restauracion y mejora de archivo: insertar elementos que corrijan o completen escenas historicas o danadas, apoyandose en la comprension visual del modelo.
-- Investigacion en edicion de video generativa: servir como base para experimentos academicos sobre insercion condicionada, al estar disponible bajo licencia Apache 2.0 y ser un finetune reproducible sobre Wan2.1.
+- Insercion de productos en video publicitario: el modelo podria incorporar un objeto (por ejemplo, un producto) en una secuencia de video existente preservando la coherencia temporal y el estilo visual, lo que resulta util para personalizacion de anuncios a escala.
+- Postproduccion y efectos visuales: integracion de elementos graficos o actores digitales en metraje rodado, reduciendo el coste frente a tecnicas tradicionales de composicion.
+- Edicion de contenido para redes sociales: sustitucion o adicion de objetos en clips cortos para versiones regionalizadas o adaptadas a distintas audiencias.
+- Creacion de material formativo: insercion de elementos didacticos (etiquetas, objetos, demostraciones) en videos educativos existentes.
+- Prototipado de escenas para cine y animacion: generacion de borradores con elementos insertados para previsualizar una escena antes del rodaje.
+- Investigacion en edicion de video generativa: el modelo sirve como punto de partida para estudiar tecnicas de insercion condicionada y evaluar la coherencia temporal en tareas de edicion.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica; al derivar de un modelo de difusion de 14 mil millones de parametros, se requiere tipicamente hardware de gama alta (varias decenas de GB de VRAM en precision completa o media).
-- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del modelo base, cabria esperar A100/H100 o GPUs con 24 GB o mas en cuantizaciones agresivas.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente limitada a modelos de gama alta con cuantizacion.
-- Opciones de despliegue: no disponible (no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que ademas no son el marco habitual para modelos de difusion de video).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 14.400 millones de parametros en precision FP16, se requieren aproximadamente 28-30 GB solo para los pesos, mas el coste de los latentes de video y el estado del scheduler de difusion; en la practica, se recomienda al menos 40-48 GB de VRAM para video de resolucion y duracion moderadas.
+- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU para secuencias de video largas.
+- Cabe en GPU de consumo: no de forma directa en FP16; seria necesario cuantizar (por ejemplo, a 8 bits o 4 bits) para intentar encajar en RTX 4090 (24 GB), con riesgo de degradacion de calidad y sin garantia de que el pipeline de difusion de video funcione correctamente.
+- Opciones de despliegue: diffusers (libreria declarada), potencialmente con aceleracion mediante xformers o Flash Attention; no se documenta soporte de vLLM, llama.cpp u Ollama, que no son adecuados para modelos de difusion de video.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| smart-insertion-v-stage2-open | 14B (heredados) | no disponible | Insercion en video | Apache 2.0 | Gated en Hugging Face |
-| Wan-AI/Wan2.1-T2V-14B | 14B | no disponible | Texto-a-video | no disponible | Hugging Face |
-| Alternativas de edicion de video | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Smart-insertion-v-stage2-open | 14.4B | no disponible | Insercion/edicion de video | apache-2.0 | Gated en HF |
+| Wan-AI/Wan2.1-T2V-14B | 14B | no disponible | Texto-a-video | apache-2.0 | Publico en HF |
+| Otros modelos de edicion de video | no disponible | no disponible | Edicion de video | no disponible | no disponible |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos equivalentes de edicion de video.
+La comparativa se limita al modelo base, dado que no se dispone de informacion sobre alternativas especificas de insercion de video con datos verificables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Ausencia de validacion comunitaria: cero descargas y cero likes en el momento de la consulta; no hay evidencia publica de calidad o robustez.
-- Documentacion muy limitada: no se detallan datos de entrenamiento, evaluacion ni limitaciones conocidas.
-- Riesgo de alucinacion visual: como modelo generativo de difusion, puede producir inserciones incoherentes o artefactos en escenas complejas.
-- Sesgos: no documentados; al heredar del modelo base, podria arrastrar sesgos de los datos de entrenamiento de Wan2.1.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Wan2.1 y de los componentes Qwen3-VL.
-- Idiomas: no se especifican idiomas soportados, lo que limita su uso en produccion multilingue sin validacion previa.
-- Sin datos de rendimiento: no hay benchmarks que permitan estimar calidad frente a alternativas.
+- Documentacion practicamente inexistente: no hay model card detallada, lo que impide conocer el dataset, el proceso de entrenamiento y las condiciones optimas de uso.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para su evaluacion y despliegue.
+- Riesgo de alucinacion visual: como modelo generativo de difusion, puede producir artefactos, inconsistencias temporales o inserciones incoherentes con la escena original.
+- Sesgos desconocidos: al no documentarse la composicion del dataset de entrenamiento, no es posible evaluar sesgos de genero, raza o culturales.
+- Idiomas no especificados: se desconoce el soporte multilingue real del condicionamiento textual.
+- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Wan2.1-T2V-14B y del posible componente qwen3-vl, cuyas licencias pueden diferir.
+- Sin benchmarks: no hay evidencia cuantitativa de calidad frente a alternativas, por lo que no se recomienda su adopcion en produccion sin una evaluacion propia.
+- Requisitos de hardware elevados: 14.400 millones de parametros implican un coste de inferencia significativo para video.
 
 ## Enlaces
 

@@ -1,85 +1,92 @@
 # LuffyTheFox/MyTestRepository
 
 ## Resumen
-Genesis es una reconstruccion del modelo HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive, un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) con 34.660.610.688 parametros totales y aproximadamente 3.000 millones activos por token. Lo publica el usuario LuffyTheFox bajo licencia Apache 2.0 y se distribuye principalmente en formato GGUF, con soporte para llama.cpp, LM Studio y koboldcpp. El pipeline declarado es image-text-to-text, por lo que acepta entradas de texto e imagen.
 
-La propuesta del autor no es un reentrenamiento ni una nueva destilacion, sino una intervencion numerica sobre los pesos: el algoritmo Genesis, descrito como una tecnica de reconstruccion de datos basada en estadistica matematica, corrige bloques corruptos, ajusta escalas y estabiliza el espectro de pesos tensoriales para mejorar la fidelidad con la que el modelo sigue las instrucciones del system prompt. El autor afirma que el conocimiento del modelo se preserva y que solo se "repara la pureza de la senal entre tensores".
+Qwen4-35B-A3B-Genesis-BF16-GGUF es una reconstruccion del modelo base unsloth/Qwen4-35B-A3B-GGUF publicada por el usuario LuffyTheFox. No se trata de un modelo entrenado desde cero, sino de una intervencion numerica sobre los pesos originales aplicada mediante un algoritmo propio denominado Genesis, que el autor describe como una tecnica de reconstruccion de bloques de tensores en formato GGUF y safetensors basada en estadistica matematica. Segun la model card, el objetivo es corregir saturacion de pesos, desajustes de escala, deriva de medias y bloques cero no dispersos, preservando el conocimiento aprendido dentro de un presupuesto estricto del 1 por ciento de la norma de Frobenius.
 
-La relevancia del modelo es doble: por un lado, ofrece una arquitectura hibrida moderna (Gated DeltaNet con attention lineal combinada con softmax attention en proporcion 3:1) con 262K de contexto nativo y capacidades multimodales; por otro, plantea una metodologia de posprocesado de pesos poco convencional y sin validacion publica independiente, lo que exige cautela antes de adoptarlo en produccion.
+El modelo hereda la arquitectura del Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con capacidades multimodales de imagen-texto a texto, etiquetas de vision y un pipeline image-text-to-text. El repositorio declara 56.376.690.560 parametros totales en safetensors y un tamano de 118,4 GB, lo que es coherente con un modelo MoE de gran tamano con pesos en BF16. La licencia es Apache 2.0 y los idiomas declarados son ingles, chino y multilingue.
+
+La relevancia de esta publicacion es doble: por un lado, ofrece una variante del Qwen4-35B-A3B con un supuesto ajuste de estabilidad de inferencia; por otro, el metodo Genesis no cuenta con validacion independiente en la informacion disponible, por lo que debe evaluarse con cautela. El autor recomienda una cuantizacion NVFP4 externa y proporciona ajustes especificos para GPU de consumo como la RTX 3060 de 12 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrida: Gated DeltaNet (attention lineal) + full softmax attention, ratio 3:1; 40 capas con patron 10 x (3 x DeltaNet-MoE + 1 x Attention-MoE) |
-| Parametros totales | 34.660.610.688 (~35B) |
-| Parametros activos | ~3B por forward pass (MoE, 256 expertos, 8 enrutados + 1 compartido por token) |
-| Longitud de contexto | 262K nativo, extensible a 1M con YaRN |
-| Tipos de cuantizacion | GGUF (recomendada MXFP4); safetensors disponible; imatrix |
-| Idiomas soportados | en, zh, multilingual (la model card cita 201 idiomas y vocabulario de 248K) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer MoE multimodal (hereda de Qwen4-35B-A3B; se observan tensores ssm_conv1d y hc_attn_up en el registro de reparacion) |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | no disponible (el nombre A3B sugiere aproximadamente 3B activos, pero no se confirma en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (pesos principales), F32 (algunos tensores), GGUF; se recomienda una cuantizacion NVFP4 externa |
+| Idiomas soportados | en, zh, multilingual |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF y safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo emplea una arquitectura hibrida de 40 capas que alterna bloques de Gated DeltaNet (mecanismo de attention lineal con estado recurrente) y bloques de attention softmax completa en una proporcion 3:1. Cada bloque es a su vez un MoE con 256 expertos, de los cuales se activan 8 enrutados mas 1 compartido por token, lo que da lugar a unos 3.000 millones de parametros activos sobre un total de 34.660 millones. El vocabulario es de 248K tokens y el modelo es nativamente multimodal, aceptando texto, imagen y video.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si el modelo base paso por fases de RLHF o DPO; esos datos no aparecen en la informacion proporcionada. La innovacion declarada por el autor de esta publicacion no reside en el entrenamiento sino en el posprocesado: Genesis actua sobre los bytes de los pesos para corregir saturacion de activaciones, desajustes de escala entre capas, deriva de medias y bloques cero no dispersos, con el objetivo de estabilizar las operaciones matriciales durante la inferencia. El autor indica que no introduce conocimiento nuevo y que recomienda la cuantizacion MXFP4 junto con el archivo mmproj para habilitar vision.
+El modelo parte de unsloth/Qwen4-35B-A3B-GGUF, un modelo Qwen4 de mezcla de expertos con capacidades multimodales. La model card menciona tensores propios de atencion (hc_attn_up), de feed-forward (hc_ffn_up) y convoluciones de estado (ssm_conv1d), lo que sugiere una arquitectura hibrida que combina atencion con componentes de espacio de estados, aunque no se detalla la composicion exacta de capas ni el numero de expertos. No se especifica el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base.
+
+La innovacion declarada es el algoritmo Genesis: una intervencion sobre los bytes de los pesos que aplica multiplicadores de escala (alfa) y desplazamientos aditivos (delta) a tensores concretos, con el objetivo de reducir la saturacion sigmoidea y la deriva de la funcion de distribucion acumulada (medida con la distancia de Wasserstein de orden 1) respecto a sus pares. El autor afirma que las operaciones matriciales se estabilizan en una base tensorial normalizada de Sylvester-Walsh-Hadamard y que el conocimiento se preserva dentro de un 1 por ciento de la norma de Frobenius. No se aportan resultados de validacion independientes ni comparaciones controladas frente al modelo base.
 
 ## Capacidades
-- Generacion de texto conversacional multirrol con seguimiento de instrucciones de system prompt, segun el autor.
-- Razonamiento en modo thinking y no-thinking; la model card recomienda mantener al menos 128K de contexto para preservar las capacidades de razonamiento.
-- Procesamiento multimodal: entrada de imagen y video junto con texto (pipeline image-text-to-text).
-- Capacidades multilingues amplias: la model card cita 201 idiomas, con enfasis en ingles y chino.
-- Soporte de contexto largo de hasta 262K tokens nativos, ampliable a 1M mediante YaRN.
-- Compatibilidad con runtimes GGUF estandar (llama.cpp, LM Studio, koboldcpp) y uso de plantilla de chat Jinja.
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
-- No se documentan capacidades de audio.
+
+- Generacion de texto conversacional multi-turno, con soporte de plantillas de system prompt y uso en roleplay segun la model card.
+- Razonamiento con modo de pensamiento controlable mediante reasoning_effort (xhigh, high, low, off) y preserve_thinking; el modo por defecto es high.
+- Procesamiento multimodal de imagen-texto a texto (pipeline image-text-to-text, etiqueta vision).
+- Capacidades multilingues en ingles, chino y otros idiomas.
+- Soporte de parametros de muestreo diferenciados para modo pensamiento y modo no pensamiento.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- No se confirma en la informacion disponible soporte explicito de tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
-- Roleplay y generacion creativa sin filtros: el modelo se presenta como "uncensored" y el autor incluye plantillas de system prompt orientadas a personajes, por lo que encaja en aplicaciones de narrativa interactiva y compania conversacional.
-- Asistencia conversacional con contexto largo: con 262K tokens nativos puede mantener hilos de conversacion extensos o procesar documentos largos en una sola ventana sin truncar.
-- Analisis de imagenes y video en local: gracias al soporte multimodal y al archivo mmproj, puede describir o razonar sobre capturas, fotos o fotogramas en despliegues de escritorio.
-- Prototipado en hardware de consumo: con cuantizacion MXFP4 y offload parcial de expertos MoE a CPU, el autor lo plantea para una RTX 3060 de 12 GB, lo que facilita pruebas de concepto sin infraestructura de datacenter.
-- Investigacion sobre posprocesado de pesos: util para quienes quieran reproducir o auditar la metodologia Genesis comparando el modelo base con esta reconstruccion.
-- Traduccion y generacion multilingue: con vocabulario de 248K y cobertura declarada de 201 idiomas, sirve para tareas de traduccion y redaccion en varios idiomas.
-- Generacion de codigo y matematicas: al heredar las capacidades del linaje Qwen, es plausible su uso en tareas de programacion, aunque no hay benchmarks publicados que lo confirmen.
+
+- Asistente conversacional multi-turno: el modelo puede mantener dialogos con contexto largo y aplicar instrucciones de system prompt de forma mas fiable segun el autor, lo que encaja en aplicaciones de atencion al cliente o asistentes personales.
+- Roleplay y generacion creativa: la model card indica que las instrucciones naturales en lenguaje humano funcionan bien para roleplay, con plantillas de system prompt especificas para este uso.
+- Procesamiento de documentos con imagenes: al ser un modelo image-text-to-text, puede emplearse para extraer informacion de capturas, formularios o graficos combinando vision y generacion de texto.
+- Razonamiento controlado por coste: el parametro reasoning_effort permite ajustar la profundidad de razonamiento, de modo que tareas simples usan el modo low u off y tareas complejas el modo xhigh, optimizando latencia y consumo.
+- Despliegue en estaciones de trabajo con GPU de consumo: con los ajustes recomendados (offload de expertos MoE a CPU, cache de expertos de 4096, semilla 42) puede ejecutarse en una RTX 3060 de 12 GB, lo que facilita prototipado local.
+- Evaluacion de tecnicas de reparacion de pesos: investigadores interesados en metodos de intervencion numerica sobre modelos pueden usar este repositorio como caso de estudio comparativo frente al modelo base.
+- Generacion multilingue en ingles y chino: util para aplicaciones de traduccion o atencion bilingue, aunque sin garantias documentadas de calidad fuera de esos idiomas.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: el autor indica que la cuantizacion MXFP4 funciona en una RTX 3060 de 12 GB, forzando el maximo de capas MoE a CPU y el maximo de offload GPU. Para el modelo completo en precision alta se requiere bastante mas memoria, dado el tamano de repo de 58,4 GB.
-- GPU recomendadas: RTX 3060 12 GB como minimo documentado por el autor; para inferencia comoda sin offload se necesitarian GPU con 24 GB o mas (RTX 4090, A100, H100).
-- Cabe en GPU de consumo: si, segun el autor, en RTX 3060 12 GB con MXFP4 y offload de expertos a CPU.
-- Despliegue: llama.cpp (con flag --jinja), LM Studio, koboldcpp y otros runtimes compatibles con GGUF. El archivo mmproj es necesario para vision.
-- Ajustes recomendados por el autor: seed 42, MoE Expert Cache 4096, temperatura 0.75, top_p 0.75, top_k 20, min_p 0.01, sin presence ni repeat penalty en modo no-thinking.
+
+- VRAM estimada para inferencia: no disponible de forma oficial; el repositorio completo ocupa 118,4 GB, por lo que la inferencia en BF16 requiere un entorno multi-GPU o offload a CPU.
+- El autor documenta ajustes para una RTX 3060 de 12 GB: forzar el maximo de capas MoE en CPU, maximo offload a GPU, semilla 42 y cache de expertos MoE de 4096.
+- GPU recomendadas: no se especifican modelos de datacenter; para cuantizaciones reducidas se sugiere una NVFP4 publicada por un tercero.
+- Cabe en GPU de consumo solo con cuantizacion agresiva y offload de expertos a CPU.
+- Opciones de despliegue: formato GGUF compatible con llama.cpp y derivados; la libreria declarada es hermes; no se confirma soporte de vLLM o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros totales | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Genesis (este modelo) | ~35B | ~3B | 262K (1M con YaRN) | Apache 2.0 | MoE hibrida con DeltaNet, multimodal, posprocesado Genesis |
-| HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive | ~35B | ~3B | no disponible en la informacion | no disponible | Modelo base sin el posprocesado Genesis |
-| Qwen3-30B-A3B (referencia de linaje) | ~30B | ~3B | 128K-256K segun variante | Apache 2.0 | MoE estandar de la familia Qwen; sin las modificaciones de HauhauCS ni Genesis |
+| Qwen4-35B-A3B-Genesis (este) | 56,4B | no disponible | Si (image-text-to-text) | Apache 2.0 | Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF (base) | no disponible en la informacion | no disponible | Si | Apache 2.0 (heredada) | Hugging Face |
+| Qwen4-35B-A3B-Genesis-Hadamard-NVFP4 (cuantizacion de terceros) | no disponible | no disponible | Si | Apache 2.0 (heredada) | Hugging Face |
+
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- El modelo se declara "uncensored": no incorpora los filtros de seguridad habituales, lo que implica riesgo de generar contenido ofensivo, ilegal o danino y traslada al desplegador la responsabilidad de moderacion.
-- La metodologia Genesis no cuenta con validacion independiente ni benchmarks publicados; las afirmaciones sobre mejora en el seguimiento de instrucciones son del autor y no estan contrastadas.
-- La intervencion sobre los pesos podria degradar capacidades no medidas (razonamiento, codigo, matematicas) sin que existan evaluaciones que lo descarten.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la ausencia de datos de evaluacion.
-- La cobertura real de los 201 idiomas declarados no esta verificada; el enfasis documentado es ingles y chino.
-- Aunque el contexto nativo es de 262K, el autor recomienda mantener al menos 128K para conservar el modo thinking, lo que sugiere posible degradacion en ventanas extremas.
-- El autor no documenta soporte de tool calling, lo que limita su uso en pipelines de agentes.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datos de entrenamiento originales, no detalladas en la informacion disponible.
-- El repositorio incluye direcciones de criptomonedas y contacto personal; no constituyen garantia de soporte ni mantenimiento del modelo.
+
+- El metodo Genesis no cuenta con validacion independiente ni resultados de benchmarks publicados en la informacion disponible; las afirmaciones de mejora de estabilidad y de seguimiento de instrucciones provienen unicamente del autor.
+- La intervencion sobre pesos puede alterar comportamiento no documentado; no hay garantia de que el conocimiento se preserve exactamente dentro del 1 por ciento declarado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, sin evaluacion especifica publicada para esta variante.
+- Idiomas documentados limitados a ingles, chino y multilingue generico; el rendimiento en castellano no esta verificado.
+- No se confirma soporte de tool calling, function calling ni flujos de agentes, lo que limita su uso en pipelines automatizados complejos.
+- El repositorio tiene un unico autor y un numero bajo de likes (11), lo que reduce la trazabilidad y el soporte comunitario.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las cuantizaciones de terceros deben verificarse por separado.
+- El autor no planea publicar cuantizaciones adicionales, por lo que la disponibilidad de formatos ligeros depende de terceros.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/LuffyTheFox/MyTestRepository
-- Modelo base: https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive
-- Perfil del autor del base: https://huggingface.co/HauhauCS
-- Repositorio GGUF del autor: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF
-- Plantilla de chat recomendada: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates/raw/main/chat_template.jinja
-- System prompt base: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF/raw/main/System_Prompt_Base.txt
-- System prompt profundo: https://huggingface.co/LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-GGUF/raw/main/System_Prompt_Deep.txt
-- Discord del proyecto: https://discord.gg/SZ5vacTXYf
+
+- Repositorio Hugging Face: https://huggingface.co/LuffyTheFox/MyTestRepository
+- Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Cuantizacion NVFP4 recomendada: https://huggingface.co/jan1k/Qwen4-35B-A3B-Genesis-Hadamard-NVFP4-GGUF
+- Paper de referencia: https://arxiv.org/pdf/2605.29843
+- System prompt base: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF/raw/main/System_Prompt_Base.txt
+- System prompt profundo: https://huggingface.co/LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF/raw/main/System_Prompt_Deep.txt
+- Discord del autor: https://discord.gg/SZ5vacTXYf

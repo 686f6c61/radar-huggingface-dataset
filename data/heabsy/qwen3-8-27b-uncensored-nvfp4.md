@@ -2,50 +2,54 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-NVFP4 es una cuantizacion en formato NVFP4 (FP4 de NVIDIA, 8 bits por defecto segun los tags del repositorio) del modelo heabsy/Qwen3.8-27B-Uncensored, un derivado afinado para eliminar los filtros de rechazo del modelo original. Lo publica el usuario heabsy en Hugging Face, no un laboratorio con infraestructura de publicacion verificable, y el modelo esta alojado tras un acceso restringido (gated) que exige aceptar una licencia propia, heabsy-model-license.
+Qwen3.8-27B-Uncensored-NVFP4 es una cuantizacion en NVFP4 (formato de coma flotante de 4 bits de NVIDIA, integrado en ModelOpt) del modelo heabsy/Qwen3.8-27B-Uncensored, un modelo multimodal de tipo image-text-to-text construido sobre la familia arquitectonica qwen3_5 y publicado por el usuario heabsy. El modelo base es una variante "uncensored" (sin los filtros de rechazo habituales del modelo original) de 27.781 millones de parametros, y esta version concreta reduce el peso a unos 23,8 GB en el repositorio para facilitar su despliegue en hardware con memoria limitada.
 
-El modelo base declara la arquitectura qwen3_5 (familia Qwen 3.5) con pipeline image-text-to-text, es decir, un modelo multimodal de entrada imagen y texto. Cuenta con 27.781.427.952 parametros totales segun los safetensors del repositorio, lo que lo situa en la franja de 27B-28B, con un tamano de repositorio de 23,8 GB coherente con pesos cuantizados a 4-8 bits. Los tags indican capacidades de razonamiento, tool calling y contexto largo, aunque no se especifica la longitud exacta de la ventana.
+El modelo resuelve el problema de servir un LLM multimodal de ~28B en GPUs con poca VRAM: la cuantizacion NVFP4 permite ejecutar el modelo con un coste de memoria notablemente inferior al de los pesos en BF16, manteniendo las capacidades declaradas de razonamiento, tool calling y contexto largo. La ficha del repositorio lo etiqueta como "reasoning", "tool-calling" y "long-context", lo que lo situa en el segmento de modelos orientados a agentes y tareas de razonamiento multi-paso.
 
-La relevancia de esta ficha es doble: por un lado, documenta un ejemplo de cuantizacion NVFP4 aplicada a un modelo de ~28B, un formato pensado para inferencia eficiente en GPUs Blackwell; por otro, advierte de que se trata de un modelo "uncensored" de procedencia no verificada, con licencia no estandar y acceso restringido, lo que condiciona seriamente su uso en produccion. No hay descargas ni likes en el momento de la consulta, lo que sugiere una publicacion reciente y sin validacion comunitaria.
+Es relevante ahora porque combina tres tendencias del ecosistema open source: modelos multimodales de tamano medio, cuantizaciones de 4 bits nativas para aceleradores modernos y variantes sin censura para investigacion. No obstante, el acceso es restringido (gated) y la licencia es propietaria (heabsy-model-license), lo que condiciona su uso en produccion. La informacion publica disponible es muy escasa: apenas 4 descargas y ningun "like" en el momento de la consulta, y no se han publicado resultados de benchmarks ni detalles del dataset de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (transformer multimodal image-text-to-text, segun tags) |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible (no se declara MoE) |
-| Longitud de contexto | no disponible (el tag long-context no especifica cifra) |
-| Tipos de cuantizacion | NVFP4 (tag 8-bit, modelopt); no se detallan otros formatos |
-| Idiomas soportados | en, multilingual |
-| Licencia | heabsy-model-license (acceso restringido, requiere aceptacion) |
+| Arquitectura | transformer multimodal (image-text-to-text), familia qwen3_5 |
+| Parametros totales | 27.781.427.952 (~27,8B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la etiqueta indica "long-context") |
+| Tipos de cuantizacion | NVFP4 (4 bits, ModelOpt); el repositorio se etiqueta como "8-bit" en los tags de Hugging Face, dato contradictorio con el nombre del modelo |
+| Idiomas soportados | ingles y multilingue (segun tags) |
+| Licencia | heabsy-model-license (licencia "other", propietaria) |
 | Formato de pesos | safetensors (libreria transformers) |
+| Tamano del repositorio | 23,8 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Modelo base | heabsy/Qwen3.8-27B-Uncensored |
 
 ## Arquitectura y entrenamiento
 
-La model card disponible no aporta detalle sobre la arquitectura interna mas alla del tag qwen3_5, que remite a la familia Qwen 3.5 de Alibaba. El pipeline declarado es image-text-to-text, por lo que se trata de un modelo con codificador visual y decodificador de lenguaje, capaz de procesar imagenes junto a texto. El repositorio contiene unicamente la version cuantizada; el modelo base heabsy/Qwen3.8-27B-Uncensored es el que presumiblemente contiene los pesos completos y el proceso de afinado "uncensored".
+La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta qwen3_5, que sugiere una arquitectura transformer derivada de la familia Qwen 3.5, con soporte multimodal de entrada (image-text-to-text). El modelo es una cuantizacion del checkpoint heabsy/Qwen3.8-27B-Uncensored, por lo que su entrenamiento corresponde al del modelo base: no se han publicado en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste fino adicional. Tampoco se documentan innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modos de razonamiento explicitos) mas alla de las etiquetas "reasoning" y "tool-calling".
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO u otras tecnicas de alineacion en el modelo base. Tampoco se documenta el proceso de cuantizacion NVFP4 mas alla de la referencia a modelopt (NVIDIA TensorRT Model Optimizer), herramienta habitual para generar pesos FP4. Cualquier afirmacion sobre innovaciones tecnicas como atencion lineal o decodificacion especulativa seria especulativa y no se incluye.
+La innovacion principal de esta version concreta es la cuantizacion NVFP4 mediante ModelOpt de NVIDIA, un formato de 4 bits con escalas por bloque disenado para aprovechar los tensor cores de las GPU Blackwell y Hopper. Esto reduce el peso de los pesos a aproximadamente una cuarta parte de lo que ocuparian en BF16, a costa de una perdida de precision que no se ha cuantificado publicamente. No se dispone de informacion sobre el proceso de calibracion ni sobre que capas se cuantizaron.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun el tag conversational.
-- Razonamiento explicito: el tag reasoning sugiere soporte de modo de pensamiento, aunque no se detalla el formato (probablemente etiquetas think, no verificadas).
-- Tool calling / function calling declarado en los tags.
-- Procesamiento de imagenes junto a texto (pipeline image-text-to-text).
-- Contexto largo declarado como tag, sin cifra concreta.
-- Multilingue, con ingles como idioma principal declarado.
-- Afinado "uncensored": el modelo base busca reducir rechazos y respuestas evasivas, lo que cambia el perfil de comportamiento respecto al original.
+- Generacion de texto conversacional multi-turno, segun la etiqueta "conversational".
+- Razonamiento explicito ("reasoning" en los tags), presumiblemente con etiquetas think, aunque no se documenta el formato exacto.
+- Tool calling / function calling, segun la etiqueta "tool-calling".
+- Procesamiento de imagenes y texto (pipeline image-text-to-text): el modelo acepta entradas visuales junto a texto.
+- Contexto largo, segun la etiqueta "long-context" (longitud concreta no disponible).
+- Capacidades multilingues declaradas, con ingles como idioma principal.
+- Variante "uncensored": el modelo base elimina o relaja los filtros de rechazo, lo que permite respuestas sobre temas que el modelo original declinaria.
+- No se documentan capacidades de audio, video ni generacion de imagenes.
 
 ## Casos de uso
 
-- Prototipado de asistentes multimodales: al aceptar imagen y texto, puede usarse para describir capturas, extraer datos de documentos escaneados o responder preguntas sobre figuras en un entorno de investigacion controlado.
-- Evaluacion de cuantizacion NVFP4: sirve como banco de pruebas para medir la perdida de calidad de FP4 frente a BF16 en un modelo de ~28B, comparando respuestas del repositorio cuantizado con el base.
-- Investigacion sobre alineacion y censura: el caracter "uncensored" lo hace util para estudiar como cambia la tasa de rechazo y el estilo de respuesta tras eliminar filtros, siempre en entornos aislados.
-- Generacion de codigo asistida con tool calling: los tags declaran soporte de llamadas a funciones, lo que permite integrarlo en agentes que consultan APIs o ejecutan herramientas, con la cautela de validar cada salida.
-- Pipelines de razonamiento multi-paso en contexto largo: para tareas de sintesis de documentos extensos o analisis de conversaciones largas, aunque la longitud exacta de contexto no esta documentada y debe medirse empiricamente.
-- Despliegue en GPUs Blackwell con TensorRT-LLM: el formato NVFP4 esta pensado para acelerar inferencia en hardware de NVIDIA de ultima generacion, por lo que encaja en entornos que ya usan ese stack.
-- Experimentacion multilingue: con soporte declarado de varios idiomas, puede probarse en tareas de traduccion o atencion al cliente en ingles y lenguas adicionales, verificando calidad por idioma.
+- Asistente conversacional multi-turno: el modelo puede mantener dialogos largos gracias a su ventana de contexto extendida (longitud exacta no publicada), adecuado para chat de soporte o asistentes personales.
+- Analisis de documentos con imagenes: al aceptar entradas image-text-to-text, puede extraer informacion de capturas, diagramas o formularios combinados con instrucciones en texto.
+- Automatizacion de agentes con tool calling: su soporte de function calling permite integrarlo en pipelines donde el modelo decide que herramienta invocar (APIs, busquedas, calculadoras) dentro de flujos multi-paso.
+- Generacion de codigo asistida: aunque no se documenta un benchmark de codigo, la etiqueta de razonamiento y tool calling lo hace utilizable en asistentes de programacion que necesitan consultar documentacion o ejecutar herramientas.
+- Investigacion sobre alineacion y censura: al ser una variante uncensored, sirve para estudiar el comportamiento de modelos sin filtros de rechazo y comparar respuestas frente al modelo original.
+- Despliegue en hardware con VRAM limitada: la cuantizacion NVFP4 permite servir un modelo de ~28B en GPUs de 24-48 GB, habilitando prototipos en estaciones de trabajo con RTX 4090 o A6000.
+- Procesamiento por lotes de contenido multimodal: clasificacion o resumen de imagenes y texto en pipelines offline donde el throughput importa mas que la latencia.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +57,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 27.781 millones de parametros y pesos de 4-8 bits, el repositorio ocupa 23,8 GB; la inferencia requiere ademas cache KV y overhead, por lo que se recomienda al menos 24-32 GB de VRAM para FP4 puro y mas si se carga en precision superior.
-- GPU recomendadas: el formato NVFP4 esta optimizado para NVIDIA Blackwell (B200, RTX 50 series); en generaciones anteriores (A100, H100) puede requerir conversion o no ser compatible de forma nativa.
-- Consumer GPU: cabe potencialmente en RTX 4090 (24 GB) solo con cuantizacion agresiva y contexto corto; en RTX 5090 (32 GB) el margen es mayor, aunque la compatibilidad NVFP4 depende del soporte del runtime.
-- Opciones de despliegue: transformers con modelopt; para NVFP4 nativo, TensorRT-LLM; vLLM, llama.cpp y Ollama no garantizan soporte de este formato sin conversion previa a GGUF o AWQ.
-- Latencia y throughput: no disponible; no se publican mediciones.
+- VRAM estimada para inferencia: el repositorio ocupa 23,8 GB en NVFP4, por lo que se necesita al menos ~24 GB de VRAM para cargar los pesos, mas overhead de cache KV y activaciones (estimacion no publicada).
+- GPU recomendadas: NVIDIA Blackwell (B200, RTX 50) para aprovechar NVFP4 de forma nativa; Hopper (H100, H200) con soporte parcial; A100 y RTX 4090 requieren kernels de dequantizacion y pierden parte de la ventaja del formato.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) de forma ajustada y en RTX 5090 (32 GB) con mayor margen, siempre que el runtime soporte NVFP4.
+- Opciones de despliegue: transformers con ModelOpt; vLLM y TensorRT-LLM si incorporan soporte para NVFP4 en la version usada; llama.cpp y Ollama no soportan NVFP4 de forma nativa y requeririan reconvertir a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| heabsy/Qwen3.8-27B-Uncensored-NVFP4 | 27,8B | no disponible | heabsy-model-license (gated) | Restringida |
-| Qwen 3.5 (familia oficial, ~27B) | ~27B | no disponible en esta ficha | segun version oficial | Publica |
-| Modelos "uncensored" de ~30B en Hugging Face | variable | variable | variable, a menudo no comercial | Publica o gated |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| heabsy/Qwen3.8-27B-Uncensored-NVFP4 | ~27,8B | no disponible | heabsy-model-license (propietaria) | gated | Cuantizacion NVFP4, multimodal |
+| heabsy/Qwen3.8-27B-Uncensored (base) | ~27,8B | no disponible | no disponible | no disponible | Pesos sin cuantizar del que deriva |
+| Qwen2.5-VL-32B-Instruct | ~32B | 128K (segun model card publica de Qwen) | Apache 2.0 | publica | Alternativa multimodal open source de tamano comparable |
+| Gemma 3 27B | ~27B | 128K (segun model card publica de Google) | Gemma license | publica | Alternativa multimodal de tamano similar con licencia permisiva |
 
-La comparacion cuantitativa con alternativas no es posible con los datos disponibles; no se han publicado benchmarks de este repositorio ni del modelo base en la informacion proporcionada.
+La comparacion con Qwen2.5-VL-32B y Gemma 3 27B se basa en caracteristicas publicas de esos modelos; no se dispone de comparaciones de rendimiento directas con el modelo de heabsy.
 
 ## Limitaciones y advertencias
 
-- Procedencia no verificada: el autor heabsy no es un laboratorio reconocido y no hay validacion comunitaria (0 descargas, 0 likes en la consulta).
-- Modelo "uncensored": la eliminacion de filtros aumenta el riesgo de contenido toxico, ilegal o inseguro; no apto para aplicaciones orientadas al publico sin moderacion adicional.
-- Riesgo elevado de alucinacion: no hay evaluaciones publicadas que cuantifiquen la fiabilidad factual.
-- Licencia no estandar (heabsy-model-license): las condiciones de uso comercial no estan claras en la informacion disponible; debe revisarse el texto completo antes de cualquier despliegue.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y la distribucion.
-- Cuantizacion NVFP4: la perdida de calidad frente a BF16 no esta medida; el formato depende de hardware Blackwell y de runtimes especificos.
-- Contexto e idiomas: la longitud de contexto no se documenta y el soporte multilingue es generico; la calidad fuera del ingles no esta verificada.
-- Sin benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni evaluaciones multimodales, por lo que no puede recomendarse para produccion sin una evaluacion propia.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar.
+- Licencia propietaria (heabsy-model-license): no es una licencia open source reconocida; el uso comercial requiere revisar los terminos, que no se detallan en la informacion disponible.
+- Variante uncensored: puede generar contenido inapropiado, ofensivo o inseguro; no es apta para aplicaciones de cara al publico sin capas de moderacion adicionales.
+- Cuantizacion NVFP4: la perdida de precision frente al modelo base no esta documentada; puede degradar tareas sensibles a la precision como matematicas o codigo.
+- Contradiccion en los metadatos: el nombre indica NVFP4 (4 bits) pero los tags incluyen "8-bit"; conviene verificar el formato real de los tensores antes de desplegar.
+- Datos de uso minimos (4 descargas, 0 likes): no hay evidencia de comunidad ni de validacion independiente.
+- Riesgo de alucinacion no evaluado: no se han publicado evaluaciones de fidelidad ni de sesgos.
+- Idiomas: aunque se declara multilingue, solo el ingles esta confirmado; el rendimiento en castellano no esta documentado.
+- Contexto: la etiqueta "long-context" no especifica la longitud real; no se debe asumir una ventana concreta sin verificarla.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/heabsy/Qwen3.8-27B-Uncensored-NVFP4
+- Hugging Face: https://huggingface.co/heabsy/Qwen3.8-27B-Uncensored-NVFP4
 - Modelo base: https://huggingface.co/heabsy/Qwen3.8-27B-Uncensored
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales sobre este modelo.

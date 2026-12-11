@@ -2,55 +2,51 @@
 
 ## Resumen
 
-Chiron es un adaptador LoRA (PEFT) publicado por chiron-group sobre el modelo base Qwen/Qwen3.6-35B-A3B, orientado a la medición psicológica, la predicción de comportamiento individual y la simulación de poblaciones. No se distribuye como un modelo completo, sino como un repositorio de 0,1 GB que contiene los pesos del adaptador en `model/`, una cabeza de medición de 109 constructos, código de inferencia y ejemplos de uso. El modelo base (35B parámetros totales, arquitectura MoE con 3B activos según la nomenclatura A3B de Qwen) se descarga aparte y se combina con el adaptador en tiempo de carga.
+Chiron es un adaptador LoRA de tipo PEFT desarrollado por chiron-group, construido sobre el modelo base Qwen/Qwen3.6-35B-A3B. Su proposito no es la generacion de texto generalista, sino la medicion psicologica, la prediccion del comportamiento individual y la simulacion de poblaciones. El repositorio incluye el adaptador LoRA, una cabeza de medicion de 109 constructos psicologicos, codigo de inferencia y ejemplos de uso, y acompana al paper "A Foundation Model to Measure and Predict Human Behaviour" (arXiv:2611.24830).
 
-El modelo resuelve tres tareas diferenciadas: puntuar registros textuales sobre 109 constructos psicológicos en una escala calibrada de −1 a 1, predecir respuestas a ítems de cuestionario (por ejemplo, escalas IPIP-FFM) a partir de observaciones de una persona, y simular poblaciones de encuestados sintéticos dados un contexto experimental y un conjunto de preguntas con opciones de respuesta. La inferencia puede ejecutarse con Transformers/PyTorch o contra un servidor vLLM, con decodificación determinista (temperatura 0) y modo de razonamiento desactivado.
+El modelo se presenta como una herramienta de investigacion para cuantificar rasgos y constructos psicologicos a partir de registros textuales, predecir respuestas individuales a cuestionarios y simular respuestas de poblaciones sinteticas ante escenarios experimentales. Es relevante para investigadores en psicologia, ciencias del comportamiento y metodologia que necesitan automatizar la medicion y la simulacion de respuestas humanas con un modelo de lenguaje de gran tamano como sustrato.
 
-Su relevancia actual radica en que empaqueta en un único artefacto un pipeline completo de psicometría asistida por LLM, con una cabeza de medición explícita y una API de simulación reproducible (semilla configurable). El autor restringe explícitamente el uso a investigación y prohíbe su empleo para diagnóstico clínico o cribado de individuos.
+El adaptador se distribuye con licencia Apache 2.0 y esta etiquetado exclusivamente para ingles. Su uso esta restringido a investigacion: el autor prohibe explicitamente su empleo para diagnostico clinico o cribado de individuos. El repositorio ocupa 0,1 GB, lo que corresponde unicamente al adaptador y a la cabeza de medicion, ya que los pesos del modelo base se descargan por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen/Qwen3.6-35B-A3B |
-| Parametros totales | 35B en el modelo base (adaptador LoRA de tamano no disponible; repo de 0,1 GB) |
-| Parametros activos | 3B (según nomenclatura A3B del modelo base) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer MoE Qwen/Qwen3.6-35B-A3B, con cabeza de medicion de 109 constructos |
+| Parametros totales | No disponible para el adaptador; el modelo base es de 35B (denominacion del modelo base) |
+| Parametros activos | No disponible (el modelo base es MoE segun su denominacion A3B, pero no se detalla el numero de parametros activos) |
 | Longitud de contexto | 8.192 tokens por defecto, incluyendo respuestas generadas |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT); el modelo base se descarga por separado |
-| Libreria | peft |
-| Cabeza de medicion | 109 constructos, calibrada a objetivos en −1 a 1 |
-| Version de Python | 3.12 (Linux) |
-| PyTorch | 2.11.0 con CUDA 12.8 |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); el modelo base se descarga aparte |
 
 ## Arquitectura y entrenamiento
 
-Chiron no es un modelo entrenado desde cero: es un adaptador LoRA acoplado a Qwen/Qwen3.6-35B-A3B, un transformer con mezcla de expertos de 35B parámetros totales y 3B activos. Sobre esa base, el autor añade una cabeza de medición específica de 109 constructos psicológicos cuyas predicciones están calibradas contra objetivos en el rango −1 a 1, aunque la salida puede exceder ese intervalo. El repositorio incluye además el código de inferencia (`inference.Chiron`) con tres puntos de entrada: `measure`, `predict` y `simulate_population`.
+Chiron no es un modelo entrenado desde cero, sino un adaptador LoRA acoplado a un modelo base de gran tamano (Qwen/Qwen3.6-35B-A3B, un transformer con arquitectura MoE segun la nomenclatura del modelo base). Sobre ese sustrato se anade una cabeza de medicion especifica que produce puntuaciones para 109 constructos psicologicos. La cabeza esta calibrada sobre objetivos en el rango de -1 a 1, aunque sus predicciones pueden extenderse mas alla de ese intervalo, lo que conviene tener en cuenta al interpretar las salidas.
 
-La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se especifican innovaciones de decodificación más allá de la configuración de inferencia: temperatura 0, razonamiento desactivado y `max_new_tokens` de 128 por defecto. El flujo de predicción construye un prompt fijo en el orden `record_context`, `observations`, `questions`, formateando las listas como registros con viñetas y preguntas numeradas.
+El repositorio proporciona tres modos de uso: medicion directa de constructos a partir de registros textuales, prediccion de respuestas individuales a preguntas tipo cuestionario (con soporte para multiples preguntas que comparten una escala de respuesta) y simulacion de poblaciones de respondientes ante escenarios experimentales. La generacion en modo prediccion usa temperatura 0 y thinking desactivado, con un maximo de 128 tokens nuevos por defecto. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Medición psicológica: puntúa registros textuales sobre 109 constructos (`model.constructs` los enumera) mediante `model.measure(records, constructs=[...])`.
-- Predicción de respuestas individuales: `model.predict` genera la respuesta esperada de una persona descrita por observaciones a ítems de cuestionario con escala de respuesta fija.
-- Evaluación multi-ítem en una sola completion: varias preguntas pueden compartir una misma escala de respuesta y devolverse numeradas como `Q1`, `Q2`, etc.
-- Simulación de poblaciones: `model.simulate_population` genera `n_respondents` encuestados sintéticos con semilla configurable a partir de un contexto de participante, un escenario experimental y preguntas con opciones.
-- Integración con vLLM: `Chiron.from_server("http://127.0.0.1:8000/v1")` conecta con un servicio vLLM desplegado aparte.
-- Inferencia con Transformers/PyTorch: `Chiron.from_pretrained(".")` carga el adaptador y acepta los mismos argumentos de método.
-- Capacidades multilingües: limitadas al inglés (`language: en`).
-- Tool calling, agentes, visión o audio: no disponibles en la información proporcionada.
+- Medicion psicologica: puntua 109 constructos a partir de registros textuales mediante `model.measure`, con la posibilidad de seleccionar constructos concretos o devolver todos.
+- Prediccion de comportamiento individual: genera respuestas a preguntas de cuestionario dado un contexto de registros y observaciones, con soporte para escalas de respuesta compartidas entre varias preguntas.
+- Simulacion de poblaciones: genera respondientes sinteticos que contestan a escenarios experimentales con opciones definidas por el usuario.
+- Procesamiento de contexto estructurado: formatea listas de observaciones como registros con vinetas y preguntas numeradas, y acepta bloques de texto ya formateados.
+- Inferencia determinista: temperatura 0 y thinking desactivado por defecto en el modo de prediccion.
+- Integracion con vLLM: modo servidor (`from_server`) para prediccion y simulacion, y modo local con Transformers/PyTorch (`from_pretrained`).
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Investigación psicométrica automatizada: puntuar baterías de registros de texto libre sobre constructos como responsabilidad (`conscientiousness`) usando `measure`, lo que permite procesar grandes volúmenes de respuestas abiertas sin codificación manual.
-- Predicción de ítems de personalidad: dado un conjunto de observaciones conductuales de una persona, estimar cómo respondería a ítems IPIP-FFM con escala Likert, útil para validar instrumentos o imputar respuestas faltantes en estudios.
-- Simulación de experimentos de ciencias del comportamiento: `simulate_population` genera cientos de encuestados sintéticos (por ejemplo, 103 con semilla 20261154) ante un escenario experimental concreto, lo que permite preestimar tamaños de efecto o hacer análisis de potencia antes de reclutar participantes reales.
-- Pilotaje de cuestionarios: evaluar si un ítem o una escala produce respuestas plausibles en una población simulada antes de lanzar el estudio, reduciendo costes de reclutamiento.
-- Investigación sobre sesgos en medición: comparar las distribuciones de respuestas sintéticas con datos humanos reales para detectar ítems problemáticos o efectos de formato de respuesta.
-- Réplica computacional de estudios publicados: reconstruir el escenario experimental de un paper (como el ejemplo OBHDP_10_1b sobre jerarquía organizativa) y contrastar las predicciones del modelo con los resultados originales.
-- Generación de datos sintéticos para entrenamiento o aumento de datasets psicométricos, siempre dentro del marco de uso exclusivamente investigador que impone el autor.
+- Investigacion en psicologia diferencial: medir constructos como responsabilidad, extraversion o estabilidad emocional a partir de respuestas abiertas o registros de texto, sustituyendo o complementando la codificacion manual de cuestionarios.
+- Validacion de instrumentos psicometricos: predecir como responderian los participantes a items de escalas como IPIP-FFM y comparar las predicciones con respuestas reales para evaluar la consistencia del instrumento.
+- Simulacion de experimentos de ciencias del comportamiento: generar poblaciones sinteticas de respondientes ante escenarios experimentales (por ejemplo, percepcion de jerarquia organizacional) para estimar efectos antes de reclutar participantes reales.
+- Pruebas piloto de estudios: simular respuestas a un cuestionario disenado ad hoc para detectar items ambiguos, escalas mal calibradas o problemas de formato antes del trabajo de campo.
+- Analisis de datos textuales en ciencias sociales: convertir corpus de entrevistas o respuestas abiertas en puntuaciones de constructos comparables entre sujetos y estudios.
+- Docencia y formacion en metodologia: usar el modo de simulacion para ilustrar como varian las respuestas segun el contexto experimental y el perfil del respondiente.
+- Investigacion sobre sesgos en modelos: estudiar como un modelo de lenguaje de gran tamano reproduce distribuciones de respuesta humana en escalas psicologicas, con fines de auditoria metodologica.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +54,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el autor indica que se requiere "suficiente memoria GPU para el modelo base de 35B". Como referencia orientativa, un modelo MoE de 35B parámetros totales en precisión de 16 bits exige del orden de 70 GB solo para pesos, más overhead de activaciones y caché KV.
-- GPU recomendadas: no especificadas en la información proporcionada. Por tamaño del modelo base, el despliegue realista apunta a A100 80 GB, H100 80 GB o configuraciones multi-GPU.
-- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras GPU consumer; el tamaño del modelo base hace improbable que quepa en una sola GPU de consumo sin cuantización, y no se documentan tipos de cuantización soportados.
-- Opciones de despliegue: vLLM (soporte explícito mediante `from_server`) y Transformers/PyTorch (`from_pretrained`). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Entorno: Python 3.12 sobre Linux, PyTorch 2.11.0 con CUDA 12.8.
+- VRAM estimada: no disponible de forma explicita; el autor indica que se necesita "suficiente memoria GPU para el modelo base de 35B", lo que en la practica exige GPUs de centro de datos o configuraciones multi-GPU.
+- GPU recomendadas: no se especifican modelos concretos; por el tamano del modelo base (35B) se requiere al menos una GPU con decenas de GB de VRAM (A100, H100 o equivalentes) o cuantizacion agresiva.
+- GPU de consumo: no se confirma que quepa en GPUs de consumo; el modelo base de 35B lo hace inviable en la mayoria de tarjetas consumer sin cuantizacion severa y no documentada.
+- Despliegue: vLLM para el modo servidor (prediccion y simulacion) y Transformers/PyTorch con CUDA 12.8 y torch 2.11.0 para inferencia local; el paquete se instala con el extra `[inference]`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Chiron es un adaptador LoRA especializado en psicometría sobre Qwen/Qwen3.6-35B-A3B, y no se han documentado en la información disponible alternativas equivalentes de medición psicológica o simulación de poblaciones con las que contrastarlo.
-
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Chiron | 35B (3B activos, base MoE) + LoRA | 8.192 tokens | no disponible | Psicometría y simulación de poblaciones |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (medicion psicologica o simulacion de comportamiento basada en LLM) con datos de parametros, contexto o rendimiento que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Uso restringido a investigación: el autor prohíbe explícitamente el uso para diagnóstico clínico o para cribar individuos.
-- Idioma: solo inglés; no hay soporte multilingüe documentado.
-- Contexto limitado a 8.192 tokens por defecto, incluyendo las respuestas generadas, lo que acota el número de observaciones y preguntas que caben en una sola llamada.
-- Las predicciones de la cabeza de medición están calibradas en −1 a 1 pero pueden salir de ese rango, por lo que requieren post-procesado o recorte antes de su uso analítico.
-- Licencia no especificada en la información disponible: no se puede confirmar si el uso comercial está permitido; debe consultarse al autor antes de cualquier explotación fuera de investigación.
-- Riesgo de alucinación inherente al modelo base generativo, especialmente en `predict` y `simulate_population`, donde las respuestas son texto generado y no puntuaciones estructuradas garantizadas.
-- Sesgos: no documentados en la información disponible; al ser un modelo entrenado sobre datos en inglés, es esperable un sesgo cultural y lingüístico que no se ha cuantificado.
-- Advertencia de producción: el repositorio tiene 3 descargas y 1 like, con fecha de creación en noviembre de 2026; se trata de un artefacto de investigación reciente sin validación externa documentada.
-- La reproducibilidad de `simulate_population` depende de la semilla; los resultados no deben interpretarse como predicciones de poblaciones reales sin validación empírica.
+- Uso exclusivamente de investigacion: el autor prohibe explicitamente el uso para diagnostico clinico o cribado de individuos.
+- Idioma: el modelo esta etiquetado solo para ingles; su comportamiento en castellano u otros idiomas no esta documentado.
+- Calibracion de la cabeza de medicion: calibrada sobre objetivos en -1 a 1, pero las predicciones pueden salir de ese rango; hay que acotar o interpretar con cautela las puntuaciones extremas.
+- Contexto limitado: 8.192 tokens por defecto, incluyendo las respuestas generadas, lo que restringe el numero de observaciones y preguntas por llamada.
+- Riesgo de alucinacion: al ser un modelo de lenguaje, las predicciones y simulaciones pueden no reflejar el comportamiento humano real; no se documentan tasas de error.
+- Sesgos: no se documentan en la informacion disponible los sesgos conocidos del adaptador ni del modelo base.
+- Licencia: Apache 2.0 permite uso comercial, pero la restriccion de investigacion del autor y la naturaleza sensible del dominio (medicion psicologica) desaconsejan aplicaciones productivas sin evaluacion adicional.
+- Dependencia del modelo base: el adaptador requiere descargar Qwen/Qwen3.6-35B-A3B, con los costes de hardware y las limitaciones de licencia de ese modelo base.
+- Madurez: 3 descargas y 5 likes en el momento de la consulta; ecosistema de uso muy limitado y poca validacion externa documentada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/chiron-group/chiron
+- Paper: https://huggingface.co/papers/2611.24830
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Documentación de PEFT: no disponible en la información proporcionada
-- Paper, blog o demo: no disponible en la información proporcionada

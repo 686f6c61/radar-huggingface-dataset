@@ -2,104 +2,95 @@
 
 ## Resumen
 
-Gemma 4 26B-A4B mast-planning-sft es un ajuste fino supervisado del modelo multimodal google/gemma-4-26B-A4B-it, desarrollado por el usuario zerocopyeng (equipo liderado por @RaulMalik) para la competicion White Circle Halo, en la pista `ft-gemma`. El modelo resuelve un problema muy concreto: la planificacion de emplazamientos de antenas 5G en un campus universitario modelado mediante ray tracing. Recibe un brief de planificacion, prueba disenos con una herramienta `simulate` (hasta seis ejecuciones) y presenta una propuesta final con una herramienta `submit`.
+Gemma 4 26B-A4B mast planning SFT es un ajuste fino supervisado del modelo multimodal `google/gemma-4-26B-A4B-it` de Google, desarrollado por el usuario zerocopyeng para la competicion White Circle Halo (pista `ft-gemma`). El modelo esta especializado en la planificacion de estaciones base 5G (mast planning) sobre un campus universitario modelado mediante ray tracing: recibe un briefing de planificacion, prueba distintas disposiciones de antenas invocando una herramienta `simulate` (hasta seis ejecuciones) y entrega una propuesta final mediante una herramienta `submit`.
 
-Tecnicamente es un modelo de arquitectura Gemma 4 con 25.805.936.206 parametros totales (aproximadamente 25,8 mil millones), etiquetado como `A4B`, lo que sugiere un diseno con aproximadamente 4 mil millones de parametros activos, aunque la model card no detalla la arquitectura MoE de forma explicita. El ajuste se realizo mediante un adaptador LoRA de rango 64 sobre las proyecciones de atencion, entrenado durante una epoca (733 pasos) sobre 16.000 filas del dataset `mast-planning-teacher-episodes`, y posteriormente fusionado en el modelo base.
+Se trata de un modelo intermedio dentro de un pipeline de entrenamiento mas amplio: fusiona el adaptador LoRA de la etapa supervisada (SFT) sobre el modelo base, y sirve como punto de partida para una etapa posterior de GRPO. No es, por tanto, la version final que reporta el autor, sino el checkpoint previo al refuerzo.
 
-Su relevancia es doble: por un lado, demuestra la aplicacion de modelos fundacionales a dominios de ingenieria de telecomunicaciones con tool calling estructurado; por otro, documenta de forma transparente un compromiso tipico del ajuste supervisado: mejora la puntuacion de planificacion (de 0,582 a 0,755) pero duplica la tasa de violacion de restricciones del cliente (de 2,5% a 5,0%), un problema que la etapa posterior de GRPO pretende corregir.
+La relevancia practica es doble: por un lado demuestra el uso de modelos Gemma 4 con tool calling para tareas de optimizacion de infraestructura de telecomunicaciones; por otro, ilustra un flujo de ajuste con datos sinteticos generados por un profesor (teacher episodes) y evaluacion con metricas normalizadas de calidad de plan. El modelo tiene 25.805.936.206 parametros totales y un repositorio de 51,6 GB en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Gemma 4 (variante A4B, presumiblemente con parametros activos reducidos; no detallada en la model card) |
+| Arquitectura | no disponible (derivada de Gemma 4, multimodal image-text-to-text) |
 | Parametros totales | 25.805.936.206 |
-| Parametros activos | no disponible (la nomenclatura A4B sugiere ~4B activos, sin confirmacion oficial) |
+| Parametros activos | no disponible (el nombre A4B sugiere ~4B activos, no confirmado en la informacion) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar via transformers/vLLM) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (con license_link a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors |
-| Modalidad | image-text-to-text |
-| Modelo base | google/gemma-4-26B-A4B-it |
-| Tamano del repositorio | 51,6 GB |
-| Libreria | transformers |
-| Etapa | SFT (intermedia; la etapa GRPO parte de este modelo) |
+| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-26B-A4B-it, un modelo multimodal de la familia Gemma 4 con capacidad image-text-to-text. La nomenclatura A4B indica un diseno con parametros totales elevados y un subconjunto activo por token (del orden de 4 mil millones), si bien la model card no especifica la arquitectura interna (MoE, atencion, capas) ni la longitud de contexto del modelo base.
+El modelo parte de `google/gemma-4-26B-A4B-it`, un modelo multimodal de Google orientado a image-text-to-text con soporte de tool calling y modo de razonamiento. Sobre esa base se entreno un adaptador LoRA de rango 64 aplicado a las proyecciones de atencion, durante una epoca (733 pasos) sobre las 16.000 filas del dataset `zerocopyeng/mast-planning-teacher-episodes`, con el razonamiento desactivado. Posteriormente, el adaptador se fusiono en el modelo base en la revision `4d7ae4984b7db7de8f8457170b3f1a419ee76d52` mediante la herramienta `merge_peft_adapters.py --streaming` del repositorio Halo.
 
-El entrenamiento consistio en un ajuste supervisado con LoRA de rango 64 aplicado unicamente a las proyecciones de atencion, durante una epoca (733 pasos) sobre las 16.000 filas del dataset mast-planning-teacher-episodes, con el razonamiento desactivado. Posteriormente, el adaptador se fusiono en el modelo base (commit `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`) mediante la herramienta `merge_peft_adapters.py --streaming` del framework Halo. El adaptador aislado esta disponible como `route1/1-sft` en el repositorio de etapas. No se menciona el uso de RLHF ni DPO en esta etapa; la optimizacion por preferencias (GRPO) corresponde a la fase siguiente.
-
-La innovacion tecnica principal no esta en la arquitectura sino en el flujo de agente: el modelo opera con dos herramientas (`simulate` y `submit`), ejecuta hasta seis simulaciones por episodio y debe respetar restricciones del cliente. El entrenamiento con razonamiento desactivado implica que el modelo aprende a planificar sin cadena de pensamiento explicita, lo que reduce latencia pero puede explicar el aumento de violaciones de restricciones observado.
+Los datos de entrenamiento son episodios generados por un profesor (teacher episodes), lo que implica un esquema de destilacion de comportamiento: el modelo aprende a reproducir planes de alta calidad sin que el dataset incluya ejemplos de restricciones violadas. Esta es la causa, segun el autor, de que el modelo herede un sesgo hacia violar restricciones de cliente con mayor frecuencia que el modelo base. La etapa de GRPO posterior esta disenada precisamente para corregir ese comportamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento orientado a planificacion de infraestructura.
-- Tool calling estructurado con dos herramientas: `simulate` (evaluacion de layouts) y `submit` (entrega de la propuesta final).
-- Razonamiento multi-paso mediante iteracion sobre simulaciones (hasta seis ejecuciones por episodio).
-- Capacidad multimodal image-text-to-text heredada del modelo base (entrada de imagenes y texto).
-- Operacion con razonamiento desactivado, optimizada para baja latencia en el bucle de planificacion.
-- Planificacion bajo restricciones: el modelo debe respetar restricciones del cliente al proponer emplazamientos.
+- Generacion de texto y razonamiento multimodal (image-text-to-text), heredado del modelo base Gemma 4.
+- Tool calling: invoca las herramientas `simulate` (hasta seis ejecuciones por episodio) y `submit` para entregar la propuesta de planificacion.
+- Razonamiento multi-paso orientado a agentes: lee un briefing, experimenta con disposiciones de antenas y selecciona una propuesta final.
+- Planificacion de infraestructura 5G sobre un campus modelado con ray tracing.
+- Soporte de modo de razonamiento configurable (el modelo se evalua y se recomienda usar con reasoning off).
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Planificacion de redes 5G en entornos controlados: el modelo recibe un brief, simula layouts de antenas sobre un campus con ray tracing y entrega una propuesta; es adecuado porque ha sido entrenado especificamente sobre este flujo con 16.000 episodios de profesor.
-- Evaluacion comparativa de disenos de emplazamiento: usando la herramienta `simulate` hasta seis veces, permite explorar alternativas y seleccionar la de mayor puntuacion normalizada (0,755 en held-out frente a 0,582 del base).
-- Investigacion en agentes con tool calling en telecomunicaciones: sirve como punto de partida para estudiar como el SFT afecta al cumplimiento de restricciones (la tasa de violacion sube del 2,5% al 5,0%).
-- Base para etapas de RL: al ser un modelo intermedio documentado, es util para reproducir pipelines de SFT seguido de GRPO en tareas de planificacion con recompensa simulada.
-- Prototipado de asistentes de ingenieria de radio: integrado con vLLM y los parsers `gemma4` de tool-call y razonamiento, puede desplegarse como servicio de planificacion asistida en entornos de laboratorio.
-- Generacion de datos sinteticos de planificacion: el modelo puede producir propuestas de layout que, filtradas por el simulador, alimenten datasets de entrenamiento adicionales.
-- Benchmarking de modelos multimodales en dominios verticales: permite medir la transferencia de un modelo fundacional a una tarea de ingenieria concreta con metricas normalizadas y desviaciones estandar reportadas.
+- Planificacion de redes 5G en entornos controlados: el modelo recibe un briefing de cobertura y devuelve una disposicion de estaciones base validada con el simulador, adecuado para prototipado de herramientas de diseno de red.
+- Evaluacion de agentes con tool calling: sirve como banco de pruebas para medir la calidad de decisiones multi-paso con un simulador como entorno, gracias a su integracion con las herramientas `simulate` y `submit`.
+- Generacion de datos sinteticos de planificacion: al estar entrenado sobre teacher episodes, puede emplearse para producir borradores de planes que luego se filtran o corrigen con un evaluador.
+- Investigacion en ajuste fino con LoRA y fusion de adaptadores: el checkpoint documenta un flujo reproducible de SFT, merge y evaluacion estandarizada.
+- Punto de partida para RL: como modelo intermedio antes de GRPO, es util para estudiar como evoluciona el comportamiento de un agente al pasar de supervision a refuerzo.
+- Docencia y demostraciones de telecomunicaciones: permite ilustrar el ciclo briefing-simulacion-propuesta en un campus virtual con ray tracing.
+- Integracion en pipelines de evaluacion automatizada: el comando de evaluacion y las herramientas estan en el repositorio de la competicion, lo que facilita reproducir las metricas reportadas.
 
 ## Benchmarks y rendimiento
 
-Puntuacion normalizada de plan (0 = plan aleatorio, 1 = busqueda de referencia del autor). Cada cifra corresponde a una evaluacion de 600 episodios (200 escenarios, 3 episodios cada uno), razonamiento desactivado, temperatura 1,0, seis ejecuciones del simulador y restricciones aplicadas.
+Puntuacion normalizada del plan (0 = plan aleatorio, 1 = busqueda de referencia del autor). Cada cifra corresponde a una evaluacion de 600 episodios (200 escenarios, 3 episodios cada uno), con razonamiento desactivado, temperatura 1.0, seis ejecuciones del simulador y restricciones aplicadas.
 
 | Modelo | Held-out | Sitios nuevos | Rompe una restriccion |
 |---|---|---|---|
-| google/gemma-4-26B-A4B-it | 0,582 ± 0,014 | 0,576 ± 0,014 | 2,5% / 2,2% |
-| Este modelo (SFT) | 0,755 ± 0,009 | 0,743 ± 0,010 | 5,0% / 5,2% |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| `google/gemma-4-26B-A4B-it` | 0.582 ± 0.014 | 0.576 ± 0.014 | 2,5% / 2,2% |
+| Este modelo | 0.755 ± 0.009 | 0.743 ± 0.010 | 5,0% / 5,2% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 25,8 mil millones de parametros, en FP16 se requieren aproximadamente 52 GB de VRAM, y en cuantizacion de 8 bits alrededor de 26 GB (estimacion estandar, no confirmada por el autor).
-- GPU recomendadas: para FP16, A100 80 GB o H100; para cuantizacion 8 bits, A100 40 GB o RTX 6000 Ada.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) solo con cuantizacion de 4 bits, aunque no hay confirmacion oficial; el repositorio pesa 51,6 GB en safetensors.
-- Opciones de despliegue: vLLM es la opcion recomendada por el autor, con los parsers `gemma4` de tool-call y razonamiento y la plantilla de chat incluida en el repositorio. Compatible con transformers. No se mencionan llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 25,8B parametros en safetensors (repo de 51,6 GB), la inferencia en precision completa requiere varios aceleradores; las cifras concretas por cuantizacion no se detallan.
+- GPU recomendadas: no disponibles. El autor recomienda servir el modelo con vLLM, lo que implica GPUs de datacenter (A100, H100 o equivalentes) para el tamano del modelo.
+- Cabe en GPU de consumo: no disponible; no se confirma soporte en RTX 4090 u otras tarjetas consumer.
+- Opciones de despliegue: vLLM con los parsers de tool-call y razonamiento `gemma4` y la plantilla de chat `jinja-templates/gemma4/gemma4-reasoning-effort.jinja` del checkout de Halo. No se mencionan llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (held-out) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (SFT) | 25,8B | no disponible | 0,755 held-out; 5,0% violaciones | apache-2.0 | Hugging Face (387 descargas) |
-| google/gemma-4-26B-A4B-it | 25,8B (aprox.) | no disponible | 0,582 held-out; 2,5% violaciones | licencia Gemma 4 | Hugging Face (modelo base) |
-| zerocopyeng/gemma-4-26b-a4b-mast-planning | no disponible | no disponible | no disponible (modelo final tras GRPO) | apache-2.0 | Hugging Face |
+| Este modelo (SFT) | 25,8B | no disponible | 0,755 ± 0,009 | apache-2.0 | Hugging Face |
+| `google/gemma-4-26B-A4B-it` | 25,8B (base) | no disponible | 0,582 ± 0,014 | licencia Gemma 4 | Hugging Face |
+| `zerocopyeng/gemma-4-26b-a4b-mast-planning` (tras GRPO) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita al modelo base y al modelo final del mismo autor, ya que no se han proporcionado datos de otros modelos de la misma categoria en la informacion disponible.
+La comparativa se limita al modelo base y a la version posterior del mismo autor, que son las referencias presentes en la informacion. No se dispone de datos de otros modelos de la misma categoria para comparar.
 
 ## Limitaciones y advertencias
 
-- Aumento de violaciones de restricciones: el modelo rompe restricciones del cliente el doble de a menudo que el base (5,0% frente a 2,5%), lo que lo hace inadecuado para produccion sin la etapa GRPO posterior.
-- Modelo intermedio: el autor lo describe explicitamente como una etapa intermedia; el modelo que reporta es la version posterior a GRPO.
-- Especializacion estrecha: entrenado solo para planificacion de antenas 5G en un campus con ray tracing; su rendimiento fuera de ese dominio no esta caracterizado.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el bucle de simulacion mitiga parcialmente el riesgo al validar layouts con la herramienta.
-- Idiomas y contexto: no se especifican los idiomas soportados ni la longitud de contexto, lo que dificulta evaluar su uso en conversaciones largas o multilingues.
-- Restricciones de licencia: aunque la etiqueta es apache-2.0, el enlace de licencia apunta a la licencia de Gemma 4 de Google, que puede imponer terminos adicionales al uso comercial; conviene revisarla antes de desplegar.
-- Dependencia de infraestructura: requiere vLLM con los parsers `gemma4` y la plantilla de chat del repositorio; un despliegue incorrecto puede degradar el comportamiento de tool calling.
-- Datos de evaluacion limitados: las metricas provienen de una unica evaluacion de 600 episodios del autor, sin validacion independiente.
+- Rompe restricciones de cliente aproximadamente el doble de veces que el modelo base (5,0% / 5,2% frente a 2,5% / 2,2%), porque el dataset supervisado no contiene ejemplos de violaciones y el modelo no aprende su coste. El autor indica que la etapa GRPO corrige la mayor parte de este comportamiento.
+- Es un modelo intermedio: el autor reporta como modelo final `zerocopyeng/gemma-4-26b-a4b-mast-planning`, no este checkpoint.
+- Entrenado con razonamiento desactivado; se recomienda usarlo del mismo modo. Su comportamiento con razonamiento activo no esta documentado.
+- Especializado en un dominio muy concreto (planificacion de mastiles 5G en un campus con ray tracing); su rendimiento fuera de ese entorno no esta validado.
+- Sesgos conocidos distintos del sesgo hacia violar restricciones: no disponibles.
+- Riesgo de alucinacion en la propuesta de planes: no cuantificado en la informacion.
+- Idiomas soportados: no disponibles; no se confirma cobertura multilingue.
+- Licencia apache-2.0 con enlace a la licencia de Gemma 4 de Google: conviene revisar los terminos de uso comercial de dicha licencia antes de desplegarlo en produccion.
+- No se han publicado resultados de benchmarks fuera de la metrica de planificacion descrita.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-sft
-- Modelo final tras GRPO: https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning
-- Repositorio de etapas (adaptador `route1/1-sft`): https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-stages
-- Dataset de episodios de profesor: https://huggingface.co/datasets/zerocopyeng/mast-planning-teacher-episodes
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Repositorio de la competicion (herramientas, prompt de sistema y comando de evaluacion): https://github.com/RaulMalik/halo
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Modelo final tras GRPO: https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning
+- Adaptadores por etapas: https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-stages
+- Dataset de teacher episodes: https://huggingface.co/datasets/zerocopyeng/mast-planning-teacher-episodes
+- Repositorio de la competicion: https://github.com/RaulMalik/halo
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

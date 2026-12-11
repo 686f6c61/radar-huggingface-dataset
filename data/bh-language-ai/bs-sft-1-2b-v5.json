@@ -5,7 +5,7 @@
   "author": "BH-Language-AI",
   "url": "https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v5",
   "created_at": "2026-12-10T16:10:17.000Z",
-  "updated_at": "2026-12-10T16:10:29.000Z",
+  "updated_at": "2026-12-10T19:51:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

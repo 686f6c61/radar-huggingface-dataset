@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Nassilya/my_awesome_wnut_model es un checkpoint de clasificación de tokens (token classification) obtenido al afinar el modelo camembert/camembert-base, un transformer encoder-only de 110.032.898 parámetros. El repositorio contiene únicamente pesos en formato safetensors (0,4 GB) y fue generado automáticamente con la librería transformers, sin model card redactada por el autor más allá de los datos que volcó el Trainer.
+`Nassilya/my_awesome_wnut_model` es un modelo de clasificación de tokens (token classification) obtenido mediante fine-tuning supervisado de `camembert/camembert-base`, un transformer encoder de tipo RoBERTa entrenado originalmente para francés. El modelo se ha ajustado con la librería Transformers y el `Trainer` estándar, siguiendo el flujo habitual de los tutoriales de Hugging Face para tareas de reconocimiento de entidades nombradas (NER), concretamente el asociado al dataset WNUT. El nombre del repositorio remite a ese tutorial, aunque la model card no identifica explícitamente el corpus de entrenamiento.
 
-El nombre del repositorio sugiere un ajuste orientado a la tarea WNUT de reconocimiento de entidades emergentes en texto ruidoso, típicamente generado por usuarios, pero la model card no documenta el conjunto de datos empleado (aparece como "None dataset"), ni el esquema de etiquetas, ni los idiomas objetivo. Las únicas métricas publicadas son las de validación del propio entrenamiento: F1 de 0,9759, precisión de 0,9742, recall de 0,9775 y exactitud de 0,9977.
+Se trata de un modelo pequeño y muy especializado: 110 millones de parámetros, pesos en safetensors y un repositorio de 0,9 GB. No es un modelo generativo ni un asistente conversacional, sino un extractor de etiquetas por token pensado para integrarse como componente de un pipeline de NLP. Su relevancia es limitada fuera de ese nicho: tiene una única descarga, ninguna valoración y una model card autogenerada con secciones sin completar, lo que lo convierte en un artefacto de experimentación más que en un modelo listo para producción.
 
-Su relevancia es limitada y de carácter experimental: se trata del artefacto típico de un ejercicio de fine-tuning (0 descargas y 0 likes en el momento de la consulta), sin licencia declarada, sin evaluación sobre un conjunto de test público y con una fecha de creación anómala (2026-09-11). Resulta útil como ejemplo reproducible de ajuste de CamemBERT para NER, pero no como componente listo para producción.
+La información pública es escasa: no se declara licencia, no se especifican idiomas soportados y el `model-index` no contiene resultados de benchmarks más allá de las métricas de validación que reporta el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only de la familia CamemBERT (RoBERTa), con cabeza de clasificación de tokens sobre la representación del token inicial de cada palabra |
-| Parametros totales | 110.032.898 (según safetensors) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la model card; el modelo base camembert/camembert-base admite hasta 512 tokens |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos safetensors en precisión completa) |
-| Idiomas soportados | no disponible; el modelo base está entrenado sobre corpus en francés |
+| Arquitectura | Transformer encoder tipo RoBERTa (CamemBERT base), clasificación de tokens |
+| Parametros totales | 110.032.898 |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (el modelo base CamemBERT emplea posiciones hasta 512 tokens; no confirmado en esta ficha) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar vía herramientas externas, no documentada por el autor) |
+| Idiomas soportados | no disponible (el modelo base está orientado a francés; el autor no declara idiomas) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (cargable con transformers) |
-| Tarea (pipeline) | token-classification |
-| Modelo base | camembert/camembert-base (las etiquetas del repositorio citan además almanach/camembert-base-legacy) |
-| Tamaño del repositorio | 0,4 GB |
-| Version de transformers declarada | 5.16.1 (PyTorch 2.11.0+cu128, Datasets 4.8.5, Tokenizers 0.23.1) |
+| Formato de pesos | safetensors |
+| Pipeline | token-classification |
+| Modelo base | camembert/camembert-base (la etiqueta del repo cita almanach/camembert-base-legacy) |
+| Tamano del repositorio | 0,9 GB |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer encoder-only con atención bidireccional completa, del orden de 110 millones de parámetros, tokenizador SentencePiece con vocabulario subpalabra y una cabeza lineal de clasificación por token que en tareas NER se aplica habitualmente solo al primer subtoken de cada palabra. Al ser un modelo de comprensión y no generativo, no dispone de decodificación autoregresiva, ni de modo de razonamiento, ni de decodificación especulativa. La model card no aporta detalles adicionales sobre capas, dimensión oculta o número de cabezas de atención.
+El modelo parte de CamemBERT base, un transformer encoder con arquitectura RoBERTa adaptada al francés, sobre el que se añade una cabeza de clasificación por token. El ajuste se realizó con el `Trainer` de Transformers durante 3 épocas, con un tamaño de lote de 16 en entrenamiento y evaluación, tasa de aprendizaje 2e-05, scheduler lineal, semilla 42 y el optimizador AdamW en su variante `ADAMW_TORCH_FUSED` con betas (0,9; 0,999) y epsilon 1e-08. El entrenamiento consta de 600 pasos en total (200 por época).
 
-El ajuste se realizó con los hiperparámetros que volcó el Trainer: 3 épocas, tasa de aprendizaje 2e-05, tamaño de lote de 16 en entrenamiento y evaluación, semilla 42, optimizador AdamW (variante torch fused, betas 0,9/0,999, epsilon 1e-08) y planificador lineal, con 200 pasos por época y 600 pasos totales. No se documenta el conjunto de datos, su composición, su tamaño ni si hubo una fase posterior de RLHF o DPO (poco habitual en clasificación de tokens). Las métricas de validación por época fueron: F1 0,9793 en la época 1, 0,9759 en la época 2 y 0,9753 en la época 3, lo que indica que el modelo ya estaba prácticamente convergido tras la primera época.
+No se documenta el dataset de entrenamiento: la model card indica "None dataset" y deja sin completar las secciones de descripción, usos previstos y datos de entrenamiento y evaluación. Tampoco se especifica el número de tokens de entrenamiento, la composición del corpus ni si hubo etapas de RLHF o DPO, algo por otra parte poco habitual en un modelo de clasificación de tokens. No se declara ninguna innovación técnica adicional (atención lineal, decodificación especulativa u otras).
 
 ## Capacidades
 
-- Clasificación de tokens sobre texto de entrada: asignación de una etiqueta a cada token o palabra, el mecanismo base de cualquier sistema de reconocimiento de entidades nombradas (NER).
-- Extracción de entidades potencialmente emergentes o poco frecuentes, a juzgar por el nombre del repositorio, aunque el esquema de etiquetas no está documentado.
-- Procesamiento de texto en francés, por herencia del modelo base; no hay evaluación ni declaración de otros idiomas.
-- Entrada de hasta 512 tokens con el tokenizador de CamemBERT.
-- Generación de texto: no. Razonamiento multi-paso: no. Código y matemáticas: no.
-- Tool calling o function calling: no soportado.
-- Capacidades de agente: no soportadas.
-- Visión, audio o multimodalidad: no soportadas.
-- Modo "thinking" o razonamiento explícito: no disponible.
+- Etiquetado de secuencias a nivel de token (token classification), orientado a tareas de reconocimiento de entidades nombradas.
+- Extracción de entidades en texto: el pipeline `token-classification` devuelve etiquetas y puntuaciones por token o entidad agregada.
+- Clasificación de fragmentos con contexto bidireccional completo, al ser un encoder.
+- No dispone de generación de texto libre, razonamiento multi-paso ni matemáticas.
+- No soporta tool calling ni function calling.
+- No está diseñado para uso agéntico.
+- Capacidades multilingües: no declaradas; el modelo base es de francés.
+- No incluye modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Preanotación en proyectos de etiquetado: el modelo puede generar propuestas de etiquetas sobre corpus en francés que después revisa un anotador humano, reduciendo el coste por documento en flujos con Prodigy, Label Studio o Doccano.
-- Extracción de entidades en publicaciones de redes sociales: el nombre del repositorio apunta a la tarea WNUT, centrada en texto ruidoso, informal y con erratas, un escenario donde un encoder afinado suele superar a modelos generativos grandes en coste por inferencia.
-- Anonimización y enmascarado de datos personales: al ser un clasificador de tokens, puede marcar nombres de persona, organizaciones y localizaciones para su sustitución en textos antes de almacenarlos o compartirlos.
-- Enriquecimiento de corpus para búsqueda: etiquetar entidades para construir índices con filtros por tipo de entidad en motores como Elasticsearch u OpenSearch.
-- Minería de menciones de marca o producto: detección de organizaciones y productos en reseñas y foros francófonos para análisis de reputación.
-- Componente auxiliar en pipelines de NLP: uso como extractor previo que alimenta un sistema de resolución de entidades, un grafo de conocimiento o un clasificador de intenciones.
-- Evaluación comparativa de técnicas de fine-tuning: dado que el repositorio documenta todos los hiperparámetros, sirve como referencia reproducible en experimentos académicos sobre ajuste de CamemBERT.
-
-En todos los casos, la ausencia de un esquema de etiquetas documentado obliga a inspeccionar el campo id2label del checkpoint antes de plantear cualquier uso real.
+- Extracción de entidades en textos franceses: dado que el modelo base es CamemBERT, el uso más coherente es identificar nombres de personas, organizaciones y lugares en documentos en francés, siempre que se valide el esquema de etiquetas con el que fue entrenado.
+- Preprocesado de pipelines de NLP: servir como primer paso para anonimizar o enmascarar entidades personales antes de enviar texto a otros sistemas.
+- Etiquetado de corpus para anotación semiautomática: usar las predicciones como preanotación que un humano revisa, reduciendo el coste de construir datasets NER.
+- Enrutamiento de documentos: clasificar tokens relevantes para decidir a qué cola o departamento va un texto (por ejemplo, detección de menciones a organizaciones en correos).
+- Prototipado e investigación: reproducir el flujo del tutorial WNUT con fines docentes o como línea base frente a modelos NER más modernos.
+- Integración ligera en servicios: con 110 millones de parámetros, puede ejecutarse en CPU o en GPU de gama baja dentro de un microservicio de extracción de entidades con latencia baja.
+- No se recomienda como base para asistentes conversacionales ni para generación de contenido.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados disponibles son los de la evaluación interna durante el entrenamiento, sobre un conjunto de validación no identificado. No hay resultados de MMLU, HumanEval, GSM8K ni de ningún otro benchmark estándar, y el model-index del repositorio está vacío.
+El `model-index` del autor no contiene resultados (`results: []`). Las únicas cifras disponibles son las métricas de validación reportadas en la model card, sin identificar el conjunto de evaluación:
 
-| Metrica (conjunto de validacion no identificado) | Epoca 1 (paso 200) | Epoca 2 (paso 400) | Epoca 3 (paso 600) |
-|---|---|---|---|
-| Validation loss | 0,0120 | 0,0115 | 0,0120 |
-| Precision | 0,9765 | 0,9742 | 0,9742 |
-| Recall | 0,9820 | 0,9775 | 0,9764 |
-| F1 | 0,9793 | 0,9759 | 0,9753 |
-| Accuracy | 0,9980 | 0,9977 | 0,9977 |
+| Metrica | Valor |
+|---|---|
+| Loss (validacion) | 0,0313 |
+| Precision | 0,9782 |
+| Recall | 0,9596 |
+| F1 | 0,9688 |
+| Accuracy | 0,9971 |
 
-No se han publicado resultados de benchmarks comparables en la informacion disponible. La exactitud cercana a 1,0 es esperable en clasificación de tokens por el fuerte desbalance de la etiqueta mayoritaria "O" (token sin entidad), por lo que no debe interpretarse como una medida de calidad en la detección de entidades.
+Evolución por época según la model card:
+
+| Epoca | Paso | Validation loss | Precision | Recall | F1 | Accuracy |
+|---|---|---|---|---|---|---|
+| 1 | 200 | 0,0423 | 0,9771 | 0,9607 | 0,9688 | 0,9971 |
+| 2 | 400 | 0,0332 | 0,9782 | 0,9596 | 0,9688 | 0,9971 |
+| 3 | 600 | 0,0313 | 0,9782 | 0,9596 | 0,9688 | 0,9971 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las métricas anteriores no son comparables directamente con las de otros modelos sin conocer el conjunto de evaluación y el esquema de etiquetas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 0,45 GB en fp32 y 0,22 GB en fp16 para los pesos de los 110 millones de parámetros, más el consumo de activaciones, que crece con la longitud de secuencia hasta 512 tokens.
-- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM es suficiente; una NVIDIA RTX 3060, RTX 4090, T4, A10 o A100 funcionan sin problema, aunque estarán infrautilizadas.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier tarjeta de los últimos diez años, e incluso en CPU con latencias aceptables para lotes pequeños.
-- Opciones de despliegue: pipeline de transformers, ONNX Runtime o optimum para exportación a ONNX, TorchServe o BentoML para servir el endpoint, y FastAPI con uvicorn para integraciones ligeras. llama.cpp, Ollama, vLLM y TGI no son opciones adecuadas: no existe conversión a GGUF y el modelo no es generativo.
-- Latencia y throughput estimados: no disponible en la información proporcionada. Las métricas de inferencia no se publicaron y dependen del hardware, del tamaño de lote y de la longitud de las secuencias.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB solo para pesos (110 millones de parámetros), más activaciones y overhead del runtime; en la práctica, menos de 2 GB en la mayoría de configuraciones.
+- En fp16 o bf16, los pesos ocupan alrededor de 0,22 GB; la cuantización a int8 reduciría esa cifra a unos 0,11 GB.
+- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU para lotes pequeños.
+- GPU de centro de datos (A100, H100) innecesarias para este tamaño; solo tendrían sentido para procesar grandes volúmenes en paralelo.
+- Opciones de despliegue: pipeline de Transformers, Text Generation Inference no aplica (no es generativo), ONNX Runtime, TorchServe o un servicio FastAPI con `pipeline("token-classification")`.
+- Latencia y throughput: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera un throughput alto en GPU y aceptable en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Rendimiento |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nassilya/my_awesome_wnut_model | 110.032.898 | no disponible (base: 512) | Clasificación de tokens | no disponible | F1 0,9759 en validación interna (conjunto no identificado) |
-| camembert/camembert-base | ~110 millones (mismo orden) | 512 tokens | Modelo de lenguaje enmascarado (MLM) | no verificada en la información disponible | No aplica: es el modelo base, no una tarea supervisada |
-| almanach/camembert-base-legacy | no disponible | no disponible | MLM | no verificada en la información disponible | No disponible |
-| Fine-tunes de CamemBERT para NER francés (por ejemplo, sobre WikiNER) | ~110 millones | 512 tokens | Clasificación de tokens | no verificada en la información disponible | No comparable: las etiquetas y el conjunto de evaluación difieren, por lo que la comparación de F1 no es válida |
+| Nassilya/my_awesome_wnut_model | 110 M | no disponible | Token classification (NER) | no disponible | Hugging Face, 1 descarga |
+| camembert/camembert-base | ~110 M | 512 tokens (arquitectura base) | Modelo de lenguaje enmascarado (francés) | MIT (según el modelo base original) | Hugging Face, ampliamente usado |
+| Jean-Baptiste/camembert-ner | ~110 M | 512 tokens | NER en francés | no verificada en esta ficha | Hugging Face |
+| dslim/bert-base-NER | ~110 M | 512 tokens | NER en inglés | MIT (según el repositorio original) | Hugging Face |
 
-La comparación numérica con otras alternativas no es posible con los datos disponibles: el conjunto de evaluación de este modelo no está identificado y el esquema de etiquetas tampoco, de modo que un F1 de 0,9759 no es equiparable al de ningún otro sistema publicado.
+La comparación es aproximada: no se dispone de métricas homogéneas entre estos modelos en la información proporcionada, y las cifras de licencia y contexto de los alternativos deben verificarse en sus propias fichas.
 
 ## Limitaciones y advertencias
 
-- Repositorio experimental: la model card se generó automáticamente y contiene secciones sin rellenar ("More information needed"). No hay documentación del autor sobre uso previsto, datos o limitaciones.
-- Licencia no declarada: sin licencia explícita no puede asumirse permiso de uso comercial. Además, si se invoca la licencia del modelo base, conviene verificarla por separado, ya que el repositorio cita dos bases distintas (camembert/camembert-base y almanach/camembert-base-legacy).
-- Esquema de etiquetas desconocido: no se documenta id2label. Sin ese dato, la salida del modelo carece de significado operativo y las métricas publicadas no son interpretables.
-- Conjunto de evaluación no identificado: el F1 y el resto de métricas proceden de una partición de validación no descrita, sin conjunto de test independiente, por lo que existe riesgo de sobreajuste a los datos de desarrollo.
-- Exactitud engañosa: un valor de 0,9977 en clasificación de tokens suele reflejar el predominio de la etiqueta "O" y no un buen desempeño en la detección de entidades reales.
-- Alucinación trasladada al dominio de la clasificación: el riesgo se manifiesta como etiquetado espurio, entidades inventadas o falsos positivos en texto ambiguo, no como texto generado.
-- Idioma: no hay declaración de idiomas soportados; el comportamiento fuera del francés no está evaluado y previsiblemente será deficiente.
-- Sesgos heredados: el modelo base se entrenó sobre grandes corpus web (OSCAR), de modo que puede reproducir sesgos de género, origen o ideología presentes en esos datos.
-- Validación comunitaria nula: 0 descargas y 0 likes, sin issues ni discusiones que avalen el artefacto. La fecha de creación registrada (2026-09-11) es anómala.
-- Ruido en el nombre de la tarea: el nombre sugiere WNUT, pero al no documentarse el dataset no puede confirmarse que el modelo detecte entidades emergentes ni que cubra las categorías típicas de esa tarea.
+- Model card autogenerada e incompleta: no se documentan datos de entrenamiento, usos previstos ni limitaciones.
+- No se declara licencia, lo que impide confirmar si el uso comercial está permitido; conviene contactar con el autor o asumir la licencia del modelo base.
+- No se declaran idiomas soportados; el modelo base es de francés y su uso en castellano no está validado.
+- Métricas de validación sin contexto: se desconoce el conjunto de evaluación, el esquema de etiquetas y si hubo fuga de datos, por lo que el F1 de 0,9688 no debe tomarse como garantía de generalización.
+- Riesgo de sobreajuste al corpus de entrenamiento: con solo 600 pasos y sin datos de validación independientes documentados, el rendimiento fuera de dominio es incierto.
+- Riesgo de alucinación en el sentido de falsos positivos de entidades: un modelo NER puede etiquetar tokens incorrectamente, especialmente en dominios distintos al de entrenamiento.
+- Sin soporte de generación ni de razonamiento: no debe emplearse para tareas para las que no fue entrenado.
+- Actividad mínima en el repositorio (1 descarga, 0 likes) y actualización reciente: no hay evidencia de mantenimiento ni de soporte por parte del autor.
+- Para producción, se recomienda validar con un conjunto propio y comparar con alternativas NER consolidadas antes de adoptarlo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Nassilya/my_awesome_wnut_model
-- Modelo base citado en la model card: https://huggingface.co/camembert/camembert-base
-- Modelo base citado en las etiquetas del repositorio: https://huggingface.co/almanach/camembert-base-legacy
-- Artículo de CamemBERT (Martin et al., 2019): https://arxiv.org/abs/1911.03894
-- Repositorio oficial de CamemBERT: https://github.com/facebookresearch/fairseq/tree/main/examples/camembert
-
-La búsqueda web realizada no devolvió resultados relevantes sobre el modelo: los enlaces recuperados corresponden a foros de soporte sobre Facebook y limpieza de archivos temporales, sin relación con este checkpoint.
+- Modelo base CamemBERT: https://huggingface.co/camembert/camembert-base
+- Modelo base alternativo citado en las etiquetas: https://huggingface.co/almanach/camembert-base-legacy
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

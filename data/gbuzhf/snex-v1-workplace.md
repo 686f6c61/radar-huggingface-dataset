@@ -2,114 +2,79 @@
 
 ## Resumen
 
-SNEX-V1-workplace es un modelo publicado en Hugging Face por el usuario gbuzhf bajo licencia Apache 2.0 y con acceso restringido (gated): para descargarlo es necesario aceptar las condiciones del repositorio. En el momento de redactar esta ficha, la model card no esta disponible publicamente y los metadatos del repositorio no incluyen informacion sobre arquitectura, numero de parametros, longitud de contexto ni idiomas soportados, por lo que no es posible determinar con rigor que tipo de modelo es ni que tarea resuelve.
+SNEX-V1-workplace es un modelo de lenguaje conversacional publicado por el usuario gbuzhf en Hugging Face bajo licencia Apache 2.0. El repositorio contiene pesos en formato GGUF, lo que indica que está pensado para inferencia mediante llama.cpp u otros motores compatibles con este formato, y cuenta con aproximadamente 35.500 millones de parámetros según los datos de safetensors asociados al repositorio. El tamaño del repositorio (372,6 GB) es coherente con un modelo de ese orden de magnitud distribuido en múltiples cuantizaciones.
 
-El nombre del repositorio sugiere una variante orientada a entornos laborales ("workplace"), pero se trata unicamente de una inferencia a partir del identificador y no de un dato confirmado por el autor. El repositorio no tiene etiqueta de pipeline asignada, lo que impide saber si se trata de un modelo de generacion de texto, un modelo multimodal, un adaptador o un artefacto derivado.
+La información pública disponible es muy escasa: no se especifica la arquitectura concreta, el pipeline, los idiomas soportados ni los datos de entrenamiento. La model card no aporta detalles técnicos más allá de las etiquetas del repositorio, que indican compatibilidad con endpoints y uso conversacional. El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos.
 
-La relevancia actual del modelo es limitada desde el punto de vista de la evaluacion tecnica: registra cero descargas y cero interacciones, fue creado el 22 de octubre de 2026 y no cuenta con documentacion, benchmarks ni ejemplos de uso publicos. Cualquier decision de adopcion deberia posponerse hasta que el autor publique la model card o hasta que se obtenga acceso al repositorio y se inspeccionen los pesos reales.
+Por su tamaño (≈35,5 B de parámetros) y su formato GGUF, el modelo se sitúa en la categoría de modelos de gran tamaño orientados a despliegue local o en servidores con GPU de alta capacidad, aunque la falta de documentación impide confirmar detalles clave como la longitud de contexto o el esquema de cuantización empleado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Parametros totales | 35.505.251.456 (≈35,5 B) |
+| Parametros activos | no disponible (no se confirma que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio no publica variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible (no se declara ninguna etiqueta de idioma) |
+| Tipos de cuantizacion | no disponible (el repositorio contiene archivos GGUF) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se ha publicado el listado de archivos del repositorio) |
-
-Otros datos registrados en los metadatos de Hugging Face:
-
-| Campo | Valor |
-|---|---|
-| Identificador | gbuzhf/SNEX-V1-workplace |
-| Autor | gbuzhf |
-| Etiquetas | license:apache-2.0, region:us |
-| Pipeline | no disponible |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-10-22 |
-| Ultima actualizacion | 2026-10-22 |
+| Formato de pesos | GGUF (según tags del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. Se desconoce si se trata de un transformer denso, un transformer con mezcla de expertos, un modelo hibrido con componentes de espacio de estados, o un adaptador sobre un modelo base existente. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del corpus, la existencia de fases de ajuste supervisado, RLHF o DPO, ni sobre tecnicas de optimizacion como decodificacion especulativa, atencion lineal o cuantizacion durante el entrenamiento.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible. Los tags del repositorio no indican si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida. El único dato estructural fiable es el recuento de parámetros (≈35,5 B) y el formato de distribución (GGUF).
 
-El unico indicio contextual es la actividad publica del autor en Hugging Face, donde mantiene repositorios derivados de modelos de gran tamano con nomenclatura MoE (por ejemplo, variantes etiquetadas como "35B-A3B" y cuantizaciones GGUF de modelos de terceros). Este patron es coherente con la publicacion de adaptaciones o fusiones de modelos existentes, pero no permite afirmar nada sobre SNEX-V1-workplace en concreto. Cualquier afirmacion sobre su arquitectura seria especulativa.
+Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La etiqueta "conversational" sugiere un ajuste orientado a diálogo, pero no se detalla el proceso. No se dispone de información sobre innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generacion de texto: no confirmado.
-- Razonamiento multi-paso: no confirmado.
-- Generacion de codigo: no confirmado.
-- Matematicas: no confirmado.
-- Vision o audio: no confirmado.
-- Tool calling / function calling: no confirmado.
-- Soporte de agentes: no confirmado.
-- Capacidades multilingues: no confirmado; el repositorio no declara ningun idioma.
-- Modo "thinking" o razonamiento extendido: no confirmado.
-
-No se dispone de model card, ejemplos de inferencia ni resultados de evaluacion que permitan verificar ninguna capacidad concreta.
+- Generación de texto conversacional: el tag "conversational" indica que el modelo está ajustado para mantener diálogos multi-turno.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante infraestructura de inferencia estándar de Hugging Face.
+- Inferencia en formato GGUF: permite su ejecución con llama.cpp y motores derivados.
+- Capacidades de razonamiento, código, matemáticas o visión: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de pensamiento (etiquetas think), visión o audio: no disponible.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin conocer la arquitectura, el tamano y el dominio de entrenamiento del modelo. Los escenarios que se enumeran a continuacion son condicionales y solo resultarian aplicables si la inspeccion del repositorio confirmase las capacidades correspondientes:
-
-- Asistentes internos de documentacion: si el modelo admite contexto largo y ajuste por instrucciones, podria emplearse para responder preguntas sobre manuales corporativos; la idoneidad depende de una ventana de contexto verificada, actualmente desconocida.
-- Clasificacion y extraccion de informacion en flujos administrativos: requiere confirmar que el modelo soporta tareas discriminativas y que su licencia Apache 2.0 se aplica a los pesos y no solo al repositorio.
-- Generacion asistida de textos internos: utilizable si la calidad en castellano esta validada; no hay evidencia de soporte multilingue.
-- Integracion en pipelines de codigo: solo si se confirma entrenamiento en codigo y soporte de tool calling, datos no publicados.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 es el unico dato favorable confirmado, aunque el acceso gated anade una dependencia operativa respecto al autor.
-- Evaluacion comparativa interna: el modelo podria servir como candidato a testear en un banco de pruebas propio, dado su bajo coste de adquisicion, pero sin documentacion el esfuerzo de evaluacion recae integramente en el equipo adoptante.
+- Asistente conversacional autoalojado: al distribuirse en GGUF y con licencia Apache 2.0, puede desplegarse en infraestructura propia para conversaciones multi-turno sin dependencia de APIs externas, siempre que se acepten las condiciones de acceso al repositorio.
+- Prototipado de chatbots internos: la licencia permisiva facilita integrar el modelo en herramientas corporativas de atención interna, aunque la ausencia de documentación obliga a validar su comportamiento antes de usarlo en producción.
+- Experimentación con cuantizaciones: al estar en formato GGUF, es adecuado para comparar variantes de cuantización en términos de calidad y consumo de memoria en un modelo de ≈35,5 B.
+- Investigación sobre modelos de gran tamaño: sirve como objeto de estudio para analizar el comportamiento de modelos de esta escala en tareas conversacionales, dado que el recuento de parámetros está documentado.
+- Evaluación comparativa interna: puede emplearse como referencia en pruebas A/B frente a otros modelos de tamaño similar, midiendo calidad de respuesta y latencia en el hardware disponible.
+- Despliegue en entornos con requisitos de soberanía del dato: al poder ejecutarse localmente con llama.cpp, encaja en escenarios donde los datos no deben salir de la infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No existen datos de MMLU, HumanEval, GSM8K, MATH, MT-Bench ni de ninguna otra evaluacion estandar, ni metricas de latencia o throughput. Tampoco se dispone de comparaciones publicadas por el autor.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al desconocerse el numero de parametros no es posible calcularla; como referencia general, un modelo denso de 7B en FP16 requiere del orden de 14 GB de VRAM solo para pesos, y uno de 70B en torno a 140 GB, pero no hay confirmacion de que SNEX-V1-workplace se situe en ninguno de estos rangos.
-- GPU recomendadas: no disponible. La recomendacion depende del tamano real; sin ese dato no puede distinguirse entre una RTX 4090, una A100 80GB o un despliegue multi-GPU con H100.
-- Viabilidad en GPU de consumo: no determinable con la informacion actual. El repositorio no publica cuantizaciones GGUF, AWQ ni GPTQ que permitan reducir requisitos de memoria.
-- Opciones de despliegue: no disponible. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni Transformers; la falta de etiqueta de pipeline y de listado de pesos impide verificar formatos.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ≈35,5 B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 20-24 GB de VRAM, y las de 8 bits en torno a 35-40 GB, aunque estas cifras no están confirmadas para este modelo concreto.
+- GPU recomendadas: no disponible. Por el tamaño del modelo, serían necesarias GPU de alta capacidad (A100, H100) para cuantizaciones altas; las RTX 4090 (24 GB) podrían alojar cuantizaciones de 4 bits, sin confirmación oficial.
+- ¿Cabe en GPU de consumo? Posiblemente en RTX 4090 o GPUs con 24 GB o más usando cuantización de 4 bits, pero no hay datos publicados que lo confirmen.
+- Opciones de despliegue: llama.cpp y motores compatibles con GGUF; el tag "endpoints_compatible" apunta a soporte en la infraestructura de endpoints de Hugging Face.
 - Latencia y throughput estimados: no disponible.
-
-Nota operativa: el acceso gated implica que cualquier evaluacion de hardware requiere primero la aprobacion manual de acceso por parte del autor, lo que anade latencia al proceso de adopcion.
 
 ## Comparativa con modelos similares
 
-No disponible. La comparacion con alternativas exige conocer el tamano, la arquitectura y la tarea objetivo del modelo, y ninguno de estos datos esta publicado. A modo de referencia del ecosistema, la tabla recoge modelos abiertos con licencia permisiva que suelen servir de base para comparaciones, pero no se establece ninguna equivalencia con SNEX-V1-workplace:
-
-| Modelo | Parametros | Contexto | Licencia | Observaciones |
-|---|---|---|---|---|
-| SNEX-V1-workplace | no disponible | no disponible | Apache 2.0 | Acceso gated, sin model card ni benchmarks |
-| Alternativas comparables | no disponible | no disponible | no disponible | No es posible seleccionar comparadores sin conocer la categoria del modelo |
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de contexto que permitan una comparación fundamentada con otros modelos de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card, ficha tecnica ni ejemplos de uso, lo que impide evaluar el modelo antes de descargarlo.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que introduce una dependencia del autor para cualquier uso, incluido el comercial.
-- Cero validacion comunitaria: con 0 descargas y 0 likes no existe evidencia independiente sobre calidad, estabilidad ni comportamiento.
-- Sesgos desconocidos: al no publicarse la composicion del dataset de entrenamiento no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Riesgo de alucinacion no caracterizado: no hay evaluaciones de fidelidad factual ni de tasa de alucinacion.
-- Cobertura idiomatica incierta: no se declara ningun idioma soportado, por lo que el rendimiento en castellano es desconocido.
-- Ambiguedad de licencia: aunque la etiqueta indica Apache 2.0, conviene verificar que la licencia cubre los pesos y no solo los archivos del repositorio, especialmente si el modelo deriva de otro modelo base con condiciones adicionales.
-- Fecha de creacion atipica (2026-10-22) y actualizacion inmediata sin contenido visible: sugiere un repositorio en estado inicial o de prueba.
-- No apto para produccion sin evaluacion previa: cualquier despliegue exigiria auditoria de pesos, pruebas de carga y validacion de calidad por parte del equipo adoptante.
+- Documentación inexistente: no hay model card técnica, por lo que se desconocen arquitectura, contexto, idiomas y proceso de entrenamiento.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Riesgo de alucinación: no evaluado; sin benchmarks ni evaluaciones publicadas no puede estimarse su fiabilidad.
+- Sesgos: no documentados.
+- Limitaciones de contexto e idioma: no disponibles; no puede garantizarse un rendimiento adecuado en castellano.
+- Uso comercial: la licencia Apache 2.0 lo permite en principio, pero las condiciones de acceso gated del repositorio deben revisarse antes de un uso en producción.
+- Madurez del proyecto: con una única descarga y un único "like" en el momento de la consulta, no hay evidencia de validación por parte de la comunidad; no se recomienda su uso en producción sin una evaluación propia exhaustiva.
+- Trazabilidad: el autor es un usuario individual (gbuzhf) sin documentación sobre el origen de los datos de entrenamiento, lo que plantea incertidumbre sobre posibles problemas de licencias de los datos subyacentes.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/gbuzhf/SNEX-V1-workplace
-- Perfil del autor en Hugging Face: https://huggingface.co/gbuzhf
-- Indice de modelos del autor en modelindex.dev: https://modelindex.dev/orgs/gbuzhf
-- Listado de modelos del autor en Essa Mamdani: https://essamamdani.com/ai-models/company/gbuzhf
-- Repositorio GGUF del autor (referencia de su actividad publica, no relacionado con este modelo): https://huggingface.co/gbuzhf/Ornith-1.5-35B-A3B-Abliterated-MTP-UD-APEX-GGUF
-- Paper tecnico: no disponible
-- Blog o anuncio del autor: no disponible
-- Demo o espacio de inferencia: no disponible
+- Hugging Face: https://huggingface.co/gbuzhf/SNEX-V1-workplace
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

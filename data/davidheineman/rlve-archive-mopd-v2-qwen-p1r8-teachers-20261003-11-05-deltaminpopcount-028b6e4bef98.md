@@ -2,54 +2,48 @@
 
 ## Resumen
 
-Este repositorio contiene un checkpoint archivado de un modelo de lenguaje de aproximadamente 1.543 millones de parametros (1,54 B) etiquetado con la arquitectura `qwen2`. No se trata de un modelo publicado como producto final, sino de la preservacion del estado final de un entrenamiento de investigacion: la model card indica que es un "archived checkpoint" correspondiente al paso 149 de un run interno denominado `05-DeltaMinPopcount`, dentro de la ruta `runs/mopd-v2-qwen-p1r8-teachers-20261003-115039/resumable/05-DeltaMinPopcount`. El repositorio pertenece al usuario `davidheineman` y esta marcado con las etiquetas `rlve`, `scratch-archive`, `safetensors` y `region:us`.
+El modelo identificado como `davidheineman/rlve-archive-mopd-v2-qwen-p1r8-teachers-20261003-11-05-deltaminpopcount-028b6e4bef98` es un checkpoint archivado de un experimento de entrenamiento con refuerzo (RLVE, aparentemente una variante de RL con verificacion) sobre una base Qwen2 de aproximadamente 1.500 millones de parametros. Lo publica el usuario de Hugging Face `davidheineman` dentro de un grupo de experimentos denominado `mopd-v2-qwen-p1r8-teachers`, con fecha de octubre de 2026. No se trata de un modelo final pensado para uso general, sino de una instantanea intermedia (paso 149) conservada para reproducibilidad e inspeccion.
 
-El nombre del checkpoint sugiere un contexto de investigacion sobre aprendizaje por refuerzo o destilacion (las siglas `rlve` y el termino `teachers` en la ruta apuntan a un esquema con modelos docentes), junto con una variante identificada como `DeltaMinPopcount`. Sin embargo, la informacion proporcionada no incluye ninguna descripcion tecnica del objetivo de entrenamiento, del dataset utilizado ni de los resultados obtenidos, por lo que estas interpretaciones son meramente indiciarias y no deben tomarse como datos confirmados.
+El checkpoint corresponde a la categoria "older archive backlog" del autor, es decir, un archivo de experimentos detenidos o antiguos. La model card indica que se conserva el estado exacto revisado, incluidos los estados de optimizador y RNG cuando estaban presentes, y que para reanudar el entrenamiento hay que restaurar el directorio `checkpoint/` completo. No se documenta ninguna capacidad, benchmark, licencia ni idioma soportado.
 
-Su relevancia practica es limitada de cara a produccion: se trata de un artefacto de archivo con cero descargas y cero valoraciones, sin licencia declarada, sin idiomas declarados y sin pipeline asignado. Resulta util principalmente como material de trazabilidad para reproducir o auditar un experimento concreto, no como modelo listo para desplegar.
+Su relevancia es acotada: resulta util para quien quiera auditar o continuar una linea de experimentacion concreta de RL sobre Qwen2, pero no es un modelo que se deba desplegar en produccion ni evaluar como un asistente general. La ausencia de licencia explicita y de documentacion funcional limita seriamente su uso fuera del contexto de investigacion del propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen2 (transformer decoder-only, segun la etiqueta del repositorio) |
-| Parametros totales | 1.543.714.304 (~1,54 B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (familia Qwen2, segun tag `qwen2`) |
+| Parametros totales | 1.543.714.304 (dato real de safetensors) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio contiene pesos en safetensors; no se listan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`hf-safetensors`) |
-
-Otros datos del repositorio: tamano del repositorio 3,1 GB; creado el 2026-10-05 y actualizado el mismo dia; 0 descargas y 0 likes; region `us`.
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion fiable sobre la arquitectura es la etiqueta `qwen2`, que situa el modelo dentro de la familia Qwen2 de transformers decoder-only. El recuento real de parametros en safetensors (1.543.714.304) es coherente con un modelo de la escala de 1,5 B, lo que encaja con el rango habitual de esta familia. No se dispone de informacion sobre numero de capas, dimensiones ocultas, numero de cabezas de atencion ni sobre el uso de atencion agrupada (GQA), por lo que no se pueden confirmar detalles estructurales mas alla de la etiqueta.
+La arquitectura subyacente es un transformer decoder-only de la familia Qwen2, con alrededor de 1.540 millones de parametros. El nombre del repositorio sugiere una base "qwen-p1r8" (probablemente Qwen2 de 1.8B o similar) sometida a un proceso de entrenamiento con refuerzo dentro de un grupo de experimentos con "teachers" (posible destilacion o aprendizaje por preferencias con multiples profesores). El checkpoint archivado corresponde al paso 149 de un run con identificador W&B `49e3a467`, bajo el subexperimento `05-DeltaMinPopcount`.
 
-Respecto al entrenamiento, la model card solo documenta metadatos de archivado: la ruta de origen del scratch (`runs/mopd-v2-qwen-p1r8-teachers-20261003-115039/resumable/05-DeltaMinPopcount`), el paso final del checkpoint (149), el identificador de ejecucion de Weights & Biases (`49e3a467`) y el formato de guardado (`hf-safetensors`). No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si se aplicaron tecnicas de ajuste como RLHF, DPO o destilacion, ni que representa la variante `DeltaMinPopcount`. Tampoco se documenta ninguna innovacion tecnica de inferencia (decodificacion especulativa, atencion lineal, etc.).
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO, ni sobre innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). La model card solo indica que el export de Hugging Face incluye la configuracion original del modelo y el tokenizer, y que los checkpoints distribuidos conservan el estado de optimizador y RNG cuando estaba presente. Se recomienda restaurar el directorio `checkpoint/` completo antes de reanudar el entrenamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- Por la etiqueta `qwen2` se puede inferir generacion de texto autoregresiva, pero no hay confirmacion explicita del autor.
+- Generacion de texto autoregresiva heredada de la base Qwen2 (no verificada en este checkpoint).
+- Razonamiento y codigo: potencialmente presentes por la base Qwen2, pero no documentados ni evaluados en esta ficha.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio, razonamiento extendido): no disponibles.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Capacidades especiales (thinking mode, vision, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que no hay informacion sobre el comportamiento, el ajuste ni las capacidades del modelo, no es posible recomendar casos de uso en produccion con garantias. Los siguientes escenarios son los unicos razonables dado que se trata de un checkpoint de archivo:
-
-- Auditoria y trazabilidad de experimentos: el repositorio permite recuperar el estado exacto del paso 149 de un run concreto (W&B `49e3a467`), util para reproducir o verificar resultados de investigacion internos.
-- Reproduccion de experimentos de investigacion: sirve como punto de partida para reanudar o comparar variantes dentro de la misma campaña de entrenamiento.
-- Analisis de pesos y activaciones: al estar en safetensors, permite inspeccionar pesos y estadisticas internas con herramientas estandar, sin necesidad de ejecutar inferencia.
-- Fine-tuning experimental: podria emplearse como inicializacion en un pipeline propio de ajuste, siempre que se resuelva antes la cuestion de licencia.
-- Docencia y formacion: util como ejemplo de estructura de repositorio y formato de checkpoint en flujos con Megatron y exportacion a safetensors.
-- Pruebas de infraestructura: su tamano (~3,1 GB) lo hace manejable para validar pipelines de carga, conversion o despliegue en entornos de laboratorio.
-
-No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni ninguna tarea orientada a usuario final, porque no existe ninguna evaluacion publicada que respalde su calidad, seguridad o alineacion.
+- Reproduccion de experimentos de RL: restaurar el directorio `checkpoint/` y reanudar el entrenamiento desde el paso 149 para continuar la linea `05-DeltaMinPopcount` con el mismo estado de optimizador y RNG.
+- Auditoria de lineage: inspeccionar la configuracion original, el tokenizer y los metadatos del run W&B `49e3a467` para reconstruir la trazabilidad del experimento.
+- Comparacion de checkpoints intermedios: analizar la evolucion del modelo entre pasos dentro del grupo `mopd-v2-qwen-p1r8-teachers` para estudiar la dinamica del entrenamiento con refuerzo.
+- Investigacion sobre destilacion o aprendizaje con profesores: usar el checkpoint como referencia intermedia en estudios sobre "teachers" y politicas de RL.
+- Analisis de estabilidad del entrenamiento: examinar pesos y estados guardados para detectar divergencias o colapsos en runs detenidos.
+- Base para experimentos controlados: partir de este checkpoint en lugar de la base Qwen2 original para aislar el efecto de las etapas previas de RL en ablaciones.
 
 ## Benchmarks y rendimiento
 
@@ -57,42 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (calculada a partir de 1,54 B de parametros, sin incluir overhead de activaciones ni cache KV):
-  - fp16 / bf16: en torno a 3,1 GB de pesos.
-  - int8: en torno a 1,5-1,8 GB.
-  - int4: en torno a 0,9-1,2 GB.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabria en cualquier GPU con 4 GB o mas de VRAM para fp16 y en GPUs de gama de consumo modernas (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) para cuantizaciones de 8 y 4 bits.
-- Compatibilidad con GPU de consumo: probable por tamano, aunque no confirmada por el autor.
-- Opciones de despliegue: no documentadas. El formato `hf-safetensors` es compatible con librerias estandar (Transformers, vLLM, TGI), pero no hay confirmacion de que el checkpoint cargue correctamente ni de que exista configuracion acompanante.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,1 GB solo para pesos, mas overhead de activaciones y KV cache (estimacion orientativa de 4-6 GB en funcion de la longitud de contexto).
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 1,6 GB para pesos; en 4 bits, alrededor de 0,8 GB.
+- GPU recomendadas: RTX 3090, RTX 4090, A100 o H100 para entrenamiento o reanudacion; cualquier GPU consumer con 8 GB o mas para inferencia en cuantizacion.
+- Cabe en GPU consumer: si, en tarjetas con 6-8 GB o mas segun cuantizacion.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM, TGI (previa conversion a los formatos correspondientes; el repo solo incluye safetensors).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa se ofrece como referencia externa por escala y familia. Los datos de los modelos alternativos provienen del conocimiento general de la familia Qwen2 y no de la informacion proporcionada para este repositorio.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Este checkpoint (`rlve-archive-mopd-v2-qwen-p1r8-...`) | ~1,54 B | no disponible | no disponible | Repositorio de archivo, 0 descargas |
-| Qwen2-1.5B (referencia de familia) | ~1,54 B | no disponible en esta ficha | no disponible en esta ficha | Modelo publicado por Alibaba |
-| Alternativas de escala ~1,5 B (por ejemplo, Qwen2.5-1.5B o SmolLM2-1.7B) | ~1,5-1,7 B | no disponible en esta ficha | no disponible en esta ficha | Modelos publicados |
+| Este checkpoint (rlve-archive, Qwen2 1.5B) | 1.543.714.304 | no disponible | no disponible | Hugging Face (4 descargas) |
+| Qwen2-1.5B (base oficial) | ~1.500 millones | 32.768 tokens (segun la familia Qwen2) | Apache 2.0 (segun la familia Qwen2) | Hugging Face, ampliamente disponible |
+| Qwen2.5-1.5B | ~1.500 millones | 32.768 tokens (segun la familia Qwen2.5) | Apache 2.0 (segun la familia Qwen2.5) | Hugging Face, ampliamente disponible |
+| SmolLM2-1.7B | ~1.700 millones | 8.192 tokens (segun SmolLM2) | Apache 2.0 (segun SmolLM2) | Hugging Face, ampliamente disponible |
 
-No se dispone de datos de rendimiento de este checkpoint que permitan una comparacion cuantitativa con las alternativas.
+La comparativa es orientativa: los datos de los modelos alternativos provienen del conocimiento general de sus familias y no de la informacion proporcionada para este checkpoint. Este checkpoint no declara licencia ni contexto, por lo que no es directamente comparable en terminos de uso comercial.
 
 ## Limitaciones y advertencias
 
-- Se trata de un checkpoint de archivo de investigacion, no de un modelo final validado.
-- Licencia no declarada: no se puede asumir permiso de uso comercial ni redistribucion. Es un riesgo legal directo para produccion.
-- Sin idiomas declarados: se desconoce el soporte multilingue real.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia de calidad, seguridad ni alineacion.
-- Riesgo de alucinacion: no evaluado; al ser un fine-tuning de investigacion sobre una base Qwen2, el comportamiento final puede diferir del modelo base.
-- Posibles sesgos: no documentados por el autor. La ausencia de informacion sobre el dataset impide evaluar sesgos.
-- Contexto maximo desconocido: no se puede planificar el uso con ventanas largas.
-- Trazabilidad parcial: se conocen la ruta de scratch, el paso final (149) y el ID de W&B (`49e3a467`), pero no hay informe asociado en el repositorio.
-- Cero descargas y cero valoraciones: sin validacion por parte de la comunidad.
-- Cualquier uso en produccion requeriria una evaluacion propia previa, ademas de aclarar la licencia.
+- No es un modelo final: es un checkpoint intermedio de un experimento archivado, sin garantias de calidad conversacional ni de instrucciones.
+- Licencia no declarada: no se puede asumir uso comercial permitido; hay que contactar con el autor o consultar la base Qwen2 subyacente.
+- Idiomas no declarados: no se puede garantizar soporte multilingue ni calidad en castellano.
+- Riesgo de alucinacion y sesgos: no evaluados en este checkpoint; se heredan los de la base Qwen2 y los del proceso de RL.
+- Contexto no documentado: no se conoce la longitud de contexto efectiva tras el entrenamiento.
+- Estado de entrenamiento incompleto: el paso 149 puede corresponder a un run detenido, con posible inestabilidad o politicas no convergidas.
+- Requiere restaurar el directorio `checkpoint/` completo para reanudar; el export de safetensors por si solo no basta para continuar el entrenamiento.
+- Sin benchmarks publicados: no hay evidencia de rendimiento frente a la base Qwen2 original.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/davidheineman/rlve-archive-mopd-v2-qwen-p1r8-teachers-20261003-11-05-deltaminpopcount-028b6e4bef98
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion proporcionada.
-- Identificador de ejecucion de Weights & Biases mencionado en la model card: `49e3a467` (no se aporta URL).
+- Run W&B (ID `49e3a467`): no disponible como enlace directo en la informacion proporcionada
+- Paper o blog del metodo RLVE: no disponible
+- Repositorio de codigo: no disponible

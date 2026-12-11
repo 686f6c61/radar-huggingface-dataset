@@ -2,51 +2,56 @@
 
 ## Resumen
 
-Qwen3.8-27b-heretic es una variante del modelo Qwen/Qwen3.8-27B, un modelo multimodal de tipo image-text-to-text desarrollado originalmente por Alibaba Qwen y ajustado por el usuario cbrigance mediante la técnica conocida como "abliteration" (eliminación de direcciones de rechazo en el espacio de activaciones) y el pipeline Heretic. El resultado es un modelo de 27.356.728.560 parámetros (aproximadamente 27,36 mil millones) que conserva la arquitectura del modelo base pero con las capas de alineación de seguridad parcialmente neutralizadas, lo que permite respuestas sin los filtros habituales del modelo original.
+Qwen3.8-27b-heretic es un ajuste fino (finetune) del modelo Qwen/Qwen3.8-27B, publicado por el usuario cbrigance en Hugging Face. Se trata de una variante "abliterated" (también etiquetada como "heretic"), una técnica de modificación de pesos que elimina o atenúa los mecanismos de rechazo del modelo original, de modo que el modelo responde a peticiones que el modelo base declinaría. El repositorio está marcado como `not-for-all-audiences` y su acceso es restringido (gated), requiriendo aceptar condiciones en Hugging Face.
 
-El modelo se distribuye en formato safetensors y bf16, con un tamaño de repositorio de 54,7 GB, lo que es coherente con pesos completos sin cuantizar de un modelo de 27B. Está etiquetado como `not-for-all-audiences` y su acceso es restringido (gated), requiriendo aceptar condiciones en Hugging Face. Está pensado para investigadores que necesiten estudiar el comportamiento de modelos multimodales sin alineación o para experimentación sobre robustez y seguridad de sistemas.
+El modelo conserva la arquitectura y el tamaño del base: 27.356.728.560 parámetros (unos 27,36 mil millones) en precisión bf16, con un repositorio de 54,7 GB. La pipeline declarada es `image-text-to-text`, lo que indica que mantiene capacidades de visión-lenguaje (multimodal), y la etiqueta `qwen3_5` sugiere que el base pertenece a la familia Qwen3.5. La licencia declarada es Apache 2.0, heredada del modelo original.
 
-La relevancia actual de esta ficha radica en que ejemplifica una práctica creciente: la publicación de variantes "abliterated" de modelos de gran tamaño con capacidades de visión, algo poco común en el ecosistema open source. No obstante, la información pública disponible es muy limitada (0 descargas, 0 likes, sin model card detallada), por lo que muchos datos técnicos deben marcarse como no disponibles.
+Es relevante ahora porque ejemplifica una práctica creciente en la comunidad open source: la publicación de variantes "sin censura" de modelos grandes con capacidades multimodales, orientadas a investigación sobre alineamiento, seguridad y comportamiento de modelos. No obstante, su adopción en producción requiere cautela por la ausencia de benchmarks publicados, el número muy bajo de descargas (5) y el carácter restringido del acceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5 (`qwen3_5` en transformers); detalles internos no disponibles |
+| Arquitectura | Transformer (familia Qwen3.5, segun etiqueta `qwen3_5`); detalles exactos no disponibles |
 | Parametros totales | 27.356.728.560 (~27,36 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se listan GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos en bf16) |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bf16) |
+| Formato de pesos | safetensors |
+| Pipeline | image-text-to-text (multimodal vision-lenguaje) |
+| Precisión de pesos | bf16 |
+| Modelo base | Qwen/Qwen3.8-27B |
+| Acceso | restringido (gated) |
+| Tamano del repo | 54,7 GB |
+| Descargas / likes | 5 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen/Qwen3.8-27B, un modelo de la familia Qwen3.5 con pipeline image-text-to-text, lo que implica un transformer con un codificador visual acoplado a un decodificador de lenguaje. La arquitectura exacta (número de capas, dimensión oculta, mecanismo de atención, resolución de imagen soportada) no está documentada en la información disponible. El tag `qwen3_5` en transformers sugiere que requiere una versión de la librería que incluya esa arquitectura, y el tag `arxiv:2406.11717` apunta a un paper de referencia asociado al modelo base, aunque su contenido no se detalla aquí.
+La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del repositorio: `qwen3_5` (familia Qwen3.5), `image-text-to-text` (modelo multimodal que acepta imagen y texto como entrada) y `transformers` como libreria. El recuento real de parametros en safetensors confirma ~27,36 B en bf16. No se especifican numero de capas, dimensiones ocultas, mecanismo de atencion ni si emplea atención lineal u otras innovaciones.
 
-El ajuste realizado por cbrigance consiste en una ablación de las direcciones de rechazo ("heretic" / "abliterated"), una técnica que identifica y elimina direcciones en el espacio de activaciones asociadas a comportamientos de negativa, sin reentrenar los pesos de forma supervisada. No se dispone de información sobre el dataset de calibración usado, el número de tokens procesados durante el ajuste, ni si se aplicó RLHF o DPO adicional. Tampoco hay datos sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.) más allá de las heredadas del modelo base.
+Respecto al entrenamiento, el modelo es un finetune del base Qwen/Qwen3.8-27B mediante una tecnica de "abliteration" (etiquetas `abliterated` y `heretic`). Esta tecnica consiste tipicamente en identificar las direcciones de activacion asociadas al rechazo y proyectarlas fuera de los pesos, reduciendo la tendencia del modelo a declinar peticiones. No se proporcionan datos sobre el dataset de ajuste, el numero de tokens utilizados, ni si hubo RLHF, DPO u otra etapa de alineamiento posterior. Tampoco se documenta el proceso exacto de abliteracion aplicado.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Qwen3.8-27B.
-- Comprensión de imágenes y texto combinados (image-text-to-text): descripción de imágenes, respuesta a preguntas visuales y razonamiento sobre contenido gráfico.
-- Razonamiento de múltiples pasos y matemáticas, en la medida en que lo soporte el modelo base (no verificado en esta variante).
-- Generación de código, presumiblemente conservada del modelo base (no verificada).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente: no disponible.
-- Multilingüismo: limitado a inglés según los tags del repositorio.
-- Modo "thinking" explícito: no disponible.
-- Comportamiento sin filtros de rechazo en dominios sensibles, como consecuencia del proceso de abliteration.
+- Generacion de texto conversacional en ingles (etiqueta `conversational`).
+- Procesamiento multimodal imagen-texto: acepta imagenes junto con texto (pipeline `image-text-to-text`).
+- Respuestas a peticiones que el modelo base rechazaria, por efecto de la abliteracion (comportamiento "heretic").
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su despliegue mediante la infraestructura de Hugging Face.
+- Capacidades de razonamiento y codigo heredadas del base Qwen3.8-27B: no documentadas explicitamente en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en seguridad de IA: analizar cómo cambia el comportamiento de un modelo multimodal de 27B al eliminar las direcciones de rechazo, comparando respuestas con el modelo base Qwen/Qwen3.8-27B en un conjunto controlado de prompts.
-- Evaluación de robustez de filtros: usar la variante como "modelo adversario" para probar clasificadores de contenido y sistemas de moderación en pipelines de producción.
-- Estudio de alineación y abliteration: reproducir y medir el efecto de la técnica Heretic sobre las activaciones del modelo, cuantificando la degradación de capacidades frente al modelo original.
-- Experimentación multimodal sin restricciones: tareas de descripción y análisis de imágenes en entornos de laboratorio donde se necesita evitar negativas del modelo (por ejemplo, análisis de contenido médico o forense que el modelo base rechazaría).
-- Generación de datos sintéticos para entrenamiento: producir pares imagen-texto en dominios donde el modelo base se niega a responder, siempre que el uso cumpla la licencia Apache-2.0 y la legislación aplicable.
-- Benchmarking comparativo de variantes: incluir esta versión en suites de evaluación para medir la diferencia de rendimiento entre un modelo alineado y su versión abliterated en tareas estándar (MMLU, tareas VQA), si se dispone de los harness adecuados.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la abliteracion afecta a la tasa de rechazo y a la calidad de las respuestas, comparandolo con el base Qwen3.8-27B en experimentos controlados.
+- Analisis de robustez de filtros de contenido: util para evaluar si los sistemas de moderacion externos detectan respuestas de un modelo abliterated, midiendo la eficacia de capas de seguridad independientes del modelo.
+- Evaluacion de modelos multimodales en entornos de laboratorio: al conservar la pipeline image-text-to-text, sirve para probar tareas de descripcion de imagenes o VQA en condiciones donde el base rechazaria ciertas entradas.
+- Red teaming interno: equipos de seguridad pueden emplearlo para generar casos adversarios y probar defensas en pipelines de produccion antes de desplegar modelos alineados.
+- Experimentacion academica con modelos de ~27 B en bf16: su tamano permite ejecutarlo en una sola GPU de 80 GB (A100/H100) para estudios de interpretabilidad y mecanistica.
+- Pruebas de despliegue con endpoints compatibles: dado el tag `endpoints_compatible`, se puede usar para validar integraciones con la infraestructura de inferencia de Hugging Face en fases de prototipado.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +59,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 55 GB solo para pesos (27,36 B × 2 bytes), más overhead de activaciones y caché KV; en la práctica se recomienda al menos 64-80 GB de VRAM.
-- GPU recomendadas para bf16: A100 80 GB, H100 80 GB, o múltiples GPU (por ejemplo, 2× RTX 4090 24 GB con tensor parallelism, aunque ajustado).
-- GPU consumer: no cabe en una sola RTX 4090 (24 GB) en bf16; requeriría cuantización (no publicada en el repo) para caber en 24 GB, por ejemplo en formato GGUF Q4.
-- Opciones de despliegue: transformers (librería indicada en los tags); vLLM, TGI, llama.cpp u Ollama no están confirmados para esta arquitectura `qwen3_5` multimodal.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: aproximadamente 55 GB solo para pesos (27,36 B x 2 bytes), mas overhead de activaciones y KV cache; en la practica requiere GPUs de 80 GB.
+- GPU recomendadas en bf16: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (por ejemplo, 2 x RTX 4090 de 24 GB con sharding).
+- Cabe en consumer GPU: no en bf16 con una sola tarjeta; seria necesario cuantizar (GGUF/AWQ/GPTQ), aunque no se documentan cuantizaciones oficiales en la informacion disponible.
+- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles de Hugging Face; vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidad | Licencia | Acceso |
 |---|---|---|---|---|---|
-| cbrigance/Qwen3.8-27b-heretic | ~27,36 B | no disponible | imagen-texto | apache-2.0 | gated |
-| Qwen/Qwen3.8-27B (base) | ~27,36 B | no disponible | imagen-texto | apache-2.0 (según repo derivado) | no disponible |
-| Otras variantes abliterated de Qwen | no disponible | no disponible | texto o multimodal | variable | variable |
+| cbrigance/Qwen3.8-27b-heretic | ~27,36 B | no disponible | imagen-texto | apache-2.0 | restringido (gated) |
+| Qwen/Qwen3.8-27B (base) | ~27,36 B | no disponible | imagen-texto | apache-2.0 | segun el autor original |
+| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | texto/multimodal | variable | variable |
 
-La comparación cuantitativa con alternativas no es posible con la información disponible; el único punto de referencia directo es el modelo base, del que esta variante hereda arquitectura y tamaño pero del que se desconoce el impacto exacto en benchmarks.
+La comparacion con alternativas de la misma categoria (modelos abliterated de ~27 B) no puede completarse con los datos disponibles; se indica "no disponible" para contexto y rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- Modelo explícitamente marcado como `not-for-all-audiences`: puede generar contenido sensible, ofensivo o inseguro al haberse eliminado parte de la alineación de seguridad.
-- Riesgo elevado de alucinación y de respuestas no veraces, especialmente en dominios donde el modelo base aplicaba cautela.
-- Idiomas: solo inglés según los tags; el rendimiento en castellano no está garantizado.
-- Licencia Apache-2.0 permite uso comercial, pero el usuario es responsable del cumplimiento legal y ético del contenido generado; la licencia no exime de responsabilidad sobre el mal uso.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la integración en CI/CD.
-- Información pública mínima (0 descargas, sin model card detallada): no hay garantías documentadas sobre el proceso de abliteration, el dataset de calibración ni la integridad de los pesos.
-- No se publican cuantizaciones; el despliegue en hardware consumer requiere convertir los pesos manualmente, con riesgo de degradación adicional.
-- Posible degradación de capacidades (código, matemáticas, razonamiento) tras la ablación, no cuantificada en la información disponible.
+- La abliteracion elimina o reduce los rechazos del modelo base, lo que incrementa el riesgo de generar contenido danino, ofensivo o inseguro; el repositorio esta marcado como `not-for-all-audiences`.
+- Riesgo elevado de alucinacion y de respuestas no verificadas, agravado por la falta de benchmarks publicados.
+- Solo se declara soporte de ingles (`en`); el rendimiento en castellano u otros idiomas no esta garantizado.
+- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin verificacion empirica.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso automatizado y su integracion en pipelines.
+- Licencia Apache 2.0 declarada, pero el uso comercial de una variante abliterated conlleva riesgos reputacionales y de cumplimiento que deben evaluarse con asesoria legal.
+- Numero muy bajo de descargas (5) y ausencia de validacion comunitaria: no hay evidencia de calidad ni de estabilidad en produccion.
+- No se documentan cuantizaciones oficiales, lo que dificulta el despliegue en hardware de consumo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cbrigance/Qwen3.8-27b-heretic
+- Repositorio Hugging Face: https://huggingface.co/cbrigance/Qwen3.8-27b-heretic
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Paper de referencia (tag arxiv): https://arxiv.org/abs/2406.11717
+- Referencia arXiv citada en los tags: https://arxiv.org/abs/2406.11717

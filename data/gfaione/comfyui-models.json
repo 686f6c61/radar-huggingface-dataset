@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Comfy",
-      "url": "https://comfy.org/models/",
-      "snippet": "Run the world&#x27;s leading AI models in ComfyUI. Browse every supported model with community workflow templates ready to run."
-    },
-    {
-      "title": "GitHub - Comfy-Org/ComfyUI: The most powerful and modular diffusion ...",
-      "url": "https://github.com/Comfy-Org/ComfyUI",
-      "snippet": "ComfyUI The most powerful and modular AI engine for content creation. ComfyUI is the AI creation engine for visual professionals who demand control over every model, every parameter, and every output. Its powerful and modular node graph interface empowers creatives to generate images, videos, 3D models, audio, and more..."
-    },
-    {
-      "title": "comfyui AI Models | Civitai",
-      "url": "https://civitai.com/tag/comfyui",
-      "snippet": "Browse 2,237 Stable Diffusion & Flux models, LoRAs, checkpoints, and embeddings tagged with comfyui."
-    },
-    {
-      "title": "ComfyUI Models & Downloads - Checkpoints, LoRAs, VAE & Video Models",
-      "url": "https://comfyui-wiki.com/en/models",
-      "snippet": "Discover ComfyUI models supported by core nodes and custom nodes. Browse checkpoints, LoRAs, VAEs, text encoders, image and video models, or upload a workflow to find ..."
-    },
-    {
-      "title": "Models - ComfyUI",
-      "url": "https://docs.comfy.org/basic-concepts/models",
-      "snippet": "Models in plain terms Supported models in ComfyUI Use models in ComfyUI Expect large downloads Beyond the main checkpoint Uninstalling models Adding Extra Model Paths Open Config File Example Structure Add Extra Custom Nodes Path Common issues Want a bit more background?"
-    }
-  ]
+  "sources": []
 }

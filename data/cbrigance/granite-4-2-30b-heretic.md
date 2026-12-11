@@ -2,88 +2,87 @@
 
 ## Resumen
 
-`cbrigance/granite-4.2-30b-heretic` es una variante "abliterated" (también etiquetada como "heretic") del modelo `ibm-granite/granite-4.2-30b` de IBM, publicada por el usuario cbrigance en Hugging Face. La modificación consiste en la eliminación o atenuación de las capas de rechazo del modelo original mediante técnicas de abliteration, un procedimiento que identifica y neutraliza las direcciones de activación asociadas a la negativa a responder determinadas peticiones. El resultado es un modelo que responde a un espectro más amplio de prompts, incluidos aquellos que el modelo base rechazaría por sus políticas de seguridad.
+Granite-4.2-30b-heretic es una variante "abliterated" (también etiquetada como heretic) del modelo IBM Granite 4.2 de 30 mil millones de parámetros, publicada por el usuario cbrigance en Hugging Face. El término "abliterated" designa una familia de intervenciones sobre los pesos que buscan eliminar o atenuar los mecanismos de rechazo y alineación de seguridad del modelo base, de modo que responda a peticiones que el modelo original declinaría. La ficha se centra en un modelo derivado de Granite 4.2, la generación de modelos densos de IBM presentada como base para tareas conversacionales y de generación de texto en inglés.
 
-El modelo conserva la arquitectura y el tamaño del Granite 4.2 de 30B: 29.276.770.304 parámetros reales según los pesos en safetensors, con un repositorio de 58,6 GB en formato safetensors y compatible con la librería `transformers`. Está pensado para generación de texto conversacional y hereda las capacidades del modelo base de IBM, aunque la información disponible sobre contexto, cuantizaciones o datos de entrenamiento del fine-tune es muy limitada.
+El modelo conserva la arquitectura del Granite 4.2 de IBM, un transformer denso con aproximadamente 29.280 millones de parámetros almacenados en safetensors, y se distribuye bajo licencia Apache 2.0. Está pensado para generación de texto y conversación, con etiquetas que indican compatibilidad con transformers y con endpoints, y con el idioma inglés como único idioma declarado en la model card.
 
-La relevancia de esta ficha es doble: por un lado, documenta una variante sin censura de un modelo reciente de IBM; por otro, advierte de que el acceso está restringido (gated) en Hugging Face, requiere aceptar condiciones y está etiquetado como `not-for-all-audiences`. La licencia declarada es Apache 2.0, pero la naturaleza del fine-tune y la falta de documentación técnica obligan a extremar las precauciones antes de cualquier uso en producción.
+Su relevancia es acotada y específica: se trata de un experimento de comunidad con muy poca tracción (4 descargas y 0 likes en el momento de la consulta), acceso restringido mediante gating y una advertencia explícita de contenido no apto para todas las audiencias. No es un modelo recomendado para producción general, sino un objeto de estudio para quienes investigan el efecto de las intervenciones de abliteration sobre el comportamiento de un modelo base de IBM.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de IBM Granite 4.2; detalles específicos no disponibles) |
-| Parámetros totales | 29.276.770.304 (29,28 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repo solo contiene safetensors; no se listan GGUF ni otras variantes) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer denso (derivado de IBM Granite 4.2) |
+| Parametros totales | 29.276.770.304 (≈29,28 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible en la información proporcionada (el repo contiene safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `ibm-granite/granite-4.2-30b`, un transformer denso de aproximadamente 29,28 mil millones de parámetros. La intervención de cbrigance es un fine-tune de tipo abliteration: se calculan direcciones en el espacio de activaciones que correlacionan con respuestas de rechazo y se proyectan fuera de los pesos o se atenúan, de modo que el modelo deja de activar el comportamiento de negativa. La etiqueta `heretic` hace referencia a la herramienta o metodología empleada para este tipo de modificación, aunque no se documenta en la model card qué variante concreta se usó, cuántas capas se intervinieron ni qué hiperparámetros se aplicaron.
+El modelo deriva de ibm-granite/granite-4.2-30b, un transformer denso de aproximadamente 29,28 mil millones de parámetros. La model card del derivado no documenta detalles propios de arquitectura más allá de la herencia del modelo base, y no se especifican en la información disponible el número de capas, la dimensión oculta, el número de cabezas de atención ni la longitud de contexto nativa. La etiqueta arxiv:2406.11717 apunta al paper de referencia asociado al modelo base, no a un artículo específico de esta variante.
 
-No hay información publicada sobre el dataset de entrenamiento del fine-tune, el número de tokens utilizados, la composición de los datos ni si hubo RLHF, DPO o algún otro proceso de alineación posterior. Tampoco se detallan innovaciones técnicas adicionales más allá de la propia abliteration. El paper referenciado en los tags (`arxiv:2406.11717`) corresponde al modelo base de IBM, no a esta variante.
+El proceso de creación es una intervención de abliteration sobre los pesos del modelo base, no un entrenamiento desde cero ni un fine-tuning supervisado convencional. No se documentan en la información proporcionada el volumen de tokens, la composición del dataset, ni si hubo etapas de RLHF o DPO adicionales. Tampoco se detallan innovaciones técnicas propias como decodificación especulativa o atención lineal; cualquier capacidad de este tipo provendría del modelo base de IBM y no está confirmada en la ficha del derivado.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del modelo base Granite 4.2 de IBM.
-- Razonamiento y respuesta a instrucciones con un espectro de prompts más amplio que el modelo original, al haberse atenuado las capas de rechazo.
-- Capacidad de seguir instrucciones multi-turno (comportamiento conversacional declarado en los tags).
-- Compatibilidad con `transformers` y con endpoints compatibles (`endpoints_compatible` en los tags).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: solo se declara inglés (`en`).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles en la información proporcionada.
+- Generación de texto y conversación en inglés, heredadas del modelo base Granite 4.2.
+- Respuesta a peticiones que el modelo base rechazaría, como consecuencia de la intervención de abliteration (comportamiento declarado por la etiqueta "abliterated").
+- Soporte de tool calling y function calling: no confirmado explícitamente para esta variante en la información disponible.
+- Razonamiento multi-paso y uso como agente: no confirmado explícitamente para esta variante.
+- Capacidades multilingües: limitadas al inglés según la model card; no se declaran otros idiomas.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible) y con la librería transformers.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar empíricamente qué comportamientos se eliminan con la abliteration y cómo afecta a la utilidad y a la coherencia de las respuestas, comparándolo con el Granite 4.2 original.
-- Generación creativa sin restricciones temáticas: escritura de ficción, guiones o narrativa que aborde temas sensibles y que el modelo base rechazaría, en un entorno controlado de autoría.
-- Red teaming y evaluación de robustez: uso como modelo adversario para probar clasificadores de contenido, filtros de seguridad y sistemas de moderación antes de desplegarlos en producción.
-- Análisis de sesgos y de comportamiento de rechazo: comparar las respuestas del modelo abliterated con las del base para cuantificar qué tipo de peticiones se veían afectadas por las capas de negativa.
-- Fine-tuning posterior para dominios específicos: al estar en safetensors y licencia Apache 2.0, sirve como punto de partida para ajustes supervisados en tareas donde el rechazo del modelo original resulta un obstáculo (por ejemplo, investigación en ciberseguridad defensiva o análisis de contenido).
-- Experimentación con técnicas de abliteration: reproducir o comparar metodologías (Heretic y similares) sobre un modelo de 30B y documentar el impacto en benchmarks de utilidad y seguridad.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar empíricamente cómo la abliteration altera la tasa de rechazo y la distribución de respuestas frente a un mismo conjunto de prompts, comparándolo con el Granite 4.2 original.
+- Evaluación de robustez de filtros: sirve para probar clasificadores de contenido y guardrails de producción frente a un modelo deliberadamente menos restrictivo, midiendo falsos negativos.
+- Análisis de sesgos y toxicidad: al eliminar mecanismos de rechazo, expone con más claridad las respuestas latentes del modelo base, lo que facilita auditar sesgos que la alineación podía enmascarar.
+- Estudio de degradación de capacidades: permite medir si la intervención sobre los pesos afecta al rendimiento en tareas estándar (comprensión, generación) respecto al modelo base, usando el mismo harness de evaluación.
+- Experimentos de destilación o ajuste posterior: como punto de partida para fine-tuning con DPO o RLHF en entornos controlados de laboratorio, donde se quiere partir de una base menos alineada.
+- Docencia y formación técnica: ilustrar en cursos de seguridad de IA qué es la abliteration, cómo se implementa y qué efectos observables tiene, siempre en un entorno de acceso restringido y controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones con el modelo base.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 58,6 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomienda un nodo con 80 GB o más.
-- VRAM estimada en cuantización de 8 bits: alrededor de 30 GB, viable en una A100 40 GB o H100.
-- VRAM estimada en cuantización de 4 bits: alrededor de 16-18 GB, potencialmente viable en una RTX 4090 (24 GB) o RTX 3090, aunque no se han publicado pesos GGUF en el repo.
-- GPU recomendadas: A100 80 GB, H100 80 GB, H200 para FP16; A100 40 GB o H100 para 8 bits; RTX 4090/3090 solo con cuantización agresiva y sin garantía de que existan pesos pre-cuantizados.
-- Opciones de despliegue: `transformers` (declarado); vLLM, TGI, llama.cpp u Ollama no están confirmados en la información disponible, y la ausencia de GGUF en el repo limita el uso en llama.cpp/Ollama sin conversión manual.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precisión completa (BF16/FP16): aproximadamente 58-60 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica requiere múltiples GPU o una GPU de 80 GB con cuantización parcial.
+- Cuantización a 8 bits: alrededor de 30 GB de VRAM, viable en una A100 40 GB o H100.
+- Cuantización a 4 bits: alrededor de 15-16 GB de VRAM, potencialmente viable en una RTX 4090 (24 GB) con margen limitado para contexto.
+- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (2× RTX 4090/A6000) para precisión completa.
+- Cabe en GPU de consumo: sí, en RTX 4090 o RTX 3090 con cuantización de 4 bits; en 8 bits requiere GPUs profesionales.
+- Opciones de despliegue: transformers (soporte nativo declarado), vLLM y TGI (compatibles con arquitecturas Granite, aunque no confirmado explícitamente para esta variante), llama.cpp/Ollama solo si se generan conversiones GGUF, que no se listan en el repo.
+- Latencia y throughput: no disponibles en la información proporcionada; dependerán de la cuantización y del hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| cbrigance/granite-4.2-30b-heretic | 29,28 B | no disponible | apache-2.0 | Gated, requiere aceptar condiciones | Variante abliterated, solo inglés, sin benchmarks publicados |
-| ibm-granite/granite-4.2-30b | 29,28 B (según base) | no disponible en esta ficha | apache-2.0 (según base) | Público (modelo base) | Modelo original de IBM con alineación de seguridad intacta |
-| Otras variantes abliterated de 30B | no disponible | no disponible | variable | variable | No se dispone de datos comparables en la información proporcionada |
+| cbrigance/granite-4.2-30b-heretic | ≈29,28 B (denso) | No disponible | Apache 2.0 | Gated en HF | Variante abliterated, solo inglés, 4 descargas |
+| ibm-granite/granite-4.2-30b | ≈29,28 B (denso) | No disponible en esta ficha | Apache 2.0 | Público en HF | Modelo base alineado de IBM |
+| Otras variantes abliterated de modelos ~30B | Variable | Variable | Variable | Variable | No se dispone de datos comparativos verificados en la información proporcionada |
 
-La comparación cuantitativa con alternativas de la misma categoría no está disponible porque no se han publicado benchmarks de esta variante ni se han identificado en la información proporcionada otros modelos abliterated de tamaño comparable con métricas públicas.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Etiquetado como `not-for-all-audiences`: el contenido generado puede incluir material sensible, ofensivo o inapropiado.
-- La abliteration degrada las salvaguardas del modelo base; no debe desplegarse en aplicaciones orientadas al público sin filtros adicionales.
-- Riesgo elevado de alucinación y de respuestas incoherentes, especialmente en dominios donde el modelo base ya era propenso a errores y ahora carece de mecanismos de negativa.
-- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- La licencia Apache 2.0 se declara en los metadatos, pero la modificación de las capas de seguridad puede entrar en conflicto con las políticas de uso aceptable del modelo base de IBM; conviene revisar los términos del modelo original antes de un uso comercial.
-- No hay información sobre la longitud de contexto efectiva, los datos de entrenamiento del fine-tune ni los hiperparámetros de abliteration, lo que impide evaluar su calidad de forma rigurosa.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin comunidad que valide su comportamiento.
-- No se han publicado pesos cuantizados (GGUF, AWQ, GPTQ), lo que complica el despliegue en hardware de consumo.
+- La abliteration elimina o reduce los mecanismos de rechazo: el modelo puede generar contenido dañino, ofensivo o ilegal. La etiqueta not-for-all-audiences lo advierte explícitamente.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Riesgo elevado de alucinación y de respuestas no verificadas, sin la salvaguarda de los filtros del modelo base.
+- Idiomas: únicamente inglés declarado; el rendimiento en castellano u otros idiomas no está garantizado.
+- Longitud de contexto no documentada para esta variante: no debe asumirse la del modelo base sin verificarla.
+- Tracción mínima (4 descargas, 0 likes): no hay evidencia comunitaria de calidad ni de estabilidad en producción.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas; la responsabilidad recae en el desplegador.
+- No apto para aplicaciones orientadas al usuario final sin moderación adicional y revisión legal.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cbrigance/granite-4.2-30b-heretic
+- Hugging Face: https://huggingface.co/cbrigance/granite-4.2-30b-heretic
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-30b
-- Paper referenciado en los tags: https://arxiv.org/abs/2406.11717
+- Paper de referencia (etiqueta arxiv): https://arxiv.org/abs/2406.11717

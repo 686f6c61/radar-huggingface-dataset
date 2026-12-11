@@ -2,93 +2,99 @@
 
 ## Resumen
 
-rlcl-Qwen2.5-3B-chem-s123 es un modelo de lenguaje derivado de Qwen/Qwen2.5-3B mediante un proceso de ajuste fino identificado en sus metadatos como "rlcl" (probablemente *reinforcement learning with continual learning* o una variante de *rehearsal-based continual learning*) y asociado a la etiqueta "forgetting". El autor del repositorio es el usuario de Hugging Face ronke21 y el modelo se publicó el 27 de noviembre de 2026, con un tamaño de repositorio de 6,2 GB y 3.085.938.688 parámetros en formato safetensors.
+`rlcl-Qwen2.5-3B-chem-s123` es un modelo de lenguaje de 3.085.938.688 parámetros (aproximadamente 3,09 mil millones) derivado de Qwen/Qwen2.5-3B mediante un proceso de ajuste fino identificado en sus etiquetas como "rlcl" (probablemente *reinforcement learning with continual learning* o una variante de *curriculum learning* con refuerzo) y con la anotación explícita "forgetting", lo que sugiere que el trabajo experimental se centra en el fenómeno del olvido catastrófico durante el ajuste. El sufijo "chem" apunta a un dominio de especialización en química.
 
-El modelo parte de la arquitectura Qwen2 de 3B parámetros, un transformer decoder-only con atención de tipo causal, y conserva el tokenizador y la configuración del modelo base. Según las etiquetas del repositorio, se trata de un modelo conversacional con adaptadores LoRA fusionados en los pesos ("lora-merged"), lo que indica que el ajuste se realizó mediante LoRA y posteriormente se integró en los pesos completos para su distribución. La etiqueta "chem" sugiere un ajuste orientado a dominios de química, aunque no se dispone de documentación que lo confirme.
+El modelo lo publica el usuario ronke21 en Hugging Face, con acceso restringido (gated): es necesario aceptar condiciones en la plataforma antes de descargarlo. El repositorio ocupa 6,2 GB y contiene pesos en safetensors compatibles con la librería transformers, con arquitectura qwen2 y pipeline de text-generation. Las etiquetas indican que se trata de un LoRA fusionado (lora-merged) sobre el modelo base, es decir, los adaptadores se han integrado en los pesos finales.
 
-La relevancia del modelo es limitada y de nicho: se enmarca en la investigación sobre olvido catastrófico (*catastrophic forgetting*) en ajuste continuo, y su interés principal reside en evaluar cómo un ajuste LoRA sobre un modelo pequeño afecta a las capacidades generales del modelo base. No se han publicado resultados de benchmarks, la licencia no está disponible y el acceso está restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de descargarlo.
+La relevancia de esta ficha es doble: por un lado, documenta un experimento de ajuste con olvido controlado sobre una base Qwen2.5-3B; por otro, advierte de que la información pública es mínima (2 descargas, 0 likes, sin model card detallada, sin licencia declarada y sin idiomas especificados), por lo que cualquier evaluación rigurosa exige inspeccionar el repositorio y validar el comportamiento en el dominio químico antes de usarlo en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), atención causal |
-| Parametros totales | 3.085.938.688 (3,09 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-3B, no confirmada en el repo) |
-| Tipos de cuantizacion | No disponible (solo safetensors en el repo; sin GGUF publicado) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
+| Arquitectura | Transformer decoder-only, familia Qwen2 (tag `qwen2`) |
+| Parámetros totales | 3.085.938.688 (≈3,09 B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo base Qwen2.5-3B soporta hasta 32.768 tokens, pero no se confirma para este fine-tune) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors sin cuantizar; admite cuantización posterior vía GPTQ/AWQ/GGUF, no verificada) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (acceso restringido/gated en Hugging Face) |
 | Formato de pesos | safetensors |
 | Modelo base | Qwen/Qwen2.5-3B |
-| Tipo de ajuste | LoRA fusionado (lora-merged) |
-| Acceso | Restringido (gated) |
-| Tamano del repositorio | 6,2 GB |
+| Tipo de ajuste | LoRA fusionado (`lora-merged`) con metodología `rlcl` |
+| Tamaño del repositorio | 6,2 GB |
+| Pipeline | text-generation |
+| Librería | transformers |
+| Acceso | restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-3B: un transformer decoder-only con atención causal, normalización RMSNorm, activación SwiGLU y sesgo de atención QKV, tal como define la familia Qwen2.5. El modelo conserva la configuración del modelo base, incluyendo el tokenizador y la cabecera de generación de texto. El ajuste se realizó mediante LoRA, cuyos adaptadores fueron fusionados en los pesos del modelo base, dando lugar a un checkpoint de tamaño completo en safetensors.
+La arquitectura subyacente es la de Qwen2.5-3B: un transformer decoder-only con atención causal estándar, normalización RMSNorm, activaciones SwiGLU y embeddings RoPE, con 3,09 mil millones de parámetros. Sobre esta base se aplicó un ajuste fino mediante LoRA, cuyos adaptadores se han fusionado en los pesos finales (`lora-merged`), de modo que el checkpoint resultante es un modelo denso estándar cargable con `AutoModelForCausalLM` de transformers sin necesidad de cargar adaptadores por separado.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni los hiperparámetros del ajuste LoRA (rango, alpha, módulos objetivo). Las etiquetas "rlcl" y "forgetting" apuntan a un experimento de aprendizaje continuo con mitigación del olvido catastrófico, pero no se ha publicado documentación técnica, informe de entrenamiento ni tarjeta de modelo detallada en la información disponible. Tampoco se especifica si el ajuste incluyó datos de química reales o si "chem" es solo una etiqueta del experimento.
+El entrenamiento se etiqueta como `rlcl` y `forgetting`. La etiqueta "forgetting" indica que el trabajo aborda explícitamente el olvido catastrófico: el objetivo declarado del experimento parece ser especializar el modelo en un dominio (química, por el sufijo `chem`) midiendo o mitigando la pérdida de capacidades generales del modelo base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset químico, el uso de RLHF/DPO, la configuración del LoRA (rango, alpha, módulos objetivo) ni la función de recompensa o el esquema de currículo empleado. El identificador `s123` sugiere una semilla o una ejecución concreta dentro de una serie de experimentos.
 
 ## Capacidades
 
-- Generación de texto conversacional multiturno, heredada del modelo base Qwen2.5-3B.
-- Razonamiento básico y respuesta a instrucciones, en la medida en que el ajuste LoRA no haya degradado las capacidades originales.
-- Posible especialización en dominio químico (según la etiqueta "chem"), sin documentación que lo confirme.
-- Soporte de tool calling y function calling: no confirmado en el repositorio; el modelo base Qwen2.5-3B lo soporta, pero no hay evidencia de que se conserve tras el ajuste.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas.
-- Capacidades multilingües: no disponibles; el modelo base soporta varios idiomas, pero no se especifica el estado tras el ajuste.
-- Modo thinking, visión o audio: no disponible.
+- Generación de texto conversacional en inglés y otros idiomas heredados de Qwen2.5-3B (no verificados para este fine-tune).
+- Especialización declarada en dominio químico (`chem`): se espera un comportamiento afinado en terminología, nomenclatura y preguntas de química, aunque no hay evaluación publicada que lo confirme.
+- Razonamiento de un solo turno y multi-turno conversacional, según la etiqueta `conversational`.
+- Compatibilidad con text-generation-inference (`text-generation-inference` en tags) y con endpoints compatibles (`endpoints_compatible`).
+- Soporte de tool calling / function calling: no confirmado para este fine-tune (Qwen2.5-3B base lo soporta, pero el ajuste puede haber degradado esta capacidad).
+- Capacidades de agente y razonamiento multi-paso: no confirmadas; el ajuste especializado y el posible olvido hacen arriesgado asumirlas.
+- Capacidades multilingües: no disponibles; el modelo base es multilingüe, pero no hay datos del fine-tune.
+- Modo thinking, visión o audio: no disponible; no se anuncia ninguno.
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico: el modelo sirve como checkpoint experimental para medir la degradación de capacidades generales tras un ajuste LoRA continuo, comparando sus respuestas con las de Qwen2.5-3B en tareas estándar.
-- Experimentos de ajuste continuo en dominio químico: si la etiqueta "chem" refleja datos reales, puede usarse como punto de partida para evaluar la retención de conocimiento especializado en modelos pequeños.
-- Evaluación de adaptadores LoRA fusionados: útil para estudiar diferencias entre un modelo con LoRA fusionado y el mismo modelo con adaptadores cargados en tiempo de inferencia.
-- Prototipado de bajo coste en entornos de investigación: con 3,09 B de parámetros, cabe en GPUs de consumo con cuantización adecuada, aunque el repo solo distribuye safetensors en precisión completa o media.
-- Reproducción de experimentos de la comunidad: al estar etiquetado como "rlcl" y "forgetting", puede emplearse para replicar o contrastar resultados de técnicas de aprendizaje continuo.
-- Docencia y análisis de checkpoints derivados: útil para ilustrar cómo un ajuste sobre un modelo base de 3B altera el comportamiento conversacional y las capacidades multilingües.
+- Experimentación académica sobre olvido catastrófico: el modelo sirve como artefacto de referencia para reproducir y comparar curvas de olvido frente al Qwen2.5-3B original, midiendo la degradación en benchmarks generales (MMLU, GSM8K) frente a la mejora en tareas químicas.
+- Asistente de consulta química acotada: para responder preguntas sobre nomenclatura, estequiometría o propiedades de compuestos en un entorno controlado, con validación humana de las respuestas por el riesgo de alucinación en datos científicos.
+- Extracción de entidades químicas en pipelines de NLP: integrado vía transformers o TGI para etiquetar menciones de compuestos, fórmulas y reacciones en corpus científicos, siempre que se valide contra un conjunto de referencia.
+- Generación de borradores de texto técnico en química: redacción de descripciones de procedimientos o resúmenes de literatura que un experto revisa después; el tamaño de 3 B permite desplegarlo en una sola GPU.
+- Prototipado rápido en entornos con recursos limitados: al ser un modelo de 3 B en safetensors (6,2 GB en fp16), cabe en GPUs de consumo para pruebas de concepto sin infraestructura dedicada.
+- Estudio de la transferencia de LoRA fusionado: útil para investigar cómo se comporta un adaptador fusionado en comparación con la carga dinámica de LoRA, especialmente en términos de estabilidad numérica y fidelidad de las respuestas.
+- Evaluación comparativa de metodologías de ajuste: como punto de comparación en estudios que contrasten RLCL con SFT, DPO o ajuste con regularización frente al olvido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica, 8-10 GB para contextos cortos.
-- VRAM estimada en cuantización de 8 bits: alrededor de 3,5-4 GB de pesos; en 4 bits, alrededor de 2 GB de pesos.
-- GPU recomendadas: A100, H100 o L40S para despliegue en fp16 con contexto largo; RTX 4090, RTX 3090 o RTX 4080 para inferencia en fp16 con contextos moderados.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores en fp16; en GPUs de 8 GB requiere cuantización, que no está publicada en el repo.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta "text-generation-inference"), endpoints compatibles; vLLM y llama.cpp no están confirmados y requerirían conversión a GGUF o AWQ/GPTQ.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en fp16: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 7 y 9 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 3,5 a 4,5 GB; en 4 bits (si se genera un GGUF o GPTQ/AWQ), alrededor de 2 a 3 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para servicio de alta concurrencia; L40S o RTX A6000 para despliegue profesional; RTX 4090, 4080 o 3090 para uso individual.
+- GPU de consumo: sí cabe en RTX 4090, 4080, 3090, 3080 (10-12 GB) e incluso en GPUs de 8 GB con cuantización a 4 bits.
+- Opciones de despliegue: transformers (nativo), text-generation-inference (tag presente), vLLM, llama.cpp/Ollama si se convierte a GGUF, y endpoints compatibles de Hugging Face.
+- Latencia y throughput: no disponibles; no se han publicado mediciones para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
-|---|---|---|---|---|
-| rlcl-Qwen2.5-3B-chem-s123 | 3,09 B | No disponible | No disponible | Restringido (gated) | LoRA fusionado, etiqueta "forgetting" |
-| Qwen/Qwen2.5-3B | 3,09 B | 32.768 tokens (modelo base) | Apache 2.0 (modelo base) | Abierto | Modelo base oficial, con benchmarks publicados |
-| Qwen/Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens (modelo base) | Apache 2.0 (modelo base) | Abierto | Variante instruida oficial, con tool calling |
-| Llama 3.2 3B Instruct | 3,21 B | 128.000 tokens | Llama 3.2 Community License | Abierto (gated) | Alternativa de tamaño similar con contexto largo |
+| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| rlcl-Qwen2.5-3B-chem-s123 | 3,09 B | no disponible | no disponible | gated | Fine-tune químico con etiqueta de olvido; sin benchmarks |
+| Qwen/Qwen2.5-3B | 3,09 B | hasta 32.768 tokens (según model card del base) | Apache 2.0 (según el base) | abierto | Modelo base; referencia para medir olvido y degradación |
+| Qwen/Qwen2.5-3B-Instruct | 3,09 B | hasta 32.768 tokens (según model card del base) | Apache 2.0 (según el base) | abierto | Variante instruida del base, con soporte documentado de tool calling |
+| Llama 3.2 3B Instruct | 3,21 B | 128.000 tokens (según model card) | Llama 3.2 Community License | abierto con condiciones | Alternativa de tamaño similar para comparar en tareas generales |
 
-La comparativa se limita a datos públicos del modelo base y alternativas de la misma categoría; no hay datos de rendimiento del checkpoint rlcl que permitan una comparación cuantitativa.
+La comparación con el modelo base y su variante Instruct es la más informativa: cualquier uso en producción debería contrastar el rendimiento del fine-tune frente a Qwen2.5-3B-Instruct en tareas generales para cuantificar el olvido declarado en las etiquetas.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial ni las restricciones de redistribución; el acceso está restringido y requiere aceptar condiciones en Hugging Face.
-- Sin tarjeta de modelo detallada: no hay información sobre datos de entrenamiento, hiperparámetros ni evaluación, lo que impide auditar sesgos o calidad.
-- Riesgo de olvido catastrófico: la propia etiqueta "forgetting" sugiere que el ajuste puede haber degradado capacidades del modelo base; no se ha cuantificado.
-- Riesgo de alucinación: inherente a los modelos de 3B, especialmente en dominios especializados como química si el ajuste fue limitado.
-- Idiomas no especificados: no se puede garantizar el rendimiento multilingüe del modelo base tras el ajuste.
-- Contexto no confirmado: aunque Qwen2.5-3B soporta 32.768 tokens, no se verifica que el checkpoint conserve esa ventana.
-- Formato único: solo safetensors; no hay GGUF, AWQ ni GPTQ publicados, lo que limita el despliegue en hardware de consumo sin conversión manual.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni informes de uso en producción.
+- Ausencia de model card detallada: no hay información sobre datos de entrenamiento, hiperparámetros, evaluación ni limitaciones declaradas por el autor.
+- Licencia no disponible: no se puede asumir uso comercial; el acceso es gated y requiere aceptar condiciones en Hugging Face.
+- Riesgo de olvido catastrófico: la propia etiqueta `forgetting` indica que el ajuste puede haber degradado capacidades generales del modelo base (razonamiento, código, matemáticas, multilingüismo).
+- Riesgo de alucinación en dominio científico: un modelo de 3 B especializado en química puede generar fórmulas, nombres o propiedades plausibles pero incorrectas; requiere validación experta.
+- Idiomas no declarados: no se garantiza un comportamiento correcto fuera del inglés; el multilingüismo del base puede haberse visto afectado por el fine-tune.
+- Contexto no confirmado: aunque el base soporta hasta 32.768 tokens, no hay garantía de que el fine-tune preserve esa ventana; conviene validarlo empíricamente.
+- Tool calling y capacidades de agente no verificadas: no se debe asumir su funcionamiento en pipelines automáticos sin pruebas.
+- Popularidad mínima (2 descargas, 0 likes): no hay evidencia comunitaria de calidad ni de estabilidad; trátese como artefacto experimental.
+- Repositorio de 6,2 GB: el despliegue en fp16 exige al menos 8 GB de VRAM; en entornos con menos memoria es necesario cuantizar, lo que puede alterar el comportamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-3B-chem-s123
+- Modelo en Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-3B-chem-s123
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B
-- Variante instruida del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Repositorio oficial de Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Paper de Qwen2.5: https://arxiv.org/abs/2412.15115
+- Variante instruida del base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Repositorio de Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Documentación de transformers: https://huggingface.co/docs/transformers
+- Documentación de text-generation-inference: https://huggingface.co/docs/text-generation-inference

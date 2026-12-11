@@ -2,90 +2,81 @@
 
 ## Resumen
 
-`microduck-expressive-cmu43t01walk-hd1910` es una política de control robótico entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo educativo microduck de Pollen Robotics. No es un modelo de lenguaje: se trata de un controlador neuronal episódico que se ejecuta a 50 Hz, recibe observaciones de 61 dimensiones y emite 14 acciones articulares, con una duración de episodio de 9,42 s y retorno a una pose de reposo al final del mismo.
+`microduck-expressive-cmu43t01walk-hd1910` es una política de control por refuerzo (reinforcement learning) para el robot cuadrúpedo de código abierto microduck, desarrollado por Pollen Robotics. No es un modelo de lenguaje: es un controlador episódico que genera 14 acciones de control a 50 Hz a partir de una observación de 61 dimensiones, y que se ejecuta durante 9,42 segundos antes de devolver el robot a una pose de reposo. El autor del repositorio es el usuario de Hugging Face `youttiao`, que lo publica como contribución comunitaria dentro del ecosistema de políticas del microduck.
 
-El modelo se distribuye como un fichero ONNX con el normalizador de observaciones integrado, acompañado de un `manifest.json` conforme al esquema 2 del manifiesto de políticas de microduck. Está asociado a la tarea de entrenamiento `Mjlab-Expressive-Cmu43T01Walk-MicroDuck-HD1910` dentro del repositorio `pollen-robotics/microduck_rl` (rama `develop`, commit `c75d5a7a3`), y se publica bajo el autor `youttiao`, sin métricas de adopción (0 descargas, 0 likes) en el momento de la consulta.
+La política se entrena con el framework `microduck_rl` (repositorio `pollen-robotics/microduck_rl`, rama `develop`) sobre la tarea `Mjlab-Expressive-Cmu43T01Walk-MicroDuck-HD1910`, en el checkpoint 999. El modelo se distribuye en formato ONNX, con el normalizador de observaciones embebido en el propio grafo `policy.onnx`, de modo que la inferencia se alimenta con observaciones en crudo.
 
-Su relevancia es acotada pero específica: ilustra el formato de empaquetado de políticas comunitarias para microduck y expone un caso práctico de integración de una política episódica en el bucle de control del daemon del robot, con un parámetro crítico de configuración (`ground_pick_period`) que debe coincidir exactamente con el periodo de entrenamiento para que la marcha funcione.
+Su relevancia es acotada pero concreta: demuestra el flujo de publicación de políticas comunitarias para robótica de bajo coste, donde un tercero entrena un comportamiento episódico y lo empaqueta con un manifiesto (`manifest.json`, esquema 2) que el daemon del robot carga mediante `robotctl policy load`. La integración exige que el parámetro `ground_pick_period` del robot coincida exactamente con el periodo de entrenamiento (13,457143 s), un detalle crítico de despliegue que el autor subraya en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de política para control robótico (detalles internos no disponibles; se distribuye como grafo ONNX) |
+| Arquitectura | no disponible (política de reinforcement learning exportada a ONNX; topología de red no documentada) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de observación de 61 dimensiones por tick |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no aplica (modelo de robótica, sin capacidades lingüísticas) |
+| Longitud de contexto | no aplica (observación de 61 dimensiones por paso, sin ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de control robótico, sin entrada ni salida de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) + `manifest.json` (esquema 2) |
-| Frecuencia de control | 50 Hz |
-| Dimension de observacion | 61 |
-| Dimension de accion | 14 |
-| Duracion de episodio | 9,42 s |
-| Periodo de fase entrenado | 13,457143 s |
+| Formato de pesos | ONNX (`policy.onnx`) más `manifest.json` con esquema 2 del manifiesto de políticas microduck |
+
+Otros datos operativos: frecuencia de control de 50 Hz, 14 acciones de salida, 61 dimensiones de observación, duración del episodio de 9,42 s y periodo de fase de 13,457143 s.
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la topología interna de la red (número de capas, anchura, tipo de activaciones). Lo que sí se documenta es el contrato de interfaz: la política consume observaciones crudas de 61 dimensiones y produce 14 acciones a 50 Hz, con el normalizador de observaciones embebido en el propio `policy.onnx`, de modo que el consumidor no debe preprocesar las observaciones. El comportamiento es episódico: la política ejecuta una marcha de 9,42 s y devuelve el robot a una pose de reposo al finalizar.
+La información disponible no detalla la topología interna de la red (número de capas, anchura, tipo de capas o función de activación). Lo que sí se documenta es el pipeline de entrenamiento: la tarea `Mjlab-Expressive-Cmu43T01Walk-MicroDuck-HD1910` se ejecuta sobre el repositorio `pollen-robotics/microduck_rl`, rama `develop`, commit `93a150cea`, en la ejecución `2026-12-08_00-52-14_expressive_cmu43t01walk_hd1910`, con checkpoint 999. El entrenamiento sigue el paradigma de reinforcement learning con observaciones proprioceptivas del robot y una señal de fase periódica que estructura el movimiento.
 
-El entrenamiento se realizó con aprendizaje por refuerzo en el entorno `Mjlab-Expressive-Cmu43T01Walk-MicroDuck-HD1910`, sobre el repositorio `pollen-robotics/microduck_rl` (rama `develop`, commit `c75d5a7a3`), en la ejecución `2026-12-08_00-52-14_expressive_cmu43t01walk_hd1910`, checkpoint `999`. El dato técnico clave es el periodo de fase de entrenamiento de 13,457143 s, leído de `params/env.yaml` y coincidente con `command.period_s`: la política fue entrenada con esa cadencia de fase y el robot debe alimentarla con la misma, ya que el daemon no lee el periodo del manifiesto sino de la configuración del propio robot.
+La innovación técnica destacable no está en la red sino en el empaquetado y la interfaz de despliegue: el normalizador de observaciones está embebido en el archivo `policy.onnx`, de modo que el consumidor no necesita replicar la normalización. Además, la política es episódica y está sincronizada con un reloj de fase: el robot impulsa la fase a la misma tasa a la que se entrenó (13,457143 s), y la política devuelve el robot a una pose de pie al final del episodio. El manifiesto declara un periodo que, según el autor, el daemon no lee; el valor efectivo se toma de la configuración del robot.
 
 ## Capacidades
 
-- Generación de marcha cuadrúpeda episódica para el robot microduck, con retorno automático a pose de reposo al término del episodio.
-- Control a 50 Hz con observaciones crudas de 61 dimensiones y 14 acciones articulares.
-- Integración con el daemon de microduck mediante `robotctl policy load` en el slot `ground_pick`.
-- Normalización de observaciones integrada en el grafo ONNX, lo que simplifica el despliegue.
-- Ejecución conforme al esquema 2 del manifiesto de políticas de microduck.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni capacidades multilingües: es exclusivamente una política motora.
+- Generación de acciones de control motriz para el robot microduck a 50 Hz (14 salidas por paso).
+- Ejecución de una secuencia episódica de marcha y retorno autónomo a pose de reposo tras 9,42 s.
+- Consumo de observaciones proprioceptivas en crudo de 61 dimensiones, con normalización integrada en el grafo ONNX.
+- Sincronización con un reloj de fase externo del daemon del robot, lo que permite encadenar la política con otras fases de comportamiento.
+- Integración en el ecosistema de políticas microduck mediante `robotctl policy load` y el manifiesto de esquema 2.
+- No soporta tool calling, function calling, razonamiento multi-paso, capacidades multilingües, visión, audio ni modo de pensamiento: es un controlador motor, no un modelo generativo.
 
 ## Casos de uso
 
-- Demostración educativa de marcha cuadrúpeda: cargar la política en el slot `ground_pick` de un microduck con `allow_community = true` y `ground_pick_period = 13.457143` para reproducir la marcha entrenada durante 9,42 s con retorno a reposo.
-- Investigación en aprendizaje por refuerzo robótico: usar la política como referencia de comportamiento entrenado y comparar con otras políticas del mismo repositorio (`microduck_rl`) para estudiar el efecto del periodo de fase en la estabilidad de la marcha.
-- Validación de pipelines de despliegue comunitario: probar el flujo `robotctl policy load` y el esquema 2 de manifiestos en robots de laboratorio antes de adoptar políticas de terceros.
-- Pruebas de robustez ante configuración incorrecta: el propio autor documenta los fallos esperados con `ground_pick_period` a 0 (la fase salta el hand-back y el movimiento no se ejecuta), negativo (la fase nunca alcanza el hand-back y el robot queda bloqueado en la pose de alcance) o demasiado grande (la red recibe muestras de fase no vistas y se producen fallos, cojera o caída), lo que convierte al modelo en un caso de estudio de acoplamiento entre política y configuración del robot.
-- Docencia sobre formatos de empaquetado ONNX en robótica: inspeccionar `policy.onnx` y `manifest.json` para explicar cómo se encapsula una política de RL con su normalizador y sus metadatos de entrenamiento.
-- Base para experimentos de composición de habilidades: al ocupar el slot `ground_pick`, sirve para estudiar la coordinación con otras políticas cargadas en slots distintos del mismo robot.
+- Demostración de marcha episódica en microduck: cargar la política en el slot `ground_pick` con `ground_pick_period = 13.457143` y ejecutar el ciclo de 9,42 s para observar la marcha y el retorno a pose de pie. Adecuado por su carácter autocontenido y su integración directa con `robotctl`.
+- Pruebas de integración del daemon de políticas: sirve como política de referencia para validar la carga de manifiestos de esquema 2, la inyección del normalizador y el comportamiento del reloj de fase en un robot de laboratorio.
+- Investigación en aprendizaje por refuerzo aplicado a robótica de bajo coste: permite reproducir el pipeline de `microduck_rl` y comparar el comportamiento del checkpoint 999 con otras políticas entrenadas en la misma tarea.
+- Docencia y talleres de robótica: al ser una política episódica corta y con requisitos de hardware modestos, encaja en sesiones prácticas donde se enseña el ciclo entrenamiento-exportación-despliegue en robots cuadrúpedos pequeños.
+- Benchmarking interno de controladores: usar la política como línea base de marcha para medir estabilidad, tiempo de retorno a reposo y consumo de cómputo frente a políticas propias.
+- Pruebas de robustez del reloj de fase: el autor documenta explícitamente los fallos con periodo 0, negativo o demasiado grande, lo que la convierte en un caso de prueba útil para validar la gestión de fase del daemon antes de desplegar políticas propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de recompensa, tasas de éxito ni comparaciones cuantitativas con otras políticas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB según Hugging Face, lo que sugiere un modelo de muy pocos parámetros, pero no se confirma la cifra.
-- GPU recomendadas: no disponibles. Por el formato ONNX y el contexto de robótica embebida, es plausible la inferencia en CPU, pero no se documenta.
-- Cabe en GPU de consumo: no confirmado; no se especifican requisitos.
-- Opciones de despliegue: el daemon de microduck mediante `robotctl policy load ground_pick youttiao/microduck-expressive-cmu43t01walk-hd1910`; al ser ONNX, es compatible con runtimes ONNX Runtime, si bien no se documenta un flujo alternativo.
-- Latencia y throughput: no disponibles; el único dato temporal es la frecuencia de control de 50 Hz y la duración de episodio de 9,42 s.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 0,0 GB, lo que sugiere un modelo ONNX muy pequeño, pero no se documenta el número de parámetros ni el tamaño exacto del archivo.
+- GPU recomendadas: no disponibles. Por el tamaño del artefacto y la frecuencia de control (50 Hz), es plausible la inferencia en CPU del propio robot o en una GPU de gama baja, pero esto no está confirmado en la información proporcionada.
+- ¿Cabe en GPU de consumo? No disponible con certeza; el tamaño del repositorio indica que sí, pero no hay especificación oficial.
+- Opciones de despliegue: el runtime previsto es el daemon del microduck mediante `robotctl policy load ground_pick youttiao/microduck-expressive-cmu43t01walk-hd1910`. Al ser ONNX, es compatible con runtimes ONNX Runtime, aunque no se documenta un flujo alternativo.
+- Latencia y throughput: no disponibles. El único dato temporal es la frecuencia de control de 50 Hz y la duración del episodio de 9,42 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada / salida | Frecuencia | Episodio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| youttiao/microduck-expressive-cmu43t01walk-hd1910 | Política RL para microduck (ONNX) | 61 obs / 14 acciones | 50 Hz | 9,42 s | no disponible | Hugging Face |
-| Otras políticas del repositorio `pollen-robotics/microduck_rl` | Políticas RL para microduck | no disponible | no disponible | no disponible | no disponible | Repositorio del proyecto |
-| Política oficial `ground_pick` de microduck | Política RL de referencia del fabricante | no disponible | no disponible | no disponible | no disponible | Daemon de microduck |
-
-No se dispone de datos cuantitativos de rendimiento para establecer una comparación numérica con alternativas.
+No disponible. La información proporcionada no incluye otras políticas del ecosistema microduck ni datos de rendimiento que permitan una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Acoplamiento estricto al periodo de fase: `ground_pick_period` debe valer exactamente `13.457143`; el manifiesto no se lee para este parámetro y el daemon toma el valor de la configuración del robot, que por defecto corresponde a la política oficial y no a esta.
-- Fallos documentados por configuración incorrecta: periodo 0 impide la ejecución del movimiento; periodo negativo bloquea el robot en la pose de alcance y rechaza otras órdenes; periodo mucho mayor provoca fallos, cojera o caída por muestras de fase fuera de distribución.
-- Política episódica de corta duración (9,42 s): no está diseñada para marcha continua ni para tareas fuera del episodio entrenado.
-- Sin licencia declarada: no se especifican condiciones de uso comercial ni de redistribución, lo que supone un riesgo legal para producción.
-- Sin métricas publicadas: no hay benchmarks, tasas de éxito ni evaluaciones de robustez que respalden el comportamiento fuera del entorno de entrenamiento.
-- Requiere `allow_community = true` en la configuración del robot para cargar políticas de la comunidad, lo que implica aceptar políticas de terceros no auditadas.
-- Modelo de robótica sin capacidades de lenguaje: no debe evaluarse con criterios de LLM (alucinación textual, sesgos lingüísticos, contexto de tokens).
-- Adopción nula en el momento de la consulta (0 descargas, 0 likes): sin validación por parte de la comunidad.
+- El parámetro `ground_pick_period` debe fijarse exactamente en 13,457143 s. Con valor 0 la fase salta el retorno y el movimiento no se ejecuta; con valor negativo la política no termina y el robot queda bloqueado en la pose de alcance; con un valor mucho mayor la red recibe muestras de fase fuera de distribución y puede fallar, cojear o caerse.
+- El periodo declarado en `manifest.json` no lo lee el daemon: es documentación, no configuración efectiva. Confiar en él sin ajustar la configuración del robot provoca los fallos anteriores.
+- Política episódica de 9,42 s: no está diseñada para marcha continua ni para operación indefinida.
+- Requiere habilitar `allow_community = true` en la configuración del robot, lo que implica aceptar políticas de terceros no auditadas por el fabricante.
+- Licencia no disponible: no se puede confirmar el permiso de uso comercial, modificación o redistribución.
+- No hay información sobre sesgos, alucinación o comportamiento fuera de distribución más allá de los avisos sobre el periodo de fase; al ser un controlador motor, el riesgo principal es físico (caídas, movimientos no deseados) y debe probarse en un entorno controlado.
+- Sin datos de idioma, contexto o cuantización porque no aplican a este tipo de modelo; se indica "no disponible" o "no aplica" según corresponde.
+- Autor comunitario con 31 descargas y 1 like: ecosistema de validación muy limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/youttiao/microduck-expressive-cmu43t01walk-hd1910
 - Repositorio del robot microduck: https://github.com/pollen-robotics/microduck
-- Repositorio de entrenamiento RL: `pollen-robotics/microduck_rl` (rama `develop`, commit `c75d5a7a3`)
-- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon de microduck
+- Repositorio de entrenamiento (referenciado en la model card): `pollen-robotics/microduck_rl`, rama `develop`, commit `93a150cea`
+- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon (no se proporciona URL directa)

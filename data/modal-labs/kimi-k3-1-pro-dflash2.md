@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro-DFlash2 es un modelo borrador (draft model) para decodificacion especulativa, desarrollado por modal-labs y publicado en Hugging Face como un fine-tune del modelo base moonshotai/Kimi-K3.1-Pro. Su funcion no es generar texto de forma autonoma, sino actuar como modelo auxiliar rapido que propone tokens candidatos que el modelo objetivo (Kimi-K3.1-Pro) verifica en paralelo, acelerando asi la inferencia sin alterar la distribucion de salida del modelo grande.
+Kimi-K3.1-Pro-DFlash2 es un modelo borrador (draft model) de decodificacion especulativa publicado por modal-labs, derivado por fine-tuning del modelo base moonshotai/Kimi-K3.1-Pro. Su funcion no es generar texto de forma autonoma, sino actuar como modelo auxiliar rapido que propone varios tokens candidatos por paso, que el modelo grande verifica en paralelo. Esto acelera la inferencia del modelo principal sin alterar su distribucion de salida, siempre que el mecanismo de verificacion sea correcto.
 
-El modelo emplea una arquitectura derivada de Qwen3 con innovaciones propias del linaje DFlash: decodificacion especulativa basada en difusion por bloques (block-diffusion) y un esquema DFlash2 que propone varios tokens por paso. Con aproximadamente 2.840 millones de parametros, es lo bastante pequeno para ejecutarse en una GPU consumer o compartir GPU con el modelo objetivo, y lo bastante capaz como para mantener una tasa de aceptacion alta frente a Kimi-K3.1-Pro.
+Tecnicamente se apoya en la familia de tecnicas DFlash (block-diffusion draft), que combina un esquema de propuesta por bloques con decodificacion especulativa. El modelo tiene 2.838.679.040 parametros (aproximadamente 2,84 mil millones), lo que lo situa en un rango manejable para desplegarse junto al modelo objetivo en la misma GPU o en una GPU auxiliar. El repositorio ocupa 5,7 GB en safetensors y esta etiquetado con transformers, sglang y text-generation-inference, lo que indica soporte previsto para esos runners.
 
-Es relevante ahora porque la decodificacion especulativa se ha convertido en la tecnica estandar para reducir la latencia en modelos de gran tamano, y este borrador esta especificamente entrenado para el modelo Kimi-K3.1-Pro, lo que permite a los equipos que despliegan ese modelo en produccion (por ejemplo, via SGLang) obtener aceleraciones significativas sin reentrenar el modelo principal. El acceso esta restringido en Hugging Face y requiere aceptar las condiciones del autor.
+Su relevancia actual es practica: los modelos frontier de gran tamano son costosos de servir y cualquier tecnica que reduzca la latencia por token tiene impacto directo en coste. Un draft model especializado como este permite mejorar el throughput de Kimi-K3.1-Pro sin reentrenar el modelo principal. El acceso esta restringido (gated) y la licencia es especifica del modelo base (kimi-k3.1-pro), lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen3 con decodificacion especulativa block-diffusion (DFlash2) |
+| Arquitectura | Transformer (derivada de qwen3) con esquema de draft por block-diffusion para decodificacion especulativa |
 | Parametros totales | 2.838.679.040 (~2,84 mil millones) |
-| Parametros activos | no disponible (no consta como MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; se asume compatibilidad con cuantizacion estandar, sin confirmar) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; se desconoce si hay variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | kimi-k3.1-pro (licencia "other", heredada del modelo base) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Licencia | kimi-k3.1-pro (licencia propia del modelo base; acceso restringido) |
+| Formato de pesos | safetensors |
+| Modelo base | moonshotai/Kimi-K3.1-Pro |
+| Libreria | transformers |
+| Tamano del repositorio | 5,7 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del modelo base moonshotai/Kimi-K3.1-Pro, etiquetado con las familias qwen3 y dflash/dflash2. La arquitectura subyacente corresponde a un transformer de tipo Qwen3, sobre el que se aplica un esquema de decodificacion especulativa por difusion de bloques (block-diffusion): en lugar de proponer un unico token por paso, el borrador genera un bloque de tokens candidatos que el modelo objetivo verifica de forma paralela. La variante DFlash2 sugiere una segunda iteracion del metodo DFlash, orientada a mejorar la tasa de aceptacion y el numero de tokens especulados por paso.
+El modelo es un draft model para decodificacion especulativa, construido por fine-tuning sobre moonshotai/Kimi-K3.1-Pro. La etiqueta qwen3 sugiere que la arquitectura subyacente sigue el diseno de la familia Qwen3, mientras que las etiquetas dflash, dflash2 y block-diffusion apuntan a un mecanismo de propuesta de tokens por bloques: en lugar de generar un unico token candidato por paso, el borrador propone un bloque de tokens que el modelo objetivo valida de una sola pasada. La etiqueta speculative-decoding-draft confirma explicitamente su rol auxiliar.
 
-No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset de destilacion o alineacion, ni sobre el uso de RLHF o DPO en este fine-tune. Al tratarse de un draft model, el entrenamiento tipico consiste en destilar el comportamiento del modelo objetivo para maximizar la coincidencia de tokens propuestos; sin embargo, los detalles concretos de ese proceso no estan disponibles en la informacion proporcionada. La referencia arXiv:2602.06036 asociada en los tags apunta al paper del metodo DFlash2, que no se ha podido verificar en detalle.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset de destilacion o fine-tuning, ni sobre si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla la innovacion concreta de DFlash2 frente a DFlash. El paper asociado (arXiv:2602.06036) es la referencia tecnica indicada en las etiquetas, pero su contenido no se ha proporcionado en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de tokens candidatos para decodificacion especulativa frente a Kimi-K3.1-Pro.
-- Propuesta de bloques de tokens (block-diffusion) para verificacion paralela por el modelo objetivo.
-- Integracion con SGLang como motor de inferencia (tag sglang).
-- Compatibilidad con el ecosistema transformers y text-generation-inference.
-- Capacidad de generacion de texto como modelo independiente (pipeline text-generation), aunque su proposito principal es servir de borrador.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible como capacidad propia del borrador; depende del modelo objetivo.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de tokens candidatos para decodificacion especulativa: su funcion principal es proponer secuencias que el modelo objetivo verifica.
+- Aceleracion de inferencia del modelo base Kimi-K3.1-Pro mediante verificacion en paralelo.
+- Integracion con runners compatibles: etiquetado para transformers, sglang y text-generation-inference.
+- Esquema de propuesta por bloques (block-diffusion), orientado a reducir el numero de pasos de decodificacion.
+- No esta pensado para uso autonomo como modelo de chat o generacion directa; su utilidad depende del modelo objetivo.
+- Capacidades multilingues: no disponibles.
+- Tool calling, agentes, vision o audio: no disponibles para este modelo borrador.
 
 ## Casos de uso
 
-- Aceleracion de inferencia de Kimi-K3.1-Pro en produccion: desplegar este borrador junto al modelo objetivo en SGLang para reducir la latencia por token mediante verificacion especulativa de bloques.
-- Reduccion de coste por token en APIs de generacion de texto: al aumentar el numero de tokens aceptados por paso del modelo grande, disminuye el coste computacional efectivo por respuesta.
-- Servicio de chat de baja latencia: usar el borrador para mantener tiempos de primera respuesta competitivos en aplicaciones conversacionales que ya sirven Kimi-K3.1-Pro.
-- Generacion de codigo asistida en IDE: integrar el par borrador-objetivo en un backend de autocompletado donde la latencia es critica y el modelo grande aporta la calidad.
-- Pipelines de agentes con muchas llamadas cortas: la decodificacion especulativa reduce la sobrecarga en escenarios con gran volumen de invocaciones de funcion.
-- Investigacion en decodificacion especulativa: emplear este modelo como referencia para estudiar tasas de aceptacion y tecnicas block-diffusion frente a otros esquemas de draft.
-- Despliegue en infraestructura con GPU limitada: al ser un modelo de ~2,8 mil millones de parametros, puede compartir GPU con el objetivo o ejecutarse en hardware modesto como componente auxiliar.
+- Servicio de inferencia de Kimi-K3.1-Pro con menor latencia: desplegar el draft model junto al modelo objetivo para reducir el tiempo por token en produccion, aprovechando la verificacion especulativa.
+- Reduccion de coste en endpoints de API: al aumentar el throughput por GPU, se reduce el coste por peticion en cargas de generacion larga.
+- Despliegue en sglang: el etiquetado sglang sugiere integracion con ese runner para servir el modelo base con draft especulativo.
+- Despliegue en text-generation-inference: usar el modelo como draft en un pipeline TGI para acelerar el modelo principal.
+- Investigacion en decodificacion especulativa: servir como referencia reproducible para estudiar el esquema DFlash2 y comparar tasas de aceptacion de tokens.
+- Evaluacion de tecnicas de aceleracion: medir el impacto del draft en la latencia y el throughput de Kimi-K3.1-Pro en distintos hardware.
+- Entornos con GPU auxiliar: al tener ~2,84 mil millones de parametros, puede residir en una GPU secundaria junto al modelo grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de tasas de aceptacion de tokens, speedup medido ni metricas de latencia para este draft model.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,7 GB en fp16 (2,84 mil millones de parametros) y alrededor de 2,8 GB en cuantizacion de 8 bits; los pesos en safetensors del repo ocupan 11,4 GB, lo que sugiere posible almacenamiento en mayor precision o artefactos adicionales.
-- GPU recomendadas: A100, H100 o L40S para despliegue junto al modelo objetivo; RTX 4090 o RTX 3090 suficientes para ejecutar solo el borrador.
-- Cabe en GPU consumer: si, en tarjetas con al menos 8 GB de VRAM en fp16, y en 4-6 GB con cuantizacion.
-- Opciones de despliegue: SGLang (recomendado segun los tags), transformers, text-generation-inference; llama.cpp u Ollama no confirmados para este formato.
-- Latencia y throughput estimados: no disponibles; dependen de la tasa de aceptacion frente a Kimi-K3.1-Pro y del hardware.
+- VRAM estimada: los pesos en safetensors ocupan 5,7 GB; en fp16 serian aproximadamente 5,7 GB, en int8 unos 2,8 GB y en int4 unos 1,4 GB (estimaciones a partir del numero de parametros; no confirmadas por el autor).
+- GPU recomendadas: no disponibles de forma oficial; por tamano, una GPU con 8-16 GB de VRAM puede alojar el draft, pero debe convivir con el modelo objetivo Kimi-K3.1-Pro, que requiere hardware de mayor capacidad.
+- Cabe en GPU de consumo: probablemente si para el draft aislado (por ejemplo, RTX 4090 con 24 GB), pero el despliegue conjunto con el modelo base exige GPUs de datacenter (A100, H100) o multiples GPU.
+- Opciones de despliegue: transformers, sglang y text-generation-inference, segun las etiquetas del repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rol | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kimi-K3.1-Pro-DFlash2 (este) | ~2,84 mil millones | no disponible | Draft model para Kimi-K3.1-Pro | kimi-k3.1-pro (other) | Gated en Hugging Face |
-| Kimi-K3.1-Pro (base) | no disponible | no disponible | Modelo objetivo de gran tamano | kimi-k3.1-pro | no disponible en la informacion |
-| Otros draft models de decodificacion especulativa | variable | variable | Aceleracion de inferencia | variable | no disponible |
+| Kimi-K3.1-Pro-DFlash2 (este) | ~2,84 mil millones | no disponible | Draft especulativo | kimi-k3.1-pro (gated) | Hugging Face, acceso restringido |
+| Modelo base Kimi-K3.1-Pro | no disponible | no disponible | Modelo objetivo | kimi-k3.1-pro | Hugging Face |
+| Otros draft models de la familia DFlash | no disponible | no disponible | Draft especulativo | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar rendimiento, tasa de aceptacion ni latencia con alternativas concretas.
+No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria (draft models para decodificacion especulativa).
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- Licencia "other" heredada de kimi-k3.1-pro: es imprescindible revisar los terminos del modelo base antes de cualquier uso comercial.
-- El modelo esta disenado como borrador; usarlo de forma autonoma para generacion de texto puede dar resultados de menor calidad que el modelo objetivo.
-- Su utilidad depende de la compatibilidad exacta con Kimi-K3.1-Pro y del motor de inferencia (SGLang); un emparejamiento incorrecto puede degradar la tasa de aceptacion.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion o cobertura idiomatica especifica de este fine-tune.
-- Los datos de entrenamiento y el proceso de destilacion no estan documentados publicamente en la informacion disponible, lo que dificulta evaluar su robustez.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; se trata de una publicacion reciente y poco validada por la comunidad.
+- No es un modelo de proposito general: no debe usarse como modelo de chat o generacion autonoma; su salida solo tiene sentido verificada por el modelo objetivo.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargarlo.
+- Licencia kimi-k3.1-pro: las condiciones de uso comercial dependen de la licencia del modelo base; es necesario revisarlas antes de produccion.
+- Sin datos publicados de benchmarks, tasas de aceptacion ni speedup: el rendimiento real en produccion no esta documentado.
+- Idiomas soportados no disponibles.
+- Longitud de contexto no disponible; puede limitar el uso en conversaciones largas.
+- Riesgo de alucinacion: inherente a cualquier modelo generativo, aunque en este caso la verificacion del modelo objetivo deberia filtrar propuestas incorrectas.
+- Sesgos: no documentados en la informacion disponible.
+- Dependencia del runner: la aceleracion depende de que sglang, TGI o transformers soporten correctamente el esquema DFlash2.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/modal-labs/Kimi-K3.1-Pro-DFlash2
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Paper de referencia (tag arXiv): https://arxiv.org/abs/2602.06036
-- SGLang: https://github.com/sgl-project/sglang
+- Paper: https://arxiv.org/abs/2602.06036

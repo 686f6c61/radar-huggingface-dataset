@@ -2,56 +2,54 @@
 
 ## Resumen
 
-MiniMax-H3-Longvideos es un nodo personalizado para ComfyUI desarrollado por el usuario Smite79 que orquesta la generación de vídeos largos con audio sincronizado a partir de una historia escrita en texto, apoyándose en el modelo de difusión MiniMax H3 (MiniMaxAI/MiniMax-H3). No se trata de un modelo de pesos en sí, sino de un componente de software (librería `minimax-h3`, licencia GPL-3.0) que envuelve y coordina el pipeline de generación de vídeo de MiniMax H3 dentro del ecosistema ComfyUI. El repositorio de Hugging Face ocupa 0,0 GB, lo que confirma que no aloja pesos del modelo base.
+MiniMax-H3-Longvideos es un nodo personalizado para ComfyUI, desarrollado por el usuario Smite79, que permite generar vídeos largos con audio sincronizado a partir de una historia escrita en párrafos. El nodo no es un modelo en sí, sino una capa de orquestación que envuelve al modelo base MiniMaxAI/MiniMax-H3, un modelo de difusión texto-a-vídeo con capacidad de generar audio. Cada párrafo del texto se convierte en un plano (shot) que arranca desde el último fotograma del plano anterior, consiguiendo continuidad visual y sonora a lo largo de la secuencia.
 
-El nodo resuelve un problema concreto del pipeline de vídeo generativo: la generación de secuencias largas coherentes. Para ello divide la historia en párrafos, donde cada párrafo se convierte en un plano (shot) que arranca sobre el último fotograma del plano anterior, manteniendo continuidad visual y sonora. Añade mecanismos de consistencia de personajes mediante imágenes de referencia, verificación de diálogos con Whisper large-v3-turbo y separación de voces con HDemucs para eliminar balbuceos generados.
+El componente resuelve un problema práctico de los modelos de generación de vídeo: la imposibilidad de mantener coherencia de personajes, vestuario y color a lo largo de múltiples planos. Para ello incorpora memoria de personajes con imágenes de referencia, comprobación de voces por tono, corrección de derivas de color respecto al primer plano y limpieza de fotogramas finales contaminados por la imagen de referencia. Está pensado para usuarios de ComfyUI que quieran producir narrativas audiovisuales de varios minutos sin editar manualmente cada plano.
 
-Es relevante para desarrolladores que trabajan con generación de vídeo text-to-video en local y necesitan producir narrativas de varios minutos con audio sincronizado, control de continuidad y corrección automática de errores, sin depender de APIs cerradas. El modelo subyacente MiniMax H3 emplea un encoder de texto Qwen3-VL y VAEs separados para vídeo y audio, según la documentación de cableado del nodo.
+La relevancia actual del proyecto radica en su enfoque de "historia como guion técnico": el prompt se estructura en párrafos, etiquetas de cámara y diálogos entrecomillados, lo que reduce la carga de ingeniería de prompts. El repositorio tiene 449 descargas y 142 likes, con licencia GPL-3.0 y tamaño de 0.0 GB (solo contiene el código del nodo, no los pesos del modelo base). El modelo subyacente MiniMax-H3 no expone en esta información detalles de arquitectura, parámetros ni contexto.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Nodo de orquestación sobre el pipeline de difusión de MiniMax H3 (encoder de texto Qwen3-VL, VAE de vídeo y VAE de audio) |
-| Parámetros totales | no disponible (no es un modelo de pesos propio) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (depende del encoder Qwen3-VL y del modelo H3 base) |
-| Tipos de cuantizacion | no disponible (gestionada por ComfyUI y los ficheros del modelo H3 cargados) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | No disponible (nodo de orquestación sobre el modelo de difusión MiniMax-H3) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (el texto se segmenta en párrafos, un plano por párrafo) |
+| Tipos de cuantización | No disponible (depende de los ficheros del modelo base cargados en ComfyUI) |
+| Idiomas soportados | Inglés (etiqueta `en`) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible (el repositorio no aloja pesos; 0,0 GB) |
+| Formato de pesos | No disponible (el repositorio no contiene pesos; el nodo carga el modelo de difusión, el text encoder Qwen3-VL, el VAE de vídeo y el VAE de audio desde ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El componente no entrena ningún modelo propio: es un nodo de ComfyUI escrito para encadenar llamadas al pipeline de MiniMax H3. Su lógica divide el texto de entrada en párrafos, convierte cada uno en un prompt de plano, e invoca el modelo de difusión H3 cargado mediante Load Diffusion Model, con un encoder de texto Qwen3-VL configurado con `type` minimax y dos VAEs independientes (vídeo y audio). Opcionalmente admite un Load LoRA intermedio sobre el modelo de difusión.
+Este repositorio no entrena ni distribuye un modelo generativo. Es un nodo personalizado de ComfyUI escrito para orquestar el pipeline de MiniMax-H3, que según la model card incluye cuatro componentes: un modelo de difusión, un text encoder basado en Qwen3-VL (configurado con `type` en `minimax`), un VAE de vídeo y un VAE de audio. El nodo encadena generaciones plano a plano: cada plano se inicia con el último fotograma del anterior, salvo que se marque con `[new shot]` o `[cut]`, y el audio se genera de forma conjunta con la imagen.
 
-La innovación técnica reside en la capa de control y corrección: mantiene la continuidad entre planos arrancando cada uno sobre el último fotograma del anterior; inyecta imágenes de referencia de personajes en cada plano y lleva un registro de quién aparece y qué lleva puesto; separa el diálogo del texto descriptivo enviando las líneas habladas en el formato de diálogo propio de H3; y aplica un postprocesado automático con Whisper large-v3-turbo (unos 1,6 GB) para detectar líneas ausentes o erróneas y regenerar solo los fragmentos afectados, y con HDemucs (unos 330 MB, ejecutado en CPU con torchaudio) para eliminar balbuceos residuales mediante separación de voz. También corrige el destello de la imagen de referencia al final de plano, estabiliza color y contraste respecto al primer plano y genera un informe `info` con longitudes, reintentos y correcciones. Ambos modelos auxiliares se descargan en el primer arranque con versiones fijas y verificación de checksums.
+La lógica del nodo añade capas de control sobre la generación: memoria de personajes (una línea de descripción por personaje u objeto, emparejada con hasta seis imágenes de referencia), un ancla de escenario (`anchor`) para fijar luz y localización, y etiquetas de cámara en corchetes (`[front]`, `[side]`, `[from behind]`, `[close-up]`, `[wide]`, `[inset: texto]`). Además, implementa una verificación por tono tras cada plano para detectar voces del sexo equivocado y regenerar solo esos fragmentos, y una corrección de color y contraste que referencia el plano 1 para evitar derivas en vídeos largos. No se dispone de información sobre datos de entrenamiento, número de tokens ni técnicas de alineación del modelo base.
 
 ## Capacidades
 
-- Generación de vídeo text-to-video de larga duración a partir de una historia estructurada en párrafos, con un plano por párrafo.
-- Generación de audio sincronizado con el vídeo, con soporte de diálogo hablado en formato propio de H3.
-- Consistencia de personajes mediante hasta seis imágenes de referencia (`picture_1` a `picture_6`) más memoria de personaje en texto.
-- Consistencia de escenario mediante `anchor` (texto) y `place_picture` (imagen) para fijar localización, luz y aspecto.
-- Control de continuidad entre planos: cada plano arranca sobre el último fotograma del anterior.
-- Verificación automática del diálogo con Whisper large-v3-turbo y regeneración selectiva de líneas ausentes o incorrectas.
-- Eliminación de balbuceos mediante separación de voz con HDemucs, preservando efectos y líneas correctas.
-- Corrección de destellos de imagen de referencia al final de plano y estabilización de color y contraste.
-- Etiquetas en corchetes para modificar el comportamiento del plano (por ejemplo `[6s]`, `[close-up]`, `[new shot]`).
-- Texto impreso en objetos y prendas (por ejemplo rótulos o logos en ropa) renderizado como texto dibujado, no hablado.
-- Salidas estructuradas: `images`, `audio`, `fps` (24), `frames`, `info` y `prompts`.
-- No soporta tool calling ni function calling; no es un modelo de lenguaje.
+- Generación de vídeo texto-a-vídeo e imagen-a-vídeo con audio sincronizado, heredada del modelo base MiniMax-H3.
+- Segmentación automática de una historia en planos: un párrafo equivale a un plano, con duración configurable mediante la etiqueta `[6s]` y el parámetro `longest_shot`.
+- Continuidad entre planos: cada plano arranca en el último fotograma del anterior, salvo corte explícito.
+- Consistencia de personajes mediante imágenes de referencia (`picture_1` a `picture_6`) asociadas a líneas de memoria de personaje.
+- Gestión de vestuario y logos: una imagen puede actuar como logo de una prenda y mostrarse solo mientras se lleva puesta.
+- Formato de diálogo dedicado: las líneas habladas van entre comillas dobles tras un verbo de habla, separadas de las descripciones de escena.
+- Etiquetas de cámara y composición: ángulo, distancia y recuadros insertados (`[inset: texto]`).
+- Verificación de voces por tono tras cada plano, con regeneración parcial de imagen y audio en los momentos afectados.
+- Corrección de fotogramas finales contaminados por la imagen de referencia y estabilización de color y contraste respecto al plano 1.
+- Salidas de diagnóstico: `info` (longitudes, reintentos, correcciones) y `prompts` (prompt enviado a H3 en cada plano).
+- No se documentan capacidades de tool calling, razonamiento multi-paso ni agentes; el nodo es específicamente de generación audiovisual.
 
 ## Casos de uso
 
-- Producción de cortometrajes narrativos: el usuario escribe la historia en párrafos y el nodo genera una secuencia continua de planos con audio, manteniendo la continuidad visual gracias al arranque de cada plano sobre el último fotograma del anterior.
-- Series episódicas con personajes recurrentes: las imágenes de referencia y la memoria de personaje permiten que un mismo personaje conserve aspecto y vestuario a lo largo de varios planos y escenas.
-- Vídeo explicativo con narración y diálogo: el formato de diálogo propio de H3 separa las líneas habladas de las descripciones, y Whisper verifica que cada línea se pronuncie correctamente, regenerando solo los fragmentos fallidos.
-- Publicidad con producto o logotipo: el soporte de logos en prendas permite mostrar una marca solo mientras se lleva la prenda correspondiente, útil para integraciones de producto en narrativa.
-- Doblaje y localización de escenas: aunque el modelo base está etiquetado en inglés, el control fino del diálogo y la verificación con Whisper facilitan iterar sobre las líneas habladas hasta obtener una toma correcta.
-- Previsualización rápida de guiones: la división automática en planos por párrafo y el informe `info` con longitudes y reintentos permiten evaluar el ritmo de un guion antes de una producción mayor.
-- Generación de contenido para redes sociales con audio: la salida directa a Create Video / Save Video con pista de audio y 24 fps encaja en pipelines de publicación automatizada.
-- Investigación en coherencia de vídeo largo: el mecanismo de estabilización de color y la corrección de destellos al final de plano sirven como banco de pruebas para estudiar la deriva visual en generación de secuencias extensas.
+- Cortometrajes narrativos de varios minutos: el usuario escribe la historia en párrafos y el nodo genera planos encadenados con audio, manteniendo continuidad de personajes gracias a las imágenes de referencia. Adecuado para prototipos audiovisuales sin equipo de rodaje.
+- Storyboards animados para preproducción: cada párrafo puede describir una escena con etiquetas de cámara (`[close-up]`, `[wide]`, `[from behind]`), lo que permite explorar decisiones de puesta en escena antes de grabar.
+- Contenido educativo o explicativo con personajes recurrentes: la memoria de personajes y el ancla de escenario mantienen la apariencia de un presentador o un aula a lo largo de varios planos, útil para vídeos formativos seriados.
+- Doblaje y diálogo controlado: el formato de diálogo entrecomillado y la verificación de voces por tono permiten generar escenas habladas donde solo los personajes previstos tienen línea, reduciendo voces no deseadas.
+- Publicidad y demostraciones de producto: un objeto descrito en la memoria de personajes (por ejemplo, un paraguas o una prenda con logo) puede mantenerse visible y coherente entre planos, con el logo apareciendo solo cuando se lleva puesto.
+- Vídeos musicales o narrativos con audio integrado: al generarse imagen y sonido de forma conjunta, el nodo sirve para piezas donde la sincronía entre acción y sonido es parte del atractivo.
+- Iteración rápida en investigación de generación de vídeo: las salidas `info` y `prompts` permiten auditar qué prompt recibió el modelo en cada plano, útil para estudiar el comportamiento de MiniMax-H3 ante cambios de instrucción.
 
 ## Benchmarks y rendimiento
 
@@ -59,44 +57,31 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo de difusión MiniMax H3, el encoder Qwen3-VL y los VAEs de vídeo y audio cargados en ComfyUI.
-- GPU recomendadas: no disponible; el nodo no especifica requisitos de GPU, solo que requiere una versión de ComfyUI con soporte integrado de MiniMax H3.
-- Cabe en GPU de consumo: no disponible.
-- Almacenamiento adicional: Whisper large-v3-turbo (unos 1,6 GB) y HDemucs (unos 330 MB) se descargan en el primer arranque en `ComfyUI/models/H3-LongVideos`.
-- CPU: HDemucs se ejecuta en CPU usando el torchaudio incluido con ComfyUI.
-- Opciones de despliegue: ComfyUI (nodo personalizado, instalación por clonación del repositorio o ZIP en `ComfyUI/custom_nodes/`); requiere Load Diffusion Model, Load CLIP con encoder Qwen3-VL en modo minimax, Load VAE de vídeo y Load VAE de audio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. Depende del modelo de difusión MiniMax-H3, del text encoder Qwen3-VL y de los dos VAE (vídeo y audio) cargados simultáneamente en ComfyUI.
+- GPU recomendadas: no disponible en la información proporcionada. El pipeline requiere cargar un modelo de difusión de vídeo junto con un text encoder de tipo Qwen3-VL, lo que en la práctica exige GPUs de gama alta con VRAM abundante.
+- ¿Cabe en GPU de consumo? No disponible. No se especifican requisitos mínimos ni configuraciones probadas.
+- Opciones de despliegue: ComfyUI con soporte nativo de MiniMax H3, más este nodo personalizado instalado en `ComfyUI/custom_nodes/`. Se puede intercalar un nodo Load LoRA (solo modelo) entre el cargador del modelo de difusión y el nodo.
+- Latencia y throughput: no disponibles. La generación es secuencial plano a plano, con posibles reintentos parciales por la verificación de voces y la limpieza de fotogramas finales, lo que incrementa el tiempo total respecto a una generación única.
+- Salida a 24 fps según el propio nodo (`fps` = 24).
 
 ## Comparativa con modelos similares
 
-| Aspecto | MiniMax-H3-Longvideos (Smite79) | Nodos de vídeo estándar en ComfyUI | Pipelines de vídeo largo propietarios |
-|---|---|---|---|
-| Naturaleza | Nodo de orquestación sobre MiniMax H3 | Nodos de generación por clip corto | Servicios cerrados de vídeo generativo |
-| Longitud de vídeo | Larga, por concatenación de planos con continuidad | Limitada a la duración del clip | Variable según proveedor |
-| Audio sincronizado | Sí, con VAE de audio dedicado | Depende del modelo | Habitual en ofertas comerciales |
-| Consistencia de personajes | Imágenes de referencia y memoria de personaje | No nativa | Variable |
-| Verificación de diálogo | Whisper large-v3-turbo integrado | No disponible | No disponible habitualmente |
-| Licencia | GPL-3.0 | Según el nodo | Propietaria |
-| Ejecución local | Sí | Sí | No |
-
-No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
+No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones del modelo base MiniMax-H3 que permitan una comparación cuantitativa con alternativas de generación de vídeo. Como referencia cualitativa, el nodo se distingue de otros flujos de ComfyUI por su enfoque de narrativa por párrafos con memoria de personajes y verificación de audio, pero no se dispone de cifras para contrastar.
 
 ## Limitaciones y advertencias
 
-- El nodo se declara explícitamente como trabajo en progreso constante; el autor recomienda comprobar actualizaciones con frecuencia.
-- El autor advierte que los modelos 10Eros/Sulphur3 son propensos al balbuceo y que usarlos con este nodo conlleva aceptar ese riesgo.
-- El idioma soportado declarado es únicamente inglés, lo que limita su uso en castellano sin trabajo adicional.
-- Riesgo de balbuceo (babble) en el audio generado; se mitiga con regeneración y separación de voz, pero no se elimina por completo, especialmente sin HDemucs si falla la descarga.
-- Riesgo de alucinación visual: aparición de la imagen de referencia al final de plano, que el nodo intenta detectar, recortar o regenerar, sin garantía total.
-- Deriva de color y contraste en vídeos largos, mitigada por la estabilización respecto al primer plano pero no eliminada.
-- Dependencia estricta de una versión de ComfyUI con soporte integrado de MiniMax H3 y de los ficheros del modelo base (difusión, Qwen3-VL, VAE de vídeo y VAE de audio); sin ellos el nodo no funciona.
-- Si falla la descarga de Whisper, se degrada a una verificación de voz basada en tono; si falla HDemucs, los balbuceos que sobrevivan a la regeneración permanecen.
-- La licencia GPL-3.0 impone obligaciones de copyleft sobre el código del nodo; conviene revisar su compatibilidad con el uso comercial previsto y con la licencia del modelo base MiniMax H3.
-- No es un modelo de lenguaje: no soporta tool calling, agentes ni razonamiento multi-paso; su ámbito es exclusivamente la generación de vídeo con audio.
+- El autor advierte de que el nodo es un trabajo en curso y recomienda comprobar actualizaciones con frecuencia; la interfaz y el comportamiento pueden cambiar.
+- Riesgo de "babble" (vocalizaciones o ruido no deseados) en el audio generado; el autor señala que los modelos 10Eros/Sulphur3 son especialmente propensos y que su uso con este nodo corre por cuenta y riesgo del usuario.
+- La verificación de voces por tono no distingue dos voces del mismo sexo y se desactiva en planos con radio, televisión, multitud o música, por lo que no cubre todos los casos.
+- El nodo puede fallar al detectar el flash de la imagen de referencia al final de un plano; la limpieza consiste en recortar o regenerar esos fotogramas, no en una garantía absoluta.
+- Los diálogos largos aumentan la probabilidad de artefactos de voz; la model card recomienda una o dos líneas cortas por plano.
+- Idioma: el proyecto está etiquetado únicamente en inglés, tanto en la documentación como en el formato de prompt esperado.
+- Licencia GPL-3.0: impone obligaciones de copyleft si se redistribuye o modifica el nodo; conviene revisar la compatibilidad con el uso comercial previsto. La licencia del modelo base MiniMax-H3 no se detalla en esta información y debe consultarse por separado.
+- El repositorio no contiene pesos (tamaño 0.0 GB); es necesario obtener el modelo de difusión, el text encoder Qwen3-VL, el VAE de vídeo y el VAE de audio por otras vías.
+- No se documentan sesgos del modelo base, límites de contexto ni restricciones de uso comercial más allá de la licencia del nodo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Smite79/MiniMax-H3-Longvideos
+- Hugging Face del nodo: https://huggingface.co/Smite79/MiniMax-H3-Longvideos
 - Repositorio GitHub: https://github.com/Smite79/MiniMax-H3-LongVideos
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI

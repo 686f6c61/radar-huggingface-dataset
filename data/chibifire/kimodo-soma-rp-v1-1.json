@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NFL.com | Official Site of the National Football League",
-      "url": "https://www.nfl.com/",
-      "snippet": "Jul 30, 2007 · NEWS Boston to Cleveland: Washington product becomes Browns' 2nd WR taken NEWS Steelers trade up to take …"
-    },
-    {
-      "title": "nvidia/Kimodo-SOMA-RP-v1.1 · Hugging Face",
-      "url": "https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.1",
-      "snippet": "Kimodo-SOMA-RP-v1.1 contains minor improvements over Kimodo-SOMA-RP-v1 and makes the model compatible with the Kimodo Motion Generation Benchmark: Updated the training split to not overlap with the test splits of the Kimodo benchmark, making it comparable with other models trained on BONES-SEED As a result of the updated splits, the training set is slightly larger than in v1, resulting in more ..."
-    },
-    {
-      "title": "NFL News | Latest NFL Football News | NFL.com",
-      "url": "https://www.nfl.com/news",
-      "snippet": "As we hurtle toward the 2026 NFL season, Grant Gordon breaks down the top NFC East training camp storylines to monitor for the …"
-    },
-    {
-      "title": "nvidia/Kimodo-SOMA-RP-v1 · Hugging Face",
-      "url": "https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "NFL on ESPN - Scores, Stats and Highlights",
-      "url": "https://www.espn.com/nfl/",
-      "snippet": "Visit ESPN for NFL live scores, video highlights and latest news. Stream Monday Night Football on ESPN and play Fantasy Football."
-    }
-  ]
+  "sources": []
 }

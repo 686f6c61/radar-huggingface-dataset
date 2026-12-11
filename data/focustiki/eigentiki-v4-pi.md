@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Eigentiki-v4-pi es un adaptador LoRA (PEFT) entrenado sobre el modelo base unsloth/gemma-2-9b-it, orientado a tareas de agente de programacion (coding agent) con ejecucion real de herramientas de shell y edicion de ficheros. Lo desarrolla el usuario focustiki y se publica en Hugging Face bajo licencia Gemma. No es un modelo completo, sino un delta de pesos que requiere cargar el modelo base para su uso.
+focustiki/eigentiki-v4-pi es un adaptador LoRA (PEFT) sobre el modelo base unsloth/gemma-2-9b-it, especializado en tareas de agente de codigo (coding agent) mediante aprendizaje por refuerzo. Lo desarrolla el usuario focustiki y su proposito es resolver tareas de ingenieria de software dentro de un entorno tipo SWE-bench, emitiendo llamadas a herramientas en formato JSON valido y razonando en multiples turnos. Se trata de un experimento de investigacion mas que de un modelo de produccion: acumula 45 descargas y ningun like en Hugging Face.
 
-El entrenamiento se realizo mediante Group Relative Policy Optimization asincrono (AsyncGRPO) en un bucle multi-turno, donde cada rollout ejecuta herramientas reales de bash, lectura, escritura y edicion sobre espacios de trabajo aislados, con la carpeta tests/ en modo solo lectura y comprobaciones de seguridad mediante el framework safeagents. El objetivo es mejorar el comportamiento agentico del modelo base en tareas de ingenieria de software (SWE).
+El entrenamiento emplea Group Relative Policy Optimization en su variante asincrona (AsyncGRPO) con dos GPU, ejecutando rollouts multi-turno en vLLM con LoRA multiples y aplicando una penalizacion KL exacta (beta=0.03) anclada al checkpoint v3. La innovacion principal es el uso de un arnes de evaluacion estricto con carpeta `tests/` de solo lectura y un filtro de seguridad (safeagents) que bloquea la edicion de tests y el acceso a internet, asignando recompensa 0.0 a esos intentos.
 
-La relevancia de esta ficha es acotada: se trata de un experimento de investigacion con cero descargas y cero likes en el momento de la consulta, sin datos publicados de idiomas soportados ni pipeline declarado. La model card reporta una progresion de benchmarks modesta y, en algunos casos, sin mejora respecto a checkpoints anteriores del mismo autor.
+El modelo reporta un 12,5% de resolucion en SWE-bench Verified (2 de 16 instancias) y un 64,63% en HumanEval (106 de 164), cifras que lo sitúan por debajo de los modelos generalistas de su tamano en generacion de codigo pero con capacidad demostrada de ejecucion de herramientas en entornos controlados. Es relevante como referencia metodologica de RL multi-turno aplicado a agentes de codigo sobre un modelo de 9B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2), adaptador LoRA sobre el modelo base |
-| Parametros totales | 9B en el modelo base; el adaptador LoRA ocupa 0,5 GB en el repositorio |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Gemma 2 9B; no confirmada en la informacion) |
-| Tipos de cuantizacion | No disponible (el repositorio contiene safetensors del adaptador; no se documentan cuantizaciones) |
-| Idiomas soportados | No disponible |
-| Licencia | Gemma (terminos de licencia de Google Gemma) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA), libreria peft |
+| Arquitectura | Transformer decoder-only (Gemma 2) con adaptador LoRA (PEFT) |
+| Parametros totales | 9B en el modelo base; el adaptador LoRA ocupa 1,3 GB en el repo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Gemma 2 9B soporta hasta 8192 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 2 9B en su variante instruction-tuned (unsloth/gemma-2-9b-it), un transformer decoder-only. Sobre el se aplica un adaptador LoRA entrenado con PEFT. El entrenamiento usa AsyncGRPO: el autor ejecuta dos GPUs en paralelo, una con vLLM y el runtime multi-LoRA PunicaWrapperGPU (graficas CUDA) para generar ocho rollouts multi-turno por tarea en espacios aislados, y otra con PyTorch para calcular las actualizaciones GRPO recortadas con mascara de tokens.
+El modelo es un adaptador LoRA entrenado sobre unsloth/gemma-2-9b-it, un transformer decoder-only de 9B parametros de la familia Gemma 2. El entrenamiento se realizo con AsyncGRPO: dos GPU en paralelo, donde GPU 0 ejecuta vLLM con PunicaWrapperGPU y LoRA multiples en CUDA graphs para generar 8 rollouts multi-turno por tarea en espacios de trabajo aislados, y GPU 1 calcula actualizaciones GRPO con clipping y mascara de tokens sobre los turnos de asistente con etiquetas think y tool_call, aplicando una penalizacion KL exacta (beta=0.03) contra el checkpoint eigentiki-v3. Los pesos LoRA se intercambian en caliente en el vLLM de GPU 0.
 
-Las actualizaciones se aplican sobre los turnos del asistente marcados con etiquetas think y tool_call, con una penalizacion KL exacta (beta=0.03) anclada al checkpoint focustiki/eigentiki-v3, y posterior intercambio en caliente de los pesos LoRA en vLLM. El filtrado de tareas exige dispersion de recompensa grupal entre 1/8 y 7/8 aciertos. Un filtro de seguridad (safeagents) inspecciona cada llamada a herramienta y bloquea intentos de editar tests/ o de acceder a internet, asignando recompensa 0,0. Las referencias de investigacion citadas son DeepSeekMath GRPO (arXiv:2402.03300), SWE Gym (arXiv:2412.21139), SkyRL Agent (arXiv:2504.21798) y BlenderProc2 (arXiv:2306.13649).
+El filtrado de tareas selecciona candidatas con dispersion de recompensa grupal entre 1/8 y 7/8 para garantizar senal de gradiente clara. El arnes de evaluacion es de solo lectura en la carpeta `tests/` y el filtro safeagents bloquea cualquier intento de editar tests o acceder a internet, otorgando recompensa 0.0. El autor menciona tambien fusion de vectores de tarea QR SVD. Las referencias metodologicas son DeepSeekMath GRPO (arXiv:2402.03300), SWE Gym (arXiv:2412.21139), SkyRL (arXiv:2504.21798) y BlenderProc2 (arXiv:2306.13649).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general heredados de Gemma 2 9B instruction-tuned.
-- Comportamiento de agente de codigo multi-turno: ejecucion de herramientas bash, read, write y edit sobre un espacio de trabajo.
-- Razonamiento multi-paso con turnos de pensamiento (etiquetas think) y de llamada a herramienta (tool_call).
-- Uso de herramientas (tool calling) en el formato entrenado durante el bucle GRPO.
-- Edicion de codigo con restricciones de seguridad: bloqueo de escritura en tests/ y de acceso a red.
-- Capacidades multilingues: no disponibles como dato verificado; dependen del modelo base.
-- Capacidades de vision, audio o modo thinking extendido: no disponibles.
+- Generacion de codigo en Python y resolucion de tareas de ingenieria de software dentro de entornos con tests.
+- Razonamiento multi-turno con turnos intermedios de pensamiento (etiquetas think) y emision de llamadas a herramientas en JSON valido (100,0% de JSON de herramienta valido segun la model card).
+- Tool calling / function calling en formato estructurado, integrable en arneses de agentes.
+- Uso de herramientas de edicion de ficheros y ejecucion de comandos en espacios de trabajo aislados.
+- Capacidades de agente multi-paso orientadas a SWE-bench Verified.
+- Capacidades multilingues: no disponibles en la informacion proporcionada (heredadas del modelo base Gemma 2, pero no verificadas para este adaptador).
+- Capacidad especifica de Blender/bpy mencionada en los tags, aunque el checkpoint v4-pi se orienta a SWE; el autor publica variantes separadas para Blender (v4-blender, v5-blender).
 
 ## Casos de uso
 
-- Reparacion automatica de tests fallidos: el adaptador esta entrenado para leer codigo, ejecutar la suite de pruebas en bash y editar ficheros fuente sin tocar tests/, lo que encaja en un pipeline de correccion de errores sobre repositorios con tests de solo lectura.
-- Agente de refactorizacion controlada: dado que el entrenamiento impone edicion mediante las herramientas write y edit, puede emplearse para aplicar cambios acotados en ficheros concretos con trazabilidad de cada llamada.
-- Evaluacion de frameworks de RL para agentes: sirve como checkpoint de referencia para reproducir un bucle AsyncGRPO con vLLM y verificacion de seguridad, util en investigacion sobre entrenamiento agentico.
-- Prototipado de asistentes de terminal: el modelo aprende a combinar bash con lectura y escritura de ficheros, adecuado para experimentos de agentes CLI en entornos aislados.
-- Generacion de parches en entornos sandbox: con la carpeta tests/ protegida, puede integrarse en un entorno de ejecucion que valide parches antes de aplicarlos.
-- Base para experimentos de seguridad en agentes: el filtro safeagents y la recompensa cero ante accesos no permitidos lo hacen util para estudiar comportamiento seguro en agentes de codigo.
-- Tareas de codigo generales (HumanEval): puede usarse para generacion de funciones aisladas, aunque su rendimiento reportado es similar al del modelo base.
+- Evaluacion de agentes de codigo en SWE-bench Verified: el modelo esta entrenado y evaluado especificamente para resolver instancias de este benchmark en contenedores oficiales, por lo que sirve como referencia para reproducir experimentos de RL multi-turno.
+- Investigacion en RL para agentes: util para estudiar el efecto de AsyncGRPO, filtrado por dispersion de recompensa y penalizacion KL en tareas de codigo con herramientas, dado que el autor documenta la progresion entre checkpoints (v1 a v5).
+- Automatizacion de tareas de mantenimiento de repositorios: puede emitir llamadas a herramientas para inspeccionar ficheros y proponer parches en entornos con tests de solo lectura, con la salvaguarda de que no modifica los tests.
+- Generacion de codigo asistida en pipelines controlados: su tasa de JSON valido en tool calls (100%) permite integrarlo en orquestadores que validan esquemas estrictos antes de ejecutar acciones.
+- Prototipado de arneses de seguridad para agentes: el uso de safeagents como filtro previo a la ejecucion de cada llamada es un caso practico para probar politicas de bloqueo de red y de escritura en directorios sensibles.
+- Base para fine-tuning posterior: al ser un adaptador PEFT sobre Gemma 2 9B, puede combinarse o sustituirse por otros adaptadores en experimentos de fusion SVD de vectores de tarea, como hace el propio autor.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card:
+| Modelo / checkpoint | Suite estricta 25 repos | BlenderBench 30 | SWE-bench Verified | HumanEval (164) |
+|---|---|---|---|---|
+| eigentiki (Stage 1 SFT) | 0/25 (0,0%) | N/A | no disponible | 107/164 (65,24%) |
+| eigentiki-v3 (R1 Strict Baseline) | 2/25 (8,0%) | no disponible | 1/16 (6,2%) | 112/164 (68,29%) |
+| eigentiki-v4-pi (Stage 4 SWE Specialist) | 3/25 (12,0%, 9/10 dev) | no disponible | 2/16 (12,5%) | 106/164 (64,63%) |
+| eigentiki-v4-blender (Stage 4 Cold-Start RL) | 3/25 (12,0%) | 13/30 (43,3%) | no disponible | 108/164 (65,85%) |
+| Stage 5 Round 1 (3D + SVD) | 4/25 (16,0%) | 20/30 (66,7%) | no disponible | 107/164 (65,24%) |
+| eigentiki-v5-blender (stage55_5family_grpo) | 4/25 (16,0%) | 30/30 (100,0%) | 0/16 (0,0%) | 107/164 (65,24%) |
 
-| Modelo / checkpoint | Strict 25 Repo Suite | BlenderBench 30 | HumanEval (164) |
-|---|---|---|---|
-| focustiki/eigentiki (Stage 1 SFT) | 0 / 25 (0,0 %) | No disponible | 107 / 164 (65,24 %) |
-| focustiki/eigentiki-v3 (R1 Strict Baseline) | 2 / 25 (8,0 %) | 8 / 30 (26,7 %) | 112 / 164 (68,29 %) |
-| focustiki/eigentiki-v4-pi (Stage 4 SWE GRPO) | 2 / 25 (8,0 %) | Ver eigentiki-v4-blender | 107 / 164 (65,24 %) |
-
-No se han publicado resultados de benchmarks adicionales en la informacion disponible. Los datos de BlenderBench para este checkpoint remiten a otro modelo del mismo autor y no se incluyen aqui.
+Los datos provienen exclusivamente de la model card del autor. La evaluacion en SWE-bench Verified usa 16 instancias verificadas con RepoMap BM25 sin fuga de informacion. No se han publicado resultados de benchmarks adicionales (MMLU, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Gemma 2 9B en precision completa requiere del orden de 18-20 GB; en cuantizacion de 8 bits, unos 10-12 GB; en 4 bits, unos 6-8 GB. Estas cifras son estimaciones para el modelo base y no estan verificadas en la informacion proporcionada.
-- GPU recomendadas: A100 o H100 para entrenamiento e inferencia en precision completa; RTX 4090 (24 GB) suficiente para el modelo base en 8 o 16 bits.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas usando cuantizacion (dato no confirmado en la model card).
-- Opciones de despliegue: el autor cita vLLM con runtime multi-LoRA (PunicaWrapperGPU) para los rollouts de entrenamiento. Para inferencia del adaptador seria necesario cargar el modelo base con PEFT; no se documentan opciones como llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, un modelo de 9B en FP16 requiere aproximadamente 18 GB de VRAM; en cuantizacion de 4 bits, alrededor de 5-6 GB, aunque el autor no publica cuantizaciones de este adaptador.
+- GPU recomendadas: el entrenamiento se realizo en GPU Hopper/Ampere (A100/H100) con dos unidades; para inferencia del modelo base son suficientes GPU con 16-24 GB.
+- Cabe en GPU de consumo: previsiblemente si en cuantizacion de 4-8 bits (RTX 3090, RTX 4090, RTX 4080), aunque no hay confirmacion oficial para este adaptador.
+- Opciones de despliegue: vLLM (usado por el autor con LoRA multiples y PunicaWrapperGPU), PEFT con transformers para cargar el adaptador, y previsiblemente llama.cpp/Ollama si se convierte el modelo fusionado a GGUF (no documentado).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| focustiki/eigentiki-v4-pi | 9B (base) + LoRA | No disponible | HumanEval 65,24 %; Strict 25 Repo 8,0 % | Gemma | Hugging Face (0 descargas) |
-| focustiki/eigentiki-v3 | 9B (base) + LoRA | No disponible | HumanEval 68,29 %; Strict 25 Repo 8,0 % | Gemma | Hugging Face |
-| unsloth/gemma-2-9b-it | 9B | No disponible | No disponible | Gemma | Hugging Face |
+| Modelo | Parametros | Contexto | SWE-bench Verified | HumanEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| focustiki/eigentiki-v4-pi | 9B (LoRA sobre Gemma 2) | no disponible | 2/16 (12,5%) | 106/164 (64,63%) | gemma | Hugging Face, 45 descargas |
+| eigentiki-v3 (mismo autor) | 9B (LoRA sobre Gemma 2) | no disponible | 1/16 (6,2%) | 112/164 (68,29%) | gemma | Hugging Face |
+| eigentiki-v5-blender (mismo autor) | 9B (LoRA sobre Gemma 2) | no disponible | 0/16 (0,0%) | 107/164 (65,24%) | gemma | Hugging Face |
+| Gemma 2 9B IT (modelo base) | 9B | 8192 tokens | no disponible | no disponible | gemma | Google / Hugging Face |
 
-No se dispone de datos de benchmarks de terceros ni de otros modelos comparables en la informacion proporcionada.
+La comparacion con modelos de la misma categoria fuera de la familia eigentiki no esta disponible en la informacion proporcionada. Las cifras de SWE-bench Verified de solo 2/16 instancias indican que el modelo esta muy por debajo de agentes de codigo especializados de mayor tamano, por lo que la comparativa mas informativa es la progresion interna entre checkpoints del autor.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autonomo: requiere descargar y cargar unsloth/gemma-2-9b-it para funcionar.
-- El rendimiento reportado no mejora a checkpoints anteriores del mismo autor en HumanEval (107/164 frente a 112/164 de v3) y empata en la Strict 25 Repo Suite (2/25).
-- No se documentan sesgos conocidos especificos; hereda los del modelo base Gemma 2.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el entrenamiento con herramientas reales no elimina este riesgo en produccion.
-- Limitaciones de contexto e idioma: no documentadas; dependen del modelo base.
-- Restricciones de licencia: la licencia Gemma impone condiciones de uso comercial y de redistribucion que deben revisarse antes de desplegar.
-- El entrenamiento depende de un filtro de seguridad (safeagents) y de espacios de trabajo aislados; fuera de ese entorno, el comportamiento del agente no esta garantizado.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion externa.
-- Fecha de creacion futura respecto a la fecha habitual de publicacion (2026-12-08), lo que conviene verificar.
+- Rendimiento bajo en SWE-bench Verified (12,5% en 16 instancias), insuficiente para uso en produccion sobre repositorios reales sin supervision humana.
+- El entrenamiento y la evaluacion se limitan a un conjunto reducido de instancias (16 verificadas, 25 repos estrictos), lo que hace fragiles las conclusiones sobre capacidad general.
+- Riesgo de alucinacion en la generacion de parches y en la interpretacion de errores de tests, inherente a modelos de 9B entrenados con RL sobre tareas acotadas.
+- El filtro safeagents bloquea la edicion de tests y el acceso a internet durante el entrenamiento; el comportamiento fuera de ese arnes no esta garantizado y puede diferir.
+- Licencia Gemma: el uso comercial esta sujeto a los Terminos de Uso de Gemma de Google, que imponen restricciones y obligaciones de atribucion; revisar antes de cualquier despliegue.
+- Idiomas soportados no documentados para este adaptador; el modelo base es multilingue, pero el ajuste se ha realizado sobre tareas de codigo en ingles.
+- Es un adaptador PEFT, no un modelo completo: requiere cargar el modelo base unsloth/gemma-2-9b-it y aplicar el adaptador; no es directamente desplegable como checkpoint autonomo sin fusion.
+- Sin pipeline declarado en Hugging Face y con 0 likes y 45 descargas, la validacion por parte de la comunidad es practicamente nula.
+- Contexto maximo no documentado para el adaptador; asumir el limite del modelo base (8192 tokens) salvo verificacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/focustiki/eigentiki-v4-pi
 - Modelo base: https://huggingface.co/unsloth/gemma-2-9b-it
-- DeepSeekMath GRPO: https://arxiv.org/abs/2402.03300
-- SWE Gym: https://arxiv.org/abs/2412.21139
-- SkyRL Agent: https://arxiv.org/abs/2504.21798
-- BlenderProc2: https://arxiv.org/abs/2306.13649
+- Demo interactiva (ZeroGPU, Blender 4.2 + Python SWE Studio): https://huggingface.co/spaces/focustiki/eigentiki-v5-studio
+- Dashboard de entrenamiento en vivo: https://tolani007--eigentiki-v4-live-stream-dashboard.us-east.modal.run
+- DeepSeekMath GRPO (arXiv:2402.03300): https://arxiv.org/abs/2402.03300
+- SWE Gym (arXiv:2412.21139): https://arxiv.org/abs/2412.21139
+- SkyRL Agent Multi Turn RL (arXiv:2504.21798): https://arxiv.org/abs/2504.21798
+- BlenderProc2 (arXiv:2306.13649): https://arxiv.org/abs/2306.13649

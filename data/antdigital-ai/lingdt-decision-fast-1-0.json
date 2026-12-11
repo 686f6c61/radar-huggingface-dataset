@@ -29,9 +29,9 @@
     "base_model:finetune:inclusionAI/Ling-3.0-tiny",
     "region:us"
   ],
-  "likes": 22,
+  "likes": 26,
   "downloads_30d": 219,
-  "trending_score": 21,
+  "trending_score": 24,
   "parameters": 7651955232,
   "parameters_human": "7.65B",
   "storage_bytes": 15807338475,

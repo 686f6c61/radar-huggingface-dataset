@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Phi-4-MM es un modelo multimodal desarrollado originalmente por Microsoft Research dentro de la familia Phi-4, y esta variante concreta ha sido publicada por AMD para su despliegue en hardware con NPU (Neural Processing Unit) de la plataforma Ryzen AI. El identificador `amd/Phi-4-MM_rai_1.9.0_m_1.0.1_npu` indica que se trata de una compilación optimizada para el runtime Ryzen AI 1.9.0 (rai) con el modelo m_1.0.1, empaquetada en formato ONNX para ejecución sobre las NPU integradas en los procesadores AMD Ryzen AI (arquitecturas Strix Point y similares).
+Phi-4-MM es un modelo multimodal de la familia Phi-4 desarrollada por Microsoft, distribuido en este repositorio por AMD en formato ONNX optimizado para su plataforma Ryzen AI (NPU). El sufijo "rai_1.9.0_m_1.0.1_npu" indica que se trata de una compilación específica para el runtime Ryzen AI 1.9.0 con el modelo de ejecución 1.0.1 orientado a la NPU integrada en los procesadores AMD Ryzen AI. El repositorio pesa 5,8 GB y está pensado para inferencia local en hardware consumer con aceleración NPU, no para servidores GPU.
 
-El modelo resuelve el problema de ejecutar inferencia multimodal (texto e imagen) de forma local y eficiente energéticamente sobre hardware de consumo con NPU dedicada, sin depender de GPU discretas ni de servicios en la nube. Esto lo hace relevante para aplicaciones de edge computing, asistentes locales y escenarios con requisitos de privacidad donde los datos no deben salir del dispositivo.
+El modelo base Phi-4-MM combina capacidades de texto y visión (entrada de imágenes) sobre una arquitectura transformer densa, y está afinado para generación de texto, razonamiento y conversación. Esta variante concreta está empaquetada en ONNX para su despliegue mediante las herramientas de Ryzen AI, lo que la hace relevante para desarrolladores que quieren ejecutar un modelo multimodal en portátiles y mini-PC con NPU AMD sin depender de una GPU dedicada.
 
-La información pública disponible en Hugging Face es limitada: el repositorio ocupa 2,8 GB, está en formato ONNX, soporta únicamente inglés, tiene licencia MIT y el acceso está restringido (gated), requiriendo aceptar condiciones en la plataforma. No se publican en la ficha detalles sobre arquitectura interna, número de parámetros ni longitud de contexto.
+La ficha se basa únicamente en la información pública del repositorio de Hugging Face y en el conocimiento disponible del modelo base Phi-4-MM. Cualquier dato no confirmado se marca como "no disponible". El acceso al repositorio es restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal de la familia Phi-4, empaquetado en ONNX para NPU) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer denso multimodal (texto + visión), exportado a ONNX para NPU Ryzen AI |
+| Parametros totales | no disponible (el tamano del repo, 5,8 GB, sugiere una cuantizacion agresiva de un modelo de varios miles de millones de parametros) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato ONNX precompilado para el runtime Ryzen AI) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | no disponible (formato ONNX precompilado para el runtime m_1.0.1_npu) |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (compilado para NPU Ryzen AI, runtime rai 1.9.0) |
+| Formato de pesos | ONNX (compilado para Ryzen AI NPU) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone en la informacion proporcionada de detalles sobre la arquitectura interna, el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO. El modelo pertenece a la familia Phi-4-MM de Microsoft, que combina capacidades de texto e imagen, pero esta publicacion concreta de AMD no documenta esos aspectos.
+El modelo base Phi-4-MM es un transformer denso de la familia Phi-4 de Microsoft, con un codificador visual acoplado para procesar imágenes además de texto. La variante publicada por AMD no es un checkpoint entrenado desde cero, sino una conversión y compilación del modelo a ONNX orientada al runtime Ryzen AI 1.9.0 con el motor m_1.0.1_npu, de modo que la inferencia se ejecuta sobre la NPU integrada en los procesadores AMD Ryzen AI. Esta compilación implica típicamente cuantización y optimizaciones específicas del hardware (fusión de operadores, particionado entre NPU y CPU), aunque el repositorio no detalla la receta exacta.
 
-La innovacion tecnica destacable de este artefacto no reside en el modelo en si, sino en su empaquetado: se trata de una compilacion ONNX optimizada para el runtime Ryzen AI 1.9.0, orientada a ejecutar la inferencia sobre la NPU integrada en los procesadores AMD Ryzen AI. Esta compilacion permite descargar el trabajo de computo de la CPU y la GPU hacia la NPU, reduciendo el consumo energetico y liberando recursos del sistema.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones de decodificación específicas en esta variante. El peso del repositorio (5,8 GB) es coherente con una cuantización de precisión reducida pensada para caber en memoria unificada de equipos con NPU Ryzen AI.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun el pipeline declarado (`text-generation`, `conversational`).
-- Capacidades multimodales heredadas de la familia Phi-4-MM (procesamiento de imagen ademas de texto), aunque la ficha no detalla la interfaz concreta de entrada multimodal en esta compilacion.
-- Ejecucion local sobre NPU AMD Ryzen AI mediante el runtime Ryzen AI 1.9.0.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos del repositorio.
-- Modo thinking, vision o audio explicitos: no disponible en la informacion proporcionada.
+- Generación de texto y conversación multi-turno en inglés.
+- Razonamiento y respuesta a preguntas sobre texto.
+- Procesamiento de entrada visual (imágenes) heredado del modelo base Phi-4-MM, sujeto a que la compilación ONNX exponga dicho pipeline.
+- Generación de código y tareas de matemáticas básicas, según las capacidades del modelo base.
+- Ejecución local en NPU AMD Ryzen AI, sin GPU dedicada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en esta variante.
+- Capacidades multilingües: limitadas al inglés según los tags del repositorio.
+- Modo thinking explícito: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales en portatiles y equipos de sobremesa con Ryzen AI: el modelo se ejecuta sobre la NPU integrada, lo que permite mantener conversaciones sin conexion y sin enviar datos a la nube, aprovechando el bajo consumo de la NPU.
-- Procesamiento de documentos con privacidad estricta: en entornos sanitarios, juridicos o financieros donde no se permite el envio de datos a servicios externos, la inferencia local sobre NPU mantiene la informacion en el dispositivo.
-- Analisis de imagenes en el edge: dada la naturaleza multimodal de Phi-4-MM, puede emplearse para describir o interpretar imagenes capturadas localmente (por ejemplo, en inspeccion visual o accesibilidad) sin infraestructura cloud.
-- Integracion en aplicaciones de escritorio con AMD Ryzen AI: desarrolladores que distribuyan software para esta plataforma pueden incorporar el modelo como motor de generacion de texto dentro de la propia aplicacion, usando el runtime Ryzen AI.
-- Prototipado de funcionalidades de IA en equipos de desarrollo con NPU: permite validar flujos conversacionales y multimodales en hardware de consumo antes de escalar a infraestructura mayor.
-- Escenarios con restricciones energeticas: al delegar el computo a la NPU, el modelo es adecuado para dispositivos alimentados por bateria donde el consumo de la GPU o la CPU seria prohibitivo.
+- Asistentes locales en portátiles con Ryzen AI: el modelo se ejecuta sobre la NPU integrada, lo que permite ofrecer un chatbot privado sin conexión a la nube y sin consumo de GPU dedicada.
+- Procesamiento de documentos con imágenes en el dispositivo: al heredar capacidades multimodales del modelo base, puede extraer y resumir información de capturas, formularios o figuras en entornos de oficina.
+- Automatización de atención al cliente en inglés: conversaciones multi-turno en local para empresas que requieren que los datos no salgan del equipo.
+- Generación de borradores de código y explicaciones técnicas en herramientas de desarrollo para estaciones de trabajo AMD, aprovechando la NPU para no competir por la GPU.
+- Prototipado rápido de aplicaciones de IA en mini-PC y equipos de borde (edge) con Ryzen AI, usando el runtime oficial de AMD.
+- Análisis de contenido visual en flujos de accesibilidad: descripción de imágenes o extracción de texto de capturas en aplicaciones de escritorio.
+- Evaluación de pipelines ONNX/NPU en investigación: servir como referencia para medir latencia y throughput de modelos multimodales en hardware Ryzen AI frente a alternativas en CPU o GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU AMD Ryzen AI con runtime Ryzen AI 1.9.0 (la compilacion esta etiquetada como `m_1.0.1_npu`).
-- Tamano del repositorio: 2,8 GB, lo que da una idea del espacio en disco necesario para los pesos ONNX.
-- VRAM estimada para inferencia: no disponible; al ejecutarse sobre NPU, la memoria relevante es la memoria compartida del sistema y la asignada a la NPU.
-- GPU recomendadas: no aplica para esta compilacion; esta orientada especificamente a NPU AMD Ryzen AI.
-- Compatibilidad con GPU de consumo (RTX 4090, etc.): no disponible; el artefacto esta compilado para NPU, no para CUDA.
-- Opciones de despliegue: runtime Ryzen AI (rai) 1.9.0; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este artefacto ONNX.
-- Latencia y throughput estimados: no disponible.
+- Hardware objetivo: procesadores AMD Ryzen AI con NPU integrada y runtime Ryzen AI 1.9.0 (motor m_1.0.1_npu).
+- VRAM estimada: no aplica en el sentido tradicional; el modelo usa memoria unificada del sistema. El tamaño del repo (5,8 GB) orienta sobre el espacio en disco y la memoria necesaria para cargar los pesos ONNX.
+- GPU dedicadas: no son necesarias; la compilación está orientada a NPU. El soporte en GPU NVIDIA/AMD discretas no está documentado en este repositorio.
+- ¿Cabe en GPU consumer? No es el objetivo de esta variante; para GPUs consumer conviene usar el checkpoint original de Phi-4-MM en safetensors o GGUF.
+- Opciones de despliegue: runtime Ryzen AI de AMD con los artefactos ONNX incluidos; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI para esta compilación concreta.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| amd/Phi-4-MM_rai_1.9.0_m_1.0.1_npu | no disponible | no disponible | ONNX (NPU Ryzen AI) | MIT | Gated en Hugging Face |
-| Phi-4-MM (original de Microsoft) | no disponible en esta ficha | no disponible en esta ficha | safetensors (habitual) | no disponible en esta ficha | no disponible en esta ficha |
-| Otros modelos ONNX para NPU AMD Ryzen AI | no disponible | no disponible | ONNX | variable | variable |
+| Phi-4-MM (AMD, ONNX NPU) | no disponible | no disponible | Sí (texto + visión) | MIT | Ryzen AI NPU |
+| Phi-4-mini / Phi-4 (Microsoft, original) | ~3,8B / ~14B | hasta 128K en algunas variantes | Phi-4-mini-instruct es solo texto; Phi-4-MM añade visión | MIT | safetensors, GGUF, vLLM, llama.cpp |
+| Qwen2.5-VL (Alibaba) | 3B, 7B, 72B | 32K–128K | Sí | Apache 2.0 (mayoría) | safetensors, vLLM, llama.cpp |
+| Gemma 3 (Google) | 1B, 4B, 12B, 27B | 128K | Sí (4B en adelante) | Gemma license | safetensors, Ollama, vLLM |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
+La comparativa con el checkpoint original de Phi-4-MM es la más directa: esta variante de AMD sacrifica portabilidad a cambio de ejecución nativa en NPU Ryzen AI. Frente a Qwen2.5-VL o Gemma 3, la diferencia clave es el ecosistema de despliegue: aquellos están ampliamente soportados en GPU y CPU, mientras que esta compilación está atada al runtime de AMD.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- Idioma limitado al ingles segun los metadatos; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Dependencia estricta del runtime Ryzen AI 1.9.0 y de hardware AMD Ryzen AI con NPU; no es portable a otras plataformas sin recompilacion.
-- No se documentan en la ficha sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad; se recomienda validacion propia antes de uso en produccion.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones adicionales del acceso gated y de las dependencias del runtime de AMD.
-- Al ser una compilacion precompilada, las opciones de cuantizacion y ajuste fino posterior son limitadas en comparacion con los pesos originales.
-- No se publican especificaciones de contexto, parametros ni benchmarks, lo que dificulta la planificacion de capacidad en produccion.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo.
+- Idioma: solo inglés según los tags; no se garantiza calidad en castellano ni en otros idiomas.
+- Especificidad de hardware: la compilación ONNX está ligada a Ryzen AI 1.9.0 y al motor m_1.0.1_npu; no es portable a otras plataformas sin reconversión.
+- Documentación escasa: no se detallan cuantización, contexto máximo ni receta de entrenamiento en el repositorio.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de esta familia; conviene validar salidas en producción.
+- Sesgos: no documentados en la información disponible; se heredan los del modelo base Phi-4-MM de Microsoft.
+- Uso comercial: la licencia MIT lo permite, pero debe verificarse que las condiciones del acceso gated y las licencias del modelo base no añadan restricciones.
+- Madurez: el repositorio tiene muy pocas descargas y ningún "like", lo que sugiere poca validación por parte de la comunidad; conviene probarlo en el hardware objetivo antes de comprometerse en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/amd/Phi-4-MM_rai_1.9.0_m_1.0.1_npu
-- Documentacion del runtime Ryzen AI: no disponible en la informacion proporcionada.
-- Paper o blog de Phi-4-MM: no disponible en la informacion proporcionada.
-- Repositorio de codigo o demos: no disponible en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/amd/Phi-4-MM_rai_1.9.0_m_1.0.1_npu
+- Modelo base Phi-4-MM de Microsoft: no disponible en la información proporcionada
+- Documentación de Ryzen AI: no disponible en la información proporcionada
+- Paper de Phi-4: no disponible en la información proporcionada

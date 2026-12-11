@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Flint-abliterated-NVFP4 es una versión cuantizada a 4 bits en formato NVFP4 del modelo Flint, publicado por el usuario balllvin en Hugging Face. Se trata de una variante "abliterated" del modelo base RecursiveSI/flint, lo que implica que se han eliminado o atenuado los mecanismos de rechazo de contenido del modelo original mediante técnicas de abliteration. El resultado es un modelo de generación de texto conversacional orientado a producir respuestas sin las restricciones típicas de alineamiento.
+Flint-abliterated-NVFP4 es un modelo de lenguaje de tipo Mixture of Experts (MoE) derivado de RecursiveSI/flint-nvfp4-gguf y publicado por el usuario balllvin en Hugging Face. Se trata de una variante "abliterated", es decir, una version en la que se han eliminado o atenuado las direcciones de rechazo del modelo original para reducir las negativas a responder, y cuantizada en formato NVFP4 (4 bits) mediante NVIDIA ModelOpt. Con aproximadamente 39.800 millones de parametros totales y un repo de 22,9 GB, esta pensado para inferencia eficiente en hardware compatible con FP4.
 
-El modelo cuenta con aproximadamente 39.800 millones de parámetros totales almacenados en safetensors, con un repositorio de 22,9 GB, lo que es coherente con una cuantización de 4 bits sobre un modelo denso de ese tamaño. La arquitectura se etiqueta como MoE (mixture of experts), aunque no se dispone de información detallada sobre el número de parámetros activos ni la configuración de expertos. El contexto máximo, los datos de entrenamiento y los resultados de benchmarks no están documentados en la información disponible.
+El modelo se distribuye bajo licencia Apache 2.0, esta orientado a generacion de texto conversacional en ingles y requiere aceptar condiciones de acceso (gated) en Hugging Face. Su relevancia actual radica en la combinacion de arquitectura MoE con cuantizacion NVFP4, que permite reducir el peso en memoria frente a precisiones superiores, aunque la informacion publica disponible sobre su entrenamiento, contexto y rendimiento es muy limitada.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: una cuantización NVFP4 (formato de punto flotante de 4 bits optimizado para GPUs Blackwell de NVIDIA mediante ModelOpt), una modificación abliterated que altera el comportamiento de seguridad, y un acceso restringido que obliga a aceptar condiciones en Hugging Face. Todo ello bajo licencia Apache 2.0 y con soporte únicamente para inglés.
+La ficha se ha elaborado exclusivamente con los metadatos disponibles en Hugging Face; muchos datos tecnicos no estan publicados y se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), según tags del repositorio; detalles no disponibles |
+| Arquitectura | Mixture of Experts (MoE), segun tags del repo; detalles no disponibles |
 | Parametros totales | 39.785.287.456 (~39,8 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits), 8 bits (según tags), modelopt |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | NVFP4 (4 bits) y 8 bits (tags); el modelo base es GGUF nvfp4 |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (cuantización NVFP4) |
+| Formato de pesos | safetensors (transformers); cuantizacion NVFP4 via modelopt |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo base es RecursiveSI/flint y que la variante aquí descrita ha sido sometida a un proceso de abliteration, técnica que consiste en identificar y suprimir direcciones del espacio de activaciones asociadas al rechazo de peticiones, de modo que el modelo deja de negarse a responder ante ciertos tipos de contenido. Posteriormente se ha cuantizado a NVFP4, un formato de coma flotante de 4 bits con escala por bloque promovido por NVIDIA a través de ModelOpt y orientado a la inferencia eficiente en GPUs de arquitectura Blackwell.
+El modelo es una mezcla de expertos (MoE) segun las etiquetas del repositorio, aunque no se detalla el numero de expertos, el enrutador ni la proporcion de parametros activos por token. Procede de RecursiveSI/flint-nvfp4-gguf, un modelo ya cuantizado en NVFP4, sobre el que se ha aplicado una tecnica de "abliteration" para reducir los comportamientos de rechazo. La cuantizacion NVFP4 se asocia a NVIDIA ModelOpt, lo que sugiere un pipeline de compresion a 4 bits optimizado para GPUs recientes de NVIDIA con soporte de FP4.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones técnicas específicas del modelo base más allá de la etiqueta MoE. Tampoco se documenta el proceso exacto de abliteration aplicado ni el pipeline de cuantización empleado (calibración, granularidad de escalas, etc.).
+No hay informacion publica sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones de decodificacion. Los detalles de entrenamiento del modelo base tampoco estan documentados en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a diálogo multi-turno.
-- Razonamiento y respuesta a instrucciones propias de un modelo de gran tamaño (≈39,8 B de parámetros).
-- Comportamiento "abliterated": menor probabilidad de rechazar peticiones que el modelo base, lo que amplía el rango de respuestas generadas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según el campo de idiomas del repositorio.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y respuesta a instrucciones (modelo de tipo instruct/chat, segun el tag "conversational").
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- Inferencia en 4 bits (NVFP4) y 8 bits, orientada a eficiencia en memoria.
+- Variante "abliterated": menor tendencia a rechazar peticiones.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- Vision, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar cómo la abliteration altera la distribución de respuestas y los mecanismos de rechazo, comparándolo con el modelo base RecursiveSI/flint en entornos controlados de evaluación.
-- Generación creativa sin restricciones de estilo: útil para escritura de ficción, guiones o narrativa donde se requiere explorar tonos y temáticas que los modelos alineados suelen evitar; el contexto disponible debe validarse empíricamente al no estar documentado.
-- Experimentación con cuantización NVFP4: sirve como banco de pruebas para medir la degradación de calidad y las ganancias de rendimiento de NVFP4 frente a FP8 o BF16 en un modelo de ~40 B, usando ModelOpt y GPUs Blackwell.
-- Despliegue en infraestructura con VRAM limitada: los 22,9 GB de pesos permiten cargar el modelo en una única GPU de 24 GB (por ejemplo, RTX 4090 o L4) si el runtime y el contexto lo permiten, algo inviable con los ~80 GB en BF16 de un modelo de este tamaño.
-- Evaluación comparativa de variantes abliterated: útil para pipelines de red-teaming que comparan la tasa de cumplimiento de peticiones frente a versiones alineadas del mismo modelo base.
-- Generación de datos sintéticos para dominios sensibles: en proyectos de investigación que requieren corpus con temáticas no filtradas, siempre con revisión humana posterior y cumplimiento normativo.
+- Generacion de texto conversacional en ingles: el modelo puede mantener dialogos multi-turno en aplicaciones de chat, aprovechando su naturaleza instruct y su licencia permisiva.
+- Prototipado de asistentes sin filtros estrictos: la variante abliterated resulta util en entornos de investigacion donde se necesita estudiar respuestas sin rechazos, siempre con las cautelas eticas correspondientes.
+- Despliegue con restricciones de memoria: la cuantizacion NVFP4 reduce el peso del modelo a ~22,9 GB, lo que facilita su ejecucion en GPUs con soporte FP4 frente a un modelo de 39,8 B en BF16.
+- Investigacion sobre cuantizacion: sirve como caso de estudio para evaluar el impacto de NVFP4 en la calidad de un MoE abliterated.
+- Generacion de contenido en ingles para pipelines internos: puede integrarse en flujos de redaccion o resumen donde la licencia Apache 2.0 sea un requisito.
+- Evaluacion comparativa de tecnicas de abliteration: util para medir diferencias de comportamiento frente al modelo base RecursiveSI/flint-nvfp4-gguf.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +54,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~23 GB solo para pesos en NVFP4; añadir overhead de KV cache y activaciones, por lo que se recomienda un mínimo de 24-32 GB para contextos cortos.
-- GPU recomendadas: NVIDIA Blackwell (B200, RTX 50xx) para aprovechar las instrucciones nativas NVFP4; GPUs Hopper (H100, H200) y Ada (L40S, RTX 4090) pueden ejecutar el formato con mayor o menor soporte según el runtime.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) y RTX 5090, con margen ajustado; en GPUs de 16 GB no cabría sin offloading.
-- Opciones de despliegue: transformers (librería declarada), TensorRT-LLM y NVIDIA ModelOpt para NVFP4; vLLM, llama.cpp, Ollama y TGI no está confirmado que soporten NVFP4 en la fecha de publicación.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el repo ocupa 22,9 GB, por lo que la inferencia en NVFP4 requiere al menos ~24 GB de VRAM, mas overhead de activaciones y KV cache.
+- GPU recomendadas: GPUs NVIDIA con soporte de FP4 (familia Blackwell, como B200) para aprovechar NVFP4; en GPUs sin soporte nativo de FP4 la cuantizacion puede requerir de-cuantizacion o no ser eficiente.
+- Cabe en GPU consumer: posible en tarjetas con 24 GB o mas (por ejemplo RTX 4090) si el runtime soporta NVFP4; en caso contrario, se necesitarian adaptaciones.
+- Opciones de despliegue: transformers (libreria declarada); compatibilidad con vLLM, llama.cpp, Ollama o TGI no confirmada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| balllvin/Flint-abliterated-NVFP4 | ~39,8 B | no disponible | NVFP4 (4 bits) | Apache 2.0 | Restringido (gated) |
-| RecursiveSI/flint (base) | no disponible | no disponible | BF16/FP16 (presumible) | no disponible | no disponible |
-| Versiones abliterated de Llama 3.1 70B | 70 B | 128 K | múltiples (GGUF, AWQ) | Llama 3.1 Community | Abierto |
-| Qwen2.5-32B-Instruct | 32,5 B | 128 K | múltiples (GGUF, AWQ, GPTQ) | Apache 2.0 | Abierto |
+| Flint-abliterated-NVFP4 | ~39,8 B (MoE) | no disponible | Apache 2.0 | safetensors NVFP4 | Variante abliterated, solo ingles |
+| RecursiveSI/flint-nvfp4-gguf (base) | no disponible | no disponible | no disponible | GGUF NVFP4 | Modelo de origen |
+| Alternativas de ~40 B MoE | no disponible | no disponible | no disponible | no disponible | Sin datos comparables publicados en la informacion |
 
-La comparativa con alternativas concretas es limitada porque no se dispone de datos de rendimiento del modelo ni de especificaciones del modelo base. Las filas de Llama 3.1 70B abliterated y Qwen2.5-32B se incluyen como referencia de categoría, no como equivalencia técnica verificada.
+No se dispone de informacion suficiente para comparar con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la supresión de mecanismos de rechazo incrementa el riesgo de generar contenido dañino, ofensivo o ilegal; no es apto para producción orientada al usuario final sin filtros externos.
-- Sesgos conocidos: no documentados, pero heredados del modelo base y potencialmente amplificados por la abliteration.
-- Riesgo de alucinación: no cuantificado; en modelos de ~40 B sin benchmarks publicados debe asumirse un riesgo significativo y validar las salidas.
-- Limitación de idioma: solo inglés declarado; el rendimiento en castellano no está garantizado.
-- Longitud de contexto desconocida: impide planificar casos de uso con documentos largos sin pruebas empíricas.
-- Licencia Apache 2.0: permite uso comercial, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face; verificar que las condiciones de acceso no impongan restricciones adicionales.
-- Compatibilidad de runtime: NVFP4 requiere soporte específico (TensorRT-LLM, ModelOpt); muchos stacks habituales (llama.cpp, Ollama) pueden no cargar los pesos directamente.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria; la calidad de la cuantización y de la abliteration no está contrastada por terceros.
-- Fecha de creación futura en los metadatos (2026-11-14): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
+- La abliteration elimina parcialmente los mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido inapropiado, sesgado o danino; requiere moderacion adicional en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
+- Solo soporta ingles segun los metadatos; el rendimiento en otros idiomas no esta garantizado.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo.
+- La cuantizacion NVFP4 puede degradar la calidad frente al modelo original en precision completa; no hay estudios publicados al respecto.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Aunque la licencia es Apache 2.0, el uso comercial debe revisarse tambien respecto al modelo base y a las condiciones de acceso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/Flint-abliterated-NVFP4
-- Modelo base: https://huggingface.co/RecursiveSI/flint
-- NVIDIA ModelOpt (herramienta de cuantización NVFP4): https://github.com/NVIDIA/TensorRT-Model-Optimizer
-- TensorRT-LLM (runtime con soporte NVFP4): https://github.com/NVIDIA/TensorRT-LLM
+- Hugging Face: https://huggingface.co/balllvin/Flint-abliterated-NVFP4
+- Modelo base: https://huggingface.co/RecursiveSI/flint-nvfp4-gguf

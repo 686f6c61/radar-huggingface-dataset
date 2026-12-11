@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 78,
+  "downloads_30d": 91,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,22 +45,22 @@
     {
       "title": "Firefox : le navigateur rapide et confidentiel qui veille sur ... - Mozilla",
       "url": "https://www.firefox.com/fr/",
-      "snippet": "Le navigateur indépendant qui est de votre côté. Firefox bloque les traqueurs, intègre gratuitement un VPN, vous laisse choisir …"
-    },
-    {
-      "title": "Téléchargez Firefox en français et dans plus de 90 autres ... - Mozilla",
-      "url": "https://www.mozilla.org/fr-FR/firefox/all/",
-      "snippet": "Tout le monde mérite de pouvoir accéder à Internet. Votre langue ne devrait jamais être un obstacle. C’est pourquoi, grâce à l’aide …"
+      "snippet": "Le navigateur indépendant qui est de votre côté. Firefox bloque les traqueurs, intègre gratuitement un VPN, vous laisse choisir …Read more"
     },
     {
       "title": "Mozilla — Internet est un bien commun, nous le défendons.",
       "url": "https://www.mozilla.org/fr/",
-      "snippet": "Bienvenue chez Mozilla Qu’il s’agisse de technologies dignes de confiance ou de politiques qui défendent vos droits numériques, …"
+      "snippet": "Bienvenue chez Mozilla Qu’il s’agisse de technologies dignes de confiance ou de politiques qui défendent vos droits numériques, …Read more"
     },
     {
-      "title": "Télécharger Mozilla Firefox (gratuit) Windows, Mac, Linux ... - Clubic",
-      "url": "https://www.clubic.com/telecharger-fiche11003-mozilla-firefox.html",
-      "snippet": "Nov 4, 2026 · Mozilla Firefox est un navigateur gratuit et open source qui protège la vie privée et intègre un VPN, des extensions, …"
+      "title": "Internet for people, not profit — Mozilla Global",
+      "url": "https://www.mozilla.org/",
+      "snippet": "Mozilla is the not-for-profit behind the lightning fast Firefox browser. We put people over profit to give everyone more power online."
+    },
+    {
+      "title": "Télécharger et installer Firefox sous Windows | Assistance de Mozilla",
+      "url": "https://support.mozilla.org/fr/kb/telecharger-installer-firefox-windows?redirect=no",
+      "snippet": "Oct 30, 2021 · REDIRECT Comment installer Firefox sous Windows Partagez cet article : https://mzl.la/3Qw0pIN Ces personnes ont …Read more"
     }
   ]
 }

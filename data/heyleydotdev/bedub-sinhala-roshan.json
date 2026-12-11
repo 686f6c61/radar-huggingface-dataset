@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "heyleydotdev/bedub-sinhala-roshan",
+  "slug": "heyleydotdev-bedub-sinhala-roshan",
+  "author": "heyleydotdev",
+  "url": "https://huggingface.co/heyleydotdev/bedub-sinhala-roshan",
+  "created_at": "2026-12-10T23:23:10.000Z",
+  "updated_at": "2026-12-10T23:45:01.000Z",
+  "license": "mpl-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "si"
+  ],
+  "tags": [
+    "onnx",
+    "text-to-speech",
+    "vits",
+    "sinhala",
+    "si",
+    "base_model:dialoglk/SinhalaVITS-TTS-M2",
+    "base_model:quantized:dialoglk/SinhalaVITS-TTS-M2",
+    "license:mpl-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 113883168,
+  "storage_human": "114 MB",
+  "context_length": null,
+  "base_model": "dialoglk/SinhalaVITS-TTS-M2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

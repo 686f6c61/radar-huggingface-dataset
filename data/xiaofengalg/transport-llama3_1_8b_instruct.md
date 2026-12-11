@@ -2,85 +2,85 @@
 
 ## Resumen
 
-Transport-llama3_1_8B_instruct es un ajuste fino (fine-tuning) del modelo meta-llama/Meta-Llama-3.1-8B-Instruct, publicado por el usuario XiaofengAlg en Hugging Face. El modelo está especializado en el dominio del transporte ("交通运输" en los tags), y se ha entrenado sobre los datasets BAAI/IndustryInstruction_Transportation y BAAI/IndustryInstruction, que aportan instrucciones específicas del sector del transporte junto con un corpus más general de instrucciones industriales.
+Transport-llama3_1_8B_instruct es un ajuste fino (fine-tuning) del modelo meta-llama/Meta-Llama-3.1-8B-Instruct, desarrollado por el usuario XiaofengAlg y publicado en Hugging Face. El modelo está especializado en el dominio del transporte (交通运输) y ha sido entrenado mediante la técnica de instruction tuning sobre datasets de instrucciones industriales (BAAI/IndustryInstruction_Transportation y BAAI/IndustryInstruction). Resuelve el problema de adaptar un modelo generalista de 8.000 millones de parámetros a vocabulario, terminología y tareas específicas del sector transporte, manteniendo las capacidades conversacionales del modelo base.
 
-Se trata, por tanto, de un modelo de lenguaje de 8.030.261.248 parámetros (aproximadamente 8B) construido sobre la arquitectura Llama 3.1, con la misma ventana de contexto de 128.000 tokens que el modelo base, aunque la model card no documenta explícitamente este dato. Su relevancia radica en ser un ejemplo de adaptación vertical de un modelo generalista a un dominio concreto mediante instrucciones, un patrón habitual en despliegues industriales donde se busca mayor precisión terminológica y de procedimiento en un ámbito específico.
+El modelo conserva la arquitectura transformer decoder-only de Llama 3.1, con 8.030.261.248 parámetros totales y una ventana de contexto de 128.000 tokens heredada del modelo base. Está pensado para generación de texto conversacional bilingüe (chino e inglés) en contextos de industria del transporte, y es relevante para equipos que necesiten un asistente especializado en este vertical sin recurrir a modelos de mayor tamaño.
 
-El modelo se distribuye bajo licencia llama3.1 y con acceso restringido (gated), lo que implica que cualquier uso requiere aceptar las condiciones en Hugging Face. El repositorio ocupa 16,1 GB y los pesos están en formato safetensors. La información pública disponible es muy limitada: no hay datos de benchmarks, ni de composición del dataset de entrenamiento, ni de idiomas soportados más allá de lo que se deduce del modelo base.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El modelo se distribuye bajo la licencia llama3.1 y el repositorio ocupa 16,1 GB en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), ajuste fino supervisado del modelo base |
+| Arquitectura | Transformer decoder-only (Llama 3.1) |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base Llama 3.1 8B Instruct soporta 128.000 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; admite cuantizacion estandar a 8/4 bits mediante herramientas externas) |
-| Idiomas soportados | no disponible (el modelo base es multilingue; se desconoce el alcance tras el ajuste fino) |
-| Licencia | llama3.1 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama 3.1) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (formato original safetensors en bf16/fp16) |
+| Idiomas soportados | chino (zh) e ingles (en), segun los tags del repositorio |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del transformer decoder-only de Llama 3.1 8B Instruct, con atención por grupos (GQA) y las optimizaciones propias de esa familia. El ajuste fino parte de los pesos del modelo instructivo oficial de Meta y se realiza sobre instrucciones del dominio del transporte, combinando el dataset específico BAAI/IndustryInstruction_Transportation con el corpus más amplio BAAI/IndustryInstruction. No se documenta el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO adicionales.
+El modelo parte de Meta-Llama-3.1-8B-Instruct, un transformer decoder-only denso de 8.000 millones de parámetros con atención por grupos (GQA) y ventana de contexto de 128.000 tokens. Sobre esta base se aplicó un ajuste fino supervisado (SFT) de instruction tuning, presumiblemente mediante Llama-Factory (etiqueta "llama-factory" en el repositorio), utilizando los datasets BAAI/IndustryInstruction_Transportation y BAAI/IndustryInstruction, orientados a instrucciones del dominio industrial y del transporte.
 
-No hay información pública sobre hiperparámetros, metodología de ajuste (full fine-tuning frente a LoRA), ni innovaciones técnicas destacables más allá de la especialización por dominio. Tampoco se detalla si se preservaron las capacidades de tool calling y de razonamiento multi-paso del modelo base.
+No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset, ni si se aplicaron técnicas de RLHF o DPO adicionales. Tampoco se documentan innovaciones técnicas propias más allá de la especialización de dominio. El modelo conserva las capacidades del base, incluyendo tool calling y modo conversacional, aunque no hay evidencia publicada de que el fine-tuning las preserve íntegramente.
 
 ## Capacidades
 
-- Generación de texto en el dominio del transporte: terminología, procedimientos y normativa sectorial.
-- Respuesta a instrucciones específicas del ámbito industrial del transporte, gracias al ajuste sobre BAAI/IndustryInstruction_Transportation.
-- Herencia potencial de las capacidades del modelo base (razonamiento, código, matemáticas), aunque no verificadas tras el ajuste fino.
-- Soporte de tool calling: no confirmado en la model card, aunque el modelo base Llama 3.1 8B Instruct lo incluye.
-- Soporte de agentes y razonamiento multi-paso: no confirmado tras el ajuste.
-- Capacidades multilingües: no documentadas; el modelo base es multilingüe, pero se desconoce el impacto del ajuste.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto conversacional multi-turno en chino e inglés.
+- Respuesta a instrucciones especializadas en terminología y tareas del sector transporte.
+- Razonamiento general y respuesta a preguntas, heredados del modelo base Llama 3.1 8B Instruct.
+- Soporte de tool calling / function calling (capacidad del modelo base, no verificada tras el fine-tuning).
+- Capacidades multilingües limitadas a chino e inglés según los tags del repositorio.
+- Modo instructivo (chat) orientado a asistencia en dominios industriales.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Consultas técnicas de transporte: el modelo puede responder preguntas sobre procedimientos, normativa y terminología del sector, aprovechando el ajuste sobre instrucciones específicas del dominio.
-- Asistencia en documentación logística: generación y resumen de documentos de transporte, guías de envío o protocolos operativos, con vocabulario especializado.
-- Soporte a operadores de flotas: respuestas a preguntas operativas sobre rutas, incidencias y procedimientos, siempre que se valide la información con fuentes oficiales.
-- Formación interna del sector: generación de material didáctico y preguntas de evaluación sobre conceptos de transporte.
-- Clasificación y extracción de información: procesamiento de textos del dominio para extraer entidades (rutas, tipos de carga, normativa) en pipelines de datos.
-- Prototipado de asistentes conversacionales verticales: base para construir chatbots de atención al usuario en empresas de transporte, con la ventaja de partir de un modelo ya especializado.
-- Investigación en adaptación de dominio: caso de estudio para evaluar cómo un ajuste fino con instrucciones sectoriales modifica el comportamiento de un modelo generalista de 8B.
+- Asistente de atención al cliente en empresas de transporte: el modelo puede gestionar conversaciones multi-turno sobre incidencias de envíos, tarifas y plazos de entrega, apoyándose en la ventana de 128.000 tokens del modelo base para incorporar documentación de políticas de la empresa.
+- Consulta de normativa y documentación del sector: dado su ajuste sobre instrucciones de transporte, puede responder preguntas sobre reglamentación, clasificación de mercancías o procedimientos aduaneros en chino e inglés.
+- Generación de respuestas para portales de logística: redacción automática de descripciones de servicios, condiciones de transporte y comunicaciones con clientes en ambos idiomas.
+- Soporte interno a operadores: asistencia conversacional para conductores o gestores de flota que necesiten resolver dudas operativas en lenguaje natural.
+- Extracción y estructuración de información de documentos de transporte: con tool calling (si se preserva del base) podría integrarse en pipelines que consulten sistemas de seguimiento o bases de datos de envíos.
+- Prototipado de asistentes verticales: al ser un modelo de 8B, permite desplegar un chatbot especializado en hardware de gama media sin costes de un modelo mayor, útil para validar productos antes de escalar.
+- Traducción técnica chino-inglés en contextos de transporte: aprovechando el bilingüismo del modelo base y la especialización de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para los pesos, más overhead de activaciones y KV cache; se recomienda al menos 20-24 GB.
-- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB para los pesos.
-- VRAM estimada en cuantización de 4 bits: en torno a 5-6 GB para los pesos.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para FP16; RTX 3090/4090 o GPUs con 8-16 GB para cuantización 4/8 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 con FP16 y en GPUs de 8-12 GB con cuantización.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama (previa conversión a GGUF), transformers con bitsandbytes.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 16 GB solo para pesos, más overhead de KV cache; se recomienda 24 GB o más para contextos largos.
+- VRAM estimada en cuantización 8 bits: en torno a 9-10 GB; en 4 bits: en torno a 5-6 GB (estimaciones según el tamaño de parámetros, no verificadas para este modelo concreto).
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue en producción con contexto completo; RTX 4090 (24 GB) para inferencia en bf16 con contexto moderado; RTX 3090/4080 para cuantización 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 en bf16 con contexto limitado, y en GPUs de 8-12 GB con cuantización 4 bits.
+- Opciones de despliegue: transformers, vLLM, TGI (text-generation-inference, etiqueta presente en el repo), llama.cpp/Ollama previa conversión a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Transport-llama3_1_8B_instruct | 8.03B | no disponible (base: 128k) | Transporte | llama3.1 | Restringido (gated) |
-| meta-llama/Meta-Llama-3.1-8B-Instruct | 8.03B | 128k | Generalista | llama3.1 | Restringido (gated) |
-| Modelos de dominio BAAI/IndustryInstruction | no disponible | no disponible | Instrucciones industriales | no disponible | no disponible |
+| Transport-llama3_1_8B_instruct | 8,03B | 128.000 | Transporte (fine-tuning) | llama3.1 | Gated en Hugging Face |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03B | 128.000 | General | llama3.1 | Gated en Hugging Face |
+| Qwen2.5-7B-Instruct | 7,6B | 128.000 | General (multilingüe amplio) | Apache 2.0 | Abierto |
+| Mistral-7B-Instruct-v0.3 | 7,2B | 32.000 | General | Apache 2.0 | Abierto |
 
-La comparación directa con alternativas especializadas en transporte no está disponible en la información proporcionada. El principal punto de referencia es el modelo base, del que este ajuste hereda arquitectura y tamaño, diferenciándose únicamente por el corpus de instrucciones sectoriales.
+La ventaja diferencial del modelo reside en su especialización en transporte y su bilingüismo chino-inglés; frente a alternativas abiertas como Qwen2.5 o Mistral, ofrece menor flexibilidad de licencia y menor comunidad, pero mayor ajuste al vertical. No hay datos de rendimiento comparativo publicados.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar las condiciones de Hugging Face y de la licencia llama3.1 antes de descargar los pesos.
-- Licencia llama3.1: impone restricciones de uso comercial (política de uso aceptable de Meta) y obligaciones de atribución; conviene revisar los términos antes de un despliegue en producción.
-- Riesgo de alucinación: como todo modelo de lenguaje, puede generar información incorrecta sobre normativa o procedimientos de transporte; es imprescindible la validación humana en contextos críticos.
-- Sesgos: no documentados; el ajuste sobre un corpus específico puede introducir sesgos de dominio o de origen de los datos.
-- Idiomas: no se especifica qué idiomas cubre tras el ajuste; el modelo base es multilingüe, pero el dataset BAAI/IndustryInstruction_Transportation podría estar mayoritariamente en chino, lo que afectaría al rendimiento en castellano.
-- Contexto: no se confirma que se preserve la ventana de 128k del modelo base tras el ajuste fino.
-- Documentación escasa: sin benchmarks, sin detalles de entrenamiento y con solo 4 descargas, la fiabilidad y reproducibilidad del ajuste no están avaladas por la comunidad.
-- Sin garantías de soporte: el autor no ofrece información sobre mantenimiento, versiones ni correcciones.
+- Acceso restringido: requiere aceptar la licencia en Hugging Face, lo que añade fricción para despliegues automatizados.
+- Licencia llama3.1: impone restricciones de uso comercial (cláusula de 700 millones de usuarios mensuales, requisitos de atribución y políticas de uso aceptable) que deben revisarse antes de producción.
+- Riesgo de alucinación inherente a los modelos de 8B, potencialmente mayor en terminología especializada si el dataset de instrucciones no cubre todos los subtemas del transporte.
+- Idiomas limitados a chino e inglés según los tags; el rendimiento en castellano no está documentado y probablemente sea deficiente.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de la mejora frente al modelo base ni de posibles regresiones en capacidades generales tras el fine-tuning.
+- Comunidad y soporte muy reducidos (2 descargas, 0 likes en el momento de la consulta): riesgo de falta de mantenimiento y de casos de uso validados.
+- No se documenta si el tool calling y las capacidades de agente del modelo base se preservan tras el ajuste.
+- Fecha de actualización del repositorio (2026-12-04) posterior a la de creación, sin changelog público que explique los cambios.
 
 ## Enlaces
 
@@ -88,3 +88,5 @@ La comparación directa con alternativas especializadas en transporte no está d
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct
 - Dataset de instrucciones de transporte: https://huggingface.co/datasets/BAAI/IndustryInstruction_Transportation
 - Dataset de instrucciones industriales: https://huggingface.co/datasets/BAAI/IndustryInstruction
+- Llama 3.1 (Meta): https://ai.meta.com/blog/meta-llama-3-1/
+- Llama-Factory (framework de fine-tuning): https://github.com/hiyouga/LLaMA-Factory

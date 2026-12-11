@@ -2,84 +2,91 @@
 
 ## Resumen
 
-El modelo `crash-sv/scribe-whisper-turbo-fp16` es una conversión a CTranslate2 en precisión float16 del modelo de reconocimiento de voz automático (ASR) Whisper large-v3-turbo de OpenAI. El autor, Crash-SV, lo publica como parte de su aplicación de dictado y traducción para Windows llamada Scribe SV, con el objetivo de que la aplicación pueda descargar el modelo bajo demanda en lugar de incluirlo en el instalador, evitando dependencias de mirrors externos.
+`crash-sv/scribe-whisper-turbo-fp16` es una conversión a CTranslate2 en precisión float16 de Whisper large-v3-turbo, el modelo de reconocimiento automático del habla (ASR) de OpenAI. Lo publica el desarrollador Crash-SV como dependencia descargable de Scribe SV, una utilidad de dictado y traducción para Windows. El repositorio no contiene ningún reentrenamiento ni ajuste fino: es una copia sin cambios de `deepdml/faster-whisper-large-v3-turbo-ct2`, la conversión a CTranslate2 publicada por deepdml (David Jimenez), que a su vez deriva de `openai/whisper-large-v3-turbo`.
 
-No se ha realizado ningún fine-tuning ni entrenamiento adicional: se trata de los mismos pesos del modelo original convertidos a formato CTranslate2 mediante la herramienta de Deepdml, republicados sin modificaciones. Esto permite usar el modelo con la librería `faster-whisper`, que ofrece inferencia más rápida y menor consumo de memoria que la implementación original de Whisper. La licencia es MIT, lo que facilita su uso comercial.
+El interés practico del artefacto es de empaquetado y distribución, no de investigación: permite que una aplicación de escritorio descargue bajo demanda un modelo ASR listo para `faster-whisper` en lugar de incluirlo en el instalador, y evita depender de espejos de terceros. Se separa deliberadamente de la variante int8 (`crash-sv/scribe-whisper-turbo-int8`, unos 0,8 GB) para que un usuario sin GPU no tenga que descargar los aproximadamente 1,5 GB de pesos float16.
 
-El modelo está orientado a transcripción y traducción de voz en ruso e inglés, aunque el modelo base de OpenAI soporta muchos más idiomas. Su tamaño de repositorio es de 1.6 GB, y existe una versión int8 para CPU en un repositorio separado.
+Al tratarse de Whisper large-v3-turbo, hereda la arquitectura encoder-decoder transformer de Whisper con 809 millones de parámetros y ventana de audio de 30 segundos por segmento, con detección de idioma y traducción al inglés integradas. La licencia MIT del modelo original se mantiene en esta republicación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) |
-| Parametros totales | 809 millones (estimado para Whisper large-v3-turbo) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No especificado en la ficha (el modelo base Whisper usa ventana de 30 segundos de audio) |
-| Tipos de cuantizacion | float16 (este repositorio), int8 (repositorio separado) |
-| Idiomas soportados | Ruso (ru), Inglés (en) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), convertido a CTranslate2 |
+| Parametros totales | 809 millones (Whisper large-v3-turbo; dato del modelo base, no verificado en la informacion proporcionada) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | ventana de audio de 30 segundos por segmento (caracteristica de Whisper; no confirmado en la model card) |
+| Tipos de cuantizacion | float16 en este repositorio; int8 en `crash-sv/scribe-whisper-turbo-int8` |
+| Idiomas soportados | ru, en (etiquetados en el repositorio); Whisper large-v3-turbo soporta multilingue, pero la model card no detalla la lista completa |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (model.bin, config.json, tokenizer.json, vocabulary.json) |
+| Formato de pesos | CTranslate2 (`model.bin`, `config.json`, `preprocessor_config.json`, `tokenizer.json`, `vocabulary.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Whisper large-v3-turbo, una versión optimizada del Whisper large-v3 de OpenAI. Whisper es un modelo de reconocimiento de voz basado en Transformer, con un encoder que procesa la mel-spectrograma del audio y un decoder autoregresivo que genera texto. El turbo reduce el número de capas del decoder y utiliza técnicas de optimización como atención flash para acelerar la inferencia con una degradación mínima de precisión.
+No hay entrenamiento propio. El repositorio es una copia byte a byte de `deepdml/faster-whisper-large-v3-turbo-ct2`, que convierte los pesos de `openai/whisper-large-v3-turbo` al formato de CTranslate2 con precisión float16. La model card lo afirma explicitamente: "Nothing was retrained or fine-tuned". Por tanto, la arquitectura es la de Whisper large-v3-turbo: encoder-decoder transformer con atención, entrada de log-mel spectrogram en ventanas de 30 segundos, tokens de idioma y tarea (transcribir o traducir) y decodificación autorregresiva con beam search.
 
-El entrenamiento de Whisper se realizó con 680.000 horas de audio débilmente supervisado en múltiples idiomas, incluyendo tareas de transcripción y traducción. No se aplicó RLHF ni DPO en esta variante. Este repositorio no añade ningún entrenamiento adicional; solo se convierte el modelo a CTranslate2 para su uso con `faster-whisper`, que emplea cuantización y optimizaciones específicas para CPU y GPU.
+La innovación relevante está en la conversión, no en el modelo: CTranslate2 aplica optimizaciones de inferencia (fusión de operadores, gestión de memoria, cuantización opcional) que hacen viable ejecutar Whisper large en CPU o en GPU de consumo. `faster-whisper` se apoya en esa representación para ofrecer decodificación con beam search, filtro VAD y cuantización float16/int8. La model card no documenta el dataset de entrenamiento original ni detalles de RLHF, porque no forman parte del trabajo de este repositorio.
 
 ## Capacidades
 
-- Transcripción de voz a texto en ruso e inglés.
-- Traducción de voz a texto en inglés (el modelo puede traducir audio de otros idiomas al inglés, aunque esta ficha solo declara ruso e inglés).
-- Detección de idioma y segmentación de audio (mediante VAD integrado en `faster-whisper`).
-- Generación de subtítulos con marcas de tiempo.
-- Soporte de inferencia en tiempo real para dictado y traducción continua.
-- No incluye tool calling ni capacidades de agente; es exclusivamente un modelo ASR.
+- Transcripción de voz a texto en ruso e inglés (idiomas etiquetados), con detección automática de idioma heredada de Whisper.
+- Traducción de audio a texto en inglés, tarea nativa de Whisper.
+- Segmentación con marcas de tiempo, útil para subtitulado.
+- Filtro VAD opcional (`vad_filter=True`) para descartar silencios y reducir alucinaciones en tramos sin habla.
+- Beam search configurable (`beam_size`), que permite ajustar precisión frente a latencia.
+- Ejecución en GPU con `compute_type="float16"` mediante `faster-whisper`.
+- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente ASR.
+- No tiene visión, audio generativo ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones de escritorio: Scribe SV utiliza este modelo para transcribir voz en tiempo real, aprovechando la baja latencia de `faster-whisper` y el filtro VAD para ignorar silencios.
-- Transcripción de reuniones y entrevistas: puede procesar grabaciones de audio largas en segmentos de 30 segundos, generando transcripciones con marcas de tiempo.
-- Traducción simultánea de voz al inglés: el modelo puede traducir audio en ruso u otros idiomas al inglés, útil para subtitulado o interpretación asistida.
-- Generación de subtítulos para contenido multimedia: integración en pipelines que reciben archivos de audio y producen archivos SRT o VTT.
-- Asistencia a personas con discapacidad auditiva: transcripción en tiempo real de conversaciones para visualización en pantalla.
-- Análisis de llamadas y reuniones: extracción de texto de grabaciones de teleconferencias para búsqueda y análisis posterior.
+- Dictado por voz en aplicaciones de escritorio: es el caso de uso original de Scribe SV; el modelo transcribe en streaming por segmentos de 30 segundos y encaja en una utilidad Windows que captura el micrófono y escribe en el campo activo.
+- Subtitulado automático de vídeo en ruso e inglés: la salida con marcas de tiempo permite generar ficheros SRT; el beam search configurable mejora la precisión en audio con ruido.
+- Transcripción de reuniones y notas de voz: con `vad_filter=True` se eliminan silencios y se reduce el coste de cómputo en grabaciones largas divididas en segmentos.
+- Traducción de audio ruso a texto inglés: la tarea de traducción integrada evita un pipeline separado de ASR más traducción.
+- Indexación y búsqueda de archivos de audio: transcribir un archivo de audio a texto permite alimentar un motor de búsqueda o un sistema de recuperación documental.
+- Preprocesado para pipelines de NLP: convertir entrevistas o podcasts a texto antes de aplicar análisis de sentimiento, resumen o extracción de entidades.
+- Despliegue en CPU sin GPU: la variante int8 del mismo autor (repositorio separado) cubre este escenario con aproximadamente 0,8 GB de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de WER, latencia ni throughput; solo menciona que las mediciones de precisión del autor se tomaron sobre estos bytes exactos, sin dar cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1.6 GB en float16 (según los 809 millones de parámetros del modelo base). Para int8, se reduce a unos 0.8 GB.
-- GPU recomendadas: cualquier GPU NVIDIA con al menos 2 GB de VRAM y soporte para CUDA (por ejemplo, GTX 1050 Ti, RTX 2060, RTX 4090). En CPU se puede usar la versión int8, aunque con mayor latencia.
-- Opciones de despliegue: `faster-whisper` (Python), que permite ejecutar en GPU o CPU; también es compatible con CTranslate2 y puede integrarse en aplicaciones C++.
-- Latencia y throughput: no se especifican en la ficha; depende del hardware y del tamaño del audio. En una GPU moderna, se puede transcribir audio en tiempo real (factor 1x) o más rápido.
+- VRAM estimada: no disponible de forma explícita. Con 809 millones de parámetros en float16, los pesos ocupan aproximadamente 1,5 GB; el consumo real depende del beam size y de la longitud de audio.
+- GPU recomendadas: no especificadas en la model card. Cualquier GPU con soporte CUDA y al menos unos pocos GB de VRAM libre es candidata por el tamaño del modelo, pero el autor no publica una lista.
+- GPU de consumo: el tamaño de pesos (1,5 GB en float16) sugiere que cabe en GPUs de consumo con suficiente VRAM, aunque no hay confirmación del autor.
+- Despliegue: `faster-whisper` con CTranslate2 (`device="cuda"`, `compute_type="float16"`), tal como muestra el ejemplo de la model card. También existe la variante int8 para CPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto de audio | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| crash-sv/scribe-whisper-turbo-fp16 | 809M (turbo) | 30 s | MIT | CTranslate2 | Conversión FP16 para `faster-whisper` |
-| openai/whisper-large-v3-turbo | 809M | 30 s | MIT | PyTorch original | Modelo base, sin conversión |
-| openai/whisper-large-v3 | 1550M | 30 s | MIT | PyTorch original | Versión completa, más precisa pero más lenta |
-| deepdml/faster-whisper-large-v3-turbo-ct2 | 809M | 30 s | MIT | CTranslate2 | Conversión original de la que deriva este repo |
+| crash-sv/scribe-whisper-turbo-fp16 | 809 M (modelo base) | 30 s por segmento | MIT | CTranslate2 float16 | Copia sin cambios de deepdml/faster-whisper-large-v3-turbo-ct2 |
+| crash-sv/scribe-whisper-turbo-int8 | 809 M (modelo base) | 30 s por segmento | MIT | CTranslate2 int8 | Misma base, pensada para CPU, ~0,8 GB |
+| deepdml/faster-whisper-large-v3-turbo-ct2 | 809 M | 30 s por segmento | MIT | CTranslate2 | Origen directo de este repositorio |
+| openai/whisper-large-v3-turbo | 809 M | 30 s por segmento | MIT | PyTorch (safetensors) | Modelo original de OpenAI |
 
-No se dispone de datos de rendimiento comparativo (WER, latencia) en la información proporcionada.
+No se dispone de datos de rendimiento comparativo (WER, latencia) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ficha indica únicamente ruso e inglés, aunque el modelo base de OpenAI soporta 99 idiomas; el uso fuera de estos dos puede dar resultados no óptimos.
-- Al ser una conversión sin fine-tuning, no se corrigen sesgos del modelo original: Whisper puede alucinar texto en audios ruidosos o con acentos poco comunes.
-- La ventana de contexto de 30 segundos limita el procesamiento a fragmentos; para audios largos se requiere segmentación, que puede perder contexto.
-- La licencia MIT permite uso comercial sin restricciones, pero se debe mantener el aviso de copyright.
-- En CPU, el formato float16 no está soportado (se degrada a float32), por lo que se recomienda la versión int8 para entornos sin GPU.
-- La versión FP16 requiere GPU con soporte de precisión media; en GPUs antiguas puede no estar disponible.
+- No es un modelo nuevo: cualquier limitación de Whisper large-v3-turbo se hereda sin cambios (alucinaciones en silencios o música, errores en audio con ruido, sesgos del corpus de entrenamiento original).
+- Solo se etiquetan ruso e inglés; aunque Whisper es multilingüe, el autor no valida otros idiomas en este repositorio.
+- Riesgo de alucinación en tramos sin habla; se recomienda `vad_filter=True` en producción.
+- La ventana de 30 segundos por segmento obliga a trocear audios largos; la calidad en fronteras de segmento puede degradarse.
+- Licencia MIT, que permite uso comercial, pero el aviso legal del repositorio exige mantener la atribución a OpenAI y a deepdml/David Jimenez por la conversión.
+- El repositorio tiene 3 descargas y 0 likes en el momento de la consulta: es un artefacto de distribución de una aplicación concreta, no un modelo con comunidad ni soporte.
+- Depende de la librería `ctranslate2` y de `faster-whisper`; no es cargable directamente con `transformers`.
+- La fecha de creación indicada (2026-08-24) es la que figura en los metadatos del repositorio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/crash-sv/scribe-whisper-turbo-fp16
-- Modelo base original: https://huggingface.co/openai/whisper-large-v3-turbo
-- Repositorio de la conversión original: https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2
-- Proyecto Scribe SV (GitHub): https://github.com/Crash-SV
-- Repositorio de Whisper de OpenAI: https://github.com/openai/whisper
+- Variante int8: https://huggingface.co/crash-sv/scribe-whisper-turbo-int8
+- Conversión CTranslate2 de origen: https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2
+- Modelo original de OpenAI: https://huggingface.co/openai/whisper-large-v3-turbo
+- Licencia MIT de Whisper: https://raw.githubusercontent.com/openai/whisper/main/LICENSE
+- Aplicación Scribe SV: https://github.com/Crash-SV

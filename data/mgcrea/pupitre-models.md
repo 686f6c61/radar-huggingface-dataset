@@ -2,102 +2,85 @@
 
 ## Resumen
 
-pupitre-models es un repositorio de conversiones a Core ML publicado por el usuario mgcrea para Pupitre, una aplicación de macOS pensada para practicar piano con canciones propias. No contiene un modelo único, sino una colección de carpetas en las que cada una aloja un modelo con su propio README: qué es, de dónde vienen los pesos, qué licencia y crédito requieren, el comando exacto de conversión y cómo se verificó esa conversión contra el original. En el momento de redactar esta ficha, la única carpeta documentada es `htdemucs-6s-fp32`, que empaqueta el modelo Hybrid Transformer Demucs de Meta en precisión FP32 (355 MB) y separa una mezcla musical en seis pistas: voces, batería, bajo, otros, guitarra y piano.
+Pupitre models es un repositorio de modelos convertidos para Pupitre, una aplicación de macOS orientada a la práctica de piano con canciones. No se trata de un modelo de lenguaje, sino de un paquete de pesos de separación de fuentes de audio derivados de Hybrid Transformer Demucs (HTDemucs) de Meta, adaptados a los formatos MLX y Core ML para su ejecución nativa en hardware Apple. El repositorio lo mantiene el desarrollador mgcrea y se distribuye bajo licencia MIT.
 
-El interés de la publicación es de despliegue más que de investigación: traslada un modelo de separación de fuentes de audio (source separation) del ecosistema PyTorch al formato Core ML, lo que permite ejecutarlo en local sobre hardware de Apple mediante la Neural Engine, la GPU o la CPU, sin depender de servidores con GPU ni de conexión a internet. Eso encaja con el caso de uso de la aplicación: procesar la canción del usuario en su propio Mac para generar pistas de acompañamiento sobre las que practicar.
+El modelo principal es htdemucs-6s, una variante de Demucs que separa una mezcla musical en seis pistas: batería, bajo, otros, voz, guitarra y piano. Esta separación de seis tallos resulta especialmente útil para aplicaciones de práctica instrumental, ya que permite aislar la parte de piano o silenciar la pista de voz para tocar sobre la base. El repositorio incluye dos conversiones: una en MLX safetensors en FP32 de 110 MB y otra en Core ML también en FP32 de 355 MB, esta última ya en desuso dentro de la aplicación.
 
-Se trata de un repositorio con 0 descargas y 0 me gusta, sin pipeline declarado y con un tamaño de 0,4 GB, por lo que conviene tratarlo como un artefacto de distribución ligado a una aplicación concreta y no como un modelo de referencia validado por la comunidad. No se publican datos de entrenamiento, recuento de parámetros ni resultados de benchmarks. La aplicación descarga los ficheros fijados a un commit y comprueba el tamaño y el SHA-256 de cada uno.
+La relevancia de este repositorio es acotada y práctica: ofrece pesos listos para usar en el ecosistema Apple (MLX y Core ML) con verificación de integridad mediante SHA-256 y fijación a un commit concreto, lo que facilita la reproducibilidad en una app de escritorio. No aporta innovaciones arquitectónicas propias, sino una conversión y empaquetado de un modelo de investigación existente para un caso de uso muy específico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid Transformer Demucs (htdemucs) de Meta: red de separación de fuentes de audio con componentes convolucionales y atención transformer, convertida a Core ML |
+| Arquitectura | Hybrid Transformer Demucs (HTDemucs), separacion de fuentes de audio |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica: no es un modelo de lenguaje; procesa segmentos de audio de duración no especificada en la model card |
-| Tipos de cuantizacion | FP32 únicamente en la carpeta documentada (`htdemucs-6s-fp32`); no se documentan variantes int8, int4 ni fp16 |
-| Idiomas soportados | no disponible; no es un modelo de texto y la ficha no declara idiomas |
-| Licencia | MIT (declarada en el repositorio) |
-| Formato de pesos | Core ML (library_name: coreml); no se distribuyen safetensors ni GGUF |
-| Pistas de salida (stems) | 6: vocals, drums, bass, other, guitar, piano |
-| Tamaño del modelo | 355 MB (FP32) |
-| Tamaño del repositorio | 0,4 GB |
-| Tarea | separación de fuentes musicales (audio source separation) |
-| Autor | mgcrea |
-| Fecha de creación y actualización en Hugging Face | 2026-09-26 (ambas, con cinco segundos de diferencia) |
-| Pipeline declarado | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de audio) |
+| Tipos de cuantizacion | FP32 (unica precision publicada) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | MIT (repositorio); licencia de los pesos originales indicada en el README de cada carpeta |
+| Formato de pesos | MLX safetensors y Core ML |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como el Hybrid Transformer Demucs (htdemucs) de Meta, en su variante de 6 pistas y precisión FP32. Se trata de un modelo de separación de fuentes que opera sobre la señal de audio y devuelve varias pistas independientes, una por instrumento o grupo de instrumentos. La información proporcionada no detalla la topología interna, el número de capas, el recuento de parámetros ni la composición del conjunto de entrenamiento, por lo que esos datos quedan como no disponibles.
+La arquitectura subyacente es Hybrid Transformer Demucs de Meta, un modelo de separación de fuentes musicales que combina un encoder/decoder convolucional con componentes de tipo transformer para modelar dependencias de largo alcance en la señal de audio. La variante 6s amplía la salida a seis tallos (batería, bajo, otros, voz, guitarra y piano) frente a los cuatro habituales de Demucs. El repositorio no documenta detalles de entrenamiento propios: los pesos proceden del modelo original de Meta y aquí solo se han convertido de formato.
 
-Lo que sí documenta el repositorio es el proceso de conversión: cada carpeta incluye el comando exacto empleado para pasar los pesos originales a Core ML y la forma en que la conversión se verificó contra el modelo de origen. La licencia del repositorio es MIT, y la model card indica que cada carpeta recoge, además, la licencia y el crédito exigidos por los pesos originales. No se menciona en la información disponible si hubo ajuste fino, destilación ni técnicas adicionales como decodificación especulativa, que en cualquier caso no aplican a un modelo de separación de audio.
+La contribución técnica del repositorio es la conversión a MLX safetensors y a Core ML, con verificación de la conversión frente al modelo original y comprobación de tamaño y SHA-256 de cada fichero. La aplicación fija las descargas a un commit concreto, lo que garantiza que los pesos no cambien de forma silenciosa. No se documentan procesos de RLHF, DPO ni datos de entrenamiento adicionales en la información disponible.
 
 ## Capacidades
 
-- Separación de una mezcla musical en seis pistas: vocales, batería, bajo, otros, guitarra y piano, en una sola pasada.
-- Salida en formato de onda de audio, apta para reconstruir la mezcla, silenciar pistas o remezclar.
-- Inferencia en local sobre plataformas Apple gracias al formato Core ML (Neural Engine, GPU o CPU).
-- Integración en aplicaciones macOS mediante Core ML, sin necesidad de backend ni de conexión a internet.
-- Verificación de integridad de los artefactos descargados mediante tamaño y SHA-256, según describe la model card.
-- No dispone de generación de texto, razonamiento, código ni matemáticas.
-- No soporta tool calling, function calling ni flujos de agentes.
-- No tiene capacidades multilingües en el sentido habitual: no procesa lenguaje, solo audio.
-- No se documentan capacidades de visión, audio-texto, transcripción ni reconocimiento de voz.
+- Separación de audio musical en seis tallos: batería, bajo, otros, voz, guitarra y piano.
+- Ejecución nativa en el ecosistema Apple mediante MLX safetensors y Core ML.
+- Verificación de integridad de los pesos por tamaño y SHA-256, con descarga fijada a commit.
+- Integración pensada para una app de escritorio de práctica de piano (Pupitre).
+- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de capacidades multilingües (no procesa lenguaje).
+- No dispone de modo thinking, visión ni audio generativo.
 
 ## Casos de uso
 
-- Práctica de piano en la aplicación Pupitre: el modelo separa la pista de piano (y el resto de instrumentos) de la canción elegida por el usuario para poder tocar sobre el acompañamiento o escuchar la parte aislada, todo ello en el propio Mac.
-- Karaoke y eliminación de voces: al disponer de una pista de vocales independiente, una aplicación puede silenciarla y generar una versión instrumental sin subir el audio a ningún servidor.
-- Remezcla y producción musical: aislar batería y bajo para reutilizarlos como base rítmica, cambiar niveles entre pistas o construir versiones alternativas de una canción en un DAW.
-- Educación y transcripción musical: obtener pistas limpias por instrumento facilita el análisis armónico, la transcripción a partitura y la creación de material didáctico.
-- Práctica instrumental general: guitarra, bajo u otros instrumentos pueden usarse como pista de acompañamiento en aplicaciones de aprendizaje, aislando la parte correspondiente.
-- Postproducción de audio: separar voces y música para doblaje, subtitulado o sustitución de diálogos en materiales donde la mezcla no está disponible por separado.
-- Sesiones de DJ y mashups: extraer a capela y bases instrumentales en tiempo de preparación para mezclas y ediciones.
-- Investigación en recuperación de información musical (MIR): generación de conjuntos de pistas separadas para experimentos de análisis rítmico, armónico o de instrumentación.
-- Aplicaciones iOS y macOS sin coste de servidor: el modelo se ejecuta en el dispositivo, lo que elimina el gasto de GPU en la nube y evita enviar audio del usuario a terceros.
+- Práctica de piano sobre canciones: la app puede aislar el tallo de piano o silenciarlo para que el usuario toque sobre la mezcla restante, aprovechando la separación en seis pistas.
+- Karaoke o práctica vocal: silenciar el tallo de voz permite cantar sobre la instrumentación original sin necesidad de pistas pregrabadas.
+- Estudio de arreglos musicales: separar guitarra y piano por separado facilita transcribir o analizar cada parte instrumental de forma aislada.
+- Producción de remixes y edición: obtener tallos independientes de batería y bajo permite reequilibrar la mezcla o sustituir elementos sin acceso a las pistas originales.
+- Aprendizaje y educación musical: un profesor puede generar versiones sin un instrumento concreto para que el alumno lo toque encima, usando los pesos MLX en un Mac.
+- Desarrollo de apps de audio en macOS: integración de los pesos Core ML o MLX en pipelines locales de procesamiento de audio sin depender de servicios en la nube, con verificación de integridad de los ficheros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como SDR, SIR o SAR sobre MUSDB18 u otros conjuntos, ni comparaciones numéricas con alternativas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Peso del modelo: 355 MB en FP32, que se traduce en un consumo de memoria del orden de esa cifra más los buffers de inferencia (no se detalla el pico exacto).
-- Plataforma objetivo: Core ML, lo que cubre equipos Mac con Apple Silicon e Intel, además de iPhone y iPad compatibles, aprovechando Neural Engine, GPU o CPU según disponibilidad.
-- No se distribuyen pesos en formatos para GPU NVIDIA (safetensors, GGUF), de modo que su uso en CUDA requeriría reconvertir desde el modelo original.
-- Al tratarse de 355 MB, cabe con holgura en cualquier equipo de gama de consumo con memoria unificada de 8 GB o superior.
-- Opciones de despliegue: Core ML y coremltools en el ecosistema Apple; vLLM, llama.cpp, Ollama y TGI no aplican porque no es un modelo de lenguaje.
-- Latencia y throughput: no disponible. No se publican tiempos de procesamiento por minuto de audio ni comportamiento en tiempo real.
+- VRAM estimada para inferencia: no disponible de forma explícita; el peso MLX en FP32 ocupa 110 MB y el paquete Core ML 355 MB, por lo que el consumo de memoria es reducido en comparación con modelos de lenguaje.
+- GPU recomendadas: hardware Apple con soporte MLX o Core ML (chips de la serie M); no se documentan requisitos para GPU NVIDIA o AMD.
+- Cabe en GPU de consumo: sí, por el tamaño reducido de los pesos, aunque la compatibilidad depende del soporte de MLX y Core ML en el equipo.
+- Opciones de despliegue: MLX (safetensors) y Core ML; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-Datos de los proyectos alternativos tomados de su documentación pública, no de la información proporcionada en esta ficha.
-
-| Modelo | Enfoque | Pistas | Formato | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pupitre-models (htdemucs-6s-fp32) | Hybrid Transformer Demucs convertido | 6 | Core ML | MIT (repositorio) | Apple (Core ML) |
-| Demucs v4 original (Meta) | Hybrid Transformer Demucs en PyTorch | 6 en la variante htdemucs_6s | PyTorch | MIT (repositorio original), verificar pesos | Multiplataforma con PyTorch |
-| Spleeter (Deezer) | Redes U-Net en TensorFlow | 2, 4 o 5 según variante | TensorFlow | MIT | Multiplataforma con TensorFlow |
-| Open-Unmix | Redes LSTM en PyTorch | 4 | PyTorch | MIT | Multiplataforma con PyTorch |
-
-La ventaja diferencial de esta publicación no es la calidad de separación, sino el empaquetado: es la única de las opciones listadas que se distribuye lista para ejecutarse en Core ML, con verificación de integridad por SHA-256. No hay datos de rendimiento comparado en la información disponible.
+| Pupitre models (htdemucs-6s) | no disponible | no aplica | Separacion de fuentes, 6 tallos | MIT | MLX y Core ML en Hugging Face |
+| Demucs original (Meta) | no disponible | no aplica | Separacion de fuentes, 4 tallos | no disponible en la informacion | Pesos originales de Meta |
+| Otras variantes de Demucs | no disponible | no aplica | Separacion de fuentes | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se publican métricas de calidad de separación, por lo que no es posible estimar el nivel de artefactos, sangrado entre pistas o distorsión sin evaluarlo por cuenta propia.
-- Los modelos de separación de fuentes musicales suelen degradarse en material que se aleja del dominio de entrenamiento (voz hablada, grabaciones de campo, mezclas muy comprimidas), extremo que no se documenta aquí.
-- La licencia MIT corresponde al repositorio de conversión; la model card indica que los pesos originales tienen su propia licencia y crédito, que conviene revisar antes de un uso comercial.
-- El repositorio acumula 0 descargas y 0 me gusta y no declara pipeline, por lo que carece de validación externa y de señales de mantenimiento continuado.
-- Las fechas de creación y actualización registradas son idénticas salvo cinco segundos y corresponden a una fecha futura respecto a la publicación habitual de modelos, lo que sugiere que pueden no ser fiables.
-- No se declaran idiomas ni un pipeline de Hugging Face, de modo que no se puede integrar mediante las abstracciones estándar de la librería transformers.
-- El uso está atado al ecosistema Core ML: fuera de Apple hay que reconvertir el modelo desde el original, lo que anula la ventaja de este artefacto.
-- Al ser un modelo de audio, no ofrece ninguna de las garantías habituales de los modelos de lenguaje (control de instrucciones, filtros de contenido, trazabilidad de respuestas).
-- El repositorio completo ocupa 0,4 GB; conviene verificar el SHA-256 de cada fichero descargado, tal como hace la aplicación de referencia.
+- No es un modelo de lenguaje: no sirve para generación de texto, código ni tareas de razonamiento.
+- Solo se publica precisión FP32; no hay versiones cuantizadas ni de menor huella de memoria.
+- La variante Core ML está marcada como en desuso por la propia aplicación, por lo que su mantenimiento futuro no está garantizado.
+- La calidad de la separación depende del modelo original de Meta; el repositorio no documenta métricas propias de calidad (SDR, SIR u otras).
+- La licencia MIT del repositorio no sustituye a la licencia de los pesos originales; el README de cada carpeta indica la licencia y atribución requeridas, que deben revisarse antes de uso comercial.
+- El repositorio tiene un volumen de descargas y likes muy bajo, lo que reduce la validación comunitaria y el soporte.
+- No se documentan idiomas ni sesgos porque el modelo no procesa lenguaje natural.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mgcrea/pupitre-models
-- Los resultados de la búsqueda web realizada no contienen enlaces relevantes sobre este modelo: todas las entradas recuperadas corresponden a servicios de juego en la nube (Boosteroid, GeForce NOW) y a debates de foros ajenos al proyecto.
-- La model card no enlaza el repositorio original de Demucs ni el paper asociado; no se dispone de URL verificada para esos recursos en la información proporcionada.
+- Modelo original Hybrid Transformer Demucs (Meta): no disponible en la informacion proporcionada
+- Documentación de MLX: no disponible en la informacion proporcionada
+- Documentación de Core ML: no disponible en la informacion proporcionada

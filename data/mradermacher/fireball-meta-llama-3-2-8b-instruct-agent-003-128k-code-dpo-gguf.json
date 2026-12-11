@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Fireball-Meta-Llama-3.2-8B-Instruct-agent-003-128k-code-DPO-GGUF",
+  "slug": "mradermacher-fireball-meta-llama-3-2-8b-instruct-agent-003-128k-code-dpo-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Fireball-Meta-Llama-3.2-8B-Instruct-agent-003-128k-code-DPO-GGUF",
+  "created_at": "2024-10-09T08:51:11.000Z",
+  "updated_at": "2026-12-11T03:46:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "unsloth",
+    "llama",
+    "trl",
+    "en",
+    "base_model:EpistemeAI/Fireball-Meta-Llama-3.2-8B-Instruct-agent-003-128k-code-DPO",
+    "base_model:quantized:EpistemeAI/Fireball-Meta-Llama-3.2-8B-Instruct-agent-003-128k-code-DPO",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 238,
+  "trending_score": 0,
+  "parameters": 8030261312,
+  "parameters_human": "8.03B",
+  "storage_bytes": 82806146080,
+  "storage_human": "82.8 GB",
+  "context_length": 131072,
+  "base_model": "EpistemeAI/Fireball-Meta-Llama-3.2-8B-Instruct-agent-003-128k-code-DPO",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "SuperClaude Framework - GitHub",
+      "url": "https://github.com/SuperClaude-Org/SuperClaude_Framework",
+      "snippet": "SuperClaude is a meta-programming configuration framework that transforms Claude Code into a structured development platform …Read more"
+    },
+    {
+      "title": "Claude Code Energy Use Estimate (9th March 2026) · GitHub",
+      "url": "https://gist.github.com/mdodkins/9b49624855cc41570c9d1012e0d5d157",
+      "snippet": "Mar 9, 2026 · Reasoning models (o3, DeepSeek-R1, Claude with extended thinking) generate vastly more internal tokens. A long …Read more"
+    }
+  ]
+}

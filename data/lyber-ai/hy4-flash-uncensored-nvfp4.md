@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Hy4-flash-UNCENSORED-NVFP4 es una versión cuantizada y sin censura (uncensored) del modelo Tencent/Hy4-flash, publicada por el usuario lyber-ai en Hugging Face. Se trata de un modelo de generación de texto con arquitectura Mixture-of-Experts (MoE) de 152.767.005.094 parámetros totales, derivado del modelo base de Tencent Hunyuan, y cuantizado a NVFP4 con la técnica W4A16 (pesos de 4 bits, activaciones de 16 bits) mediante ModelOpt. El resultado es un checkpoint de aproximadamente 218,8 GB en formato safetensors, pensado para inferencia con transformers.
+Hy4-flash-UNCENSORED-NVFP4 es una cuantizacion en formato NVFP4 (4 bits en coma flotante, esquema de compresion de precisión de NVIDIA) del modelo Hy4-flash-FP8 de Tencent Hunyuan, publicada por el usuario lyber-ai. Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) con 145.961.689.510 parametros totales (aproximadamente 146 mil millones), derivado de la familia Hunyuan Hy4 y orientada a generacion de texto conversacional, razonamiento, tool calling y vision. La publicacion elimina los filtros de alineamiento del modelo base (de ahi la etiqueta "uncensored") y se distribuye bajo acceso restringido en Hugging Face.
 
-El modelo conserva las capacidades del base: razonamiento, tool calling, conversación multi-turno y soporte multilingüe en inglés, chino, español, francés, japonés, coreano y ruso. La modificación "uncensored" implica la eliminación o relajación de los filtros de rechazo y alineamiento de seguridad del modelo original, lo que lo orienta a usos de investigación y entornos controlados donde se requiere generar contenido sin restricciones de rechazo.
+El modelo conserva las capacidades multimodales e idiomaticas del base: soporta ingles, chino, espanol, frances, japones, coreano y ruso, e incluye etiquetas think para razonamiento explicito. La cuantizacion NVFP4 reduce el peso del repositorio a 222,8 GB, lo que facilita su despliegue en infraestructura con GPUs Blackwell que soportan nativamente este formato. El pipeline declarado es text-generation y la libreria transformers.
 
-Su relevancia es doble: por un lado, demuestra la viabilidad de cuantizar un MoE de más de 150.000 millones de parámetros a 4 bits manteniendo el formato de pesos para transformers; por otro, al ser un modelo gated con licencia tencent-hunyuan, su uso comercial queda sujeto a los términos del modelo base. La información pública disponible es escasa y no se han publicado benchmarks propios de esta variante.
+La relevancia de esta ficha es doble: por un lado, documenta una variante cuantizada de un modelo MoE de gran tamano; por otro, advierte de que se trata de una modificacion no oficial del modelo de Tencent, con acceso restringido y con la eliminacion deliberada de las salvaguardas del modelo original, lo que condiciona su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer; tag hy_v4_flash |
-| Parametros totales | 152.767.005.094 |
+| Arquitectura | Mixture of Experts (MoE), transformer; familia hy_v4_flash (Hunyuan Hy4) |
+| Parametros totales | 145.961.689.510 (aprox. 146 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16), pesos de 4 bits con activaciones de 16 bits; tag 8-bit en el repo |
+| Tipos de cuantizacion | NVFP4 (4 bits en coma flotante), formato compressed-tensors; modelo base en FP8 |
 | Idiomas soportados | en, zh, es, fr, ja, ko, ru |
-| Licencia | tencent-hunyuan (other); acceso gated |
-| Formato de pesos | safetensors (transformers) |
+| Licencia | tencent-hunyuan (licencia "other" en Hugging Face) |
+| Formato de pesos | safetensors (compressed-tensors, 8-bit declarado en tags; NVFP4 en el nombre) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante del Tencent/Hy4-flash, un transformer con arquitectura Mixture-of-Experts (MoE) identificado por el tag hy_v4_flash y la familia Hunyuan. El checkpoint publicado no es un entrenamiento nuevo, sino un finetune/cuantización del modelo base: los pesos se han convertido a NVFP4 mediante ModelOpt con esquema W4A16, es decir, pesos de 4 bits y activaciones de 16 bits, lo que reduce el tamaño del repositorio a 218,8 GB frente a los aproximadamente 305 GB que ocuparían los pesos en BF16 para 152.767 millones de parámetros. El tag 8-bit del repositorio sugiere además algún componente o metadato de cuantización de 8 bits, aunque la designación principal es NVFP4.
+El modelo es una variante cuantizada del checkpoint tencent/Hy4-flash-FP8, que pertenece a la familia Hunyuan Hy4 de Tencent. La arquitectura es de tipo Mixture of Experts (MoE) con transformer, segun las etiquetas del repositorio (moe, hy_v4_flash, hunyuan). El numero total de parametros registrado en los safetensors es de 145.961.689.510. No se dispone de informacion sobre el numero de parametros activos por token, el numero de expertos, la dimension oculta ni el numero de capas.
 
-La modificación "uncensored" indica un ajuste fino orientado a eliminar los comportamientos de rechazo del modelo base, presumiblemente mediante entrenamiento supervisado o DPO sobre datos sin filtrar. No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF adicional en esta variante. Tampoco se han publicado detalles sobre innovaciones técnicas específicas de esta versión más allá de la cuantización NVFP4.
+En cuanto al entrenamiento, la informacion proporcionada no detalla el volumen de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo base incluye capacidades de razonamiento (etiquetas think) y de tool calling, lo que sugiere un post-entrenamiento orientado a instrucciones y agentes, pero no se confirma en los datos disponibles. La innovacion tecnica destacable de esta publicacion concreta es la cuantizacion NVFP4 mediante compressed-tensors, que reduce el peso a 222,8 GB y esta pensada para aprovechar la aceleracion de hardware Blackwell de NVIDIA; no se documentan innovaciones adicionales en el repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en siete idiomas (en, zh, es, fr, ja, ko, ru).
-- Razonamiento explícito (tag reasoning en el repositorio).
-- Tool calling y function calling, según los tags del modelo.
-- Soporte de agentes y razonamiento multi-paso, heredado del modelo base.
-- Generación de contenido sin filtros de rechazo (variante uncensored).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidades de código y matemáticas: no confirmadas explícitamente en la información disponible, aunque plausibles en un modelo de esta familia.
+- Generacion de texto conversacional multi-turno en siete idiomas (en, zh, es, fr, ja, ko, ru).
+- Razonamiento explicito mediante etiquetas think, segun las etiquetas del repositorio (reasoning).
+- Tool calling y function calling, segun la etiqueta tool-calling.
+- Capacidades de vision, segun la etiqueta vision del repositorio.
+- Uso como modelo base para agentes y razonamiento multi-paso, derivado de las capacidades de tool calling y reasoning.
+- Generacion de codigo y matematicas: no confirmado explicitamente en la informacion disponible, aunque es esperable en un modelo de esta familia; se indica como no verificado.
+- Modo "uncensored": el autor declara la eliminacion de filtros de alineamiento del modelo base, lo que cambia el comportamiento en contenido sensible.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar el comportamiento de un LLM sin filtros de rechazo y compararlo con el base para analizar qué tipos de contenido se bloquean y por qué, en un entorno de laboratorio controlado.
-- Generación de datos sintéticos para entrenamiento: al no rechazar peticiones, puede producir datasets de instrucciones y respuestas en dominios sensibles (ficción, debates, escenarios hipotéticos) que otros modelos censuran, siempre que se cumplan los términos de la licencia.
-- Evaluación de cuantización NVFP4: sirve como banco de pruebas para medir la pérdida de calidad de un MoE de 152.000 millones de parámetros al pasar a 4 bits, comparando salidas con el modelo base en BF16.
-- Despliegue de agentes con tool calling: el modelo puede integrarse en pipelines de agentes que necesitan invocar funciones externas y mantener contexto conversacional largo, aprovechando el soporte multilingüe para usuarios en español, francés, japonés, coreano y ruso.
-- Atención al cliente en entornos internos: para empresas que acepten los términos de la licencia Hunyuan, el modelo puede gestionar conversaciones multi-turno en varios idiomas sin las restricciones de rechazo que interrumpen flujos legítimos.
-- Redacción creativa y role-play: útil en aplicaciones de ficción interactiva o narrativa donde los filtros de seguridad del modelo base degradan la experiencia, con la advertencia de que el contenido generado no está moderado.
-- Prototipado de asistentes multilingües: los siete idiomas soportados permiten construir demos de asistentes para mercados asiáticos y europeos con un único checkpoint.
+- Asistente conversacional multilingue: el modelo cubre espanol, ingles, chino, frances, japones, coreano y ruso, por lo que puede desplegarse como backend de atencion al cliente en mercados con esos idiomas, aprovechando su naturaleza conversacional.
+- Automatizacion de agentes con tool calling: al soportar function calling, puede integrarse en orquestadores de agentes que consulten APIs, bases de datos o servicios internos y encadenen varias llamadas.
+- Razonamiento asistido con traza explicita: las etiquetas think permiten separar el razonamiento interno de la respuesta final, util en tareas de analisis, planificacion o depuracion donde se quiera auditar el proceso.
+- Procesamiento de documentos con componente visual: la capacidad de vision permite extraer informacion de capturas, formularios o diagramas en pipelines de digitalizacion.
+- Investigacion sobre alineamiento y seguridad: al ser una variante sin censura de un modelo base, sirve para estudiar el comportamiento de modelos MoE sin salvaguardas y comparar con la version original.
+- Generacion de contenido creativo sin restricciones de filtro: util para escritura, guiones o lluvia de ideas donde los filtros del modelo base resultan limitantes, siempre con revision humana.
+- Despliegue en infraestructura NVIDIA Blackwell: la cuantizacion NVFP4 esta pensada para GPUs con soporte nativo de ese formato, lo que permite servir el modelo con menor huella de memoria que el checkpoint FP8.
 
 ## Benchmarks y rendimiento
 
@@ -53,32 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 218,8 GB en NVFP4; se necesita al menos esa cantidad de memoria de GPU para cargar los pesos completos en una sola máquina, más overhead de activaciones y KV cache.
-- GPU recomendadas: configuraciones multi-GPU de clase数据中心 como 4× H100 80 GB, 8× A100 80 GB o 4× H200 141 GB; una sola GPU consumer no es suficiente.
-- GPU consumer: no cabe en ninguna GPU consumer actual (RTX 4090 con 24 GB, RTX 5090 con 32 GB) sin offloading a CPU/RAM, lo que degradaría severamente el throughput.
-- Opciones de despliegue: transformers (librería declarada en el repositorio); compatibilidad con vLLM, llama.cpp, Ollama o TGI no confirmada para el formato NVFP4.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el repositorio pesa 222,8 GB en NVFP4; se necesita al menos esa cantidad de memoria agregada, mas overhead de KV cache y activaciones. Con 146 B de parametros totales en 4 bits, el peso ronda los 73 GB teoricos, pero el tamano real del repo (222,8 GB) sugiere que la cuantizacion no aplica a todas las capas o incluye pesos auxiliares; debe planificarse con el tamano real del checkpoint.
+- GPU recomendadas: GPUs NVIDIA Blackwell (serie B200/B100 o RTX 50) por el soporte nativo de NVFP4; tambien cabe en configuraciones multi-GPU con A100 o H100 si el runtime soporta el formato compressed-tensors.
+- GPU de consumo: no cabe en una unica GPU de consumo convencional (RTX 4090 con 24 GB) por el tamano del checkpoint; requeriria multiples GPUs o una GPU Blackwell de gama alta con suficiente memoria.
+- Opciones de despliegue: transformers con soporte compressed-tensors; vLLM y TGI si incorporan soporte NVFP4; llama.cpp/Ollama no estan confirmados para este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| lyber-ai/Hy4-flash-UNCENSORED-NVFP4 | 152.767.005.094 | no disponible | tencent-hunyuan (gated) | safetensors NVFP4 | Variante uncensored cuantizada |
-| tencent/Hy4-flash | no disponible | no disponible | tencent-hunyuan | safetensors (BF16 presumiblemente) | Modelo base original, con filtros de seguridad |
-| Alternativas MoE de escala similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| lyber-ai/Hy4-flash-UNCENSORED-NVFP4 | 146 B (MoE) | no disponible | tencent-hunyuan | Acceso restringido (gated) |
+| tencent/Hy4-flash-FP8 (base) | 146 B (MoE) | no disponible | tencent-hunyuan | Hugging Face (Tencent) |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento para comparar con alternativas concretas; la comparacion se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- La variante uncensored elimina los filtros de rechazo, por lo que puede generar contenido ofensivo, peligroso o ilegal; no es apta para aplicaciones de cara al público sin moderación externa.
-- Riesgo elevado de alucinación: no se han publicado evaluaciones de fidelidad factual para esta variante.
-- La cuantización NVFP4 W4A16 puede degradar la calidad respecto al modelo base en tareas de razonamiento fino, código y matemáticas; no hay benchmarks que lo cuantifiquen.
-- Licencia tencent-hunyuan: el uso comercial está sujeto a los términos del modelo base de Tencent, que pueden incluir restricciones de redistribución y de uso; es necesario revisarlos antes de producción.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad y la distribución automatizada.
-- Longitud de contexto y número de parámetros activos no disponibles, lo que impide dimensionar con precisión los requisitos de memoria para contextos largos.
-- Idiomas: aunque soporta siete idiomas, la calidad relativa por idioma no está documentada; el español figura entre los soportados, pero sin evaluaciones públicas.
-- El tag 8-bit junto a NVFP4 sugiere posibles inconsistencias en los metadatos del repositorio; conviene verificar la configuración de cuantización antes de desplegar.
+- Modelo "uncensored": el autor declara la eliminacion de los filtros de alineamiento, lo que aumenta el riesgo de generar contenido danino, ofensivo o ilegal; no es apto para produccion sin moderacion externa.
+- Riesgo de alucinacion: como todo modelo generativo de gran tamano, puede producir informacion falsa con apariencia de veracidad; la cuantizacion a 4 bits puede degradar ligeramente la calidad respecto al checkpoint FP8.
+- Perdida de precision por cuantizacion: NVFP4 reduce la precision numerica y puede afectar a tareas sensibles como matematicas o razonamiento largo; no se han publicado evaluaciones de la degradacion.
+- Licencia tencent-hunyuan: es una licencia "other" con posibles restricciones de uso comercial; debe revisarse antes de cualquier despliegue productivo, y el acceso esta restringido en Hugging Face.
+- Modificacion no oficial: no es una publicacion de Tencent; el autor lyber-ai no ofrece garantias de integridad ni de fidelidad respecto al modelo base.
+- Idiomas: aunque cubre siete idiomas, el rendimiento en espanol, frances, japones, coreano y ruso puede ser inferior al de ingles y chino, idiomas dominantes en la familia Hunyuan.
+- Contexto: se desconoce la longitud de contexto soportada, lo que impide garantizar casos de uso con documentos largos.
+- Escasa validacion comunitaria: el repositorio registra 1 descarga y 1 like, sin evidencia de pruebas independientes.
 
 ## Enlaces
 
-- [Hugging Face: lyber-ai/Hy4-flash-UNCENSORED-NVFP4](https://huggingface.co/lyber-ai/Hy4-flash-UNCENSORED-NVFP4)
-- [Modelo base: tencent/Hy4-flash](https://huggingface.co/tencent/Hy4-flash)
+- Hugging Face: https://huggingface.co/lyber-ai/Hy4-flash-UNCENSORED-NVFP4
+- Modelo base: https://huggingface.co/tencent/Hy4-flash-FP8
+- Repositorio de Tencent Hunyuan: no disponible en la informacion proporcionada
+- Paper o blog tecnico: no disponible en la informacion proporcionada
+- Demos: no disponible en la informacion proporcionada

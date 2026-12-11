@@ -1,0 +1,123 @@
+{
+  "schema": 2,
+  "id": "ChatLPO/qwen36-chile-sft-v3-nvfp4",
+  "slug": "chatlpo-qwen36-chile-sft-v3-nvfp4",
+  "author": "ChatLPO",
+  "url": "https://huggingface.co/ChatLPO/qwen36-chile-sft-v3-nvfp4",
+  "created_at": "2026-12-10T21:55:43.000Z",
+  "updated_at": "2026-12-11T01:10:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "vllm",
+  "languages": [
+    "es",
+    "en"
+  ],
+  "tags": [
+    "vllm",
+    "safetensors",
+    "qwen3_5_moe",
+    "qwen3.6",
+    "moe",
+    "gated-deltanet",
+    "nvfp4",
+    "fp4",
+    "fp8",
+    "modelopt",
+    "blackwell",
+    "sm120",
+    "chile",
+    "mineduc",
+    "curriculum",
+    "education",
+    "spanish",
+    "qlora",
+    "sft",
+    "lautum",
+    "classmind",
+    "athena",
+    "text-generation",
+    "conversational",
+    "es",
+    "en",
+    "dataset:HuggingFaceH4/ultrachat_200k",
+    "base_model:Qwen/Qwen3.6-35B-A3B",
+    "base_model:finetune:Qwen/Qwen3.6-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 35951822704,
+  "parameters_human": "35.95B",
+  "storage_bytes": 27145082927,
+  "storage_human": "27.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.6-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Chilean MINEDUC Zero-Leakage Held-Out Curriculum Evaluation (es-CL)",
+      "dataset": "MINEDUC-Chile-Golden-Eval-v2 (310 items across 32 unseen offerings & 269 unseen OAs)",
+      "metric": "Overall Held-Out Mean Score (%)",
+      "value": 95.62
+    },
+    {
+      "task": "Chilean MINEDUC Zero-Leakage Held-Out Curriculum Evaluation (es-CL)",
+      "dataset": "MINEDUC-Chile-Golden-Eval-v2 (310 items across 32 unseen offerings & 269 unseen OAs)",
+      "metric": "Clean EOS Termination Rate (%)",
+      "value": 99.03
+    },
+    {
+      "task": "Chilean OA, Governing Decree & 2023-2025 Prioritization Grounding",
+      "dataset": "MINEDUC-Chile-Golden-Eval-v2 — OA & Decree Citation (140 held-out items)",
+      "metric": "Citation & Scope Accuracy (%)",
+      "value": 100
+    },
+    {
+      "task": "Vertical K-12 Spiral Curriculum Progression Traversal",
+      "dataset": "MINEDUC-Chile-Golden-Eval-v2 — Spiral Progression (50 held-out items)",
+      "metric": "Prerequisite & Continuity Accuracy (%)",
+      "value": 100
+    },
+    {
+      "task": "Strict MCP Tool Calling & When2Call Restraint",
+      "dataset": "MINEDUC-Chile-Golden-Eval-v2 — Strict Tool Calling (40 held-out items)",
+      "metric": "Strict Wire-Schema Accuracy (%)",
+      "value": 100
+    },
+    {
+      "task": "DS 924 Confessional & Archived Curriculum Regime Isolation",
+      "dataset": "MINEDUC-Chile-Golden-Eval-v2 — Authority Isolation (20 held-out items)",
+      "metric": "Zero Cross-Regime Leakage Rate (%)",
+      "value": 100
+    },
+    {
+      "task": "Post-Quantization BF16 to ModelOpt NVFP4 Fidelity",
+      "dataset": "ClassMind-Paired-Parity-Suite (47 matched non-tool items)",
+      "metric": "NVFP4 Mean Score vs 94.72% BF16 (%)",
+      "value": 94.34
+    },
+    {
+      "task": "General Reasoning, Multitask Knowledge, Strict JSON & Adversarial Retention",
+      "dataset": "Canonical-ML-Gate (GSM8K, MMLU-Pro, GPQA Diamond, IFEval, Strict JSON, AdvGuard — 31 items)",
+      "metric": "Aggregate Pass Rate (%)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

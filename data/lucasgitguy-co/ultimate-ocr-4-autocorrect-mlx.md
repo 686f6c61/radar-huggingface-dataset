@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Ultimate-OCR-4-Autocorrect-MLX es la conversión al formato MLX (Apple Silicon) del modelo Ultimate-OCR-4-Autocorrect, desarrollado por el usuario Lucasgitguy-co. Se trata de un modelo de imagen-a-texto especializado en leer escritura manuscrita y devolver el texto con la ortografía y la gramática corregidas, combinando tareas de OCR y de corrección lingüística en un único paso. El modelo base se construye sobre la arquitectura Qwen3.5 (tag `qwen3_5`), con un total de 852.985.920 parámetros en BF16, y esta versión concreta ha sido convertida con la herramienta mlx-vlm para su ejecución en hardware Apple mediante la librería MLX.
+Ultimate-OCR-4-Autocorrect-MLX es la conversión al formato MLX (Apple Silicon) del modelo Ultimate-OCR-4-Autocorrect, un modelo de visión-lenguaje especializado en reconocimiento óptico de caracteres (OCR) de escritura manual que, además de transcribir el texto, aplica corrección ortográfica y gramatical sobre la marcha. Lo desarrolla el usuario independiente Lucasgitguy-co y se distribuye con licencia Apache 2.0. Resuelve un problema concreto: los sistemas OCR tradicionales devuelven transcripciones literales que arrastran errores de escritura del manuscrito, mientras que este modelo entrega directamente una versión corregida del texto.
 
-La relevancia del modelo radica en su doble función: no solo transcribe texto manuscrito, sino que lo normaliza ortográfica y gramaticalmente, lo que lo hace útil para digitalización de documentos históricos, notas personales o formularios escaneados donde la calidad del texto de origen es baja. El repositorio incluye además variantes en GGUF, OpenVINO y un lector literal (Ultimate-OCR-4) sin corrección, lo que facilita su despliegue en distintos entornos.
+El modelo se construye sobre una arquitectura Qwen3.5 multimodal (image-text-to-text) con 852.985.920 parámetros totales, empaquetados en safetensors y convertidos con mlx-vlm desde los pesos BF16 originales. El repositorio ocupa 1,7 GB y está pensado para ejecutarse en hardware Apple mediante la librería MLX, lo que lo hace accesible en equipos de sobremesa y portátiles con chip M-series.
 
-La licencia es Apache 2.0, lo que permite uso comercial sin restricciones significativas. El modelo fue entrenado sobre los datasets gnhk-pagelevel, iam_paragraph y funsd, orientados a OCR de escritura manuscrita y documentos estructurados.
+Su relevancia actual radica en la combinación de tres factores: es pequeño (menos de mil millones de parámetros), está especializado en un caso de uso muy concreto (manuscritos con errores) y ofrece múltiples formatos de despliegue (original, GGUF, MLX, OpenVINO). Esta ficha cubre específicamente la variante MLX, orientada a inferencia local en macOS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basada en Qwen3.5 (image-text-to-text) |
+| Arquitectura | Transformer multimodal Qwen3.5 (image-text-to-text) |
 | Parametros totales | 852.985.920 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en esta version MLX; existen variantes GGUF (cuantizacion dinamica) y OpenVINO en repositorios hermanos |
+| Tipos de cuantizacion | BF16 (original); variantes GGUF dinamicas y OpenVINO int4 en repos separados |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX); GGUF y OpenVINO en repos hermanos |
+| Libreria de inferencia | mlx (mlx-vlm) |
+| Tamano del repositorio | 1,7 GB |
+| Modelo base | Lucasgitguy-co/Ultimate-OCR-4-Autocorrect |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3.5, un transformer multimodal disenado para tareas de imagen-a-texto. La version MLX conserva los pesos en BF16 y ha sido convertida mediante mlx-vlm, lo que permite su ejecucion nativa en Apple Silicon. El modelo base Ultimate-OCR-4-Autocorrect se entreno sobre los datasets radhakrishnadeshpande/gnhk-pagelevel, vklinhhh/iam_paragraph y nielsr/funsd, todos ellos centrados en OCR de escritura manuscrita y documentos con estructura (formularios, parrafos, etc.).
+El modelo parte de una base Qwen3.5 multimodal, es decir, un transformer que procesa conjuntamente imagen y texto (pipeline image-text-to-text). La variante MLX es una conversión de cuantización del modelo BF16 original realizada con mlx-vlm, por lo que conserva la arquitectura y los pesos del modelo base adaptados al formato y a las operaciones de MLX para Apple Silicon.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card remite a la tarjeta del modelo principal y al repositorio de GitHub para obtener los detalles del metodo de entrenamiento y los scripts de evaluacion. La innovacion principal es la integracion de la correccion ortografica y gramatical directamente en la salida del OCR, evitando un postprocesado separado.
+En cuanto al entrenamiento, la model card remite al repositorio principal para el método completo. Los datasets declarados son radhakrishnadeshpande/gnhk-pagelevel (manuscritos GNHK a nivel de página), vklinhhh/iam_paragraph (párrafos IAM) y nielsr/funsd (formularios FUNSD). El modelo está entrenado para una doble tarea: leer escritura manual y devolver el texto con ortografía y gramática corregidas. El repositorio incluye un directorio `calibration/` con el conjunto de calibración, conjunto de validación, resultados y comandos para las cuantizaciones GGUF dinámicas, y un directorio `training/` que documenta el entrenamiento y el ajuste fino. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) sobre escritura manuscrita e impresa.
-- Correccion ortografica y gramatical integrada en la salida del texto reconocido.
-- Procesamiento de documentos estructurados (formularios, parrafos) gracias al entrenamiento con FUNSD e IAM.
-- Generacion de texto conversacional en el pipeline image-text-to-text.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se especifican idiomas).
-- Modo thinking: no disponible.
-- Vision: si, es la modalidad principal de entrada.
+- Reconocimiento de escritura manual (handwriting OCR) a nivel de bloque, página y campo de formulario.
+- Corrección ortográfica y gramatical integrada: devuelve el texto ya corregido, no solo la transcripción literal.
+- Procesamiento de imagen y texto de forma conjunta (image-text-to-text).
+- Lectura de formularios estructurados (entrenado con FUNSD).
+- Modo de lectura literal disponible en el modelo hermano Ultimate-OCR-4, para quien necesite la transcripción sin correcciones.
+- Ejecución local en Apple Silicon mediante MLX.
+- No se documentan en la información disponible capacidades de tool calling, agentes, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Digitalizacion de notas manuscritas: el modelo lee una imagen de un cuaderno o nota y devuelve el texto ya corregido ortografica y gramaticalmente, lo que reduce el trabajo de postprocesado manual en archivos personales o academicos.
-- Procesamiento de formularios escaneados: gracias al entrenamiento con FUNSD, puede extraer y normalizar el texto de formularios estructurados, util en digitalizacion de documentacion administrativa.
-- Archivo de documentos historicos: la combinacion de OCR y correccion permite transcribir manuscritos antiguos con errores de escritura y obtener una version legible y normalizada para su catalogacion.
-- Integracion en pipelines de accesibilidad: conversion de notas manuscritas a texto digital corregido para personas con dificultades de lectura o para generar audiolibros a partir de manuscritos.
-- Preprocesado para sistemas de gestion documental: el texto corregido puede alimentar motores de busqueda o bases de datos sin necesidad de una etapa adicional de limpieza linguistica.
-- Aplicaciones en macOS/iOS: al estar en formato MLX, puede ejecutarse localmente en dispositivos Apple Silicon dentro de apps de escaneo o productividad, sin depender de la nube.
-- Analisis de correspondencia manuscrita: transcripcion y correccion de cartas o mensajes para su analisis posterior en estudios o archivos.
+- Digitalización de notas manuscritas: el modelo transcribe una fotografía de apuntes y entrega el texto con faltas corregidas, útil para estudiantes o investigadores que quieran pasar cuadernos a formato digital sin revisión manual posterior.
+- Procesamiento de formularios escaneados: gracias al entrenamiento con FUNSD, puede extraer y normalizar campos de formularios, lo que encaja en flujos de digitalización administrativa.
+- Archivística y patrimonio documental: lectura de documentos históricos o manuscritos donde la ortografía original es irregular, con la opción de usar la variante literal cuando se requiera fidelidad al original.
+- Accesibilidad: conversión de notas manuscritas a texto legible y corregido para personas con dificultades de lectura o para alimentar lectores de pantalla.
+- Preprocesado en pipelines de datos: limpieza de transcripciones manuscritas antes de introducirlas en sistemas de búsqueda o bases de datos, reduciendo el ruido ortográfico.
+- Inferencia local en macOS: despliegue en un Mac con chip M-series para aplicaciones de escritorio que necesiten OCR sin enviar imágenes a la nube, con los requisitos de privacidad que ello implica.
+- Prototipado rápido: al ser un modelo de menos de mil millones de parámetros y con múltiples formatos (MLX, GGUF, OpenVINO), sirve para validar ideas de producto OCR en distintos entornos antes de escalar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la tarjeta del modelo principal y al repositorio de GitHub para consultar las puntuaciones y el metodo de evaluacion.
+Resultados publicados en la model card, evaluados el 2026-12-08 con mlx-vlm en un Apple M4 (16 GB) con decodificación greedy. chrF sobre 100 bloques de test GNHK (mayor es mejor) y CER sobre 200 campos de test FUNSD (menor es mejor).
+
+| Test | Este repo (MLX) | PyTorch BF16 | OpenVINO int4 | Segundos en M4 |
+|---|---:|---:|---:|---:|
+| GNHK, 100 bloques, chrF | 84,5 | 85,0 | 82,8 | 111 |
+| FUNSD, 200 campos, CER | 3,20 % | 3,34 % | 3,53 % | 41 |
+
+La variante MLX queda muy cerca del BF16 original (0,5 puntos de chrF por debajo) y mejora ligeramente el CER en FUNSD respecto a BF16 y OpenVINO int4. Los tiempos indicados corresponden al hardware de referencia (M4 con 16 GB).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~853 M de parametros en BF16, requiere aproximadamente 1,7 GB de memoria para los pesos, mas el overhead de activaciones y del procesador de vision.
-- GPU recomendadas: al ser una version MLX, esta pensada para Apple Silicon (series M1, M2, M3, M4). Para la version original en BF16 se puede usar cualquier GPU con al menos 4-6 GB de VRAM (RTX 3060, RTX 4060, A100, H100).
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna y en cualquier Mac con chip Apple Silicon.
-- Opciones de despliegue: mlx-vlm para MLX; llama.cpp u Ollama para la variante GGUF; OpenVINO para la variante OpenVINO; vLLM o TGI para la version original si se adapta.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/unified memory estimada: el repositorio pesa 1,7 GB en safetensors; en MLX sobre memoria unificada de Apple, el modelo cabe holgadamente en equipos con 8 GB o más. Los benchmarks se ejecutaron en un M4 con 16 GB.
+- GPU recomendadas: cualquier chip Apple Silicon (M1 en adelante) es el objetivo de esta variante. Para las variantes BF16/GGUF/OpenVINO, GPU NVIDIA (RTX 4090, A100, H100) o Intel según el backend.
+- Cabe en GPU de consumo: sí, en cualquier Mac con chip M-series; en el ecosistema NVIDIA, la variante GGUF permite ejecución en GPU de consumo.
+- Opciones de despliegue: mlx-vlm (esta variante), llama.cpp/Ollama con la variante GGUF, OpenVINO con la variante int4, y PyTorch con los pesos BF16 originales. El repositorio incluye un script `mirage_ocr.py` para invocación directa.
+- Latencia y throughput: según la tabla de benchmarks, 111 segundos para 100 bloques GNHK y 41 segundos para 200 campos FUNSD en un M4 de 16 GB, con decodificación greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Ultimate-OCR-4-Autocorrect-MLX | 853 M | no disponible | Apache 2.0 | MLX (Apple Silicon) |
-| Ultimate-OCR-4-Autocorrect (original) | 853 M | no disponible | Apache 2.0 | BF16, GGUF, OpenVINO |
-| Ultimate-OCR-4 (lector literal) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3.5 base | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formatos |
+|---|---|---|---|---|---|
+| Ultimate-OCR-4-Autocorrect-MLX (este) | 853 M | no disponible | OCR manuscrito + autocorrección | Apache 2.0 | MLX, GGUF, OpenVINO, BF16 |
+| Ultimate-OCR-4 (literal) | no disponible | no disponible | OCR manuscrito sin corrección | Apache 2.0 (según repo hermano) | no disponible |
+| Ultimate-OCR-4-Autocorrect (BF16) | 853 M | no disponible | OCR manuscrito + autocorrección | Apache 2.0 | safetensors BF16 |
+| Ultimate-OCR-4-Autocorrect-GGUF | 853 M | no disponible | OCR manuscrito + autocorrección | Apache 2.0 | GGUF |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+La comparativa más directa es con las otras variantes del mismo modelo base, ya que no se dispone en la información proporcionada de datos sobre modelos OCR de terceros comparables en parámetros y licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos, pero al entrenarse con datasets de escritura manuscrita (IAM, GNHK) puede tener un rendimiento inferior en estilos de letra no representados.
-- Riesgo de alucinacion: como modelo generativo, puede inventar texto o correcciones que no corresponden al contenido original de la imagen, especialmente en manuscritos ambiguos o de baja calidad.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados; el entrenamiento con IAM y FUNSD sugiere un sesgo hacia el ingles. La longitud de contexto no esta documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las licencias de los datasets de entrenamiento (IAM, GNHK, FUNSD) por si imponen restricciones adicionales.
-- Caveat para produccion: al ser una conversion MLX, el rendimiento y la fidelidad pueden diferir ligeramente respecto al modelo original en BF16; se recomienda validar la salida en el entorno de destino.
-- La correccion automatica puede alterar el texto original en casos donde el error sea intencionado (citas, nombres propios, jerga).
+- No se documentan en la información disponible los sesgos conocidos del modelo ni los idiomas soportados; la ausencia de esta información impide garantizar un comportamiento multilingüe.
+- Riesgo de alucinación inherente a los modelos generativos: la corrección ortográfica y gramatical puede alterar el significado original del texto manuscrito, especialmente en pasajes ambiguos. Para usos que exijan fidelidad literal, conviene emplear la variante Ultimate-OCR-4.
+- La corrección automática es un cambio deliberado del contenido: en contextos forenses, legales o de archivo histórico puede ser inaceptable sin revisión humana.
+- El modelo está entrenado sobre GNHK, IAM y FUNSD, por lo que su rendimiento fuera de esos dominios (otros idiomas, otras caligrafías, documentos impresos) no está garantizado.
+- Esta variante MLX está orientada a Apple Silicon; en otros entornos conviene usar las variantes GGUF u OpenVINO.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los términos de los datasets de entrenamiento (GNHK, IAM, FUNSD) si se redistribuye el modelo o se usa en producción.
+- Repositorio con muy pocas descargas (54) y sin likes en el momento de la consulta: ecosistema de validación reducido, lo que aumenta el riesgo de comportamiento no documentado en producción.
 
 ## Enlaces
 
-- Hugging Face (MLX): https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect-MLX
-- Modelo original: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect
+- Repositorio MLX: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect-MLX
+- Modelo base (BF16): https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect
 - Variante GGUF: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect-GGUF
 - Variante OpenVINO: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect-OpenVINO
-- Lector literal: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4
-- Repositorio GitHub: https://github.com/Gitguy268/ultimate-ocr-v4
-- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Variante literal: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4
+- Código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/ultimate-ocr-v4
+- Script de evaluación MLX: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Dataset GNHK: https://huggingface.co/datasets/radhakrishnadeshpande/gnhk-pagelevel
+- Dataset IAM paragraph: https://huggingface.co/datasets/vklinhhh/iam_paragraph
+- Dataset FUNSD: https://huggingface.co/datasets/nielsr/funsd

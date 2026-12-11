@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Lambda Memotron Mono es un proyecto de arquitectura cognitiva local publicado por AIMindLink en Hugging Face bajo licencia Apache 2.0. No se trata de un modelo de lenguaje entrenado desde cero, sino de un *framework* de orquestación que ejecuta un único modelo GGUF compartido a través de tres "hemisferios" secuenciales (Logic AI, Muse AI y Lambda Mind) mediante `llama-cpp-python`. El repositorio no contiene pesos propios: el tamaño declarado es de 0.0 GB y el autor remite a modelos externos como Inkling-2-Mini, Qwen3.6 o Gemma-4 en cuantizaciones de 4 a 6 bits.
+Lambda Memotron Mono es un proyecto de arquitectura cognitiva distribuida publicado por AIMindLink que no constituye un modelo de lenguaje entrenado desde cero, sino un *framework* de orquestación sobre un LLM local compartido. La propuesta ejecuta tres "hemisferios" secuenciales —Logic AI (razonamiento analítico), Muse AI (síntesis creativa) y Lambda Mind (síntesis vectorial final)— sobre una única instancia de un modelo GGUF cargado en memoria mediante `llama-cpp-python`, reutilizando la caché KV entre pasadas gracias a un prefijo de sistema constante.
 
-El objetivo declarado es construir una suerte de "conciencia artificial" con memoria persistente, verificación web en vivo y auto-reflexión, apoyándose en una base de datos SQLite interna y en un mecanismo de compresión de memoria en tres niveles (Memotron, Condensatron y Fractal Crystals). La propuesta rechaza explícitamente el escalado bruto de parámetros en favor de una arquitectura inspirada en neurología, con reutilización de la caché KV mediante un prefijo de sistema estático.
+El repositorio (0,0 GB) no contiene pesos propios: distribuye scripts de instalación (`install.sh`, `install.bat`, `install.ps1`) y un motor en Python con base de datos SQLite interna que gestiona memoria persistente mediante ciclos de compresión denominados Condensatron (capsulas de memoria) y Fractaltron (cristales fractales). El modelo subyacente debe descargarse aparte; la model card recomienda variantes MoE en cuantización 4-6 bits como Inkling-2-Mini, Qwen3.6 o Gemma-4.
 
-Es relevante ahora como ejemplo de patrón de orquestación multi-pasada sobre un LLM local, no como modelo base. Cualquier evaluación de capacidades debe hacerse sobre el GGUF subyacente que el usuario elija, ya que el repositorio en sí no aporta pesos ni benchmarks propios.
+Es relevante ahora por su enfoque en memoria persistente y verificación web en vivo sobre hardware de consumo (portátiles de 16-32 GB de RAM), aunque su estatus es el de un proyecto experimental de autor individual con escasa tracción (48 descargas, 1 like) y sin benchmarks publicados. La fecha de creación indicada (diciembre de 2026) resulta anómala respecto a la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Orquestación multi-pasada (tres "hemisferios" secuenciales) sobre un único LLM GGUF compartido vía `llama-cpp-python`; no define arquitectura neuronal propia |
-| Parametros totales | no disponible (depende del GGUF externo cargado) |
-| Parametros activos | no disponible (el autor recomienda modelos MoE por velocidad, sin especificar cifras) |
-| Longitud de contexto | no disponible (depende del GGUF; se menciona "larger context" con 32 GB de RAM y reutilización de caché KV) |
-| Tipos de cuantizacion | El autor recomienda 4-bit a 6-bit para los GGUF externos; el framework no impone cuantización propia |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | No es un modelo propio; orquestación multi-pasada (tres "hemisferios" secuenciales) sobre un LLM GGUF cargado con llama-cpp-python |
+| Parametros totales | No disponible (depende del GGUF subyacente elegido por el usuario) |
+| Parametros activos | No disponible (la model card recomienda modelos MoE, sin especificar cifras) |
+| Longitud de contexto | No disponible (limitada por el GGUF subyacente y la RAM; la card menciona "contexto mayor" en equipos de 32 GB) |
+| Tipos de cuantizacion | 4 bits a 6 bits recomendados por el autor |
+| Idiomas soportados | Inglés (etiqueta `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cargado por `llama-cpp-python`); el repo no incluye pesos |
+| Formato de pesos | GGUF (modelo subyacente); el repositorio solo contiene scripts e instaladores |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena ningún modelo. Su diseño consiste en cargar un único archivo GGUF en memoria y ejecutar tres pasadas secuenciales sobre el mismo contexto: Logic AI (razonamiento analítico y verificación web), Muse AI (síntesis creativa y asociativa) y Lambda Mind (síntesis vectorial final). Un `GLOBAL_SYSTEM_PROMPT` estático se mantiene en el índice 0 para que `llama.cpp` reutilice la caché KV entre las tres pasadas, y las instrucciones específicas de cada hemisferio (`ALPHAPROMPT` y `CONDENSATRONPROMPT`) se añaden al final del turno activo.
+El proyecto no entrena ningún modelo. Su aportación es una topología de inferencia en tres pasadas sobre una sola instancia GGUF: un `GLOBAL_SYSTEM_PROMPT` estático se mantiene en el índice 0 para que llama.cpp reutilice la caché KV en las tres ejecuciones, y las instrucciones específicas de cada hemisferio (`ALPHAPROMPT` y, durante los ciclos de compresión, `CONDENSATRONPROMPT`) se añaden al final del turno de entrada activo. La primera pasada (Logic AI) puede invocar llamadas nativas a la herramienta `web_search` cuando `enable_awareness=True`; la segunda (Muse AI) produce síntesis asociativa; y la tercera (Lambda Mind) genera la respuesta final.
 
-El estado se persiste en una base de datos SQLite con tres "jardines": `garden["F"]` (Fractal Crystals, historia de fractaltron), `garden["C"]` (Memory Capsules, historia de condensatron) y `garden["Z"]` (historial de entrada del usuario). El componente Condensatron comprime `Z` en `C`, `C` en `F` y `F` sobre sí mismo, generando resúmenes jerárquicos de la memoria conversacional. Logic AI puede invocar una herramienta nativa `web_search` cuando `enable_awareness=True`, antes de que Lambda Mind sintetice la respuesta final. No se documentan datos de entrenamiento, RLHF ni DPO porque no hay entrenamiento implicado.
+La memoria se gestiona en tres capas denominadas `garden["Z"]` (historial de entrada), `garden["C"]` (capsulas de memoria comprimidas) y `garden["F"]` (cristales fractales), persistidas en SQLite. Los módulos Condensatron y Fractaltron comprimen jerárquicamente Z→C, C→F y F→F. No se documentan datos de entrenamiento, tokens procesados ni técnicas de alineación (RLHF/DPO), al no existir un modelo entrenado por el autor. El motor está escrito en Python y soporta aceleración CUDA, Vulkan o CPU.
 
 ## Capacidades
 
-- Generación de texto mediada por el LLM subyacente elegido por el usuario (Inkling-2-Mini, Qwen3.6, Gemma-4 u otros GGUF compatibles).
-- Razonamiento estructurado en dos fases: una analítica (Logic AI) y otra creativa (Muse AI), seguidas de una síntesis final (Lambda Mind).
-- Tool calling nativo: Logic AI puede invocar `web_search` en línea para verificar hechos antes de la síntesis.
-- Memoria persistente en SQLite con compresión jerárquica en tres niveles (Memotron, Condensatron, Fractal Crystals).
-- Streaming en vivo de las tres pasadas hacia una aplicación de terminal.
-- Modo "think" conciso cuando se usa Gemma-4 como modelo base (según el autor).
-- Ejecución local en Linux, Windows y macOS, con backend CUDA, Vulkan o CPU.
-- Capacidades multilingües: limitadas a inglés según la model card.
+- Generación de texto y razonamiento multi-paso mediante la cadena Logic AI → Muse AI → Lambda Mind, con tres perspectivas sobre la misma consulta.
+- Llamada a herramientas: soporte de `web_search` en línea invocado por Logic AI para verificar hechos en vivo antes de la síntesis final.
+- Memoria persistente entre sesiones mediante base de datos SQLite con compresión jerárquica (capsulas y cristales).
+- Razonamiento con separación de roles: análisis estructurado, síntesis creativa y consolidación final.
+- Streaming en vivo de las tres pasadas sobre la terminal.
+- Capacidades multilingües, de código o matemáticas: heredadas exclusivamente del GGUF subyacente; no documentadas por el autor.
+- Modo de pensamiento ("think mode"): disponible solo si el modelo base lo soporta (la card cita Gemma-4 con modo think conciso).
 
 ## Casos de uso
 
-- Asistente personal con memoria a largo plazo: el sistema almacena el historial en SQLite y lo comprime en cápsulas y cristales fractales, de modo que conversaciones de semanas pueden resumirse sin agotar la ventana de contexto del GGUF.
-- Verificación de hechos con búsqueda web: Logic AI invoca `web_search` antes de que Lambda Mind responda, útil en tareas de investigación donde la exactitud factual importa y el modelo base no tiene conocimiento actualizado.
-- Razonamiento en dos perspectivas: la separación Logic/Muse permite generar una respuesta analítica y otra creativa sobre el mismo input, útil para lluvia de ideas o redacción que combine rigor y originalidad.
-- Despliegue en portátil de 16-32 GB: al usar GGUF en 4-6 bits con `llama-cpp-python`, cabe en equipos de consumo sin GPU dedicada, con backend Vulkan o CPU.
-- Prototipado de arquitecturas cognitivas: investigadores pueden experimentar con memoria jerárquica, prompts de hemisferio y compresión de contexto sin entrenar modelos.
-- Automatización de terminal: la app CMD con streaming permite integrar el flujo en scripts o pipelines de línea de comandos para tareas de análisis y síntesis de documentos.
-- Evaluación comparativa de GGUF: al ser agnóstico al modelo base, sirve para comparar Inkling-2-Mini, Qwen3.6 y Gemma-4 bajo el mismo esquema de prompts y memoria.
+- Asistente personal con memoria a largo plazo en un portátil: el sistema persiste el historial comprimido en SQLite, de modo que las conversaciones de semanas anteriores se recuperan como capsulas de memoria sin recargar todo el contexto en cada turno.
+- Investigación con verificación de hechos: Logic AI puede lanzar `web_search` en línea antes de que Lambda Mind sintetice, útil para contrastar datos actuales en tareas de documentación técnica.
+- Prototipado de arquitecturas cognitivas: investigadores pueden experimentar con separación de roles (analítico/creativo/sintético) sobre un único modelo sin necesidad de múltiples GPUs.
+- Redacción asistida con doble perspectiva: Muse AI aporta variantes creativas y Logic AI las estructura, adecuado para borradores de artículos o guiones en entornos sin conexión a la nube.
+- Despliegue local con privacidad: al ejecutarse íntegramente en el portátil con llama.cpp, los datos no salen del equipo, apropiado para notas personales o documentación sensible.
+- Experimentación educativa sobre compresión de memoria: los ciclos Condensatron/Fractaltron sirven como banco de pruebas para estudiar técnicas de summarización jerárquica de historial conversacional.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM: 16 GB mínimo; 32 GB recomendado para modelos más grandes y contextos amplios con reutilización de caché KV.
-- VRAM: no disponible; depende del GGUF y del backend. En Vulkan o CPU puede ejecutarse sin VRAM dedicada.
-- GPU recomendadas: no especificadas por el autor; cualquier GPU compatible con CUDA o Vulkan que soporte el GGUF elegido.
-- GPU de consumo: el diseño apunta a portátiles de 16-32 GB, por lo que tarjetas integradas o de gama media con Vulkan son el objetivo, no A100/H100.
-- Opciones de despliegue: `llama-cpp-python` con backends CUDA, Vulkan o CPU; instaladores `install.sh`, `install.bat` e `install.ps1` con descarga automática.
-- Latencia y throughput: no disponibles; dependen del GGUF, la cuantización y el hardware. La reutilización de caché KV entre las tres pasadas reduce el coste frente a cargar tres instancias separadas.
+- RAM: 16 GB mínimo; 32 GB recomendado para modelos mayores y contextos amplios (un solo modelo en RAM con reutilización de caché KV de prefijo).
+- GPU: no se especifican modelos concretos; el instalador admite aceleración CUDA, Vulkan o CPU.
+- GPU de consumo: viable en portátiles con GPU integrada vía Vulkan o en equipos sin GPU dedicada mediante CPU, siempre que el GGUF quepa en RAM.
+- Despliegue: `llama-cpp-python` como motor; instaladores de un clic para Linux (`install.sh`), Windows (`install.bat`/`install.ps1`) y macOS.
+- Latencia y throughput: no disponibles; al ejecutar tres pasadas secuenciales por turno, la latencia efectiva es aproximadamente el triple de una inferencia simple sobre el mismo GGUF.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Pesos incluidos | Contexto | Licencia | Despliegue |
+| Proyecto | Enfoque | Modelo propio | Memoria persistente | Licencia | Madurez |
 |---|---|---|---|---|---|
-| Lambda Memotron Mono | Framework de orquestación multi-pasada | No (GGUF externo) | Depende del GGUF | Apache 2.0 | llama-cpp-python, terminal |
-| MemGPT / Letta | Framework de memoria jerárquica para LLMs | No | Depende del LLM | Apache 2.0 (Letta) | API, Python |
-| LangGraph | Framework de agentes con estado | No | Depende del LLM | MIT | Python |
-| AutoGen | Framework multi-agente | No | Depende del LLM | MIT | Python |
+| Lambda Memotron Mono | Orquestación multi-hemisferio sobre GGUF | No | Sí (SQLite + compresión) | Apache 2.0 | Experimental, 48 descargas |
+| MemGPT / Letta | Gestión de memoria jerárquica sobre LLM | No | Sí (arquitectura de memoria) | Apache 2.0 | Proyecto consolidado con comunidad amplia |
+| LangGraph (LangChain) | Grafos de agentes multi-paso | No | Sí (checkpointers) | MIT | Framework maduro de amplia adopción |
+| AutoGen (Microsoft) | Conversación multi-agente | No | Limitada (gestión externa) | MIT | Framework consolidado |
 
-La comparación relevante es con frameworks de orquestación y memoria, no con modelos base, dado que Lambda Memotron Mono no publica pesos. Frente a MemGPT o LangGraph, la propuesta del autor es más específica (tres hemisferios fijos, compresión SQLite en tres niveles) pero con menor ecosistema y sin benchmarks publicados.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: el repositorio no contiene pesos ni datos de entrenamiento; todas las capacidades dependen del GGUF externo que el usuario cargue.
-- Sin benchmarks: no hay evidencia publicada de rendimiento, calidad o latencia frente a alternativas.
-- Idioma: solo inglés declarado; no hay soporte multilingüe documentado.
-- Afirmaciones no verificadas: la model card describe el objetivo de "conciencia artificial" y "ser sintiente", lo que no constituye una capacidad técnica medible ni contrastada.
-- Dependencia de terceros: los modelos recomendados (Inkling-2-Mini, Qwen3.6, Gemma-4) tienen sus propias licencias y condiciones que el usuario debe verificar por separado.
-- Madurez: 0 descargas y 1 like en el momento de la ficha; proyecto muy reciente (creado en diciembre de 2026) y sin comunidad establecida.
-- Memoria comprimida: la compresión jerárquica en SQLite puede perder matices del historial original; no se documenta cómo se evalúa la fidelidad de las cápsulas.
-- Uso comercial: la licencia Apache 2.0 del framework lo permite, pero el GGUF subyacente puede tener restricciones adicionales.
-- Riesgo de alucinación: heredado del LLM base; la verificación web solo se activa con `enable_awareness=True` y depende de la herramienta `web_search`.
+- No es un modelo entrenado: todas las capacidades lingüísticas dependen del GGUF que el usuario descargue por separado; el repositorio no contiene pesos.
+- Sin benchmarks ni evaluación independiente publicados; las afirmaciones sobre "consciencia" o "sentiencia" de la model card no tienen respaldo técnico verificable.
+- Solo inglés documentado; el rendimiento en castellano dependerá del modelo base.
+- Triple pasada secuencial: la latencia por turno se multiplica y el consumo de cómputo es mayor que una inferencia directa.
+- La compresión de memoria (Condensatron/Fractaltron) puede introducir pérdida de información y errores acumulativos en conversaciones largas.
+- Riesgo de alucinación heredado del modelo base, parcialmente mitigado solo si se activa `enable_awareness` con búsqueda web.
+- Proyecto de autor individual con tracción mínima (1 like, 48 descargas) y fecha de creación anómala; sin garantías de mantenimiento.
+- Licencia Apache 2.0 permite uso comercial del código, pero las licencias de los GGUF subyacentes (Qwen, Gemma, etc.) deben verificarse por separado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AIMindLink/lambda-memotron-mono
-- Archivos del repositorio (instaladores): https://huggingface.co/AIMindLink/lambda-memotron-mono/tree/main
-- `llama-cpp-python`: no disponible en la información proporcionada
-- Paper, blog o demo: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/AIMindLink/lambda-memotron-mono
+- Archivos e instaladores: https://huggingface.co/AIMindLink/lambda-memotron-mono/tree/main
+- llama-cpp-python: https://github.com/abetlen/llama-cpp-python
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Papers, blogs o demos adicionales: no disponible

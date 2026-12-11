@@ -2,86 +2,85 @@
 
 ## Resumen
 
-DisasterSAGE-7B es un checkpoint de visión-lenguaje de 7B parámetros desarrollado por Ireliya, orientado a la evaluación de desastres mediante imágenes de teledetección. El modelo parte de la arquitectura Qwen2.5-VL y se entrena en un pipeline de cuatro fases: inicialización mediante vectores de tarea vision-code, ajuste supervisado E2A (Evidence-to-Action), RL de grounding y RL de acción. El resultado es un modelo conversacional que recibe pares de imágenes pre/post-desastre y produce evaluaciones condicionadas por reglas.
+DisasterSAGE-7B es un modelo de vision-lenguaje de 7B parámetros desarrollado por el grupo de investigación de la Chinese University of Hong Kong, Shenzhen (autores Yuhang Yan, Xuning Tan, Junsheng Yao, Bokang Yang y Qingyu Li), aceptado en AAAI-AISI 2027. El modelo aborda la evaluacion de danos por desastres a partir de imagenes de teledeteccion (remote sensing), transformando evidencia visual en acciones recomendadas mediante un pipeline de aprendizaje denominado "Evidence-to-Action" (E2A).
 
-El modelo resuelve el problema de convertir evidencia visual de satélite en acciones estructuradas de respuesta ante emergencias, sin requerir un motor externo de ejecución de código en inferencia. Es relevante para investigación en evaluación automática de daños, ya que combina percepción visual con razonamiento multi-paso y refuerzo sobre la acción final.
+Tecnicamente se construye sobre la arquitectura `Qwen2_5_VLForConditionalGeneration` y se entrena en tres fases encadenadas: inicializacion mediante task-vectors de vision-codigo, fine-tuning supervisado E2A, Grounding RL y, finalmente, Action RL. El checkpoint publicado corresponde al resultado final de esa cadena, no a un adaptador intermedio ni a la inicializacion cruda.
 
-El repositorio se renombró desde `Ireliya/Disaster-Codex` sin cambios en pesos, tokenizer, processor ni configuración. El checkpoint liberado es el modelo final tras Action RL, con licencia Apache 2.0 y pesos en formato PyTorch `.bin`.
+Su relevancia radica en que aplica aprendizaje por refuerzo sobre tareas de evaluacion de desastres con restricciones de reglas, un dominio poco cubierto por los VLM genericos. La licencia Apache 2.0 y la compatibilidad con el ecosistema Transformers facilitan su evaluacion por parte de investigadores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2_5_VLForConditionalGeneration (transformer vision-lenguaje) |
-| Parametros totales | 7B (según nombre del modelo; no se detalla desglose) |
+| Arquitectura | Qwen2_5_VLForConditionalGeneration (vision-lenguaje transformer) |
+| Parametros totales | 7B (segun nombre del modelo) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos liberados en bfloat16) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en bfloat16, formato `.bin`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.bin` (no safetensors ni GGUF) |
+| Formato de pesos | PyTorch `.bin` (requiere PyTorch >= 2.6) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura `Qwen2_5_VLForConditionalGeneration` de la familia Qwen2.5-VL, un transformer multimodal que procesa imágenes y texto. El entrenamiento sigue cuatro etapas encadenadas: inicialización con vectores de tarea derivados de modelos vision-code, ajuste supervisado E2A sobre tareas de evidencia-a-acción, RL de grounding para alinear la percepción visual con regiones relevantes y RL de acción para optimizar la salida final de respuesta. Se apoya en las familias Qwen2.5-VL, Qwen2.5 y Qwen2.5-Coder.
+El modelo emplea la arquitectura multimodal de Qwen2.5-VL, que combina un encoder visual con un decoder de lenguaje para tareas image-text-to-text. El pipeline de entrenamiento consta de cuatro etapas segun la model card: (1) inicializacion con task-vectors de vision y codigo, (2) fine-tuning supervisado E2A (Evidence-to-Action), (3) Grounding RL y (4) Action RL. Esta combinacion de SFT con dos fases de aprendizaje por refuerzo (una orientada a grounding visual y otra a la seleccion de acciones) es la innovacion central del trabajo.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni detalles sobre RLHF/DPO más allá de las fases RL de grounding y acción. La inferencia no requiere motor externo de ejecución de código; el modelo integra el razonamiento y la acción en una única pasada. Se recomienda `attn_implementation="sdpa"` y `torch_dtype=torch.bfloat16`.
+No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni los detalles de la funcion de recompensa de las fases RL. El modelo se apoya en las familias Qwen2.5-VL, Qwen2.5 y Qwen2.5-Coder. El checkpoint publicado es el resultado final de Action RL, no un adaptador intermedio.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal sobre imágenes de teledetección.
-- Procesamiento de imágenes individuales y de pares pre/post-desastre.
-- Tareas E2A (Evidence-to-Action) condicionadas por reglas.
-- Grounding visual para localizar evidencia en la imagen.
-- Razonamiento multi-paso orientado a la acción final.
-- Formato conversacional (pipeline image-text-to-text).
-- Compatible con text-generation-inference y endpoints.
-- Capacidades multilingües: no disponible.
+- Generacion de texto condicionada por imagen (image-text-to-text) en el dominio de teledeteccion.
+- Evaluacion de danos en escenarios de desastre a partir de imagenes individuales o pares pre/post-desastre.
+- Razonamiento "evidence-to-action": transformar evidencia visual en acciones recomendadas bajo restricciones de reglas.
+- Grounding visual sobre regiones de la imagen (entrenado especificamente en esta tarea via Grounding RL).
+- Inferencia sin motor externo de ejecucion de codigo.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte de tool calling, agentes o thinking mode: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación de daños tras desastres: el modelo recibe pares de imágenes satelitales pre/post-evento y genera una evaluación estructurada de la afectación, apoyándose en el grounding visual aprendido.
-- Investigación en E2A: permite estudiar cómo un modelo convierte evidencia visual en acciones bajo restricciones de reglas, gracias a las fases de RL de grounding y acción.
-- Análisis de imágenes de teledetección: clasificación y descripción de escenas de satélite con razonamiento multi-paso.
-- Prototipado de asistentes de respuesta a emergencias: integrable en pipelines de investigación para generar borradores de evaluación que un operador humano revisa.
-- Benchmarking de modelos visión-lenguaje en dominio de desastres: sirve como referencia para comparar enfoques de RL aplicados a percepción remota.
-- Docencia y experimentación: al ser Apache 2.0 y ejecutable con Transformers, permite reproducir el pipeline de inferencia en entornos académicos.
+- Evaluacion de danos post-desastre: el modelo procesa pares de imagenes pre/post-evento para identificar edificios, infraestructura o vegetacion afectada y generar una evaluacion textual de la severidad, aprovechando su entrenamiento especifico en grounding visual.
+- Priorizacion de acciones de respuesta: dada una escena aerea, el modelo puede proponer acciones de respuesta bajo restricciones de reglas (E2A), util como capa de apoyo a la toma de decisiones en centros de coordinacion de emergencias.
+- Investigacion en vision-lenguaje aplicada a teledeteccion: sirve como baseline reproducible para experimentos academicos sobre razonamiento visual en dominios de desastre.
+- Analisis de imagenes satelitales en pipelines de monitoreo: integrable via Transformers para procesar lotes de imagenes y generar informes textuales de situacion.
+- Evaluacion comparativa de tecnicas RL sobre VLM: el checkpoint final permite estudiar el efecto de la cadena SFT + Grounding RL + Action RL frente a inicializaciones sin RL.
+- Docencia y prototipado en IA para gestion de desastres: modelo abierto con licencia Apache 2.0 adecuado para cursos y pruebas de concepto, siempre con supervision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; un modelo de 7B en bfloat16 requiere aproximadamente 14-16 GB de VRAM solo para pesos, más memoria para el procesador visual y el contexto.
-- GPU recomendadas: no especificadas; por tamaño, cabría en A100, H100 o RTX 4090 (24 GB) en bfloat16.
-- Cabe en GPU de consumo: probablemente en RTX 4090 y GPUs con 24 GB o más; no confirmado por el autor.
-- Opciones de despliegue: Transformers (probado), text-generation-inference y endpoints compatibles según tags; llama.cpp/Ollama no confirmados al no haber GGUF.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 15-17 GB para los pesos, mas memoria para el encoder visual y el cache KV; se recomienda un minimo de 24 GB.
+- GPU recomendadas: A100 (40/80 GB) o H100 para inferencia comoda y procesamiento por lotes; RTX 4090 (24 GB) viable en bfloat16 para una sola imagen.
+- Cabe en GPU de consumo: si, en RTX 4090 / RTX 3090 (24 GB) con bfloat16; en GPUs de 16 GB requeriria cuantizacion, no documentada oficialmente.
+- Opciones de despliegue: Transformers con `device_map="auto"` y `attn_implementation="sdpa"` (configuracion probada por el autor); el tag `text-generation-inference` sugiere compatibilidad con TGI, aunque no se detalla. No se documenta soporte GGUF/llama.cpp/Ollama.
 - Latencia y throughput: no disponibles.
-- Requisito de software: PyTorch >= 2.6 con las comprobaciones de seguridad actuales de Transformers.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Formato |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DisasterSAGE-7B | 7B | no disponible | Teledetección / desastres | Apache 2.0 | PyTorch `.bin` |
-| Qwen2.5-VL-7B | 7B | no disponible en esta ficha | Visión-lenguaje general | Apache 2.0 | safetensors |
-| Alternativas especializadas en teledetección | no disponible | no disponible | Teledetección | variable | variable |
+| DisasterSAGE-7B | 7B | no disponible | Teledeteccion y desastres | Apache 2.0 | Pesos publicos en HF |
+| Qwen2.5-VL-7B | 7B | no disponible | Vision-lenguaje general | Apache 2.0 | Pesos publicos en HF |
+| Modelos VLM de 7B especializados en remote sensing | no disponible | no disponible | Teledeteccion | variable | no disponible |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada. La comparación se limita a parámetros, licencia y formato; los benchmarks quedan como no disponibles.
+La comparacion cuantitativa de rendimiento frente a Qwen2.5-VL-7B u otros VLM de 7B no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las salidas pueden contener errores visuales, numéricos o de razonamiento.
-- No son recomendaciones operativas listas para campo y no deben usarse como única base para decisiones de respuesta a emergencias.
-- Uso previsto restringido a investigación en evaluación de desastres y tareas E2A condicionadas por reglas.
-- Las imágenes de los datasets no se incluyen en el repositorio y están sujetas a sus licencias de origen.
-- No se documentan sesgos conocidos, cobertura idiomática ni longitud de contexto.
-- El formato `.bin` requiere PyTorch >= 2.6; no hay pesos safetensors ni GGUF publicados.
-- Licencia Apache 2.0 permite uso comercial, pero el autor desaconseja explícitamente el uso operativo en emergencias.
-- Riesgo de alucinación en descripciones visuales y en la acción propuesta; requiere validación humana.
+- Los autores advierten explicitamente que las salidas pueden contener errores visuales, numericos o de razonamiento y no son recomendaciones operativas listas para el terreno.
+- No debe usarse como unica base para decisiones de respuesta a emergencias; requiere supervision humana.
+- Las imagenes del dataset de entrenamiento no estan incluidas en el repositorio y estan sujetas a las licencias de sus fuentes.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: reconocido implicitamente por los autores en la seccion de uso previsto.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el dominio de aplicacion (respuesta a desastres) exige validacion independiente antes de cualquier despliegue real.
+- El codigo completo de entrenamiento y el dataset DisasterSAGE-Bench estan marcados como "coming soon", lo que limita la reproducibilidad por ahora.
+- El checkpoint `.bin` requiere PyTorch >= 2.6 con los controles de seguridad actuales de Transformers.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ireliya/DisasterSAGE-7B
-- Repositorio de inferencia: https://github.com/Ireliya/DisasterSAGE
+- Modelo en Hugging Face: https://huggingface.co/Ireliya/DisasterSAGE-7B
+- Repositorio de inferencia y evaluacion: https://github.com/Ireliya/DisasterSAGE

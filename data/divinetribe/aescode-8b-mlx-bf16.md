@@ -2,107 +2,108 @@
 
 ## Resumen
 
-AesCode-8B es un modelo vision-lenguaje de 8.767 millones de parámetros desarrollado originalmente por Microsoft (equipo de Xin Gao, Yifan Yang y colaboradores) y publicado bajo licencia Apache-2.0. Su propósito es generar artefactos visuales ricos en información —presentaciones, pósters, dashboards e informes— como HTML/CSS estructurado, editable y verificable, partiendo de una captura de pantalla, un diseño o una instrucción textual. La versión que nos ocupa, `divinetribe/AesCode-8B-MLX-bf16`, es una conversión a formato MLX en precisión completa bf16 realizada por el usuario divinetribe, que preserva el torre de visión intacto para su ejecución nativa en Apple Silicon mediante la librería `mlx-vlm`.
+AesCode-8B-MLX-bf16 es la conversión a formato MLX en precisión completa bf16 del modelo multimodal AesCode-8B de Microsoft, un modelo vision-lenguaje especializado en generar artefactos visuales (diapositivas, pósters, paneles, informes) como HTML/CSS estructurado, editable y verificable. El modelo parte de Qwen3-VL-8B-Instruct y ha sido afinado mediante SFT de arranque en frío seguido de GDPO (un algoritmo de optimización por preferencias) sobre siete canales de recompensa, con supervisión estructurada en grafo y recompensas multimodales desacopladas que separan requisitos semánticos de señales visuales.
 
-El modelo parte de Qwen3-VL-8B-Instruct (arquitectura `Qwen3VLForConditionalGeneration`, con torre de visión `qwen3_vl` y decodificador de texto `qwen3_vl_text`) y se entrena con SFT de arranque en frío seguido de GDPO sobre siete canales de recompensa, separando requisitos semánticos de señales visuales mediante supervisión estructurada en grafo y recompensas multimodales desacopladas. Es relevante porque aborda una tarea concreta —la generación de código estético a partir de estímulos visuales— con un pipeline de RL específicamente diseñado para ello, y porque esta conversión concreta permite ejecutarlo localmente en Macs sin cuantización.
+La relevancia de esta conversión concreta es práctica: mantiene intacta la torre de visión y todos los pesos en bf16 original (sin cuantización), lo que la convierte en la build de máxima calidad para ejecutar el modelo de forma nativa en Apple Silicon mediante la librería `mlx-vlm`. El repositorio ocupa 17,5 GB repartidos en cuatro shards y 750 tensores, con 8.767.123.696 parámetros totales.
 
-Esta build ocupa 17,5 GB repartidos en cuatro shards con 750 tensores, y el autor ofrece alternativas de 8 bits (para equipos de 16 GB) y 4 bits (para equipos de 8 GB) que superaron la misma comprobación de visión.
+Arquitectónicamente es un transformer denso de la familia Qwen3-VL (`Qwen3VLForConditionalGeneration`): una torre de visión `qwen3_vl` que alimenta un decodificador de texto `qwen3_vl_text`. La licencia es Apache-2.0, lo que permite uso comercial sin restricciones adicionales más allá de las del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3VLForConditionalGeneration (torre de visión `qwen3_vl` + decodificador de texto `qwen3_vl_text`) |
-| Parámetros totales | 8.767.123.696 (8,8B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | bf16 (esta build); variantes 8-bit y 4-bit publicadas por el mismo autor |
-| Idiomas soportados | no disponible |
+| Arquitectura | Qwen3VLForConditionalGeneration (torre de vision `qwen3_vl` + decodificador `qwen3_vl_text`), transformer denso multimodal |
+| Parametros totales | 8.767.123.696 (8,8B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Este repo: bf16 sin cuantizar. Variantes oficiales del mismo autor: 8-bit y 4-bit |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX, bf16, 750 tensores, 4 shards, 17,5 GB) |
+| Formato de pesos | safetensors (MLX), 750 tensores, 4 shards, 17,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer multimodal denso de tipo vision-lenguaje: una torre de visión Qwen3-VL procesa las imágenes y alimenta un decodificador de texto Qwen3-VL. El modelo base es Qwen3-VL-8B-Instruct, sobre el que Microsoft aplicó un entrenamiento de dos fases: primero SFT de arranque en frío y después GDPO (una variante de optimización de política con recompensas) sobre siete canales de recompensa distintos. La innovación técnica central es la separación de requisitos semánticos y señales visuales mediante supervisión estructurada en grafo y recompensas multimodales desacopladas, lo que permite optimizar por separado la corrección del contenido (texto, límites, gráficos) y la calidad visual (contenido, disposición, estilo) del HTML/CSS generado.
+El modelo es un transformer denso multimodal de 8,8B parámetros construido sobre la arquitectura Qwen3-VL. La torre de visión procesa imágenes y las proyecta al espacio del decodificador de texto, que genera la salida. El pipeline declarado es `image-text-to-text`, y admite también uso solo de texto (invocando la generación con `num_images=0` y sin argumento de imagen).
 
-La conversión a MLX bf16 no introduce cambios de calidad: es un repackaging de los pesos originales en precisión completa, con el torre de visión preservado. El autor indica explícitamente que el único trabajo realizado en este repositorio es la conversión a MLX bf16.
+El entrenamiento, según la model card del autor de la conversión y el paper asociado, consistió en un SFT de arranque en frío seguido de GDPO sobre siete canales de recompensa. La innovación técnica destacada es la separación de requisitos semánticos y señales visuales mediante supervisión estructurada en grafo y recompensas multimodales desacopladas ("decoupled cross-modal rewards"). Esta conversión concreta no introduce cambios de calidad: es únicamente un repackaging a bf16 MLX, conservando la torre de visión intacta.
 
 ## Capacidades
 
-- Generación de código HTML/CSS a partir de capturas de pantalla, diseños o instrucciones textuales, orientada a artefactos visuales (slides, pósters, dashboards, informes).
-- Comprensión de imágenes: lectura de capturas, overlays translúcidos, figuras humanas, disposiciones y estilos visuales.
-- Generación de alt-text a partir de imágenes.
-- Razonamiento visual con verificación de plausibilidad (el ejemplo de control de calidad de pose muestra evaluación de articulaciones, miembros y postura).
-- Generación de texto puro (funciona con `num_images=0` y sin argumento `image=`).
-- Capacidades de código y diseño derivadas del entrenamiento específico en generación estética de código.
-- Soporte de conversación multi-turno mediante plantilla de chat (`apply_chat_template`).
-- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
+- Generación de código HTML/CSS a partir de una imagen (diseño, captura de pantalla, maqueta) o de una descripción textual.
+- Creación de artefactos visuales estructurados: diapositivas, pósters, paneles de control e informes en HTML/CSS editable y verificable.
+- Comprensión de imágenes: lectura de capturas, diseños y escenas, incluyendo descripción de poses y control de calidad visual (ejemplo documentado de pose-match QC).
+- Generación de texto de texto alternativo (alt-text) para imágenes.
+- Generación de texto general y conversación multi-turno (pipeline conversacional declarado).
+- Uso solo de texto sin entrada de imagen.
+- Capacidades de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingües: no disponible en la informacion proporcionada.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reconstrucción de interfaces a partir de capturas: dado un screenshot de una web o app, el modelo genera un único archivo HTML que reproduce la disposición y el estilo, útil para prototipado rápido y migraciones de diseño.
-- Generación de dashboards e informes: a partir de una imagen de referencia o una descripción, produce HTML/CSS estructurado y editable con tablas, gráficos y bloques de contenido, adecuado para equipos que necesitan artefactos verificables y no imágenes planas.
-- Creación de pósters y material de marketing: el modelo convierte un brief visual en HTML/CSS con jerarquía tipográfica y disposición, lo que permite iterar sobre el diseño editando el código resultante.
-- Accesibilidad y documentación: genera alt-text descriptivo de imágenes y capturas, integrable en pipelines de publicación que requieren texto alternativo de calidad.
-- Control de calidad visual automatizado: el ejemplo de pose-match QC muestra su uso para validar si una figura dibujada sobre una escena de cámara corresponde a una postura humana plausible, sin miembros extra ni articulaciones invertidas; aplicable a verificación de overlays en juegos, RA o herramientas de edición.
-- Prototipado local en Apple Silicon: al ejecutarse con `mlx-vlm` en bf16, permite a desarrolladores en Macs probar y ajustar prompts de generación de UI sin depender de APIs externas ni de GPUs dedicadas.
-- Generación de slides a partir de contenido textual: con `num_images=0` puede producir presentaciones HTML a partir de un guion o conjunto de datos, útil para generación automática de reportes periódicos.
+- Reconstrucción de interfaces a partir de capturas: se introduce una captura de pantalla o maqueta y el modelo devuelve un único archivo HTML con el CSS correspondiente, útil para prototipado rápido de front-end en equipos de diseño.
+- Generación de diapositivas y pósters: a partir de un brief textual o una referencia visual, el modelo produce HTML/CSS estructurado que puede renderizarse, editarse y verificarse programáticamente, adecuado para herramientas de generación de presentaciones.
+- Paneles de control e informes: generación de dashboards con estructura semántica y visual coherente, aprovechando la supervisión en grafo que separa contenido de presentación.
+- Accesibilidad y alt-text: dado un diseño o imagen, el modelo redacta descripciones textuales para atributos alt, integrable en pipelines de publicación web.
+- Control de calidad visual: verificación de escenas o superposiciones (por ejemplo, comprobar si una figura dibujada sobre una imagen corresponde a una pose humana plausible, sin miembros extra ni articulaciones invertidas), aplicable en videojuegos de movimiento o herramientas de anotación.
+- Desarrollo local en Apple Silicon: al ejecutarse con `mlx-vlm` en bf16, encaja en flujos de trabajo de desarrolladores que trabajan en Mac y necesitan un modelo vision-lenguaje de calidad completa sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la evaluación propia del paper de AesCode (300 prompts de infografía, puntuados en una pista programática `Rule` —Text, Bound, Chart— y una checklist `Visual` —Content, Layout, Style—, con `Overall` como media de ambas, promediado sobre tres generaciones sin selección).
+Los datos proceden de la evaluación propia del paper de AesCode (300 prompts de infografía, puntuados en una pista programática `Rule` con Text, Bound y Chart, y una lista de verificación `Visual` con Content, Layout y Style; `Overall` es la media de ambas, promediada sobre tres generaciones sin selección).
 
-| Benchmark | AesCode-8B | GPT-5.5 (referencia) | Claude Opus 4.8 (referencia) |
+| Modelo | Overall | Rule | Notas |
 |---|---|---|---|
-| Overall | 82,94 | 81,28 | 80,39 |
-| Rule | 90,07 | no disponible | no disponible |
-| Visual (mejora vs. Qwen3-VL-8B backbone) | +31,1 puntos | no disponible | no disponible |
+| AesCode-8B | 82,94 | 90,07 | Mejora Visual +31,1 puntos sobre Qwen3-VL-8B de referencia |
+| GPT-5.5 (con referencia) | 81,28 | No disponible | Fila de la misma tabla del paper |
+| Claude Opus 4.8 (con referencia) | 80,39 | No disponible | Fila de la misma tabla del paper |
+| Qwen3-VL-8B-Instruct (referencia) | No disponible | No disponible | Base de partida; mejora Visual de +31,1 puntos respecto a AesCode |
 
-El paper reporta que este resultado de 8B supera las filas de GPT-5.5 y Claude Opus 4.8 en la misma tabla. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory para bf16: aproximadamente 17,5 GB de pesos más overhead de activaciones y KV cache; en la práctica requiere un Mac con 24 GB o más de memoria unificada para funcionar con holgura.
-- Variante 8-bit: pensada para equipos de 16 GB según el autor.
-- Variante 4-bit: pensada para equipos de 8 GB según el autor.
-- GPU recomendadas: Apple Silicon (M-series) con memoria unificada suficiente; no está pensado para GPUs NVIDIA/AMD, ya que el formato es MLX.
-- Cabe en GPU consumer: sí, en Macs con memoria unificada adecuada; no aplica a GPUs dedicadas convencionales por el formato MLX.
-- Opciones de despliegue: `mlx-vlm` (librería oficial de esta build); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para estos pesos MLX.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/ memoria unificada estimada para inferencia en bf16: aproximadamente 17,5 GB solo de pesos, más overhead de activaciones y del procesador de visión; en la práctica se recomienda un Mac con al menos 24-32 GB de memoria unificada para bf16.
+- Variante 8-bit: aproximadamente la mitad del tamaño, pensada para máquinas de 16 GB según la model card.
+- Variante 4-bit: la más pequeña, pensada para máquinas de 8 GB según la model card.
+- GPU recomendadas: Apple Silicon (M-series) con memoria unificada suficiente; el formato MLX está orientado a Metal. No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) en esta conversión.
+- ¿Cabe en GPU consumer? En el ecosistema Apple, sí en equipos con memoria unificada adecuada; en GPUs consumer NVIDIA no está previsto por el formato MLX.
+- Opciones de despliegue: `mlx-vlm` (librería declarada). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas para estos pesos MLX.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AesCode-8B (esta build MLX bf16) | 8,8B | no disponible | Generación de HTML/CSS estético desde visión | Apache-2.0 | Hugging Face, formato MLX |
-| Qwen3-VL-8B-Instruct | 8B | no disponible | Vision-lenguaje general | no disponible | Hugging Face |
-| GPT-5.5 (referencia en paper) | no disponible | no disponible | Propietario, uso general | propietaria | API |
-| Claude Opus 4.8 (referencia en paper) | no disponible | no disponible | Propietario, uso general | propietaria | API |
+| AesCode-8B-MLX-bf16 | 8,8B | No disponible | Vision + generación de HTML/CSS | Apache-2.0 | Hugging Face (MLX bf16, 8-bit, 4-bit) |
+| Qwen3-VL-8B-Instruct | 8B | No disponible | Vision-lenguaje general | No disponible en la informacion | Hugging Face (Qwen) |
+| GPT-5.5 (con referencia) | No disponible | No disponible | Propietario, evaluación con referencia visual | Propietaria | API propietaria |
+| Claude Opus 4.8 (con referencia) | No disponible | No disponible | Propietario, evaluación con referencia visual | Propietaria | API propietaria |
 
-La comparación relevante es con su backbone Qwen3-VL-8B-Instruct, sobre el que AesCode mejora 31,1 puntos en la pista Visual según el paper, y con los modelos propietarios de referencia, a los que supera en la evaluación Overall del paper. No se dispone de comparativas con otros modelos open source especializados en generación de código estético en la información proporcionada.
+La comparación de rendimiento se limita a la tabla del paper de AesCode recogida arriba; no hay datos de contexto ni de otros benchmarks para establecer comparaciones adicionales.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en el ecosistema MLX (Apple Silicon); no es portable a GPUs NVIDIA sin reconversión.
-- El tamaño bf16 (17,5 GB) exige equipos con memoria unificada generosa; las variantes 8-bit y 4-bit son las opciones para equipos más modestos.
-- No se documentan los idiomas soportados; el comportamiento multilingüe es incierto y conviene validarlo antes de usarlo en producción en castellano.
-- No se dispone de información sobre la longitud de contexto, lo que impide planificar su uso en documentos o conversaciones largas.
-- Riesgo de alucinación inherente a los modelos generativos: el HTML/CSS producido puede contener elementos plausibles pero incorrectos respecto a la imagen de entrada; el propio ejemplo de QC del autor muestra una lectura imperfecta (manos a la altura de la cintura en lugar de en guardia).
-- El modelo está especializado en generación estética de código; su rendimiento en tareas generales de texto o código no está documentado y probablemente sea inferior al de modelos generalistas del mismo tamaño.
-- Aunque la licencia es Apache-2.0, conviene revisar las condiciones del modelo base Qwen3-VL y del checkpoint original de Microsoft antes de un uso comercial.
-- No se documenta soporte de tool calling ni de modo thinking, por lo que no es adecuado para pipelines agénticos que dependan de esas capacidades.
-- Las cifras de benchmarks provienen de la evaluación propia del paper, no de terceros independientes.
+- El modelo está especializado en generación de código visual (HTML/CSS) y comprensión de imágenes; su rendimiento en tareas generales de texto o razonamiento no está documentado en la información disponible.
+- Riesgo de alucinación: como todo modelo generativo, puede producir HTML/CSS sintácticamente válido pero semánticamente incorrecto o con contenido inventado; el ejemplo de control de calidad de pose documentado muestra lecturas imperfectas (colocó las manos en la cintura en lugar de en guardia alta).
+- La ventana de contexto no está especificada en la información proporcionada; no se debe asumir un valor concreto en producción.
+- Idiomas soportados no documentados; no se garantiza un comportamiento óptimo fuera del inglés.
+- Esta conversión concreta está atada al ecosistema MLX y Apple Silicon; no es portable directamente a otras plataformas sin reconversión.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-VL-8B-Instruct de Qwen, ya que la información disponible no detalla posibles restricciones adicionales heredadas.
+- Las cifras de benchmarks citadas provienen del paper y de la model card de AesCode, no de una evaluación independiente de esta conversión MLX; la conversión no altera la calidad, pero tampoco la valida de nuevo.
+- El repositorio tiene 591 descargas y 0 likes en el momento de la consulta; es una conversión de terceros, no oficial de Microsoft.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/divinetribe/AesCode-8B-MLX-bf16
 - Variante 8-bit: https://huggingface.co/divinetribe/AesCode-8B-MLX-8bit
 - Variante 4-bit: https://huggingface.co/divinetribe/AesCode-8B-MLX-4bit
-- Modelo original de Microsoft: https://huggingface.co/microsoft/AesCode-8B
+- Modelo base (Microsoft): https://huggingface.co/microsoft/AesCode-8B
+- Modelo Qwen3-VL-8B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
 - Paper: https://arxiv.org/abs/2610.18860
 - Página del proyecto: https://microsoft.github.io/AesCode/
-- Código: https://github.com/microsoft/AesCode
-- Modelo base Qwen3-VL-8B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- Repositorio del autor: https://github.com/nicedreamzapp/claude-code-local
+- Código de Microsoft: https://github.com/microsoft/AesCode
+- mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Repositorio del autor (Claude Code Local): https://github.com/nicedreamzapp/claude-code-local
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe

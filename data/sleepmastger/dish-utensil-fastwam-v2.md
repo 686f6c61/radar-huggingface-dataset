@@ -2,80 +2,83 @@
 
 ## Resumen
 
-Dish-utensil FastWAM v2 es un modelo de robótica de tipo visión-lenguaje-acción (VLA) desarrollado por SleepMastger para la manipulación de platos y utensilios con un brazo robótico Franka. Se trata de la segunda versión de un modelo entrenado sobre 100 episodios teleoperados (50 con tenedor y 50 con cuchara) del dataset `SleepMastger/dish-utensil-manipulation`, que contiene 42.863 fotogramas a 10 Hz. La versión v2 reutiliza exactamente los mismos datos y normalización que la v1, pero reentrena el modelo con una nueva cadena de tarea en lenguaje natural, lo que modifica únicamente la etiqueta y su embedding T5 en caché.
+Dish-utensil FastWAM v2 es un modelo de visión-lenguaje-acción (VLA) orientado a manipulación robótica, publicado por el usuario SleepMastger en Hugging Face. Resuelve una tarea muy concreta: dado un par de cámaras RGB de un brazo Franka y una instrucción en lenguaje natural, generar trayectorias de acción de 7 dimensiones para recoger cubiertos de un escurridor y colocarlos en platos de colores. Se trata de un bundle de pesos derivado de la familia FastWAM, que combina un experto de vídeo basado en Wan2.2 con un experto de acción (ActionDiT) en una arquitectura Mixture of Transformers (MoT).
 
-El modelo emplea la arquitectura FastWAM completa, con 30 capas de video y 30 capas de acción MoT (mixture-of-transformers), entrenada desde cero sobre la base del experto de video Wan2.2-TI2V-5B con inicialización ActionDiT linear-interp. El entrenamiento se realizó durante 30 épocas (40.200 pasos) con batch global 32, tasa de aprendizaje coseno de 1e-4 y precisión bf16 con DeepSpeed ZeRO-1 sobre 4 GPU H200. El repositorio tiene un tamaño de 72,3 GB e incluye seis checkpoints intermedios, el código de entrenamiento y las estadísticas de normalización del dataset.
+El modelo se entrenó desde cero sobre un dataset propio de 100 episodios teleoperados (50 con tenedor y 50 con cuchara, a 10 Hz, 42.863 frames). La versión v2 no cambia los datos ni la normalización respecto a v1: solo reetiqueta la instrucción de tarea, lo que implica que solo difieren la cadena de texto y su embedding T5 cacheado. El entrenamiento completo cubre 30 épocas (40.200 pasos) con checkpoints cada 5 épocas.
 
-La relevancia de este modelo radica en su enfoque de entrenamiento desde cero para una tarea robótica específica, sin reanudar pesos de LIBERO, y en su condicionamiento por lenguaje con un embedding T5 fijo que debe coincidir byte a byte en inferencia. Aunque aún no ha sido evaluado en un robot físico, constituye un ejemplo de aplicación de arquitecturas de generación de video al control motor robótico.
+Es relevante como ejemplo de pipeline VLA reproducible y de bajo presupuesto (4 GPUs, batch global 32, bf16 con DeepSpeed ZeRO-1), pero conviene subrayar que, según la propia model card, el modelo aún no se ha evaluado sobre un robot real. El repositorio ocupa 72,3 GB y no es autónomo: requiere el VAE de Wan2.2 y el código FastWAM incluido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastWAM: 30 capas de video + 30 capas de acción MoT, basado en Wan2.2-TI2V-5B |
-| Parametros totales | no disponible (repo de 72,3 GB en pesos PyTorch) |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no disponible (embedding de texto T5 con contexto 128; horizonte de observación de 33 pasos) |
-| Tipos de cuantizacion | no disponible (entrenamiento en bf16; no se especifica cuantización para inferencia) |
-| Idiomas soportados | no disponibles (el texto de tarea está en inglés) |
-| Licencia | no disponible (no se afirma licencia para el código upstream incluido) |
-| Formato de pesos | PyTorch `.pt` (checkpoints) |
+| Arquitectura | FastWAM: Mixture of Transformers (MoT) con experto de vídeo de 30 capas (Wan2.2 base) y experto de acción de 30 capas (ActionDiT, init por interpolación lineal) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se especifica si el MoT es disperso) |
+| Longitud de contexto | 128 tokens (stack de texto Wan2.2); horizonte de 33 observaciones y 32 transiciones de acción |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`; no se documentan GGUF, AWQ ni similares) |
+| Idiomas soportados | no disponible (la instrucción de tarea está en inglés y es byte-exacta) |
+| Licencia | no disponible (la model card indica que no se afirma licencia para el código upstream incluido, que mantiene sus términos originales) |
+| Formato de pesos | PyTorch `.pt` (checkpoints `step_006700.pt` a `step_040200.pt`), más `conditioning/text_embedding.pt` y `dataset_stats.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza la arquitectura FastWAM completa, compuesta por 30 capas de video y 30 capas de acción MoT. Se entrenó desde cero, sin reanudar pesos de LIBERO, tomando como base el experto de video Wan2.2-TI2V-5B e inicializando la parte de acción con ActionDiT linear-interp. El entrenamiento se realizó durante 30 épocas (40.200 pasos) con un batch global de 32, tasa de aprendizaje coseno de 1e-4, precisión bf16 y DeepSpeed ZeRO-1 sobre 4 GPU H200. Se guardaron checkpoints cada 5 épocas, todos con su hash SHA-256 correspondiente.
+FastWAM es una arquitectura híbrida de generación de vídeo y acción. El experto de vídeo parte de Wan2.2 (modelo de generación vídeo-texto de 5B) y el experto de acción es un ActionDiT inicializado por interpolación lineal de los pesos del experto de vídeo. Ambos se organizan como un Mixture of Transformers de 30 capas cada uno. El modelo se entrenó desde cero, sin reanudar desde LIBERO, durante 30 épocas (40.200 pasos) con batch global 32, LR coseno de 1e-4 y bf16 con DeepSpeed ZeRO-1 sobre 4 GPUs.
 
-El dataset de entrenamiento consta de 100 episodios teleoperados de un brazo Franka (50 con tenedor y 50 con cuchara) a 10 Hz, con 42.863 fotogramas en total. La versión v2 reetiqueta la tarea con una nueva cadena de texto: "pick the dishes out of the rack and place them on the table, then pick and place the spoon in the gray dish and fork in the pink dish". Esta cadena debe coincidir byte a byte en inferencia, ya que el runtime busca el embedding T5 en caché por SHA-256 del prompt formateado. El embedding T5 (contexto 128) se guarda en `conditioning/text_embedding.pt` y forma parte del bundle de inferencia, ya que la configuración desactiva el cargador de texto (`load_text_encoder: false`).
-
-El preprocesamiento de entrada utiliza dos cámaras RGB de 256x256 (agentview y wrist_image), redimensionadas a 224x224 y concatenadas horizontalmente a 224x448. El horizonte es de 33 observaciones y 32 transiciones de acción a 10 Hz. El estado es de 8 dimensiones: posición XYZ del efector final, orientación RPY y dos valores de ancho de pinza reales (no binarios). La acción es de 7 dimensiones: deltas de posición, deltas de rotación (que en este dataset son idénticamente cero, ya que la teleoperación fue solo traslacional) y un comando de pinza absoluto con convención `{1:abrir, 0:cerrar}`. La normalización min/max se recalculó específicamente para este dataset y se guarda en `dataset_stats.json`.
+La condición de tarea se inyecta mediante un embedding T5 cacheado (`conditioning/text_embedding.pt`) con contexto de 128 tokens. El pipeline resuelto fija `load_text_encoder: false`, por lo que ese tensor cacheado forma parte obligatoria del bundle de inferencia y la instrucción debe coincidir byte a byte con la cadena de entrenamiento (el runtime busca el embedding por SHA-256 del prompt formateado). La entrada son dos cámaras RGB de 256x256 (agentview y wrist), redimensionadas a 224x224 y concatenadas horizontalmente a 224x448. El estado es de 8 dimensiones (posición y orientación del efector final más anchuras reales de pinza) y la acción de 7 dimensiones (delta XYZ, delta de rotación y pinza); en este dataset los deltas de rotación son idénticamente cero por teleoperación solo traslacional. La pinza se remapea de `{-1:open, +1:close}` a `{1:open, 0:close}` y la máscara de delta/padding es `[true, true, true, true, true, true, false]`, con el canal de pinza tratado como absoluto.
 
 ## Capacidades
 
-- Manipulación robótica de platos y utensilios: el modelo genera acciones de control para un brazo Franka a partir de observaciones visuales y un comando de lenguaje.
-- Condicionamiento por lenguaje: utiliza un embedding T5 fijo de la instrucción de tarea, que debe coincidir exactamente con el texto usado en entrenamiento.
-- Generación de video: al estar basado en Wan2.2-TI2V-5B, el modelo incorpora capacidades de generación de video, aunque su propósito principal es el control motor.
-- Procesamiento multi-cámara: integra dos vistas RGB (agentview y muñeca) concatenadas horizontalmente.
-- Control de pinza con anchos reales: acepta valores continuos de apertura de pinza en lugar de comandos binarios.
-- No soporta tool calling ni funciones de agente: es un modelo de política visuomotora, no un LLM conversacional.
-- Multilingüe: no, la instrucción está fijada en inglés y el embedding es específico para esa cadena.
+- Generación de acciones robóticas de 7 dimensiones a partir de observaciones visuales y una instrucción de tarea.
+- Manipulación de objetos concretos: recogida de cubiertos de un escurridor y colocación en platos de colores (tenedor en plato rosa, cuchara en plato gris).
+- Procesamiento de dos vistas RGB simultáneas (agentview y muñeca) concatenadas en una única imagen de 224x448.
+- Condicionamiento por texto mediante embedding T5 cacheado (sin codificador de texto en tiempo de inferencia).
+- Modelado de horizonte temporal de 33 observaciones con 32 transiciones de acción a 10 Hz.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión general, audio ni modo de razonamiento extendido.
+- Capacidades multilingües: no disponibles; la instrucción está fijada en inglés y debe coincidir exactamente.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación para robótica: el modelo sirve como referencia para estudiar el entrenamiento desde cero de políticas visuomotoras con arquitecturas de video+acción sobre datos teleoperados.
-- Evaluación de políticas en tareas de mesa: puede desplegarse en un entorno simulado o real para validar la ejecución de la tarea de recoger platos y colocar cubiertos en platos de colores.
-- Benchmarking de arquitecturas VLA: al estar disponible el código de entrenamiento y los checkpoints, permite comparar el rendimiento de FastWAM frente a otras arquitecturas en la misma tarea.
-- Desarrollo de sistemas de control robótico con condicionamiento por lenguaje: el flujo de embedding T5 fijo y coincidencia byte-exacta es un ejemplo de cómo integrar instrucciones textuales en un pipeline de control.
-- Estudio de transferencia de modelos base de video a control robótico: el uso de Wan2.2-TI2V-5B como base y la inicialización ActionDiT linear-interp son puntos de partida para investigar la reutilización de pesos de generación de video.
-- Reproducción de experimentos: los hashes SHA-256 de los checkpoints y las estadísticas de normalización permiten verificar la integridad de los pesos y reproducir el entrenamiento.
+- Automatización de tareas de recogida y colocación en cocina: el modelo puede generar trayectorias para retirar cubiertos de un escurridor y depositarlos en platos designados, aprovechando su horizonte de 32 transiciones a 10 Hz para planificar el movimiento completo.
+- Investigación en VLA de bajo presupuesto: sirve como referencia reproducible de entrenamiento desde cero con 4 GPUs y DeepSpeed ZeRO-1, útil para replicar pipelines FastWAM con datasets propios.
+- Evaluación de arquitecturas MoT vídeo-acción: permite estudiar cómo un experto de vídeo preentrenado (Wan2.2) transfiere a un experto de acción inicializado por interpolación lineal.
+- Benchmark de generalización de instrucciones: al ser una versión reetiquetada, permite comparar el efecto de cambiar solo la cadena de tarea sobre el comportamiento aprendido en el mismo dataset.
+- Prototipado de control de pinza con anchuras reales: el estado de 8 dimensiones incluye anchuras físicas (0,0002 a 0,080 m), lo que facilita integrar el modelo en pilas de control que necesiten realimentación de agarre.
+- Docencia y demostraciones de robótica teleoperada: el bundle incluye código de preprocesado e implementación del modelo, lo que permite trazar el flujo completo desde las cámaras hasta la acción.
+- Base para fine-tuning en tareas de manipulación de utensilios: los checkpoints intermedios cada 5 épocas permiten explorar distintos puntos de partida para adaptaciones posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El modelo no ha sido evaluado en un robot físico; el estado indica que la ejecución de entrenamiento está completa pero la evaluación está pendiente.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el modelo aún no se ha evaluado sobre un robot real, por lo que no hay tasas de éxito ni métricas de tarea.
 
 ## Requisitos de hardware
 
-- Entrenamiento: se realizó en 4 GPU H200 con DeepSpeed ZeRO-1 y precisión bf16.
-- Inferencia: no se especifican requisitos, pero el tamaño del repositorio (72,3 GB) y la ausencia de cuantizaciones indican que se necesita una GPU con al menos 80 GB de VRAM (por ejemplo, A100 80GB o H100). No cabe en GPUs de consumo como RTX 4090 (24 GB) sin cuantización.
-- Opciones de despliegue: no se mencionan frameworks como vLLM u Ollama; el modelo está pensado para ejecutarse con PyTorch y el código incluido en `training_code/`.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 72,3 GB e incluye seis checkpoints; el peso de un único checkpoint no se detalla.
+- GPU recomendadas: no disponibles. El entrenamiento se realizó con 4 GPUs y DeepSpeed ZeRO-1, pero no se especifica el modelo de GPU.
+- ¿Cabe en GPU de consumo? No disponible; sin conocer el número de parámetros ni el tamaño por checkpoint no puede determinarse.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. El bundle se distribuye como código PyTorch con `training_code/` y `config.yaml`, y requiere el VAE de Wan2.2 y el código FastWAM.
 - Latencia y throughput: no disponibles.
+- Advertencia de seguridad: los ficheros `.pt` pueden contener objetos serializados con pickle; deben cargarse solo en entornos de confianza.
 
 ## Comparativa con modelos similares
 
-No disponible. No se mencionan modelos comparables en la información proporcionada.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (VLA para manipulación de utensilios) ni datos de rendimiento que permitan establecer una comparación rigurosa con alternativas como OpenVLA, π0 o RT-2.
 
 ## Limitaciones y advertencias
 
-- El modelo no ha sido evaluado en un robot; su rendimiento real en tareas físicas es desconocido.
-- La instrucción de tarea debe coincidir byte a byte con la cadena usada en entrenamiento; cualquier variación invalida el embedding T5 en caché.
-- Los deltas de rotación en la acción son idénticamente cero, por lo que el modelo no está entrenado para movimientos con rotación del efector.
-- La normalización requiere las estadísticas exactas de `dataset_stats.json`; no se pueden usar estadísticas preentrenadas.
-- Los archivos `.pt` pueden contener objetos pickled; deben cargarse únicamente en entornos confiables.
-- No se afirma licencia para el código upstream incluido; los términos originales de Wan2.2 y otros componentes continúan aplicándose.
-- El modelo depende de componentes externos (Wan VAE, código FastWAM) que no están incluidos en el repositorio; no es un checkpoint autónomo.
-- Solo soporta la tarea específica de manipulación de platos y utensilios con la configuración de cámaras y estado descrita.
+- El modelo no ha sido evaluado sobre un robot real; no hay evidencia publicada de éxito en tarea.
+- La instrucción de tarea debe coincidir byte a byte con la cadena de entrenamiento; cualquier variación rompe la búsqueda del embedding cacheado por SHA-256.
+- El modelo no es autónomo: depende de `Wan-AI/Wan2.2-TI2V-5B`, del VAE correspondiente y del código FastWAM incluido.
+- Entrenado con solo 100 episodios y dos objetos (tenedor y cuchara); se espera una generalización muy limitada a otros utensilios, posiciones o entornos.
+- Los deltas de rotación son idénticamente cero en el dataset, por lo que el modelo no ha aprendido rotaciones de muñeca.
+- El canal de pinza es absoluto (no delta) y usa convención remapeada `{1:open, 0:close}`; un uso incorrecto de la convención invalida las acciones.
+- Licencia no disponible: no se afirma licencia para el código upstream, que mantiene sus términos originales; el uso comercial queda sin garantías.
+- Riesgo de alucinación y sesgos: no documentados, pero al ser un modelo de acción sobre datos escasos y teleoperados, puede producir trayectorias no físicas fuera de la distribución de entrenamiento.
+- Idiomas: no disponible; la única condición de texto validada está en inglés.
+- Los checkpoints `.pt` pueden contener objetos pickled; deben cargarse solo en entornos de confianza.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/SleepMastger/dish-utensil-fastwam-v2
-- Dataset de manipulación: https://huggingface.co/datasets/SleepMastger/dish-utensil-manipulation
-- Referencia al modelo base Wan2.2-TI2V-5B: Wan-AI/Wan2.2-TI2V-5B (mencionado en la model card, sin enlace directo)
+- Modelo en Hugging Face: https://huggingface.co/SleepMastger/dish-utensil-fastwam-v2
+- Dataset de entrenamiento: https://huggingface.co/datasets/SleepMastger/dish-utensil-manipulation
+- Modelo base de vídeo: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B

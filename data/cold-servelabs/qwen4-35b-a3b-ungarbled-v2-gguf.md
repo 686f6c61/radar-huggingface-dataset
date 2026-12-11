@@ -2,113 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ungarbled-v2-GGUF es una distribución en formato GGUF de un merge de adaptadores LoRA sobre el modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba. El modelo lo publica Cold-Serve Labs, un laboratorio independiente de pesos abiertos, que combina su propio adaptador Ungarbled (v1) con el German-Fix-LoRA de Max77788990 mediante concatenación de bloques de bajo rango en CPU, fusionando el resultado directamente sobre las cuantizaciones de unsloth para eliminar la sobrecarga de `--lora` en tiempo de ejecución.
+Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-GGUF es una cuantización GGUF publicada por Cold-Serve Labs, un laboratorio independiente de pesos abiertos, sobre el modelo base Qwen/Qwen4-35B-A3B. El objetivo concreto del proyecto es corregir la fuga multilingüe del modelo original: en generación con modo razonamiento (Thinking-HIGH) y sin él (Thinking-OFF), Qwen4 tiende a filtrar tokens en inglés o chino simplificado dentro de respuestas en alemán, francés, japonés y polaco. Esta versión fusiona dos LoRA (una propia de Cold-Serve Labs y otra de Max77788990) directamente en los pesos GGUF de unsloth, sin sobrecarga en tiempo de ejecución.
 
-El problema que aborda es concreto: el modelo base presenta una tasa elevada de fugas multilingües (aparición de caracteres chinos o palabras en inglés dentro de respuestas en alemán, francés o japonés). Según la model card, el merge reduce esa fuga del 64,0 % al 9,1 % en modo Thinking-HIGH y del 60,8 % al 15,2 % en Thinking-OFF, sin regresiones estadísticamente significativas en HumanEval, GSM8K ni IFEval.
+El modelo mantiene la arquitectura MoE del original, con 56.376.690.560 parámetros totales según los safetensors del repo base, 256 expertos enrutados por capa y una cabeza MTP (multi-token prediction) embebida para decodificación especulativa. La fusión se hace por concatenación exacta de bloques de bajo rango en CPU, con error de truncamiento de rango declarado como 0.000000, y verificación SHA-256 de que los 660 tensores no adaptados de Shard 1 permanecen bit-idénticos al upstream.
 
-La relevancia actual reside en que ofrece una corrección lingüística europea y japonesa empaquetada en GGUF listo para llama.cpp, con verificación SHA-256 de los tensores no modificados y cuantizaciones que caben en GPUs de consumo alto. El repo declara 56.376.690.560 parámetros totales según safetensors, aunque el nombre comercial indica 35B totales con 3B activos, dato que conviene tratar con cautela.
+La relevancia práctica está en que ofrece una alternativa lista para desplegar en llama.cpp/Ollama/LM Studio con tres cuantizaciones (UD-Q4_K_XL, UD-Q6_K, Q8_0) que reducen la tasa de fuga multilingüe del 64,0% al 9,1% en Thinking-HIGH y del 60,8% al 15,2% en Thinking-OFF, sin regresión estadísticamente significativa en HumanEval, GSM8K, IFEval ni en renderizado HTML/Three.js.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (Gated DeltaNet + atención completa), hyper-connections, módulo indexer, proyecciones PLE y cabeza MTP para decodificación especulativa |
-| Parámetros totales | 56.376.690.560 (dato real de safetensors); el nombre comercial indica 35B totales / 3B activos, no confirmado en la información disponible |
-| Parámetros activos | 3B (según nomenclatura A3B; no verificado en la información disponible) |
+| Arquitectura | Transformer MoE con Gated DeltaNet, hyper-connections, indexer, PLE (n-gram) y cabeza MTP |
+| Parámetros totales | 56.376.690.560 (dato de safetensors del repo) |
+| Parámetros activos | 3B (según nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | UD-Q4_K_XL, UD-Q6_K, Q8_0 (este repo); Q2_K_XL, IQ3_XXS, IQ3_S en el repo GSQ-RCO |
+| Tipos de cuantización | UD-Q4_K_XL, UD-Q6_K, Q8_0 (esta ficha); Q2_K_XL, IQ3_XXS, IQ3_S en repo GSQ-RCO aparte |
 | Idiomas soportados | de, fr, ja, pl, nl, en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (con shard 2 para tablas PLE n-gram y archivo mmproj) |
+| Formato de pesos | GGUF (Shard 1 + Shard 2 PLE con mmap en CPU; mmproj incluido) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos enrutados por capa, puertas de enrutamiento (router gates), mecanismo de atención híbrido que combina Gated DeltaNet (con proyecciones `attn_qkv_gate`, `ssm_out`, `ssm_beta_alpha`) y atención completa, hyper-connections, un indexer y proyecciones PLE (probablemente embeddings posicionales aprendidos o de otro tipo, no detallado). Incluye una cabeza MTP (`blk.40`) para decodificación especulativa y una tabla PLE n-gram de 20,5B en el shard 2, mapeada desde CPU.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 256 expertos enrutados por capa más un shared expert, router gates, proyecciones PLE (tabla n-gram de 20,5B parámetros en Shard 2) y una cabeza MTP embebida en blk.40 para decodificación especulativa. Incorpora también capas Gated DeltaNet (atención lineal con compuerta) e hyper-connections, según se deduce de los nombres de tensores adaptados (attn_qkv_gate, ssm_out, ssm_beta_alpha).
 
-El entrenamiento del modelo base no se detalla en la información proporcionada. Lo que sí se documenta es el proceso de merge: se combinan el adaptador Ungarbled v1 de Cold-Serve Labs (1,0×) y el German-Fix-LoRA de Max77788990 (1,0×) mediante concatenación de bloques de bajo rango en CPU con error de truncamiento de rango de 0,000000. El resultado se fusiona en streaming sobre las cuantizaciones de unsloth: 251 tensores adaptados (311 módulos PEFT, incluidas proyecciones de cuerpo no experto y `shared_expert`) se fusionan en F16, y `output.weight` (lm_head) en F32 para retención exacta del delta. Los 660 tensores no tocados del shard 1 (expertos MoE enrutados, puertas, `token_embd`, hyper-connections, indexer, proyecciones PLE y cabeza MTP) y el shard 2 quedan bit-idénticos por SHA-256 al upstream.
+El ajuste de esta versión no entrena desde cero: parte de la LoRA v1 de Cold-Serve Labs (JP-DE-FR-PL) y la combina con la German-Fix-LoRA de Max77788990 mediante concatenación exacta de bloques de bajo rango en CPU, con error de truncamiento declarado de 0.000000. La fusión se aplica sobre 251 tensores GGUF (311 módulos PEFT): 250 proyecciones no-expertas del cuerpo (atención completa, Gated DeltaNet y shared_expert) fusionadas en F16, más output.weight (lm_head) en F32 para retención exacta del delta. Los 660 tensores no tocados de Shard 1 (expertos enrutados, routers, token_embd, hyper-connections, indexer, proyecciones PLE y cabeza MTP) y la tabla PLE de Shard 2 se verifican SHA-256 bit-idénticos al upstream. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y multilingüe en alemán, francés, japonés, polaco, neerlandés, inglés y chino.
-- Razonamiento en modo Thinking-HIGH y Thinking-OFF (según la model card), con etiquetas think para el modo de razonamiento.
-- Generación de código, verificada en HumanEval con 164/164 en la evaluación del autor.
-- Razonamiento matemático, evaluado en GSM8K con un 94,0 % exacto (n=100) en empate con la referencia.
-- Seguimiento de instrucciones, evaluado en IFEval (n=200) sin regresión significativa.
-- Renderizado creativo de HTML y Three.js, según las pruebas del autor.
-- Decodificación especulativa mediante la cabeza MTP embebida (`blk.40`).
+- Generación de texto conversacional multilingüe en alemán, francés, japonés, polaco, neerlandés, inglés y chino.
+- Modo razonamiento (Thinking-HIGH) y modo directo (Thinking-OFF), con etiquetas think en el primero.
+- Decodificación especulativa mediante cabeza MTP embebida (blk.40), que acelera la generación en llama.cpp.
+- Razonamiento multi-paso y matemáticas (evaluado en GSM8K).
+- Generación de código (evaluado en HumanEval, 164/164 sin regresión).
+- Seguimiento de instrucciones (evaluado en IFEval, n=200).
+- Generación creativa de HTML y Three.js (renderizado verificado sin regresión).
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión: el repo incluye un archivo `mmproj`, lo que sugiere soporte multimodal, aunque no se detalla en la información disponible.
-- Corrección de fugas multilingües: reducción de caracteres chinos o coreanos cruzados a 0,0 % en Thinking-HIGH y 0/125 en Thinking-OFF.
+- Capacidades de agente: no disponible en la información proporcionada.
+- Visión: el repo incluye mmproj, lo que sugiere soporte multimodal, aunque no se detalla en la model card.
 
 ## Casos de uso
 
-- Atención al cliente en alemán, francés o neerlandés: el ajuste Ungarbled reduce la aparición de caracteres chinos y palabras en inglés en respuestas nativas, lo que mejora la coherencia lingüística en conversaciones multi-turno. Requiere fijar `presence_penalty=0.0` para evitar que el preset por defecto de Qwen4 (1,5) empuje la probabilidad hacia términos en inglés.
-- Generación de documentación técnica en japonés: el modelo mantiene kanji y gramática nativa sin fugas de simplificado, adecuado para manuales y guías de producto dirigidos al mercado japonés.
-- Traducción y localización asistida entre los siete idiomas declarados: útil en pipelines de localización donde se necesita consistencia terminológica y ausencia de mezcla de scripts.
-- Generación de código en producción: HumanEval 164/164 en la evaluación del autor y compatibilidad con llama.cpp permiten integrarlo en entornos de revisión de código o generación de tests, aunque la ausencia de datos sobre tool calling limita la integración con CI/CD vía function calling.
-- Razonamiento matemático en entornos educativos: GSM8K al 94,0 % (n=100) lo sitúa como candidato para tutores automáticos de problemas aritméticos, con la cautela de que la muestra es pequeña.
-- Despliegue en GPUs de consumo alto: la cuantización UD-Q4_K_XL (36,49 GiB totales, con shard 2 mapeado desde CPU) permite ejecución en estaciones con 24-48 GB de VRAM combinada, útil para prototipado local sin depender de la nube.
-- Prototipado de agentes conversacionales multilingües: el soporte de decodificación especulativa MTP acelera la inferencia en llama.cpp para aplicaciones interactivas, aunque la ausencia de datos sobre function calling obliga a implementar el enrutamiento de herramientas en la capa de aplicación.
+- Atención al cliente multilingüe en Europa: el modelo cubre alemán, francés, neerlandés y polaco con fuga reducida al 9,1% en Thinking-HIGH, lo que permite conversaciones multi-turno sin mezclar inglés o chino en la respuesta.
+- Localización de documentación técnica: generación y revisión de textos en japonés, alemán y francés con menos contaminación de tokens foráneos, adecuado para pipelines de traducción asistida.
+- Generación de código en producción: HumanEval sin regresión (164/164) y soporte de decodificación especulativa MTP permiten integrarlo en asistentes de código o pipelines de CI/CD con latencia reducida.
+- Razonamiento matemático en entornos educativos: GSM8K con empate exacto al 94,0% respecto al base, útil para tutores automáticos que resuelven problemas paso a paso en varios idiomas.
+- Generación creativa web (HTML/Three.js): renderizado verificado sin regresión, apto para prototipado rápido de demos interactivas.
+- Despliegue en GPU de consumo: la cuantización UD-Q4_K_XL (36,49 GiB totales, 25,76 GiB en Shard 1) permite ejecución en GPUs de 24-32 GB con la tabla PLE en CPU vía mmap.
+- Investigación sobre mitigación de code-switching: el repo documenta metodología de fusión LoRA verificable por SHA-256, útil como referencia para estudiar fuga multilingüe en MoE.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Ungarbled-v2 | Referencia (base) | Notas |
-|---|---|---|---|
-| Fuga multilingüe Thinking-HIGH | 9,1 % | 64,0 % | Excluye abreviaturas latinas benignas (`ca.`, `vs.`, `etc.`) |
-| Fuga multilingüe Thinking-OFF | 15,2 % | 60,8 % | 0/125 fugas de script cruzado |
-| Fuga de chino/coreano cruzada (Thinking-HIGH) | 0,0 % | no disponible | — |
-| HumanEval | 164/164 | 164/164 | Sin regresión |
-| GSM8K (n=100, exacto) | 94,0 % | 94,0 % | Empate exacto |
-| IFEval (n=200) | sin regresión significativa | — | No se aportan cifras absolutas |
-| Renderizado HTML/Three.js | sin regresión | — | Prueba cualitativa |
+| Benchmark | Resultado Ungarbled-v2 | Referencia / nota |
+|---|---|---|
+| Fuga multilingüe Thinking-HIGH | 9,1% (desde 64,0%) | Excluye abreviaturas latinas benignas; 0,0% fugas cross-script chino/coreano |
+| Fuga multilingüe Thinking-OFF | 15,2% (desde 60,8%) | 0/125 fugas cross-script |
+| HumanEval | 164/164 | Sin regresión estadísticamente significativa |
+| GSM8K (n=100) | 94,0% exacto | Empate exacto con el base |
+| IFEval (n=200) | Sin regresión significativa | No se publica cifra exacta |
+| Renderizado HTML/Three.js | Sin regresión | Verificación cualitativa |
 
-No se han publicado resultados de MMLU, MMLU-Pro, GPQA ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de MMLU ni de otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: UD-Q4_K_XL requiere ~25,76 GiB en shard 1 más 10,73 GiB de shard 2 mapeado desde CPU (36,49 GiB totales); UD-Q6_K, ~29,80 GiB + 20,27 GiB (50,07 GiB); Q8_0, ~38,23 GiB + 20,27 GiB (58,49 GiB). Las variantes Q2_K_XL, IQ3_XXS e IQ3_S del repo GSQ-RCO están pensadas para GPUs de 16-24 GB.
-- GPU recomendadas: A100 80 GB o H100 para Q8_0 y UD-Q6_K; RTX 4090 (24 GB) o RTX 3090 para UD-Q4_K_XL con shard 2 en CPU; GPUs de 16-24 GB con las cuantizaciones dinámicas del repo GSQ-RCO.
-- Cabe en GPU de consumo: sí, UD-Q4_K_XL en RTX 4090/3090 con el shard PLE en RAM del sistema; las variantes IQ3 y Q2 en GPUs de 16 GB.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), LM Studio, Ollama, clientes compatibles con la API de OpenAI. La model card menciona `--lora` y `presence_penalty`, propios de llama.cpp y clientes OpenAI. No se menciona vLLM ni TGI para esta distribución GGUF; para vLLM existe el repo LoRA ligero (`153,25 MiB`).
-- Latencia y throughput: no disponible. La cabeza MTP permite decodificación especulativa, pero no se aportan cifras de tokens por segundo.
+- VRAM estimada: UD-Q4_K_XL requiere ~25,76 GiB en GPU para Shard 1 más 10,73 GiB de PLE mapeados en CPU; UD-Q6_K, ~29,80 GiB + 20,27 GiB; Q8_0, ~38,23 GiB + 20,27 GiB.
+- GPU recomendadas: A100 40/80 GB, H100, RTX 6000 Ada; en consumer, RTX 4090 (24 GB) solo con Q2_K_XL/IQ3_XXS del repo GSQ-RCO, no con las cuantizaciones de esta ficha.
+- Cabe en consumer GPU: no para UD-Q4_K_XL con PLE en CPU en GPUs de 24 GB; sí las variantes dinámicas de menor bits del repo hermano (16-24 GB).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, clientes compatibles con API OpenAI (endpoints_compatible); vLLM solo con la LoRA runtime de 153,25 MiB, no con estos GGUF fusionados.
+- Latencia y throughput: no disponible; la cabeza MTP embebida está pensada para decodificación especulativa y reducir latencia en llama.cpp.
+- Aviso crítico de sampling: fijar presence_penalty=0.0; el preset por defecto de Qwen4 (1,5) penaliza gramática nativa y kanji y empuja hacia inglés o chino simplificado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Ungarbled-v2-GGUF (este) | 56,38B totales (safetensors); 3B activos según nombre | no disponible | Apache-2.0 | GGUF | Merge con corrección multilingüe europea/japonesa |
-| Qwen/Qwen4-35B-A3B (base) | 56,38B totales | no disponible | Apache-2.0 | safetensors | Modelo original sin corrección de fugas |
-| unsloth/Qwen4-35B-A3B-GGUF | 56,38B totales | no disponible | Apache-2.0 | GGUF | Cuantizaciones upstream sin adaptadores |
-| Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-LoRA (v1) | adaptador sobre base | no disponible | Apache-2.0 | LoRA/PEFT | Solo corrección Ungarbled v1, sin German-Fix |
-| Max77788990/Qwen4-35B-A3B-German-Fix-LoRA | adaptador sobre base | no disponible | Apache-2.0 | LoRA/PEFT | Corrección específica de alemán |
+| Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-GGUF | 56,38B totales / 3B activos | no disponible | de, fr, ja, pl, nl, en, zh | Apache-2.0 | GGUF |
+| Qwen/Qwen4-35B-A3B (base) | 56,38B totales / 3B activos | no disponible | multilingüe (sin detalle) | Apache-2.0 | safetensors |
+| unsloth/Qwen4-35B-A3B-GGUF | 56,38B totales / 3B activos | no disponible | multilingüe | Apache-2.0 | GGUF |
+| Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v1-JP-DE-FR-PL-LoRA | 56,38B totales / 3B activos | no disponible | de, fr, ja, pl | Apache-2.0 | LoRA PEFT |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoría en la información proporcionada.
+La diferencia frente al base y al GGUF de unsloth es la fusión de las dos LoRA y la reducción de fuga multilingüe; frente a la v1, añade la German-Fix-LoRA y la verificación SHA-256 de tensores no adaptados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información proporcionada; al derivar de Qwen4, hereda los sesgos del modelo base, no evaluados aquí.
-- Riesgo de alucinación: no cuantificado en la información disponible; los benchmarks aportados (HumanEval, GSM8K, IFEval) no miden factualidad.
-- Limitaciones de contexto: la longitud de contexto no se especifica en la model card; conviene verificar la del modelo base antes de desplegar en producción.
-- Limitaciones de idioma: la corrección se centra en alemán, francés, japonés y polaco (no visto en entrenamiento); neerlandés y chino figuran como soportados pero sin métricas de fuga específicas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el merge combina adaptadores de dos autores (Cold-Serve Labs y Max77788990); conviene conservar la atribución y revisar las licencias de los componentes upstream.
-- Advertencia crítica de muestreo: el preset por defecto de Qwen4 fija `presence_penalty=1.5`, que penaliza tokens gramaticales nativos y kanji, empujando la probabilidad hacia inglés o chino simplificado. Es obligatorio usar `presence_penalty=0.0` en llama.cpp, LM Studio, Ollama o clientes OpenAI.
-- Verificación de integridad: solo los 660 tensores no tocados del shard 1 y el shard 2 PLE son bit-idénticos al upstream por SHA-256; los 251 tensores adaptados tienen retención de delta mínima de 0,9993, no exacta.
-- El nombre comercial (35B-A3B) no coincide con el recuento real de safetensors (56,38B); conviene validar el número de parámetros activos antes de dimensionar el hardware.
-- Repo con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
-- El shard 2 PLE (10,73-20,27 GiB) debe mapearse desde CPU, lo que incrementa los requisitos de RAM del sistema además de la VRAM.
+- La fuga multilingüe se reduce pero no desaparece: 9,1% en Thinking-HIGH y 15,2% en Thinking-OFF.
+- El preset de sampling por defecto de Qwen4 (presence_penalty=1,5) degrada la salida europea y japonesa; hay que forzar 0.0.
+- Las cuantizaciones de esta ficha no caben en GPUs de 24 GB; para ello hay que usar el repo GSQ-RCO (Q2_K_XL, IQ3_XXS, IQ3_S).
+- La tabla PLE de 20,5B parámetros se mapea en CPU (mmap), lo que añade presión de RAM y latencia en sistemas con poca memoria.
+- No se documentan sesgos conocidos, datos de entrenamiento ni evaluación de alucinación en la información proporcionada.
+- No se detalla el soporte real de tool calling ni de agentes; el mmproj sugiere visión pero no se especifica.
+- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las licencias de los componentes upstream y de la German-Fix-LoRA (también Apache-2.0 según la model card).
+- El modelo se publicó el 2026-12-07 con 790 descargas y 1 like: ecosistema y validación comunitaria aún muy limitados.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-GGUF
-- Repo GSQ-RCO con cuantizaciones dinámicas: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-GSQ-RCO-GGUF
-- Repo LoRA ligero: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-LoRA
+- Hugging Face: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-GGUF
+- Repo GSQ-RCO (cuantizaciones de menor VRAM): https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-GSQ-RCO-GGUF
+- LoRA runtime v2: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-LoRA
+- LoRA v1: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v1-JP-DE-FR-PL-LoRA
+- German-Fix-LoRA: https://huggingface.co/Max77788990/Qwen4-35B-A3B-German-Fix-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones upstream: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Adaptador Ungarbled v1: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-LoRA
-- Adaptador German-Fix: https://huggingface.co/Max77788990/Qwen4-35B-A3B-German-Fix-LoRA
-- Investigación de Cold-Serve Labs: https://coldservelabs.com/research
-- Sitio web: https://coldservelabs.com
-- X (Twitter): https://x.com/Coldservelabs
+- GGUF upstream: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Investigación: https://coldservelabs.com/research
+- Web del autor: https://coldservelabs.com
 - GitHub: https://github.com/Cold-Serve-Labs
+- X: https://x.com/Coldservelabs
 - Ko-fi: https://ko-fi.com/coldservelabs

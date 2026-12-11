@@ -2,99 +2,90 @@
 
 ## Resumen
 
-El modelo `drowzeys/keys-MiMo-V2.6-Pro-RL-Jarrelscy-ARVQ-Abliterated` es una variante "abliterated" (sin capas de rechazo) del modelo `jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid`, publicada por el usuario drowzeys en Hugging Face. Se trata de un modelo de generación de texto de gran tamano con 118.995.574.417 parámetros totales (unos 119.000 millones) almacenados en safetensors, con un repositorio de 322,7 GB. Las etiquetas del repositorio indican que se trata de una arquitectura de mezcla de expertos (MoE) con pesos cuantizados en formato NVFP4 y ARVQ híbrido, y que está pensada para su ejecución con vLLM.
+Este repositorio contiene una variante "abliterated" (sin censura) del modelo MiMo-V2.6-Pro-RL, un transformer de tipo mezcla de expertos (MoE) con aproximadamente 119.000 millones de parametros totales, publicado por el usuario drowzeys sobre el modelo base jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid. La denominacion "ARVQ" y la etiqueta nvfp4_arvq_hybrid apuntan a un esquema de cuantizacion hibrida en formato NVFP4 combinado con un mecanismo de cuantizacion vectorial residual, orientado a despliegue eficiente en hardware Blackwell (DGX Spark, GB10) mediante vLLM.
 
-El modelo se distribuye bajo licencia MIT y soporta inglés y chino. Incorpora un modo de razonamiento ("thinking") según las etiquetas del repositorio y está orientado a generación de texto y uso conversacional. El autor ha optado por el prefijo "keys-" en el nombre y ha marcado el modelo como "abliterated" y "uncensored", lo que implica la eliminación deliberada de las direcciones de rechazo del modelo original para reducir las negativas a generar cierto tipo de contenido.
+El modelo resuelve el caso de uso de generacion de texto conversacional y razonamiento con etiquetas think, en ingles y chino, pero con las capas de rechazo y alineacion de seguridad eliminadas mediante la tecnica de abliteration. Esto lo hace relevante para investigadores que estudian el comportamiento de modelos sin alineacion, para tareas de red teaming y para desarrolladores que necesitan respuestas sin filtros en entornos controlados.
 
-La relevancia de esta ficha reside en que combina tres factores poco habituales: un modelo MoE de gran tamano (119B), cuantizaciones de nueva generación (NVFP4 y ARVQ) asociadas al hardware Blackwell (etiquetas `dgx-spark` y `gb10`), y una modificación de alineación que altera sustancialmente el perfil de seguridad respecto al modelo base. El acceso al repositorio está restringido y requiere aceptar condiciones en Hugging Face.
+Se distribuye bajo licencia MIT, en formato safetensors con codigo personalizado (custom_code) y requiere vLLM para su carga. El acceso esta restringido en Hugging Face: es necesario aceptar las condiciones del repositorio antes de descargarlo. El tamano del repositorio es de 345,9 GB, coherente con un MoE de 119.000 millones de parametros cuantizado en NVFP4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible. La etiqueta `moe` indica mezcla de expertos, pero no se detalla la topología, el número de expertos ni el enrutador |
-| Parametros totales | 118.995.574.417 (~119B) |
+| Arquitectura | Mezcla de expertos (MoE) transformer, variante MiMo V2.6 Pro, con cuantizacion hibrida NVFP4/ARVQ |
+| Parametros totales | 118.995.574.417 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 y ARVQ híbrido (etiqueta `nvfp4_arvq_hybrid`). No se documentan otras cuantizaciones |
-| Idiomas soportados | inglés (en) y chino (zh) |
+| Tipos de cuantizacion | NVFP4 con cuantizacion vectorial residual (ARVQ), esquema hibrido; no se detallan otros formatos |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, con codigo personalizado (custom_code); libreria vLLM |
 | Modelo base | jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid |
-| Libreria de inferencia | vLLM (etiqueta `vllm`, requiere `custom_code`) |
-| Tamano del repositorio | 322,7 GB |
-| Acceso | restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Fecha de publicacion | 25 de septiembre de 2026 (actualizado el 26 de septiembre de 2026) |
-| Descargas / likes | 0 descargas / 1 like en el momento de la consulta |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Tamano del repositorio | 345,9 GB |
+| Fecha de creacion | 25 de septiembre de 2026 |
+| Ultima actualizacion | 28 de septiembre de 2026 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no documenta la arquitectura interna más allá de la etiqueta `moe`, que indica una mezcla de expertos, ni el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). El nombre del modelo base incluye la cadena "RL", lo que sugiere una etapa de aprendizaje por refuerzo, pero no hay información verificable sobre el pipeline. El único dato estructural firme es el recuento de parámetros totales (118.995.574.417) y el formato de pesos safetensors.
+La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas del repositorio: se trata de un modelo MoE (mimo_v2, mimo-v2.6-pro) derivado de un modelo base ya cuantizado en un esquema hibrido NVFP4/ARVQ. La etiqueta "ARVQ" sugiere cuantizacion vectorial residual aplicada sobre bloques NVFP4, un enfoque pensado para reducir el error de cuantizacion en pesos de baja precision y habilitar inferencia en GPUs Blackwell (GB10, DGX Spark). El sufijo "RL" del modelo base indica que este paso por entrenamiento con refuerzo, aunque no se especifican los detalles del proceso.
 
-La innovación técnica más identificable en las etiquetas es el esquema de cuantización `nvfp4_arvq_hybrid`, que combina NVFP4 (formato de punto flotante de 4 bits de NVIDIA) con ARVQ en un esquema híbrido, junto con las referencias a `dgx-spark` y `gb10` (hardware Grace Blackwell de NVIDIA). Esto apunta a una optimización específica para inferencia de bajo ancho de bits en dicha plataforma. La modificación "abliterated" implica la supresión de la dirección de rechazo en el espacio de activaciones del modelo base, aunque no se publica la metodología exacta ni las métricas de degradación asociadas. Tampoco hay información sobre innovaciones de decodificación más allá de la etiqueta `dflash`.
+La modificacion principal de este repositorio es la abliteration: una tecnica de edicion de pesos que identifica y elimina las direcciones de activacion asociadas al rechazo de peticiones, de modo que el modelo deja de negarse a responder ciertos contenidos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO posteriores a la abliteration. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal mas alla de lo que implica el esquema de cuantizacion.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Modo de razonamiento explícito ("thinking"), indicado por la etiqueta `thinking`; no se detalla si es conmutable en tiempo de inferencia.
-- Generación de texto general y continuaciones largas, con pipeline declarado `text-generation`.
-- Inferencia optimizada para vLLM con soporte de `custom_code`, lo que implica que el repositorio incluye código personalizado necesario para cargar los pesos.
-- Comportamiento "sin censura": el proceso de abliteration reduce o elimina las negativas del modelo a responder según categorías de contenido, lo que cambia el perfil de capacidades efectivo respecto al modelo base.
-- Bilingüismo limitado a inglés y chino; no hay evidencia de soporte multilingüe adicional.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente. El modo thinking es un indicio, pero no una confirmación de capacidades agénticas.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento explicito mediante etiquetas think (modo de pensamiento).
+- Razonamiento matematico y de sentido comun, heredado del modelo base MiMo V2.6 Pro.
+- Generacion de codigo, aunque no se documenta soporte especifico de tool calling ni function calling.
+- Respuestas sin filtros de rechazo gracias a la abliteration, orientadas a investigacion y red teaming.
+- Capacidades multilingues limitadas a ingles y chino segun la model card.
+- No se documentan capacidades de vision, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Asistentes conversacionales en inglés y chino: el modelo está etiquetado como `conversational` y soporta turnos multi-turno, por lo que puede emplearse como motor de diálogo en aplicaciones de atención al usuario en esos dos idiomas. Conviene medir previamente la longitud de contexto real, que no está documentada.
-- Razonamiento analítico con modo thinking: para tareas que requieren cadenas de razonamiento explícitas (análisis de datos, resolución de problemas estructurados), el modo `thinking` permite separar el razonamiento interno de la respuesta final, lo que facilita la depuración de fallos lógicos.
-- Investigación sobre alineación y mecanismos de rechazo: al ser una variante abliterated con modelo base identificado, permite comparar el comportamiento con y sin direcciones de rechazo, útil en estudios de seguridad de modelos.
-- Evaluación de cuantización NVFP4 y ARVQ: sirve como banco de pruebas para medir la degradación de calidad entre el formato híbrido de 4 bits y los pesos del modelo base en tareas concretas.
-- Despliegue en hardware Blackwell para prototipado local: las etiquetas `dgx-spark` y `gb10` indican que el modelo está orientado a equipos con memoria unificada Grace Blackwell, donde una versión de 4 bits puede caber en un solo nodo.
-- Generación de contenido creativo sin filtros editoriales: redacción de ficción, guiones o roleplay donde el modelo base rechazaría ciertas temáticas. Requiere revisión humana y cumplimiento normativo antes de cualquier publicación.
-- Base para ajuste fino de dominio: con 119B parámetros totales y licencia MIT, puede servir como punto de partida para adaptaciones específicas, aunque el coste de ajuste fino completo es elevado y lo razonable es recurrir a técnicas como LoRA.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como cambia el comportamiento de un MoE de 119.000 millones de parametros al eliminar las direcciones de rechazo, comparando respuestas con el modelo base no abliterated.
+- Red teaming y evaluacion de riesgos: util para generar prompts adversarios y medir la robustez de clasificadores de contenido o de otros modelos alineados en pipelines de evaluacion.
+- Generacion de datos sinteticos sin restricciones: en entornos de investigacion controlados, puede producir corpus de texto en ingles y chino para entrenar o evaluar filtros de seguridad.
+- Despliegue de inferencia de alta eficiencia en hardware Blackwell: la cuantizacion NVFP4/ARVQ y el soporte de vLLM permiten servir el modelo en nodos DGX Spark o GB10 con menor huella de memoria que un checkpoint en BF16.
+- Experimentacion con modos de razonamiento: las etiquetas think permiten separar la cadena de pensamiento de la respuesta final en tareas de analisis o evaluacion de razonamiento.
+- Chat conversacional especializado en ingles y chino: para prototipos internos donde se requiere un asistente sin capas de rechazo y con contexto conversacional multi-turno.
+- Benchmarking de cuantizacion: comparar la calidad de salida del esquema NVFP4/ARVQ frente al modelo base en tareas de generacion y razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en BF16/FP16 (referencia teórica para 119B parámetros): en torno a 238 GB solo de pesos, más el estado del optimizador y la caché KV. No cabe en ninguna GPU de consumo ni en una única GPU de数据中心 de 80 GB.
-- Pesos en la cuantización NVFP4/ARVQ distribuida (repositorio de 322,7 GB, que sugiere la coexistencia de varias variantes de pesos): no es posible determinar la huella exacta de la variante de 4 bits a partir de los datos disponibles. Como estimación orientativa, una cuantización de ~4,5 bits sobre 119B parámetros ronda los 65-70 GB, lo que encajaría en una H100/H200 de 80 GB o en un nodo DGX Spark con memoria unificada, pero se trata de una estimación, no de un dato publicado.
-- GPU recomendadas: H100 80 GB, H200, B200 y plataformas Grace Blackwell (GB10 / DGX Spark) según las etiquetas del repositorio. Para configuraciones multi-GPU, el modelo MoE requiere sharding tensorial o por expertos.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en una RTX 5090 (32 GB) en ninguna de las cuantizaciones documentadas. Sería necesario un mínimo de 3-4 GPU de 24 GB en paralelo para la variante de 4 bits, asumiendo que vLLM soporte el sharding del esquema NVFP4/ARVQ.
-- Opciones de despliegue: vLLM es la librería declarada y la única soportada explícitamente. El uso de `custom_code` implica que no es probable que funcione en llama.cpp, Ollama o TGI sin conversión previa a GGUF u otro formato, algo que no se documenta.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el repositorio ocupa 345,9 GB en NVFP4/ARVQ, por lo que la inferencia requiere al menos ese orden de magnitud de memoria, distribuida entre varias GPU o en un nodo con memoria unificada.
+- GPU recomendadas: hardware Blackwell como GB10 (DGX Spark) segun las etiquetas del repositorio; tambien cabria esperar soporte en H100 y B200 por la naturaleza de NVFP4, aunque no se documenta explicitamente.
+- No cabe en GPU de consumo convencionales (RTX 4090, 24 GB) sin tecnicas de offloading agresivas, dado el tamano del checkpoint.
+- Opciones de despliegue: vLLM es la libreria declarada; el modelo incluye codigo personalizado (custom_code), por lo que requiere confiar en el codigo del repositorio o revisarlo antes de ejecutarlo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables de benchmarks, contexto ni parámetros activos de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. La única comparación documentada es con su modelo base:
-
-| Modelo | Parametros | Contexto | Licencia | Modificacion de alineacion | Acceso |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| drowzeys/keys-MiMo-V2.6-Pro-RL-Jarrelscy-ARVQ-Abliterated | 118.995.574.417 | no disponible | MIT | Si (abliterated / uncensored) | Restringido (gated) |
-| jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid (base) | no disponible en esta ficha | no disponible | no disponible en esta ficha | No | no disponible |
+| drowzeys/keys-MiMo-V2.6-Pro-RL-Jarrelscy-ARVQ-Abliterated | 118.995.574.417 | no disponible | MIT | restringido (gated) | Variante abliterated en NVFP4/ARVQ |
+| jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid | no disponible | no disponible | no disponible | no disponible | Modelo base cuantizado, sin abliteration |
+| MiMo-V2.6-Pro (original) | no disponible | no disponible | no disponible | no disponible | Modelo de referencia sin cuantizar ni modificar |
 
-No se han identificado en la información proporcionada otros modelos de la misma categoría (MoE de ~119B con cuantización NVFP4/ARVQ) con datos públicos para comparar.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La modificación abliterated suprime los mecanismos de rechazo del modelo base. Esto implica un riesgo elevado de generar contenido dañino, ilegal o no conforme a políticas de uso, y hace al modelo inadecuado como componente directo de un producto orientado al público sin filtros externos.
-- La licencia MIT se declara en el repositorio, pero es necesario verificar las condiciones del modelo base (`jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid`), ya que las restricciones pueden heredarse y no se detallan en la información disponible.
-- El repositorio usa `custom_code`, lo que significa que la carga del modelo ejecuta código Python incluido en el repositorio. Esto supone un riesgo de seguridad en entornos de producción: hay que auditar el código antes de ejecutarlo.
-- El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face, lo que limita su uso automatizado y su redistribución.
-- Riesgo de alucinación: no hay datos publicados de evaluación, por lo que no se puede acotar la tasa de error ni el comportamiento en dominios especializados.
-- Cobertura idiomática limitada a inglés y chino. No hay evidencia de un rendimiento aceptable en castellano u otras lenguas, por lo que no debería emplearse en producción multilingüe sin evaluación previa.
-- Longitud de contexto no documentada: cualquier caso de uso que dependa de ventanas largas debe validarse experimentalmente antes de dimensionar la infraestructura.
-- La cuantización NVFP4/ARVQ puede degradar la calidad respecto a los pesos del modelo base. No se han publicado mediciones de esa pérdida.
-- El tamano del repositorio (322,7 GB) implica costes de almacenamiento y de transferencia considerables, además de tiempos de descarga largos.
-- Uso comercial: la licencia MIT lo permite en principio, pero el contenido generado sin filtros puede vulnerar la normativa europea aplicable (por ejemplo, obligaciones de transparencia y gestión de riesgos del Reglamento de IA de la UE) si se despliega como sistema de propósito general.
+- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido danino, ilegal o sexualmente explicito; no es apto para aplicaciones de cara al publico sin capas de moderacion externas.
+- Riesgo elevado de alucinacion y de respuestas factualmente incorrectas, agravado por la cuantizacion agresiva en NVFP4.
+- Solo soporta ingles y chino; el rendimiento en castellano no esta documentado y previsiblemente sera deficiente.
+- El acceso es restringido: es necesario aceptar las condiciones del repositorio en Hugging Face.
+- Incluye codigo personalizado (custom_code); conviene auditar el repositorio antes de ejecutarlo en produccion.
+- La licencia MIT permite uso comercial, pero el usuario asume toda la responsabilidad legal sobre el contenido generado y sobre el cumplimiento normativo aplicable.
+- No se documentan parametros activos, contexto maximo ni regimen de entrenamiento, lo que dificulta estimar costes y limites reales de despliegue.
+- El modelo tiene muy pocas descargas (6) y likes (6), por lo que no cuenta con validacion comunitaria extensa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/drowzeys/keys-MiMo-V2.6-Pro-RL-Jarrelscy-ARVQ-Abliterated
+- Repositorio Hugging Face: https://huggingface.co/drowzeys/keys-MiMo-V2.6-Pro-RL-Jarrelscy-ARVQ-Abliterated
 - Modelo base: https://huggingface.co/jarrelscy/MiMo-V2.6-Pro-RL-ARVQ-hybrid
-- Perfil del autor: https://huggingface.co/drowzeys
-- Papers, blogs, repositorios o demos adicionales: no disponibles en la información proporcionada.

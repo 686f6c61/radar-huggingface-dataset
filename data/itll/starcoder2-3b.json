@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "ITLL/starcoder2-3b",
+  "slug": "itll-starcoder2-3b",
+  "author": "ITLL",
+  "url": "https://huggingface.co/ITLL/starcoder2-3b",
+  "created_at": "2026-12-10T23:55:56.000Z",
+  "updated_at": "2026-12-10T23:55:56.000Z",
+  "license": "bigcode-openrail-m",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "starcoder2",
+    "text-generation",
+    "code",
+    "dataset:bigcode/the-stack-v2-train",
+    "arxiv:2305.13245",
+    "arxiv:2205.14135",
+    "arxiv:2004.05150",
+    "arxiv:2207.14255",
+    "arxiv:2402.19173",
+    "license:bigcode-openrail-m",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3030371328,
+  "parameters_human": "3.03B",
+  "storage_bytes": 12121539344,
+  "storage_human": "12.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "CruxEval-I",
+      "metric": null,
+      "value": 32.7
+    },
+    {
+      "task": null,
+      "dataset": "DS-1000",
+      "metric": null,
+      "value": 25
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (PAL)",
+      "metric": null,
+      "value": 27.7
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+",
+      "metric": null,
+      "value": 27.4
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval",
+      "metric": null,
+      "value": 31.7
+    },
+    {
+      "task": null,
+      "dataset": "RepoBench-v1.1",
+      "metric": null,
+      "value": 71.19
+    }
+  ],
+  "sources": []
+}

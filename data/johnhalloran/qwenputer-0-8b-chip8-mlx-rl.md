@@ -2,62 +2,56 @@
 
 ## Resumen
 
-qwenputer-0.8b-chip8-mlx-rl es un modelo experimental desarrollado por John T. Halloran que combina un LLM compacto (Qwen3.5-0.8B) con un circuito CHIP-8 compilado y diferenciable, sometido después a 100 pasos de GRPO (reinforcement learning) en MLX. El objetivo no es construir un chatbot generalista, sino demostrar que un modelo pequeño puede delegar aritmética exacta en un sustrato simbólico ejecutable (el intérprete CHIP-8 actúa como herramienta interna) y que el RL puede corregir los errores residuales de esa integración.
+qwenputer-0.8b-chip8-mlx-rl es un modelo experimental que combina Qwen3.5-0.8B con un circuito CHIP-8 compilado y entrenado mediante GRPO (Group Relative Policy Optimization) durante 100 pasos. Lo desarrolla John T. Halloran como un port no oficial del proyecto Qwenputer de Divyansh Agrawal, y su objetivo es demostrar que un modelo pequeno puede resolver aritmetica exacta de multiples digitos cuando se le dota de herramientas deterministas (el interprete CHIP-8) y se le alinea con refuerzo para usarlas correctamente.
 
-La relevancia reside en su enfoque híbrido neuro-simbólico: en lugar de pedir al transformer que "aprenda" a sumar, el modelo emite tokens especiales que disparan operaciones del circuito CHIP-8, cuyos resultados vuelven al contexto. Tras el RL, el modelo alcanza 100% de acierto en 440 problemas sintéticos de suma, resta y multiplicación de 2 a 12 dígitos, incluidos los rangos de 7-12 dígitos nunca vistos en entrenamiento. Es un resultado acotado al dominio, pero ilustra una vía para aritmética verificable en modelos pequeños.
+El modelo parte de qwenputer-0.8b-chip8-mlx, que fusiona 13 capas compiladas de CHIP-8 con las 24 capas de Qwen3.5-0.8B, ampliando el tamano oculto a 1664 y anadiendo 8.708 tokens de chip (vocabulario de 257.088). Sobre esa base se aplica un adaptador LoRA de rango 16 que se fusiona en los pesos finales en bf16. El resultado son 1.794 millones de parametros y un rendimiento del 100% en el conjunto de evaluacion de 440 problemas de suma, resta y multiplicacion con operandos de 2 a 12 digitos, incluyendo longitudes nunca vistas en entrenamiento.
 
-El modelo tiene 1.794.664.032 parámetros totales (frente a los 752M del Qwen3.5-0.8B original, por el ensanchamiento de hidden size a 1664 y el vocabulario ampliado a 257.088 tokens), se distribuye en safetensors en bf16 sin cuantizar (repo de 3,7 GB) y usa licencia Apache 2.0. Es un artefacto de investigación, no un modelo de producción general.
+La relevancia de esta ficha es acotada y conviene subrayarlo: no es un modelo de proposito general, sino una prueba de concepto de como el RL con recompensa verificable puede ensenar a un modelo a delegar en herramientas exactas en lugar de calcular por si mismo. Su interes es metodologico (GRPO implementado desde cero en MLX, enmascarado de LoRA para no destruir el circuito, gestion de memoria en un Mac M2) mas que practico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5 con 13 capas CHIP-8 compiladas antepuestas (híbrido neuro-simbólico), hidden size 1664 |
+| Arquitectura | Hibrida: 13 capas CHIP-8 compiladas + 24 capas transformer de Qwen3.5-0.8B (Gated-DeltaNet en el circuito) |
 | Parametros totales | 1.794.664.032 (1,79B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16, sin cuantizar) |
-| Idiomas soportados | no disponible (entrenado para aritmética sintética en inglés técnico) |
+| Tipos de cuantizacion | pesos en bf16; no cuantizado (adaptador LoRA fusionado) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16); adaptador LoRA original en `adapters/` |
-| Vocabulario | 257.088 tokens (8.708 tokens CHIP-8 añadidos) |
-| Capas | 13 CHIP-8 + 24 Qwen3.5 |
-| Modelo base | johnhalloran/qwenputer-0.8b-chip8-mlx |
-| Librería | mlx |
+| Formato de pesos | safetensors (libreria MLX); adaptador original en `adapters/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un merge upstream (divagr18/qwenputer, MIT) que antepone 13 capas CHIP-8 compiladas a las 24 capas de Qwen3.5-0.8B, ensancha el hidden size a 1664, añade 8.708 tokens CHIP-8 al vocabulario y silencia a Qwen sobre esos tokens. El circuito implementa suma, resta y multiplicación exactas; el LLM decide cuándo invocarlo emitiendo tokens de traza que el intérprete ejecuta. El merge costó aproximadamente 1h25 en un solo hilo de CPU.
+La arquitectura es un hibrido peculiar: se anteponen 13 capas compiladas de CHIP-8 a las 24 capas del transformer Qwen3.5-0.8B, se amplia el tamano oculto a 1664 y se anaden 8.708 tokens de chip al vocabulario (257.088 en total). Qwen queda "silenciado" sobre los tokens de chip. El circuito implementa suma, resta y multiplicacion de forma exacta; el modelo aprende a invocarlo como herramienta. La fusion se realizo en una sola hebra de CPU en aproximadamente 1 hora y 25 minutos.
 
-Sobre esa base se aplicó GRPO implementado desde cero en MLX (sin TRL): 8 prompts × 8 muestras por paso, ventajas normalizadas por grupo, policy gradient a nivel de token, sin KL, una actualización on-policy por paso y descarte de grupos con varianza de recompensa nula. Total: 100 pasos, 800 problemas distintos, 6.400 rollouts, semilla 0. Los datos son sintéticos y se generan al vuelo con el formato `Compute {a} {op} {b}.`, con operandos de igual número de dígitos entre 2 y 6 (resta ordenada para resultado no negativo). La recompensa es binaria: 1 si el entero final coincide con la respuesta, 0 en caso contrario.
+El entrenamiento consistio en 100 pasos de GRPO escrito desde cero en MLX (sin TRL): 8 prompts x 8 muestras por paso, ventajas normalizadas por grupo, gradiente de politica a nivel de token, sin KL, una actualizacion on-policy por paso y descarte de grupos con varianza de recompensa nula. En total, 800 problemas distintos y 6.400 rollouts con semilla 0. Los datos son sinteticos y generados al vuelo con el formato `Compute {a} {op} {b}.`, operacion uniforme sobre suma/resta/multiplicacion, operandos de igual numero de digitos entre 2 y 6 (resta ordenada para resultado no negativo). La recompensa es binaria: 1 si el entero final coincide con la respuesta verdadera.
 
-El detalle técnico clave es la LoRA enmascarada: una LoRA estándar destruye el circuito (los gradientes alcanzan ~6e8 a través de las ganancias de la normalización final), por lo que la adaptación se restringe a las dimensiones propias de Qwen (< 1024), truncando por tamaño las filas de salida de algunas matrices. La LoRA tiene rango 16, escala 4, AdamW con lr 1e-5, grad-clip 1.0, 11,8M parámetros entrenables solo en las 24 capas de Qwen, con las capas CHIP-8 congeladas. Los tokens de traza del circuito se enmascaran de la pérdida (permanecen en contexto). Entrenamiento en un Mac M2: 49,6 s por paso (~83 minutos), pico de 11,1 GB en rollouts y 9,6 GB en entrenamiento, con gradient checkpointing por capa, caché de BIOS y prompt estático, y un Gated-DeltaNet diferenciable por chunks que sustituye el bucle por token de mlx_lm.
+El detalle tecnico mas relevante es el LoRA enmascarado: un LoRA normal destruia el circuito (los gradientes alcanzaban ~6e8 a traves de las enormes ganancias de la normalizacion final), por lo que se restringio a las dimensiones propias de Qwen (< 1024), truncando por tamano las filas de salida de ciertas matrices (`in_proj_qkv`, `gate_proj`/`up_proj`). El adaptador tiene rango 16, escala 4, AdamW con lr 1e-5, grad-clip 1.0 y 11,8M parametros entrenables solo en las 24 capas de Qwen (las capas de chip quedan congeladas). Los tokens de traza del circuito se enmascaran de la perdida. En un Mac M2 el entrenamiento costo 49,6 s por paso (~83 minutos), con picos de 11,1 GB en rollouts y 9,6 GB en entrenamiento.
 
 ## Capacidades
 
-- Aritmética exacta de suma, resta y multiplicación con operandos de igual longitud de 2 a 12 dígitos, delegando en el circuito CHIP-8.
-- Tool use interno: emisión de tokens que disparan operaciones del intérprete CHIP-8 y reincorporación del resultado al contexto.
-- Razonamiento de un solo paso orientado a invocar la herramienta correcta (el RL corrigió principalmente la selección errónea de resta).
-- Generalización a longitudes de 7-12 dígitos no vistas en entrenamiento (100% en el set evaluado).
-- Generación de texto general: heredada de Qwen3.5-0.8B, pero no evaluada tras el RL.
-- Capacidades multilingües: no evaluadas; el entrenamiento es exclusivamente sintético en inglés técnico.
-- Modo thinking, visión, audio, agentes multi-paso: no disponibles.
+- Aritmetica exacta de suma, resta y multiplicacion con operandos de 2 a 12 digitos, incluyendo longitudes no vistas en entrenamiento (7-12), mediante delegacion en el circuito CHIP-8.
+- Uso de herramientas (tool calling) para invocar las operaciones compiladas del circuito.
+- Razonamiento de un solo paso orientado a la seleccion de herramienta y resultado; no es un modelo de razonamiento largo.
+- Generacion de texto basica heredada de Qwen3.5-0.8B, aunque no evaluada en esta ficha.
+- Capacidades multilingues: no disponibles (no se documentan).
+- No soporta vision, audio ni modo thinking explicito.
 
 ## Casos de uso
 
-- Verificación aritmética en pipelines de datos: usar el modelo como comprobador de sumas, restas y multiplicaciones en registros estructurados, aprovechando el 100% de acierto en el dominio evaluado para detectar discrepancias antes de ingerir datos.
-- Investigación en neuro-simbólico: servir de banco de pruebas reproducible para estudiar cómo el RL corrige la interfaz entre un LLM y un intérprete simbólico, con harness y tests públicos en el repositorio del autor.
-- Enseñanza de integración LLM-herramienta: ejemplo didáctico de tool calling interno con tokens dedicados y enmascarado de pérdida, útil en cursos de ML aplicado.
-- Prototipado de calculadoras verificables: base para extender el enfoque a otras operaciones (división, módulo, gcd) compilando nuevos circuitos y repitiendo el ciclo de GRPO.
-- Evaluación de técnicas de RL en hardware de consumo: el run completo cabe en un Mac con 32 GB, lo que permite reproducir experimentos de GRPO sin clúster.
-- Estudio de fusión de adaptadores: la rutina `qwenputer_mlx.fuse` y el adaptador original en `adapters/` permiten analizar cómo se preserva el circuito al fusionar la LoRA.
-- Benchmark de eficiencia neuro-simbólica: comparar coste por respuesta correcta (GFLOPs, latencia) entre el modo plano y el modo con circuito en distintas cargas.
+- Prueba de concepto de RL con recompensa verificable: util para investigadores que quieran replicar GRPO en MLX sobre un modelo pequeno y comprobar como el refuerzo corrige el uso erroneo de herramientas (en este caso, la resta).
+- Evaluacion de tecnicas de fusion de LoRA enmascarado: el modelo sirve como referencia de como restringir el adaptador para no destruir capas preentrenadas o circuitos compilados.
+- Banco de pruebas de aritmetica exacta en el borde: un modelo de 1,79B que resuelve sumas, restas y multiplicaciones de hasta 12 digitos con 100% de acierto en el conjunto fijado, apto para validar pipelines de calculo determinista.
+- Investigacion sobre delegacion en herramientas: permite estudiar cuando un modelo prefiere calcular internamente frente a invocar una herramienta externa, y como el RL modifica esa preferencia.
+- Docencia y divulgacion: ejemplo didactico de arquitectura hibrida transformer + interprete compilado, con codigo, harness y resultados crudos publicados.
+- Optimizacion de inferencia en Apple Silicon: referencia de despliegue con MLX en un Mac M2, con metricas de latencia (47 tok/s en batch-1) y consumo de memoria (9,6-11,1 GB).
 
 ## Benchmarks y rendimiento
 
-Resultados del autor con decodificación greedy sobre un set fijado por semilla: 40 problemas por longitud de dígitos, de 2 a 12, con suma/resta/multiplicación de operandos de igual longitud (440 problemas). Las longitudes 7-12 no se vieron en entrenamiento.
+Evaluacion con decodificacion greedy sobre un conjunto fijado con semilla: 40 problemas por longitud de digitos, de 2 a 12, con suma/resta/multiplicacion y operandos de igual longitud (440 problemas). Cada problema vale 2,5 puntos.
 
-| Dígitos | Qwen plano antes | Qwen plano tras RL | CHIP-8 antes | CHIP-8 tras RL (este modelo) |
+| Digitos | Qwen plano antes | Qwen plano tras RL | chip8 antes de RL | chip8 tras RL (este modelo) |
 |---|---|---|---|---|
 | 2 (visto) | 88% | 92% | 95% | 100% |
 | 3 (visto) | 75% | 90% | 95% | 100% |
@@ -73,53 +67,51 @@ Resultados del autor con decodificación greedy sobre un set fijado por semilla:
 | Total 440 | 31,6% | 67,7% | 88,2% | 100% (440/440) |
 | No vistos 7-12 | 11,7% | 60,4% | 81,2% | 100% |
 
-Coste y velocidad (batch-20 greedy, todas las longitudes; FLOPs = 2 × params × tokens generados, 752M params en plano, 1692M en CHIP-8):
+Coste y velocidad (batch-20 greedy, todas las longitudes; FLOPs = 2 x parametros x tokens generados):
 
-| Run | Tokens/problema | s/problema | s por acierto | GFLOPs por acierto | Precisión |
+| Ejecucion | Tokens/problema | s/problema | s por acierto | GFLOPs por acierto | Precision |
 |---|---|---|---|---|---|
-| Plano antes | 503 | 1,21 | 3,85 | 2394 | 31,6% |
-| Plano tras RL | 94 | 0,44 | 0,65 | 209 | 67,7% |
-| CHIP-8 antes | 225 | 1,32 | 1,49 | 864 | 88,2% |
-| CHIP-8 tras RL (este) | 313 | 1,73 | 1,73 | 1059 | 100% |
+| plano antes | 503 | 1,21 | 3,85 | 2394 | 31,6% |
+| plano tras RL | 94 | 0,44 | 0,65 | 209 | 67,7% |
+| chip8 antes | 225 | 1,32 | 1,49 | 864 | 88,2% |
+| chip8 tras RL (este modelo) | 313 | 1,73 | 1,73 | 1059 | 100% |
 
-Latencia batch-1: CHIP-8 tras RL 47 tok/s y 7,68 s por respuesta correcta; plano tras RL 77 tok/s y 2,14 s. El autor advierte que las ramas no son comparables de forma limpia (difieren en prompt, tamaño y límites de tokens) y que no se evaluaron GSM8K, división/módulo/gcd ni calidad de texto general.
+Latencia batch-1: chip8 tras RL 47 tok/s y 7,68 s por respuesta correcta; plano tras RL 77 tok/s y 2,14 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~3,6 GB en bf16 (1,79B parámetros × 2 bytes); no se publican pesos cuantizados.
-- GPU recomendadas: cualquier GPU con ≥8 GB para bf16; el autor usa MLX sobre Apple Silicon (M2 con 32 GB).
-- Cabe en GPU de consumo: sí, en RTX 3060/4060 (12/8 GB), RTX 4090, y en Macs con memoria unificada ≥16 GB.
-- Despliegue: el runtime es MLX (librería `mlx`), por lo que el soporte nativo está en Apple Silicon; vLLM, llama.cpp, Ollama y TGI no están documentados para este modelo en la información disponible.
-- Latencia y throughput medidos por el autor en M2: 47 tok/s (batch-1, modo CHIP-8) y 77 tok/s (modo plano); 1,73 s por problema en batch-20 con circuito.
-- Entrenamiento reproducible: 83 minutos y pico de 11,1 GB en un M2 de 32 GB.
+- VRAM estimada: alrededor de 3,6-4 GB para inferencia en bf16 (1,79B parametros x 2 bytes); el repo ocupa 3,7 GB.
+- Entrenamiento documentado en un Mac M2 con 32 GB de RAM unificada, con picos de 11,1 GB (rollouts) y 9,6 GB (entrenamiento).
+- Cabe en GPUs de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, y en Apple Silicon con MLX.
+- Despliegue: libreria MLX (requerida por el formato); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: 47 tok/s en batch-1 y 77 tok/s en la variante plana (medido en M2); el modelo chip8 es mas lento por token porque cada token de chip cuesta un forward completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión aritmética (dominio) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision aritmetica (12 digitos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwenputer-0.8b-chip8-mlx-rl | 1,79B | no disponible | 100% en 440 problemas de 2-12 dígitos | Apache 2.0 | Hugging Face, MLX |
-| qwenputer-0.8b-chip8-mlx (base) | 1,79B | no disponible | 88,2% en el mismo set | Apache 2.0 | Hugging Face, MLX |
-| Qwen3.5-0.8B plano tras RL | 752M | no disponible | 67,7% en el mismo set | Apache 2.0 (presunta, no confirmada) | Hugging Face |
-| Qwen3.5-0.8B plano original | 752M | no disponible | 31,6% en el mismo set | Apache 2.0 (presunta, no confirmada) | Hugging Face |
+| qwenputer-0.8b-chip8-mlx-rl | 1,79B | no disponible | 100% (440/440) | Apache 2.0 | Hugging Face (MLX) |
+| qwenputer-0.8b-chip8-mlx (base sin RL) | ~1,69B | no disponible | 68% (12 digitos) | Apache 2.0 | Hugging Face (MLX) |
+| Qwen3.5-0.8B plano tras RL | ~752M | no disponible | 60% (12 digitos) | Apache 2.0 | Hugging Face (MLX) |
+| Qwen3.5-0.8B plano antes de RL | ~752M | no disponible | 10% (12 digitos) | Apache 2.0 | Hugging Face (MLX) |
 
-No se dispone de comparación con modelos generalistas en benchmarks estándar (MMLU, GSM8K, HumanEval) porque el autor no los evaluó.
+No se dispone de comparacion con modelos de proposito general de tamano similar (p. ej. Llama 3.2 1B, Gemma 3 1B) en esta tarea especifica.
 
 ## Limitaciones y advertencias
 
-- El 100% corresponde a un dominio estrecho: el formato de la tarea coincide exactamente con las herramientas del compilador, por lo que dice poco sobre problemas verbales o aritmética contextualizada.
-- Una sola semilla y una sola ejecución por rama; muchos pasos tardíos de entrenamiento CHIP-8 tuvieron todas las muestras correctas y, por tanto, gradiente nulo.
-- Las ramas comparadas difieren en prompt, tamaño de modelo y límites de tokens; no es una prueba limpia del compilador aislado.
-- El RL no enseñó operaciones nuevas: solo corrigió la selección errónea de resta. División, módulo y gcd no están soportados ni evaluados.
-- La rama plana tras RL gana sobre todo en brevedad (503 → 94 tokens); su precisión en multiplicación se queda en 15% a 12 dígitos.
-- No evaluados: GSM8K, calidad de texto general, capacidades multilingües, sesgos y alucinación fuera del dominio aritmético.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base upstream (divagr18/qwenputer) es MIT y requiere atribución según `NOTICE.md`.
-- El despliegue está atado a MLX; no hay pesos GGUF ni integración documentada con vLLM, llama.cpp u Ollama.
-- La LoRA enmascarada es frágil: una LoRA estándar destruye el circuito, así que cualquier fine-tuning adicional debe replicar el enmascarado por tamaño.
-- El modelo está pensado como artefacto de investigación; no se recomienda su uso en producción generalista.
+- No es un modelo de proposito general: solo se ha evaluado en aritmetica exacta de suma, resta y multiplicacion; GSM8K, division, modulo, gcd y calidad de texto general no se evaluaron.
+- El 100% dice poco sobre problemas verbales: la tarea coincide exactamente con las herramientas del compilador.
+- Comparacion no limpia: los brazos difieren en prompt (neutro vs tool-use), tamano de modelo (752M vs 1692M) y limites de tokens (256/768 para plano, 640/3000 para chip8).
+- Una sola semilla y una sola ejecucion por brazo; muchos pasos tardios de chip8 tuvieron todas las muestras correctas y, por tanto, gradiente nulo.
+- El RL no enseno operaciones nuevas: solo corrigio el uso erroneo de la resta (herramienta equivocada o resultado mal reafirmado).
+- El modelo plano tras RL gana sobre todo por brevedad (de 503 a 94 tokens), no por mejor calculo.
+- Riesgo de alucinacion en texto general no evaluado; sesgos no documentados.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo es un port no oficial de Qwenputer (MIT) y no esta afiliado ni respaldado por su autor original.
+- Requiere MLX; no hay pesos GGUF ni soporte documentado para otros runtimes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/johnhalloran/qwenputer-0.8b-chip8-mlx-rl
 - Modelo base: https://huggingface.co/johnhalloran/qwenputer-0.8b-chip8-mlx
-- Repositorio del autor (código, harness, tests, resultados): https://github.com/johnhalloran321/qwenputer-rl
-- Circuito upstream y método de merge (MIT, Divyansh Agrawal): https://github.com/divagr18/qwenputer
+- Codigo, harness, tests y resultados crudos: https://github.com/johnhalloran321/qwenputer-rl
+- Proyecto upstream Qwenputer (MIT, Divyansh Agrawal): https://github.com/divagr18/qwenputer

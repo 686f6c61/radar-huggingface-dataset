@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Ninite - Install or Update Multiple Apps at Once",
-      "url": "https://ninite.com/",
-      "snippet": "Feb 14, 2019 · The easiest, fastest way to update or install software. Ninite downloads and installs programs automatically in the …"
-    },
-    {
-      "title": "Nanite-Labs (Nanites) - Hugging Face",
-      "url": "https://huggingface.co/Nanite-Labs/models",
-      "snippet": "Sort: Recently updated Nanite-Labs/nanites-thangka-1.5-alpha Updated about 12 hours ago Nanite-Labs/nanites-whaler-1b-chat Updated about 12 hours ago System theme Company"
-    },
-    {
-      "title": "Nanite Virtualized Geometry in Unreal Engine | Unreal Engine 5.8 ...",
-      "url": "https://dev.epicgames.com/documentation/unreal-engine/nanite-virtualized-geometry-in-unreal-engine?lang=en-US",
-      "snippet": "Learn about Nanite's virtualized geometry system and how it achieves pixel scale detail and high object counts in Unreal Engine."
-    },
-    {
-      "title": "Nanite · GitHub",
-      "url": "https://github.com/Project-Nanite/",
-      "snippet": "Nanite is a specialized Debian-based Linux distribution designed for AI engineers and Vibe Coders. It integrates various AI models, agents, and applications directly into the operating system, providing users with immediate access to AI assistance through Large Language Models (LLMs)."
-    },
-    {
-      "title": "Nanorobot — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Nanorobot",
-      "snippet": "sation des textes de cette page, voyez comment citer les auteurs et mentionner la licence."
-    }
-  ]
+  "sources": []
 }

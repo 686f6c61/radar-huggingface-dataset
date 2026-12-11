@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "At1uri/almgren-chriss-execution-policy-engine",
+  "slug": "at1uri-almgren-chriss-execution-policy-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/almgren-chriss-execution-policy-engine",
+  "created_at": "2026-12-11T04:15:30.000Z",
+  "updated_at": "2026-12-11T04:15:35.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "numpy",
+  "languages": [],
+  "tags": [
+    "numpy",
+    "safetensors",
+    "almgren_chriss_execution_policy",
+    "quantitative-finance",
+    "optimal-execution",
+    "almgren-chriss",
+    "obizhaeva-wang",
+    "market-impact",
+    "implementation-shortfall",
+    "tabular-regression",
+    "dataset:At1uri/optimal-execution-impact-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2581,
+  "parameters_human": "2581",
+  "storage_bytes": 11100,
+  "storage_human": "11100 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Optimal Execution Slice Velocity Prediction",
+      "dataset": "At1uri/optimal-execution-impact-benchmarks",
+      "metric": "Out-of-Sample Information Coefficient (Pearson IC)",
+      "value": 0.9941
+    },
+    {
+      "task": "Optimal Execution Slice Velocity Prediction",
+      "dataset": "At1uri/optimal-execution-impact-benchmarks",
+      "metric": "Urgency Direction Hit Rate",
+      "value": 97.6
+    },
+    {
+      "task": "Optimal Execution Slice Velocity Prediction",
+      "dataset": "At1uri/optimal-execution-impact-benchmarks",
+      "metric": "Prediction MSE",
+      "value": 0.00076
+    },
+    {
+      "task": "Optimal Execution Slice Velocity Prediction",
+      "dataset": "At1uri/optimal-execution-impact-benchmarks",
+      "metric": "Mean Implementation Shortfall Savings vs TWAP (bps)",
+      "value": 3.273
+    }
+  ],
+  "sources": [
+    {
+      "title": "Joe Rainwater, MBA - Senior Controls Engineer at Packsize | LinkedIn",
+      "url": "https://www.linkedin.com/in/joe-rainwater-mba-494a7262",
+      "snippet": "View Joe Rainwater, MBA’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
+}

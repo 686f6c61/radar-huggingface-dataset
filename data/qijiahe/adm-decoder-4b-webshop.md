@@ -2,100 +2,88 @@
 
 ## Resumen
 
-ADM-Decoder-4B-WebShop es un adaptador LoRA de seleccion de acciones (action decision model, ADM) construido sobre Qwen/Qwen3.5-4B. Lo publica el usuario QijiaHe como componente del pipeline GiGPO para el entorno WebShop, un benchmark de compra web simulada en el que un agente navega un catalogo y ejecuta acciones para satisfacer un objetivo humano. El modelo no actua directamente sobre el entorno: recibe el estado y cinco acciones candidatas generadas por un actor congelado (GiGPO-Qwen2.5-7B-Instruct-WebShop) y emite un unico indice entre 1 y 5 indicando cual seleccionar.
+ADM-Decoder-4B-WebShop es un adaptador LoRA de tipo action decision model (ADM) desarrollado por QijiaHe para el entorno WebShop, un benchmark de compra de productos en navegador simulado. El modelo no genera acciones directamente, sino que actua como arbitro entre cinco acciones candidatas propuestas por un actor congelado (GiGPO-Qwen2.5-7B-Instruct-WebShop), seleccionando cual de ellas ejecutar mediante una salida estructurada `{"selection": N}`.
 
-El repositorio contiene solo el adaptador LoRA original (64.929.792 parametros entrenables, unos 260 MB, repo de 0,3 GB), no los pesos fusionados del modelo base de 4B. Se debe cargar sobre la revision fijada de Qwen3.5-4B. El checkpoint publicado es `checkpoint-300`, elegido por menor perdida de desarrollo, tras 626 pasos de optimizador y 2 epocas sobre 5.000 estados de entrenamiento y 500 de validacion.
+El modelo se construye sobre Qwen/Qwen3.5-4B mediante PEFT con rango LoRA 32, y se entrena con 5.000 estados de entrenamiento y 500 de validacion etiquetados por GPT-6.1 Sol antes de la ejecucion. Forma parte del trabajo *Action Decision Models for Computer Use* (arXiv:2612.11711), que propone separar la propuesta de acciones de la decision final como estrategia para mejorar agentes de uso de computador.
 
-Su relevancia es acotada pero concreta: documenta un experimento controlado de seleccion pre-ejecucion sobre politicas de agente, con procedencia verificable (SHA-256 del adaptador, hashes de dataset y revisiones fijadas). No es un modelo de proposito general ni un sustituto del actor; es una pieza de investigacion reproducible para evaluar seleccion de acciones en agentes web.
+Su relevancia radica en que introduce un patron arquitectonico de "decoder separado" para agentes: en lugar de pedir a un unico modelo que razone y actue, se desacopla la generacion de candidatos de la seleccion final, lo que permite usar modelos mas pequenos y especializados en la fase critica de decision. La licencia Apache 2.0 facilita su reutilizacion, aunque el modelo base y el actor conservan sus terminos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3.5-4B; inferencia via `Qwen3_5ForConditionalGeneration` |
-| Parametros totales | Base 4B (no redistribuido) + 64.929.792 parametros entrenables del adaptador |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Corte de entrenamiento de 32.768 tokens; el actor asociado opera con contexto de 16.384 tokens |
-| Tipos de cuantizacion | No disponible (el autor no publica versiones cuantizadas; el adaptador se distribuye en bf16 safetensors) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | No disponible (los pesos base y del actor conservan sus terminos upstream) |
-| Formato de pesos | safetensors (adaptador PEFT); requiere el base Qwen3.5-4B en safetensors |
-
-Otros datos de configuracion: LoRA con rank 32, alpha 64 y dropout 0.05; learning rate 1e-4; batch efectivo 16; decodificacion greedy con 32 tokens de salida en la ruta historica.
+| Arquitectura | LoRA adapter (PEFT) sobre transformer decoder Qwen3.5; salida estructurada de seleccion 1-5 |
+| Parametros totales | 4B en el modelo base (Qwen3.5-4B); el adaptador LoRA anade un subconjunto no especificado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3.5-4B; no declarada en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16 para inferencia; el adaptador se distribuye en safetensors) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 (modelo base y actor con terminos upstream propios) |
+| Formato de pesos | safetensors (adaptador LoRA PEFT); requiere el modelo base Qwen/Qwen3.5-4B @ 851bf6e8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 insertado sobre Qwen3.5-4B, un transformer denso de 4.000 millones de parametros. La tarea formulada es de clasificacion generativa: el prompt contiene el estado de WebShop y cinco acciones candidatas producidas por el actor congelado GiGPO-Qwen2.5-7B-Instruct-WebShop, y el modelo debe emitir `{"selection": N}` con N entre 1 y 5. La ruta de inferencia usa `Qwen3_5ForConditionalGeneration`, precision bf16, atencion SDPA, decodificacion greedy y plantilla de chat con thinking desactivado (etiquetas think deshabilitadas).
+El modelo es un adaptador LoRA de rango 32 aplicado sobre Qwen/Qwen3.5-4B (revision 851bf6e8), un transformer decoder con soporte multimodal segun el procesador `Qwen3_5ForConditionalGeneration`. La cabeza funcional no es generativa libre: el modelo recibe el historial de mensajes del entorno WebShop (estado, observacion, cinco acciones candidatas propuestas por el actor GiGPO-Qwen2.5-7B-Instruct-WebShop) y emite un JSON con el indice de la accion a ejecutar, con `enable_thinking=False` en el template de chat.
 
-El entrenamiento se realizo sobre el dataset QijiaHe/ADM-WebShop-Data (5.000 estados de entrenamiento, 500 de validacion), con etiquetado de profesor `gpt-6.1-sol` en modalidad pre-ejecucion, es decir, la decision se toma antes de ejecutar la accion. Se completaron 626 pasos de optimizador en 2 epocas, con corte de secuencia de 32.768 tokens, y se selecciono el checkpoint de menor perdida de desarrollo (no el ultimo paso). El autor indica que el archivo de pesos es byte-identico al adaptador usado en la evaluacion nativa completada; solo se sustituyo la ruta local del base por el ID publico con revision fija. No se produjo reentrenamiento, fusion, cuantizacion ni reevaluacion en la subida publica.
+El entrenamiento usa el dataset QijiaHe/ADM-WebShop-Data con 5.000 estados de train y 500 de validacion, etiquetados por GPT-6.1 Sol antes de la ejecucion (es decir, con la accion optima conocida a priori). Se optimiza con learning rate 1e-4 durante 2 epocas y se conserva el checkpoint con menor perdida de validacion. La innovacion principal es el desacople actor-decisor: el actor propone cinco candidatos y el ADM elige, lo que reduce el espacio de decision y permite especializar un modelo pequeno en la fase critica.
 
 ## Capacidades
 
-- Seleccion de acciones discretas: dado un estado y cinco candidatas, devuelve un indice de 1 a 5 como decision pre-ejecucion.
-- Razonamiento sobre estado de entorno web: interpreta observaciones textuales de catalogo y objetivo del usuario para puntuar candidatas.
-- Formato de salida estructurado y restringido: JSON `{"selection": N}`, lo que facilita el parseo en pipelines.
-- Integracion como componente de agente: se combina con un actor congelado y un entorno externo; no ejecuta acciones por si mismo.
-- Capacidades heredadas del base Qwen3.5-4B (generacion de texto y comprension en ingles), aunque el adaptador esta especializado en la tarea de seleccion.
-- Sin soporte documentado de tool calling, vision, audio ni modo thinking en esta configuracion (thinking desactivado en la ruta de inferencia).
-- Multilingue: solo ingles declarado.
+- Seleccion de acciones entre cinco candidatas en entornos WebShop, con salida JSON `{"selection": N}` (N entre 1 y 5).
+- Razonamiento sobre estado de navegacion y observaciones de la pagina para elegir la accion mas adecuada.
+- Integracion con un actor externo (GiGPO-Qwen2.5-7B-Instruct-WebShop) mediante un protocolo fijo de mensajes y orden de candidatos.
+- Soporte de inferencia determinista (`do_sample=False`) para reproducibilidad en evaluacion.
+- Capacidades multilingues limitadas al ingles segun la model card.
+- No se declaran capacidades de tool calling, agentes multi-paso autonomos, vision o audio mas alla de lo que herede del modelo base.
 
 ## Casos de uso
 
-- Investigacion en seleccion de acciones para agentes web: usar el adaptador como modulo de reranking de candidatas generadas por un actor en entornos tipo WebShop, comparando su tasa de exito frente a politicas greedy.
-- Experimentos de destilacion de profesor: el modelo esta etiquetado por `gpt-6.1-sol`; sirve para estudiar como un selector pequeno aproxima decisiones de un profesor en tareas de navegacion.
-- Evaluacion reproducible de pipelines GiGPO: al fijar revisiones del base y del actor, permite replicar el protocolo de comparacion de selectores (greedy, Sol y ADM) sobre las mismas 500 tareas.
-- Seleccion pre-ejecucion en entornos simulados: como filtro de seguridad que elige entre acciones propuestas antes de que el actor las ejecute, reduciendo acciones erroneas en entornos con coste de error.
-- Benchmark de adaptadores PEFT: ejemplo de referencia para medir el impacto de un LoRA de ~65M parametros sobre un base de 4B en una tarea de decision.
-- Componente de sistemas de agentes multi-paso: integrarlo como arbitro entre varias muestras del actor (temperature 0.7, top-p 0.9) para consolidar una accion por paso.
+- Evaluacion de agentes WebShop: usar el ADM como capa de decision sobre un actor congelado para medir la tasa de exito en tareas de compra simulada, comparando la seleccion del ADM con la del actor solo.
+- Investigacion en desacople actor-decisor: replicar el patron de ADM para estudiar si un modelo pequeno (4B) puede igualar o superar a un actor grande (7B) en la fase de seleccion de accion.
+- Pipeline de agentes de uso de computador: integrar el ADM como modulo de arbitraje entre candidatos generados por un LLM mayor, reduciendo el coste de la fase de decision.
+- Generacion de datos de preferencia: usar las selecciones del ADM para etiquetar trayectorias y entrenar actores con RL o DPO.
+- Prototipado rapido de entornos de e-commerce: adaptar el formato de mensajes y candidatos para entornos con estructura similar (seleccion entre N opciones con observacion textual).
+- Benchmarking de robustez: evaluar como varia la seleccion del ADM ante perturbaciones en el orden de candidatos o en la observacion, al ser un modelo pequeno y determinista.
 
 ## Benchmarks y rendimiento
 
-Evaluacion historica sobre 500 tareas de test con objetivos humanos nativos (indices 0-499), catalogo completo, maximo 30 acciones por tarea, semilla 42, observaciones solo texto e historial de dos pasos. El selector compara cinco muestras del actor GiGPO; el actor tiene limite de salida de 4.096 tokens y contexto de 16.384.
-
-| Metodo | Tareas exitosas | Tasa de exito |
-|---|---:|---:|
-| Actor GiGPO greedy | 201/500 | 40,2% |
-| GiGPO + selector Sol | 221/500 | 44,2% |
-| GiGPO + este ADM | 209/500 | 41,8% |
-
-El autor advierte que son comparaciones controladas de selectores con presupuestos de candidatas distintos (greedy frente a cinco candidatas) y que no reproducen el protocolo del paper original de GiGPO. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el base Qwen3.5-4B en bf16 ocupa aproximadamente 8 GB de pesos; sumando el adaptador (~260 MB) y overhead de activaciones, se recomienda al menos 12-16 GB de VRAM para la ruta de inferencia documentada.
-- GPU recomendadas: A100, H100 o L40S para lotes y contexto largo; RTX 4090 (24 GB) suficiente para inferencia en bf16 con contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 4090 y previsiblemente en RTX 3090 (24 GB); en GPUs de 16 GB puede requerir cuantizacion del base, no publicada por el autor.
-- Despliegue: Transformers con soporte Qwen3.5, PEFT 0.18.1 o superior y PyTorch compatible; ruta documentada con `Qwen3_5ForConditionalGeneration`, SDPA y decodificacion greedy. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponibles. La generacion es de solo 32 tokens en greedy, lo que mantiene el coste por decision bajo, pero no se publican cifras medidas.
+- VRAM estimada para inferencia: el modelo base Qwen3.5-4B en bfloat16 requiere aproximadamente 8-9 GB de VRAM; el adaptador LoRA anade una cantidad marginal (repo de 0.3 GB).
+- GPU recomendadas: A100 40GB, H100 80GB o RTX 4090 24GB para inferencia en bfloat16 sin cuantizar.
+- Cabe en GPU consumer: si, en RTX 4090 (24GB) y potencialmente en RTX 3090 (24GB) o GPUs de 16GB con cuantizacion del modelo base (no documentada en la model card).
+- Opciones de despliegue: Transformers + PEFT 0.18.1 o superior con soporte Qwen3.5; vLLM, llama.cpp u Ollama no estan documentados para este adaptador.
+- Latencia y throughput: no disponibles; la generacion esta limitada a `max_new_tokens=32` y `do_sample=False`, lo que sugiere latencias bajas por paso, pero no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ADM-Decoder-4B-WebShop (este) | Base 4B + LoRA 65M | 32.768 (entrenamiento) | Seleccion entre 5 acciones en WebShop | No disponible | Hugging Face, adaptador |
-| GiGPO-Qwen2.5-7B-Instruct-WebShop (actor) | 7B | 16.384 | Generacion de acciones en WebShop | Upstream (no disponible en la ficha) | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Generacion de texto general | Upstream | Hugging Face |
-| Selector Sol (`gpt-6.1-sol`) | No disponible | No disponible | Seleccion de acciones (profesor) | Propietaria | No disponible |
+| ADM-Decoder-4B-WebShop | 4B (base) + LoRA | no disponible | Seleccion entre 5 acciones WebShop | apache-2.0 | Hugging Face |
+| GiGPO-Qwen2.5-7B-Instruct-WebShop (actor) | 7B | no disponible | Generacion de acciones candidatas | upstream Qwen | Hugging Face |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Generacion general | upstream Qwen | Hugging Face |
 
-La comparativa directa de rendimiento entre estos componentes solo existe en la tabla de benchmarks anterior (40,2% greedy, 44,2% Sol, 41,8% ADM sobre 500 tareas). No se dispone de comparaciones con otros ADM publicos.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: solo selecciona entre cinco candidatas en WebShop; no genera acciones ni opera sobre el entorno por si mismo.
-- Rendimiento inferior al selector Sol en la evaluacion historica (41,8% frente a 44,2%), por lo que no es el mejor selector del experimento.
-- Presupuestos de comparacion no equivalentes entre greedy y seleccion de cinco candidatas; los resultados no son directamente extrapolables al protocolo del paper GiGPO.
-- Solo ingles declarado; el comportamiento en otros idiomas no esta documentado.
-- Licencia no disponible: no se puede asumir uso comercial sin verificar los terminos del base Qwen3.5-4B y del actor upstream.
-- Riesgo de alucinacion y de salida fuera de rango: el modelo puede emitir un indice no valido; el pipeline debe validar el JSON y el rango 1-5.
-- Requiere revisiones fijas del base y del actor para reproducir resultados; usar otras revisiones invalida la comparacion.
-- No se redistribuyen pesos del base ni del actor; el adaptador depende de descargar ambos por separado.
-- Sin versiones cuantizadas ni integraciones de servido de alto rendimiento documentadas.
-- Cero descargas y cero likes en el momento de la consulta: ecosistema de validacion externa practicamente inexistente.
+- El modelo solo emite una seleccion entre cinco candidatas; no genera acciones libres ni texto abierto, por lo que su utilidad esta acotada al protocolo actor-decisor de WebShop.
+- Depende criticamente del actor GiGPO-Qwen2.5-7B-Instruct-WebShop y del orden de candidatos; alterar el formato de mensajes o el orden invalida la seleccion.
+- Entrenado exclusivamente en ingles y sobre el entorno WebShop; no se garantiza generalizacion a otros dominios o idiomas.
+- Riesgo de alucinacion en la seleccion si el estado u observacion difieren de la distribucion de entrenamiento (5.000 estados etiquetados por GPT-6.1 Sol).
+- Las etiquetas de entrenamiento provienen de un modelo profesor (GPT-6.1 Sol) y pueden heredar sus sesgos o errores.
+- La licencia apache-2.0 cubre el adaptador, pero el modelo base Qwen3.5-4B y el actor conservan sus terminos upstream; verificar antes de uso comercial.
+- No se documentan capacidades de tool calling, agentes multi-paso ni vision propias; cualquier capacidad de ese tipo depende del modelo base y no esta validada en este adaptador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/QijiaHe/ADM-Decoder-4B-WebShop
-- Dataset de entrenamiento: https://huggingface.co/datasets/QijiaHe/ADM-WebShop-Data
+- Hugging Face: https://huggingface.co/QijiaHe/ADM-Decoder-4B-WebShop
+- Dataset: https://huggingface.co/datasets/QijiaHe/ADM-WebShop-Data
+- Paper: https://arxiv.org/abs/2612.11711
+- Codigo: https://github.com/RAIVNLab/action-decision-models
+- Coleccion: https://huggingface.co/collections/zixianma/action-decision-models-6b131876ae64dcd96c2f4982
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Actor congelado GiGPO: https://huggingface.co/langfeng01/GiGPO-Qwen2.5-7B-Instruct-WebShop
-- Documentacion de Qwen3.5 en Transformers: https://huggingface.co/docs/transformers/model_doc/qwen3_5
+- Actor GiGPO: https://huggingface.co/langfeng01/GiGPO-Qwen2.5-7B-Instruct-WebShop
+- Documentacion Qwen3.5 en Transformers: https://huggingface.co/docs/transformers/model_doc/qwen3_5

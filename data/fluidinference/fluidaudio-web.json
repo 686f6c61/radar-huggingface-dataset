@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FluidInference/fluidaudio-web · Hugging Face",
-      "url": "https://huggingface.co/FluidInference/fluidaudio-web",
-      "snippet": "FluidInference / fluidaudio-web like 0 Follow Fluid Inference Community 117 webgpu wasm in-browser asr tts vad speech fluidaudio License:mit Model card FilesFiles and versions xet Community Copy to bucket new FluidAudio Web — raw model weights Layout (one folder per engine) Format"
-    },
-    {
-      "title": "GitHub - FluidInference/fluidaudio-web: In-browser inference for ...",
-      "url": "https://github.com/FluidInference/fluidaudio-web",
-      "snippet": "In-browser inference for FluidAudio&#x27;s core models via WebGPU + WebAssembly — no server, no upload, everything runs client-side. This is the browser sibling of the Swift/CoreML FluidAudio framework and the Rust/WASM FluidVad."
-    },
-    {
-      "title": "FluidInference (Fluid Inference Community) - Hugging Face",
-      "url": "https://huggingface.co/FluidInference",
-      "snippet": "Org profile for Fluid Inference Community on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "GitHub - FluidInference/FluidAudio: Frontier CoreML audio models in ...",
-      "url": "https://github.com/FluidInference/FluidAudio",
-      "snippet": "FluidAudio is a Swift SDK for fully local, low-latency audio AI on Apple devices, with inference offloaded to the Apple Neural Engine (ANE), resulting in less memory and generally faster inference. The SDK includes state-of-the-art speaker diarization, transcription, and voice activity detection via ..."
-    },
-    {
-      "title": "FluidInference/FluidAudio | DeepWiki",
-      "url": "https://deepwiki.com/FluidInference/FluidAudio",
-      "snippet": "This document provides a high-level introduction to FluidAudio, a Swift SDK for fully local, low-latency audio AI on Apple platforms. It covers the SDK&#x27;s core capabilities, architectural design, and d"
-    }
-  ]
+  "sources": []
 }

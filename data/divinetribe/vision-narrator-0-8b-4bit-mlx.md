@@ -2,101 +2,96 @@
 
 ## Resumen
 
-Vision Narrator 0.8B (4-bit MLX) es un modelo de visión-lenguaje afinado por divinetribe a partir de Qwen/Qwen3.5-0.8B, con 852.985.920 parámetros totales (unos 853 millones). Su propósito es responder, en una sola frase hablada, a las preguntas que personas ciegas o con baja visión hacen sobre lo que tienen delante: si una luz está encendida, cuánto suma una factura o qué dice una pantalla. Es el modelo que impulsa la aplicación RealTime AI Cam, disponible en App Store y Google Play, y que funciona íntegramente en el dispositivo.
+Vision Narrator 0.8B es un modelo de visión-lenguaje (VLM) de pequeñas dimensiones desarrollado por divinetribe (Nice Dreamz) como motor del motor de la aplicación RealTime AI Cam, una app gratuita de cámara asistiva para personas ciegas y con baja visión. El modelo parte de Qwen/Qwen3.5-0.8B y se ha afinado mediante LoRA para responder preguntas concretas sobre imágenes del entorno cotidiano (lectura de documentos, identificación de objetos, estado de electrodomésticos) en lugar de generar descripciones genéricas.
 
-La relevancia del modelo está en su tamaño y en su enfoque de entrenamiento: en lugar de describir la imagen completa, la versión v09 se ha reentrenado con el conjunto VizWiz para colocar la respuesta primero (un sí/no, un número, un color o el texto impreso) y añadir contexto solo si aporta. El resultado es un modelo de aproximadamente 620 MB que cabe en un teléfono de 2022 (probado en un iPhone 14 Pro Max) y que responde sin conexión.
+La versión aquí descrita es la variante cuantizada a 4 bits en formato MLX, pensada para ejecutarse íntegramente en dispositivo (iPhone y Android) sin conexión a red. El modelo completo tiene 852.985.920 parámetros y ocupa aproximadamente 1,3 GB en el repositorio, con un peso en ejecución de unos 620 MB según la model card. La torre de visión se mantiene en precisión completa, mientras que la parte lingüística se cuantiza a 4 bits con cuantización afín de grupo 64.
 
-Técnicamente combina una torre de visión a precisión completa con una mitad lingüística cuantizada a 4 bits (afín, tamaño de grupo 64), empaquetada en formato MLX para Apple Silicon. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
+Su relevancia radica en la combinación de tres factores: tamaño reducido apto para hardware móvil de 2022, entrenamiento específico sobre el dataset VizWiz (preguntas formuladas por usuarios ciegos sobre sus propias fotos) y una política explícita de decir "no puedo saberlo" cuando la imagen no permite responder, lo que reduce el riesgo de alucinación en un contexto de accesibilidad. La licencia Apache 2.0 permite uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language basada en transformer Qwen3.5 (tag `qwen3_5`), torre de visión a precisión completa más LLM cuantizado |
-| Parámetros totales | 852.985.920 (unos 853 M) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer visión-lenguaje (base Qwen3.5-0.8B, afinado con LoRA) |
+| Parametros totales | 852.985.920 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | 4 bits en la mitad lingüística (afín, group size 64); torre de visión a precisión completa; el autor documenta que 8 bits en visión baja la precisión al 96,2 % y 4 bits al 91,5 % |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | 4 bits afín, grupo 64 (parte lingüística); torre de visión en precisión completa |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors en formato MLX (`mlx`, `safetensors`); repositorio de 1,3 GB |
-| Modelo base | Qwen/Qwen3.5-0.8B (relación: finetune) |
-| Ajuste | LoRA sobre el modelo base |
-| Pipeline | image-text-to-text |
-| Tamaño en dispositivo | Aproximadamente 620 MB |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-0.8B y le añade una torre de visión, manteniendo esta última en precisión completa mientras la parte lingüística se cuantiza a 4 bits con cuantización afín y tamaño de grupo 64. El autor justifica esta decisión con datos: comprimir la visión degrada la lectura de importes monetarios, con una precisión del 96,2 % a 8 bits y del 91,5 % a 4 bits frente a la precisión completa. El ajuste se realizó mediante LoRA sobre el modelo base, según los tags del repositorio.
+El modelo es un VLM construido sobre Qwen3.5-0.8B, un transformer de 0,8 mil millones de parámetros. La adaptación se realizó mediante LoRA (fine-tuning de bajo rango) sobre el modelo base, con el objetivo de especializarlo en respuesta a preguntas visuales formuladas por personas ciegas. La parte lingüística se cuantiza a 4 bits con cuantización afín y tamaño de grupo 64, mientras que la torre de visión se mantiene en precisión completa; según la model card, comprimir la visión degrada la lectura de importes monetarios (8 bits de visión baja la precisión al 96,2 % y 4 bits al 91,5 %).
 
-El entrenamiento de la versión v09 se centró en preguntas reales que personas ciegas formularon sobre fotos tomadas por ellas mismas, extraídas del conjunto VizWiz VQA. El objetivo era corregir el comportamiento de versiones anteriores, que describían la escena completa independientemente de la pregunta. No se especifican en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni si se emplearon técnicas de RLHF o DPO. El autor sí documenta una evaluación sobre 295 preguntas de VizWiz cuyas fotos quedaron fuera del entrenamiento, con la métrica estándar de VizWiz (acuerdo con 10 respuestas humanas).
+El entrenamiento se centró en el dataset VizWiz, que recoge preguntas reales de usuarios ciegos sobre fotos tomadas por ellos mismos. La versión v09 se reentrenó para priorizar la respuesta directa sobre la descripción extensa: la respuesta (sí/no, un número, un color, un nombre o el texto impreso) aparece primero y solo después, si aporta, un breve contexto de ubicación o causa. No se dispone de datos sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto e image-to-text: descripción de escenas, objetos y su localización espacial.
-- Respuesta a preguntas visuales (VQA) con la respuesta en primer lugar: sí/no, números, colores, nombres o texto impreso.
-- Lectura de documentos: identificación de qué es un documento, quién lo envía, el importe y las consecuencias de no pagarlo.
-- Modo de descripción de escena con referencias espaciales ("a tu izquierda", "justo delante").
-- Reconocimiento de que no puede responder: declara explícitamente cuando la foto es demasiado oscura, está cortada o no muestra la respuesta, y sugiere cómo repetir la captura.
-- Conversación de un solo turno orientada a accesibilidad, con dos system prompts predefinidos (modo pregunta y modo descripción).
-- Ejecución totalmente offline en dispositivo (Apple Silicon, iOS y Android mediante MLX).
-- Capacidades multilingües: no disponibles; solo inglés.
-- Tool calling, function calling, agentes y razonamiento multi-paso: no documentados en la información disponible.
+- Generación de respuestas visuales a preguntas en una sola frase hablada, con la respuesta al principio.
+- Descripción de escenas con orientación espacial relativa (qué hay delante, a la izquierda, cerca o lejos).
+- Lectura de documentos: identificación del tipo de carta, remitente, importe y consecuencias (por ejemplo, fecha de corte de servicio).
+- Preguntas de sí/no sobre estado de objetos (luz encendida, vaso lleno, pantalla activa).
+- Preguntas numéricas (importes, cantidades, fechas).
+- Detección de imágenes no legibles o incompletas y emisión de una instrucción de recaptura ("la foto está demasiado oscura, añade luz o usa el flash").
+- Reconocimiento de que no puede responder ("no puedo saberlo") en fotos no respondibles, con una tasa del 92 % en la versión v09.
+- Ejecución completamente offline en dispositivo (iPhone 14 Pro Max probado).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistencia a personas ciegas o con baja visión: el modelo responde en una frase corta a preguntas como "¿está encendida esta luz?" o "¿está llena esta taza?", con la respuesta primero, lo que permite consumirla por voz de forma inmediata.
-- Lectura de correspondencia y facturas: identifica el tipo de documento, el remitente, el importe y la fecha de vencimiento, y advierte de las consecuencias del impago; útil para gestionar correo físico sin ayuda externa.
-- Verificación de estado de electrodomésticos: comprueba si un piloto está encendido, si un depósito necesita agua o si un dispositivo muestra algún indicador luminoso, con respuestas de sí/no de alta precisión (62,5 % en preguntas de sí/no en la evaluación del autor).
-- Lectura de pantallas y displays: determina si una pantalla está encendida, apagada o muestra texto, y avisa cuando la imagen es demasiado borrosa para leerla.
-- Aplicaciones móviles de accesibilidad en producción: al ocupar unos 620 MB y ejecutarse offline en un iPhone 14 Pro Max, puede integrarse en apps iOS y Android sin depender de la nube ni de la conectividad del usuario.
-- Descripción de entornos para orientación: describe qué hay delante y a los lados con referencias espaciales, lo que ayuda a situarse en una habitación o a localizar objetos cercanos.
-- Revisión de calidad de captura: el modelo indica cuándo la foto está cortada o mal iluminada y sugiere cómo repetirla, lo que reduce la frustración en flujos de captura guiada.
+- Asistencia a personas ciegas en lectura de correspondencia: el modelo identifica el tipo de carta, el remitente, el importe y la fecha límite, y avisa de las consecuencias de no pagar. Es adecuado porque se entrenó específicamente para extraer esos cuatro datos de una foto de documento.
+- Identificación del estado de electrodomésticos: preguntas como "¿está encendida la luz del lavavajillas?" reciben una respuesta de sí/no en una frase corta, apta para síntesis de voz, gracias al reentrenamiento de v09 sobre preguntas reales de VizWiz.
+- Descripción de entorno para orientación: el modelo indica qué obstáculos hay delante y a los lados ("un colchón blanco justo delante, una persona en el suelo a tu izquierda"), útil para desplazamientos en interiores.
+- Verificación de contenido de recipientes o envases: "¿está lleno el vaso?", "¿qué pone en esta etiqueta?"; el modelo responde con el dato concreto en lugar de una descripción genérica.
+- Aplicaciones móviles de accesibilidad: al ejecutarse offline en un iPhone 14 Pro Max con unos 620 MB, permite integrarse en apps iOS y Android sin dependencia de servidores ni coste de inferencia en la nube.
+- Validación de calidad de captura en tiempo real: cuando la foto está borrosa, oscura o recortada, el modelo devuelve una instrucción de recaptura concreta, lo que mejora la tasa de éxito en el siguiente intento.
+- Investigación en VQA de bajo presupuesto computacional: sirve como línea base reproducible (Apache 2.0, pesos MLX) para experimentos de visión-lenguaje en dispositivo.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 295 preguntas de VizWiz con fotos excluidas del entrenamiento, métrica estándar de VizWiz (acuerdo con 10 respuestas humanas):
+Resultados publicados en la model card sobre 295 preguntas de VizWiz cuyas fotos quedaron fuera del entrenamiento, con la métrica estándar de VizWiz (acuerdo con 10 respuestas humanas):
 
-| Métrica | v08 | v09 |
+| Metrica | v08 | v09 |
 |---|---|---|
 | Precisión global | 46,1 % | 66,4 % |
 | Preguntas de sí/no | 10,9 % | 62,5 % |
 | Preguntas numéricas | 47,3 % | 61,3 % |
 | Otras preguntas | 50,2 % | 60,7 % |
-| Acierta al decir "no puedo saberlo" en fotos sin respuesta | 78,0 % | 92,0 % |
+| Acierta al decir "no puedo saberlo" en fotos no respondibles | 78,0 % | 92,0 % |
 | Coloca la respuesta primero | 34,6 % | 65,8 % |
 
-Prueba de descripción de escenas: 192/200 hechos correctos en v09 frente a 194/200 en v08. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+En la prueba interna de descripción de escenas, la versión v09 obtuvo 192/200 hechos correctos, frente a 194/200 de v08. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo pesa aproximadamente 620 MB en su formato de 4 bits, por lo que la inferencia requiere del orden de 1 GB de memoria unificada o VRAM, sin contar el contexto y los buffers de la torre de visión.
-- GPU recomendadas: Apple Silicon (probado en iPhone 14 Pro Max); el formato MLX está orientado a chips de Apple. Para GPU NVIDIA no se documenta soporte en la información disponible.
-- Cabe en GPU de consumo: sí, por tamaño; en el ecosistema Apple cabe en iPhone y iPad recientes. No se documenta compatibilidad con RTX 4090, A100 o H100.
-- Opciones de despliegue: `mlx-vlm` (librería declarada, con `load`, `generate` y `apply_chat_template`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor solo indica que funciona completamente offline en un iPhone 14 Pro Max.
+- VRAM/espacio en memoria estimado: unos 620 MB para los pesos en ejecución según la model card; el repositorio ocupa 1,3 GB.
+- Probado en iPhone 14 Pro Max, completamente offline, lo que sitúa el requisito en el rango de un dispositivo móvil de gama alta de 2022.
+- Cabe en GPUs de consumo con holgura; cualquier GPU con más de 2 GB de memoria libre puede alojarlo. No se especifican modelos concretos de GPU de escritorio en la información disponible.
+- Despliegue: la librería indicada es MLX (mlx-vlm), orientada a Apple Silicon. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Vision Narrator 0.8B 4-bit MLX | 853 M | No disponible | VQA de accesibilidad, on-device, inglés | Apache 2.0 | Hugging Face, app iOS y Android |
-| Qwen/Qwen3.5-0.8B (base) | 0,8 B | No disponible | LLM multimodal base sin ajuste específico | No disponible en la información | Hugging Face |
-| Otros modelos de accesibilidad visual de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Vision Narrator 0.8B (este) | 852.985.920 | No disponible | VQA asistiva para ciegos, en dispositivo | Apache 2.0 | Hugging Face, MLX |
+| Qwen3.5-0.8B (base) | ~0,8 mil millones | No disponible | Modelo de lenguaje general | No disponible en la información | Hugging Face |
+| Alternativas VLM pequeñas (p. ej. variantes de 1-2B) | No disponible | No disponible | VQA general | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo inglés; no hay soporte documentado de castellano ni de otros idiomas.
-- Punto débil conocido: la dirección del ascensor. Ante "¿el ascensor sube o baja?" suele responder que no puede saberlo; con la pregunta reformulada ("¿qué flecha está iluminada?") acierta la mayoría de las veces. El autor anuncia que la próxima versión abordará los indicadores de dirección.
-- Precisión global limitada: un 66,4 % en VizWiz implica que aproximadamente uno de cada tres casos no coincide con el consenso humano; no es adecuado como única fuente de información en decisiones críticas.
-- Riesgo de alucinación mitigado pero no eliminado: el modelo está entrenado para decir "no puedo saberlo" (92 % de acierto en fotos sin respuesta), pero sigue siendo un modelo generativo y puede producir descripciones plausibles e incorrectas.
-- Dependencia de la calidad de la imagen: fotos oscuras, borrosas o recortadas degradan la respuesta; el modelo lo advierte, pero no lo corrige.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-0.8B y de los datos de VizWiz empleados en el ajuste.
-- Ecosistema restringido: el formato MLX limita el despliegue a hardware Apple; no se documentan alternativas GGUF, ONNX o para GPU NVIDIA.
-- Sin datos publicados de contexto máximo, latencia ni throughput, lo que dificulta planificar despliegues en producción más allá del escenario móvil documentado.
-- Audiencia específica: el modelo está optimizado para accesibilidad y respuestas breves; no es una elección adecuada para tareas generales de razonamiento, código o matemáticas.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- Punto débil documentado: la dirección de ascensores. Ante "¿el ascensor sube o baja?" suele responder que no puede saberlo; con la pregunta "¿qué flecha está iluminada?" acierta en la mayoría de los casos.
+- Riesgo de alucinación mitigado pero no eliminado: la tasa de "no puedo saberlo" correcta es del 92 %, lo que implica un 8 % de casos no respondibles en los que podría generar una respuesta incorrecta.
+- La precisión global en VizWiz es del 66,4 %, insuficiente para sustituir la verificación humana en decisiones críticas (importes, fechas legales, medicación).
+- La cuantización de la torre de visión degrada la lectura de importes; el modelo publicado mantiene la visión en precisión completa, pero variantes recomprimidas perderían exactitud.
+- No se documentan sesgos demográficos ni culturales específicos; al entrenarse sobre VizWiz, hereda la distribución de ese dataset (fotos de usuarios ciegos en entornos domésticos y urbanos de habla inglesa).
+- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de conservar el aviso de licencia y el archivo NOTICE si existe.
+- Para producción en accesibilidad conviene combinar el modelo con confirmación del usuario en tareas de alto riesgo y monitorizar la tasa de respuestas erróneas por dominio.
 
 ## Enlaces
 
@@ -107,6 +102,6 @@ No se dispone de datos de benchmarks de los modelos comparables en la informaci�
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
 - App Store (iPhone): https://apps.apple.com/us/app/realtime-ai-cam/id6751230739
 - Google Play (Android): https://play.google.com/store/apps/details?id=com.mattmacosko.realtimeaicam
-- Dataset VizWiz VQA: https://vizwiz.org/tasks-and-datasets/vqa/
+- Dataset VizWiz: https://vizwiz.org/tasks-and-datasets/vqa/
 - Paper VizWiz (arXiv:1802.08218): https://arxiv.org/abs/1802.08218
-- Paper relacionado (arXiv:2002.08565): https://arxiv.org/abs/2002.08565
+- Paper VizWiz relacionado (arXiv:2002.08565): https://arxiv.org/abs/2002.08565

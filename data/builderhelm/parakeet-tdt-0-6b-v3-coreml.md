@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Parakeet-TDT-0.6B-V3-CoreML es la conversión a Core ML del modelo de reconocimiento automático del habla (ASR) multilingüe Parakeet TDT 0.6B v3 de NVIDIA, publicada por BuilderHelm. El modelo original combina un encoder Conformer con un decodificador Token-and-Duration Transducer (TDT) de 0,6 mil millones de parámetros, y esta versión lo empaqueta en cinco componentes Core ML ejecutables de forma totalmente offline sobre Apple Silicon (M1 en adelante, macOS 15+ e iOS 18+), aprovechando el Neural Engine.
+Parakeet-TDT-0.6B-V3-CoreML es la conversión a Core ML del modelo de reconocimiento automático del habla NVIDIA Parakeet TDT 0.6B v3, publicada por BuilderHelm. El modelo original emplea una arquitectura TDT (Token-and-Duration Transducer) con encoder Conformer, predictor LSTM y una red joint que emite simultáneamente logits de token y de duración. Esta versión traduce ese checkpoint a paquetes Core ML en FP16 sin reentrenamiento adicional, con el objetivo de ejecutar ASR multilingüe completamente en local sobre Apple Silicon.
 
-El interés de esta ficha reside en que traslada un modelo ASR de referencia de NVIDIA al ecosistema nativo de Apple sin reentrenamiento: los pesos del encoder, predictor y joint se mantienen en FP16 sin cuantizar, mientras que el frontend y las interfaces en coma flotante permanecen en FP32. El paquete ocupa aproximadamente 1,27 GB antes de compresión y cubre 25 idiomas europeos, lo que lo convierte en una opción relevante para transcripción local en aplicaciones macOS/iOS con requisitos de privacidad estrictos.
+La relevancia de esta conversión radica en que permite inferencia offline en dispositivos Apple (Macs con M1 o superior y iPhone con iOS 18 o posterior) sin depender de servicios en la nube ni enviar audio a terceros. El bundle pesa aproximadamente 1,27 GB y se divide en preprocesador FP32, dos etapas de encoder FP16, predictor y joint, con soporte para ventanas de 15 y 30 segundos que comparten constantes.
 
-La versión documentada es la 1.0.1 (FP16), distribuida a través del SDK BuilderHelmAudio 0.2.0 o superior. No se distribuye un modelo compilado específico para M5: los paquetes portables se compilan localmente, y la validación física se ha realizado únicamente en un Mac con M5 y en un iPhone 13.
+Cubre 25 idiomas europeos, entre ellos español, inglés, alemán, francés, italiano, portugués, neerlandés, polaco, rumano, sueco y ucraniano. Está pensado para integración vía el SDK Swift BuilderHelmAudio 0.2.0 o superior, y mantiene la licencia CC BY 4.0 del modelo base de NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Conformer (dos etapas secuenciales) + decodificador TDT (Token-and-Duration Transducer) con predictor LSTM de dos capas y 640 unidades + módulo joint |
-| Parametros totales | 0,6 mil millones (aproximado, según nombre del modelo base) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | Ventanas de audio de 15 s y 30 s (funciones `w15`/`w30`); sin límite fijo de duración de grabación en el SDK, procesado por bloques de hasta 480.001 muestras |
-| Tipos de cuantizacion | FP16 sin cuantizar en encoder, predictor y joint; FP32 en frontend e interfaces en coma flotante |
+| Arquitectura | TDT (Token-and-Duration Transducer) con encoder Conformer, predictor LSTM y red joint; convertida a Core ML |
+| Parametros totales | 0,6B (aproximadamente 600 millones, segun el nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | ventanas de audio de 15 y 30 segundos; procesamiento por bloques de hasta 480.001 muestras para grabaciones largas |
+| Tipos de cuantizacion | FP16 en encoder, predictor y joint; FP32 en frontend y interfaces de punto flotante |
 | Idiomas soportados | bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk (25 idiomas) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | Core ML `.mlpackage` (Preprocessor, Encoder, EncoderTail, Predictor, Joint) + `vocab.json` y `config.json` |
+| Formato de pesos | Core ML (.mlpackage), con vocab.json y config.json; bundle de aproximadamente 1,27 GB |
 
 ## Arquitectura y entrenamiento
 
-Esta publicación no entrena ningún modelo: es una conversión del checkpoint `nvidia/parakeet-tdt-0.6b-v3` a Core ML, sin entrenamiento adicional. El pipeline reproduce la arquitectura TDT original de NVIDIA: un encoder Conformer dividido en dos programas secuenciales (`Encoder.mlpackage` y `EncoderTail.mlpackage`) para mantenerse por debajo de 1 GB por programa, un predictor LSTM TDT de dos capas y 640 unidades, y un módulo joint que produce 8.193 logits de token y cinco logits de duración. Las dos etapas del encoder comparten pesos entre las funciones de ventana de 15 s y 30 s, de modo que añadir la función larga incrementó el tamaño del paquete solo un 3,3 % aproximadamente.
+El modelo base es un transductor TDT de NVIDIA: un encoder Conformer que procesa características log-mel, un predictor LSTM de dos capas y 640 unidades, y una red joint que produce 8.193 logits de token y cinco logits de duración. La conversión a Core ML preserva la matemática y los pesos originales en FP16, mientras que el preprocesador y las interfaces de punto flotante se mantienen en FP32. El encoder se particiona en dos programas secuenciales (Encoder y EncoderTail) por debajo de 1 GB cada uno, y las etapas corta y larga comparten constantes, lo que limita el incremento de tamaño al 3,3% al añadir la función de ventana larga.
 
-La innovación técnica de la conversión está en el frontend: un preprocesador FP32 que extrae como máximo 401 tramas log-mel crudas por predicción DFT y luego normaliza la ventana completa de 15 o 30 segundos (`normalize_w15`/`normalize_w30`). La preénfasis se evalúa en FP32 en tiempo de ejecución. Según el autor, esta ruta acotada hace estable la decodificación completa repetida y las características congeladas coinciden con la referencia de ventana completa validada dentro de 0,0000005. El vocabulario conserva las 8.192 piezas originales y el contrato de ejecución está fijado por checksum. El SDK descarga un commit fijado, verifica los SHA-256 de cada archivo, compila los paquetes portables y reutiliza su caché.
+No hay entrenamiento adicional en esta conversión. El frontend FP32 extrae como máximo 401 tramas log-mel crudas por predicción DFT y normaliza la ventana completa de 15 o 30 segundos; la preénfasis se evalúa en FP32 en tiempo de ejecución. El SDK descarga un commit fijado, verifica hashes SHA-256, compila los paquetes portables y reutiliza la caché. Para grabaciones largas, el audio se lee en bloques acotados, las ventanas conservan contexto derecho, se prefieren cortes en pausas silenciosas y se unen donde las secuencias de tokens solapadas coinciden; el estado del predictor se reinicia por ventana.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) offline en 25 idiomas europeos: búlgaro, checo, danés, alemán, griego, inglés, español, estonio, finés, francés, croata, húngaro, italiano, lituano, letone, maltés, neerlandés, polaco, portugués, rumano, ruso, eslovaco, esloveno, sueco y ucraniano.
-- Transcripción de audio completo mediante API asíncrona (`SpeechRecognizer.transcribe(file:)`), con entrada remuestreada a 16 kHz mono.
-- Procesamiento de grabaciones largas sin límite fijo de duración en el SDK: lectura por bloques acotados, ventanas con contexto derecho, cortes en pausas silenciosas y unión de secuencias de tokens solapadas que coinciden.
-- Reintentos acotados de subdivisión en ventanas con habla pero completamente en blanco, y hasta cuatro reintentos de ventana corta en audio activo y variable dentro de una ventana parcialmente en blanco.
-- Ejecución local completa: audio y transcripciones permanecen en el dispositivo.
-- Reutilización del reconocedor con peticiones serializadas y cancelación cooperativa.
-- No soporta: resultados parciales en vivo, CTC, keyword spotting, marcas de tiempo alineadas a palabra o segmento, subtítulos ni etiquetas de hablante. `ctcTranscript` es nulo y `tokens` está vacío para V3.
+- Reconocimiento automático del habla multilingüe en 25 idiomas europeos, incluido el español.
+- Transcripción offline en dispositivo, sin envío de audio a servidores externos.
+- Procesamiento de grabaciones largas sin límite fijo de duración mediante ventanas solapadas y fusión de tokens.
+- Soporte de dos ventanas de audio (15 y 30 segundos) con selección automática según la duración de la solicitud.
+- Ejecución sobre Apple Neural Engine en Macs con M1 o superior y iPhone con iOS 18 o posterior.
+- Integración mediante SDK Swift (BuilderHelmAudio 0.2.0 o superior) con API asíncrona y cancelación cooperativa.
+- No incluye resultados parciales en vivo, CTC, keyword spotting, timestamps alineados por palabra o segmento, subtítulos ni etiquetado de hablantes. `ctcTranscript` es nulo y `tokens` está vacío para V3.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en macOS/iOS: el SDK procesa grabaciones de duración arbitraria por bloques y ventanas de 15/30 s, por lo que encaja en apps de productividad que necesitan transcribir audio localmente sin enviar datos a la nube.
-- Dictado por voz en aplicaciones nativas Swift: la API `SpeechRecognizer.load(.parakeetTdtV3)` permite integrar dictado en apps de escritorio y móviles con una llamada asíncrona, manteniendo el audio en el dispositivo.
-- Subtitulado y archivado de contenido audiovisual en 25 idiomas europeos: aunque el modelo no genera marcas de tiempo alineadas, la transcripción completa por ventanas sirve para generar borradores de subtítulos que se alinean posteriormente con herramientas externas.
-- Cumplimiento y privacidad en entornos regulados: al ejecutarse íntegramente offline en Apple Silicon, es adecuado para sectores (sanidad, legal, administración) donde el audio no puede salir del dispositivo.
-- Investigación en ASR multilingüe: permite reproducir y comparar el rendimiento FP16 frente a la referencia FP32 de NVIDIA en hardware Apple, con un WER medido de 14,46 % frente a 14,52 % en el conjunto reservado multilingüe de 200 archivos.
-- Herramientas de accesibilidad: transcripción local de audio para personas con discapacidad auditiva en apps de macOS/iOS, sin dependencia de conectividad.
-- Procesamiento por lotes de archivos de audio en un Mac: el SDK lee bloques de hasta 480.001 muestras y gestiona ventanas solapadas, lo que permite transcribir carpetas completas de grabaciones de forma desatendida.
+- Transcripción de reuniones y notas de voz en macOS: el SDK procesa archivos de audio completos en bloques acotados y fusiona ventanas solapadas, lo que permite transcribir reuniones de una hora o más sin conexión y sin salir del dispositivo.
+- Dictado por voz en aplicaciones iOS: con soporte para iOS 18 y ejecución en el Neural Engine, se puede integrar un campo de dictado que resamplea la entrada a 16 kHz mono y devuelve texto sin enviar audio a la nube.
+- Subtitulado offline de archivos multimedia en 25 idiomas: aunque el modelo no genera timestamps alineados, sirve para producir transcripciones por idioma que luego se alinean externamente con herramientas de forced alignment.
+- Anonimización y análisis de grabaciones sensibles (sanidad, legal, RRHH): al ejecutarse localmente y no retener audio ni transcripciones fuera del dispositivo, encaja en flujos con requisitos estrictos de privacidad.
+- Investigación en ASR multilingüe: permite comparar el rendimiento FP16 en Core ML frente a la referencia FP32 de NVIDIA en CPU, con WER medidos de 14,46% frente a 14,52% en el conjunto reservado multilingüe de 200 archivos.
+- Aplicaciones de accesibilidad: transcripción de voz a texto en tiempo casi real para personas con dificultades auditivas, ejecutada en el propio dispositivo sin coste de API.
+- Preprocesado de corpus de audio para entrenamiento de otros modelos: transcripción masiva local de grabaciones en varios idiomas europeos antes de su anotación o filtrado.
 
 ## Benchmarks y rendimiento
 
-Datos de precisión publicados por el autor (WER, con normalización Whisper EnglishTextNormalizer para inglés y BasicTextNormalizer con NFC y diacríticos para el resto; los errores y el habla vacía se mantienen en la puntuación):
-
-| Evaluación | Archivos | WER nativo NVIDIA CPU FP32 | WER SDK FP16 |
+| Evaluacion | Archivos | WER NVIDIA CPU FP32 nativo | WER SDK FP16 |
 |---|---:|---:|---:|
-| Habla multilingüe reservada | 200 | 14,52 % | 14,46 % |
-| Confirmación multilingüe final separada | 75 | 13,44 % | 13,21 % |
-| Poo... (dato truncado en la información disponible) | no disponible | no disponible | no disponible |
+| Discurso multilingue reservado | 200 | 14,52% | 14,46% |
+| Confirmacion final multilingue separada | 75 | 13,44% | 13,21% |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, LibriSpeech, Common Voice) ni métricas de latencia o throughput.
+La model card no incluye resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ya que se trata de un modelo ASR. Tampoco se publican cifras de latencia o throughput; la validacion fisica se realizo en un Mac con M5 y un iPhone 13, y el rendimiento en otros chips y configuraciones de 8 GB no se ha medido.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el paquete ocupa aproximadamente 1,27 GB antes de compresión de descarga; hay que reservar espacio adicional para la caché compilada de Core ML. El repositorio completo en Hugging Face pesa 2,5 GB.
-- Hardware objetivo: Macs con Apple Silicon M1 o posterior, macOS 15 o superior; iPhone con iOS 18 o superior.
-- Validación física: únicamente un Mac con M5 y un iPhone 13. El rendimiento en otros chips y en configuraciones de 8 GB no está medido.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; el modelo está empaquetado para Core ML y Neural Engine de Apple.
-- Despliegue: Core ML a través del SDK BuilderHelmAudio 0.2.0 o superior en Swift; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son compatibles con este formato.
-- Latencia y throughput: no disponibles. El autor advierte que el primer uso de una función puede incurrir en un coste de preparación y que las llamadas síncronas activas a Core ML pueden terminar antes de que la cancelación retorne.
+- Almacenamiento: aproximadamente 1,27 GB para el bundle antes de compresion, mas espacio adicional para la caché compilada de Core ML.
+- Memoria: no se especifica VRAM ni RAM minima; el modelo se ejecuta en Apple Silicon con Neural Engine, y el rendimiento en configuraciones de 8 GB no esta medido.
+- Hardware validado: Mac con chip M5 y iPhone 13. La model card indica compatibilidad con Macs M1 o superior en macOS 15+ e iOS 18+.
+- Despliegue: SDK Swift BuilderHelmAudio 0.2.0 o superior, con API `SpeechRecognizer.load(.parakeetTdtV3)` y `transcribe(file:)`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a Core ML.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El primer uso de una funcion de ventana puede incurrir en coste de preparacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto / ventana | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Parakeet-TDT-0.6B-V3-CoreML (este) | 0,6 B | 25 europeos | Core ML FP16 | CC BY 4.0 | Offline en Apple Silicon, sin marcas de tiempo |
-| nvidia/parakeet-tdt-0.6b-v3 | 0,6 B | 25 europeos | NeMo (checkpoint original) | CC BY 4.0 | Referencia FP32; WER 14,52 % en el conjunto reservado |
-| Whisper large-v3 (OpenAI) | 1,55 B | ~99 | PyTorch, GGUF, Core ML (comunidad) | MIT | Mayor cobertura de idiomas; requiere más cómputo |
-| Whisper small (OpenAI) | 244 M | ~99 | PyTorch, GGUF, Core ML | MIT | Menor tamaño, menor precisión en idiomas distintos del inglés |
+| Parakeet-TDT-0.6B-V3-CoreML (esta ficha) | 0,6B | ventanas de 15 y 30 s | 25 idiomas europeos | CC BY 4.0 | Core ML FP16 |
+| nvidia/parakeet-tdt-0.6b-v3 (base) | 0,6B | ventanas de audio equivalentes | 25 idiomas europeos | CC BY 4.0 | checkpoint NeMo |
+| Whisper large-v3 | aproximadamente 1,55B | ventana de 30 s | multilingue amplio | MIT | safetensors, GGUF, Core ML via conversiones |
 
-La comparación con Whisper se ofrece como referencia de categoría; no se dispone en la información proporcionada de WER comparativos entre Parakeet y Whisper sobre los mismos conjuntos.
+La comparacion con Whisper large-v3 se ofrece como referencia de categoria, pero no se dispone de WER comparativos en la informacion proporcionada. No se han publicado datos de benchmarks frente a alternativas en la model card.
 
 ## Limitaciones y advertencias
 
-- Es una API offline: no ofrece resultados parciales en vivo, CTC, keyword spotting, marcas de tiempo alineadas a palabra o segmento, subtítulos ni etiquetas de hablante.
-- `ctcTranscript` es nulo y `tokens` está vacío en V3; las tramas de emisión internas no son alineaciones a palabra.
-- La validación física se limita a un Mac con M5 y un iPhone 13; el rendimiento en otros chips Apple y en configuraciones de 8 GB no está medido.
-- El primer uso de una función de ventana puede incurrir en costes de preparación; las llamadas síncronas a Core ML pueden completarse antes de que la cancelación surta efecto.
-- Riesgo de alucinación y errores en habla con ruido, acentos no cubiertos o audio de baja calidad: el WER medido ronda el 13-15 % en los conjuntos multilingües publicados, con errores y habla vacía incluidos en la puntuación.
-- Cobertura limitada a 25 idiomas europeos; no incluye lenguas asiáticas, africanas ni americanas distintas del inglés.
-- Licencia CC BY 4.0: permite uso comercial con atribución; hay que conservar la atribución a NVIDIA y a BuilderHelm y revisar los términos del modelo base.
-- El modelo depende del SDK BuilderHelmAudio y de la compilación local de los paquetes Core ML; no se distribuye un binario compilado para M5.
-- El experimento de arrastre de estado del predictor entre ventanas falló y no se incluye; el estado se reinicia por ventana, lo que puede afectar a la coherencia en grabaciones muy largas.
+- Solo cubre 25 idiomas europeos; no soporta idiomas fuera de esa lista.
+- No ofrece resultados parciales en vivo, CTC, keyword spotting, timestamps alineados por palabra o segmento, subtítulos ni etiquetado de hablantes.
+- El rendimiento en chips distintos del M5 y en configuraciones de 8 GB no esta medido, por lo que no puede garantizarse en hardware no validado.
+- La cancelacion es cooperativa: las llamadas sincronas activas a Core ML pueden finalizar antes de que la cancelacion retorne.
+- El estado del predictor se reinicia por ventana; el experimento de arrastre de estado no se incluye en la version publicada.
+- Las ventanas con audio variable dentro de una ventana parcialmente en blanco pueden requerir hasta cuatro reintentos con ventana corta, lo que afecta a la latencia en esos casos.
+- Licencia CC BY 4.0: permite uso comercial con atribucion; debe citarse adecuadamente al autor original NVIDIA y la conversion de BuilderHelm.
+- Riesgo de alusiones y errores en audio con ruido, solapamiento de hablantes o acentos no representados en los conjuntos de evaluacion; el WER medido ronda el 13-14% en los conjuntos multilingues reportados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BuilderHelm/Parakeet-TDT-0.6B-V3-CoreML
+- Hugging Face: https://huggingface.co/BuilderHelm/Parakeet-TDT-0.6B-V3-CoreML
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Perfil del autor en Hugging Face: https://huggingface.co/BuilderHelm
-- Repositorio del SDK BuilderHelmAudio: https://github.com/BuilderHelm/BuilderHelmAudio
-- ZenVoice (homepage): https://getzenvoice.com
-- Descarga de ZenVoice para Mac: https://getzenvoice.com/download
+- Repositorio del SDK: https://github.com/BuilderHelm/BuilderHelmAudio
+- Perfil del autor: https://huggingface.co/BuilderHelm
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Producto ZenVoice: https://getzenvoice.com
+- Descarga ZenVoice para Mac: https://getzenvoice.com/download

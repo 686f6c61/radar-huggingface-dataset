@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "ghost613/whisper-large-v3-turbo-korean",
+  "slug": "ghost613-whisper-large-v3-turbo-korean",
+  "author": "ghost613",
+  "url": "https://huggingface.co/ghost613/whisper-large-v3-turbo-korean",
+  "created_at": "2024-10-15T14:39:12.000Z",
+  "updated_at": "2026-12-10T22:04:06.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "tensorboard",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "ko",
+    "dataset:Bingsu/zeroth-korean",
+    "base_model:openai/whisper-large-v3-turbo",
+    "base_model:finetune:openai/whisper-large-v3-turbo",
+    "region:us"
+  ],
+  "likes": 16,
+  "downloads_30d": 1547,
+  "trending_score": 0,
+  "parameters": 808878080,
+  "parameters_human": "808.9M",
+  "storage_bytes": 17795817727,
+  "storage_human": "17.8 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3-turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

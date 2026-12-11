@@ -5,7 +5,7 @@
   "author": "Bartu0nder",
   "url": "https://huggingface.co/Bartu0nder/longcot-qwen2.5-0.5b-full-d1-t1-repeat",
   "created_at": "2026-12-09T10:13:58.000Z",
-  "updated_at": "2026-12-10T17:37:53.000Z",
+  "updated_at": "2026-12-10T20:48:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

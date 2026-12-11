@@ -2,110 +2,116 @@
 
 ## Resumen
 
-indic-spoken-lid-small es un identificador de idioma hablado (spoken language identification, LID) desarrollado por AltSlate Labs, un laboratorio centrado en agentes de voz de bajo coste para lenguas indias. El modelo resuelve un problema concreto en el despliegue de agentes telefónicos multilingües: determinar en los primeros segundos de una llamada qué idioma está hablando el usuario para enrutarlo al reconocedor de voz y al agente adecuados. Cubre 13 lenguas indias (hindi, bengalí, maratí, tamil, telugu, canarés, gujarati, malabar, panyabí, odia, asamés, urdu y nepalí) más inglés.
+indic-spoken-lid-small es un identificador de idioma hablado (spoken language identification, LID) desarrollado por AltSlate Labs, un laboratorio centrado en agentes de voz de bajo coste para lenguas indias. El modelo resuelve un problema concreto en el arranque de una llamada telefonica: determinar en que idioma esta hablando el interlocutor para enrutar el audio hacia el reconocedor de voz y el agente adecuados. Cubre 13 lenguas indias (hindi, bengali, marathi, tamil, telugu, kannada, gujarati, malayo, punyabi, odia, assames, urdu y nepali) mas ingles, e incorpora odia, una lengua que no cubren ni VoxLingua107 ni Whisper.
 
-Técnicamente es un clasificador ligero de 20,0 millones de parámetros construido sobre el encoder de Whisper-base (inicializado desde openai/whisper-base), con pooling de atención enmascarado y una capa lineal final. Consume los primeros 4 segundos de audio a 16 kHz convertidos en características log-mel de Whisper. Se distribuye en ONNX en fp32 (80 MB) e int8 (21 MB), lo que permite ejecutarlo en CPU con una latencia de unos 24 ms por clip en un solo hilo.
+Tecnicamente es un clasificador ligero de 20,0 millones de parametros construido sobre el encoder de Whisper-base, inicializado desde openai/whisper-base, al que se anaden un pooling de atencion enmascarado y una capa lineal. Trabaja con los primeros 4 segundos de audio a 16 kHz convertidos en caracteristicas log-mel de Whisper y se distribuye en formato ONNX, tanto en fp32 (80 MB) como en int8 (23 MB), lo que permite ejecutarlo en CPU con una latencia de unos 26 ms por clip en un solo hilo.
 
-Su relevancia radica en el enfoque en audio telefónico corto y degradado (8 kHz, líneas μ-law, ruido), un régimen donde los LID genéricos como VoxLingua107 rinden notablemente peor. Incluye odia, una lengua no cubierta por VoxLingua107 ni por Whisper, y publica resultados desglosados por duración de audio y tipo de canal.
+Su relevancia actual radica en el enfoque en audio telefonico corto y degradado: frente a modelos genericos de LID entrenados con voz limpia y locuciones largas, este modelo esta optimizado para los primeros segundos de una llamada real, con simulacion de linea telefonica G.711 y ruido MUSAN durante el entrenamiento, y con licencia Apache 2.0 que facilita su integracion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de Whisper-base + pooling de atención enmascarado + capa lineal |
-| Parametros totales | 20,0 M |
+| Arquitectura | Encoder de Whisper-base + masked attention pooling + capa lineal |
+| Parametros totales | 20,0 millones |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4 s de audio de entrada (ventana fija) |
-| Tipos de cuantizacion | fp32 (ONNX, 80 MB) e int8 (ONNX, 21 MB) |
+| Longitud de contexto | primeros 4 s de audio (ventana de entrada); ventana de caracteristicas configurable en config.json |
+| Tipos de cuantizacion | fp32 (80 MB) e int8 (23 MB) en ONNX |
 | Idiomas soportados | hi, bn, mr, ta, te, kn, gu, ml, pa, or, as, ur, ne, en (14 clases) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (model.onnx y model-int8.onnx) |
+| Formato de pesos | ONNX (model.onnx, model-int8.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder de Whisper-base como extractor de características, inicializado desde los pesos de openai/whisper-base. Sobre las representaciones del encoder aplica un pooling de atención enmascarado y una capa lineal que produce la distribución sobre las 14 clases de idioma. La entrada es una ventana de 4 s de audio a 16 kHz convertida a log-mel de Whisper; el modelo solo procesa esos primeros 4 segundos, también cuando se evalúa con clips completos.
+El modelo parte del encoder de Whisper-base (inicializado desde openai/whisper-base) y le anade un pooling de atencion enmascarado seguido de una capa lineal de clasificacion sobre 14 etiquetas. La entrada son los primeros 4 segundos de audio a 16 kHz transformados en caracteristicas log-mel de Whisper; la lista de etiquetas, la ventana y los ajustes de caracteristicas se guardan en config.json. El resultado es un clasificador de 20,0 millones de parametros, muy por debajo de los 21 millones de VoxLingua107 ECAPA con el que se compara, pero disenado especificamente para audio corto y de calidad telefonica.
 
-El entrenamiento usa IndicVoices TRAIN (AI4Bharat, CC BY 4.0) para las 13 lenguas indias, con hasta 10.000 clips por idioma (enunciados de 2 a 15 s, conservando los primeros 6 s y un máximo de 25 clips por hablante), sumando 179 horas. Para inglés se emplea LibriSpeech train-clean-100. Los recortes de entrenamiento son de 1 a 4 s y la mitad pasan por una línea telefónica simulada (G.711 μ/A-law, pérdida de paquetes) más ruido MUSAN. El checkpoint se seleccionó sobre un split de desarrollo con hablantes excluidos del entrenamiento; FLEURS no se usó ni para entrenar ni para seleccionar. No se documenta uso de RLHF ni DPO, al tratarse de una tarea de clasificación.
+El entrenamiento usa IndicVoices TRAIN (AI4Bharat, CC BY 4.0) para las 13 lenguas indias, con hasta 10.000 clips por idioma (enunciados de 2 a 15 s, conservando los primeros 6 s y limitando a 25 clips por hablante), lo que suma 179 horas, y LibriSpeech train-clean-100 (CC BY 4.0) para el ingles. Los recortes de entrenamiento son de 1 a 4 s y la mitad pasan por una simulacion de linea telefonica (G.711 mu/A-law con perdida de paquetes) y por ruido MUSAN (CC BY 4.0). El checkpoint se selecciono sobre un split de desarrollo con hablantes excluidos del entrenamiento; FLEURS no se uso ni para entrenar ni para seleccionar. No se menciona RLHF ni DPO: es un clasificador supervisado, no un modelo generativo.
 
 ## Capacidades
 
-- Identificación de idioma hablado entre 14 clases (13 lenguas indias más inglés) a partir de los primeros 4 s de audio.
-- Robustez a audio telefónico: evaluación específica en llamadas reales a 8 kHz y en líneas μ-law.
-- Funcionamiento con audio corto: resultados publicados para ventanas de 1,5 s y 3 s, además del clip completo.
-- Inferencia en CPU: variante int8 de 21 MB con unos 24 ms por clip en un solo hilo.
-- Salida de distribución de probabilidad sobre las clases, útil para umbrales y enrutamiento condicional.
-- Cubre odia, lengua ausente en VoxLingua107 y en Whisper.
-- No soporta tool calling, agentes ni generación de texto: es un clasificador de audio, no un modelo generativo.
+- Identificacion de idioma hablado entre 14 clases (13 lenguas indias mas ingles) a partir de audio corto.
+- Funciona con audio telefonico de 8 kHz y con audio de 16 kHz; robusto ante ruido y perdida de paquetes gracias al entrenamiento con aumentacion.
+- Clasificacion sobre los primeros 1,5 a 4 s de una llamada, pensada para enrutamiento temprano.
+- Salida con probabilidades por clase (por ejemplo, `[('ta', 0.97), ('ml', 0.004), ...]`), util para umbrales y para fusionar clases.
+- Inferencia en CPU via onnxruntime; no requiere GPU.
+- Ejecutable en navegador y en macOS con el modelo int8 actual (el primer int8 usaba ConvInteger y fallaba en esas plataformas; fue reemplazado el 2026-12-09).
+- No soporta tool calling, agentes, vision ni audio generativo: es un clasificador de audio, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Enrutamiento de llamadas en centros de atención: en los primeros 3 s de la llamada el modelo identifica el idioma y deriva al ASR y al agente adecuados, con una precisión del 0,893 en llamadas reales a 3 s.
-- Agentes de voz para lenguas indias: AltSlate lo concibe como pieza de sus pipelines de voz de bajo coste, seleccionando el reconocedor antes de transcribir.
-- Despliegue en CPU y entornos con recursos limitados: la variante int8 de 21 MB y 24 ms por clip permite ejecutarlo en servidores sin GPU o en el borde.
-- Triaje de grabaciones telefónicas: clasificar lotes de llamadas por idioma para enrutar revisiones humanas o entrenar modelos posteriores.
-- Detección temprana de idioma en asistentes IVR: con ventanas de 1,5 s se obtiene una primera estimación (0,735 en llamadas reales) y se refina a los 3 s.
-- Filtrado previo en pipelines de ASR multilingüe: elegir el modelo de reconocimiento correcto entre varios desplegados por idioma.
-- Análisis de audiencias: agregar estadísticas de idioma en grabaciones de soporte para dimensionar la cobertura lingüística.
+- Enrutamiento de llamadas en atencion al cliente: con los primeros 3 s de audio el modelo identifica el idioma del llamante (0,893 de exactitud en llamadas reales) y dirige la llamada al reconocedor de voz y al agente adecuados.
+- Agentes de voz para lenguas indias: AltSlate lo usa como componente previo al ASR en su trabajo sobre agentes de bajo coste; al ser un ONNX de 23 MB en int8 puede convivir con el resto del pipeline en CPU.
+- Triaje en centros de contacto multilingues: clasificar el idioma antes de encolar la llamada evita derivaciones erroneas y reduce el tiempo de espera.
+- Filtrado y etiquetado de corpus de audio: etiquetar automaticamente clips cortos de grabaciones telefonicas o de campo para construir datasets por idioma.
+- Moderacion y analitica de llamadas: agregar estadisticas de idioma por franja horaria, region o campana a partir de las primeras palabras de cada llamada.
+- Sistemas de subtitulado o transcripcion en tiempo real: seleccionar el modelo ASR correcto al inicio del flujo, con la ventaja de que el modelo solo necesita 1,5-4 s de audio.
+- Deteccion de idioma en dispositivos con recursos limitados: el int8 de 23 MB y 26 ms por clip en un hilo de CPU permite desplegarlo en entornos sin GPU, incluido el navegador.
 
 ## Benchmarks y rendimiento
 
-Precisión sobre llamadas telefónicas reales (IndicVoices VALID, "Conversation" a 8 kHz; 13 lenguas × 150 clips):
+Exactitud sobre dos conjuntos de test no vistos en entrenamiento ni en seleccion, con las mismas 14 clases para todos los modelos (una lengua no soportada cuenta como error). El modelo propio solo escucha los primeros 4 s, tambien en la columna "full clip".
 
-| Modelo | primeros 1,5 s | primeros 3 s | 3 s, línea μ-law | clip completo |
+Llamadas telefonicas reales (IndicVoices VALID, conversacion a 8 kHz; 13 lenguas x 150 clips):
+
+| Modelo | primeros 1,5 s | primeros 3 s | 3 s, linea mu-law | clip completo |
 |---|---|---|---|---|
 | indic-spoken-lid-small | 0,735 | 0,893 | 0,889 | 0,917 |
 | VoxLingua107 ECAPA | 0,438 | 0,591 | 0,597 | 0,708 |
 | Whisper-base* | 0,239 | 0,432 | 0,412 | 0,649 |
 
-*Whisper-base se evaluó solo en 6 de las lenguas (hi bn mr ta te kn), por lo que su fila no es directamente comparable.
+*Whisper-base se evaluo solo en 6 de estas lenguas (hi, bn, mr, ta, te, kn), por lo que su fila no es directamente comparable.
 
-Precisión sobre habla leída (FLEURS test; 14 lenguas × 150 clips):
+Solapamiento de hablantes: sobre 915 clips de hablantes nunca vistos en entrenamiento, la exactitud a 3 s es 0,874 (0,908 en los 1.035 clips de hablantes vistos). El autor recomienda tomar ~0,87 como cifra realista para llamadas.
 
-| Modelo | primeros 1,5 s | primeros 3 s | 3 s, línea μ-law | clip completo |
+Habla leida, corpus distinto (FLEURS test; 14 lenguas x 150 clips):
+
+| Modelo | primeros 1,5 s | primeros 3 s | 3 s, linea mu-law | clip completo |
 |---|---|---|---|---|
 | indic-spoken-lid-small | 0,498 | 0,819 | 0,775 | 0,885 |
 | VoxLingua107 ECAPA | 0,413 | 0,702 | 0,616 | 0,851 |
 | Whisper-base | 0,138 | 0,304 | 0,279 | 0,595 |
 
-Con solapamiento de hablantes corregido (915 clips de hablantes no vistos en entrenamiento), la precisión a 3 s en llamadas reales es 0,874, frente a 0,908 en los 1.035 clips de hablantes vistos. El autor recomienda tratar ~0,87 como el dato realista. Con hindi y urdu fusionados en una sola clase, la precisión sube a 0,914 en llamadas reales y 0,842 en FLEURS a 3 s.
+El modelo int8 sustituido obtiene 0,888 en el test de llamadas reales a 3 s (fp32: 0,892; primer int8: 0,892), con un 98 % de acuerdo top-1 respecto a fp32 y -0,3 puntos de exactitud en el conjunto de desarrollo.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo es un clasificador de 20,0 M de parámetros pensado para CPU.
-- GPU recomendadas: no disponibles ni necesarias; cualquier GPU puede ejecutarlo, pero no es el objetivo del despliegue.
-- Cabe en cualquier entorno: la variante int8 ocupa 21 MB y la fp32 80 MB.
-- Opciones de despliegue: ONNX Runtime (la librería declarada), con el ejemplo `example.py` del repositorio; no se documentan integraciones con vLLM, llama.cpp ni Ollama, que no aplican a este tipo de modelo.
-- Latencia: 24 ms por clip en un solo hilo de CPU con int8, según el autor.
-- Precisión int8: 98 % de acuerdo top-1 con fp32 y −0,3 puntos de precisión en el conjunto de desarrollo del autor.
+- VRAM: no requiere GPU; el modelo es un ONNX de 80 MB (fp32) o 23 MB (int8) que se ejecuta en CPU.
+- Latencia: unos 26 ms por clip en un solo hilo de CPU con la version int8.
+- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente. Si se integra en un pipeline con ASR, la GPU se reserva para el reconocedor.
+- Cabe en cualquier GPU de consumo, e incluso en navegador y en dispositivos embebidos, gracias al int8.
+- Opciones de despliegue: onnxruntime (Python, macOS, navegador), con dependencias numpy, soundfile, transformers y huggingface_hub para el ejemplo de uso. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador ONNX.
+- Throughput estimado: no disponible mas alla de la latencia por clip indicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| indic-spoken-lid-small | 20,0 M | 14 (13 indias + inglés) | Audio corto y telefónico, ventana de 4 s | Apache 2.0 | ONNX en Hugging Face |
-| speechbrain/lang-id-voxlingua107-ecapa | 21 M | 107 | LID genérico, orientado a clips completos | no disponible en la información | Hugging Face |
-| Whisper-base (token de idioma) | 74 M | ~99 | ASR multilingüe con detección de idioma implícita | MIT (Whisper) | Hugging Face |
+| Modelo | Parametros | Idiomas | Contexto de audio | Exactitud llamadas 3 s | Exactitud FLEURS 3 s | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| indic-spoken-lid-small | 20,0 M | 14 (13 indias + en) | primeros 4 s | 0,893 | 0,819 | Apache 2.0 | ONNX en Hugging Face |
+| speechbrain/lang-id-voxlingua107-ecapa | 21 M | 107 | clip completo | 0,591 | 0,702 | no disponible en la informacion | Hugging Face (SpeechBrain) |
+| Whisper-base (token de idioma) | 74 M (modelo completo) | ~99 | clip completo | 0,432* | 0,304 | MIT | Hugging Face (OpenAI) |
 
-En llamadas reales a 3 s, indic-spoken-lid-small supera a VoxLingua107 ECAPA (0,893 frente a 0,591) y a Whisper-base (0,432, aunque con solo 6 lenguas evaluadas). En FLEURS con clips completos, VoxLingua107 es más preciso en 12 de las 14 lenguas (por ejemplo, hindi 0,90 frente a 0,58; canarés 0,99 frente a 0,88); la ventaja global del modelo de AltSlate en ese conjunto proviene de urdu (VoxLingua 0,41) y de odia, que VoxLingua no cubre.
+*Solo evaluado en 6 lenguas en la comparativa del autor.
+
+El modelo propio gana en audio telefonico corto y en cobertura de odia y urdu, pero pierde frente a VoxLingua107 en habla leida larga y limpia (por ejemplo, hindi 0,90 de VoxLingua frente a 0,58 del modelo propio en FLEURS completo).
 
 ## Limitaciones y advertencias
 
-- Habla leída larga y limpia: VoxLingua107 es mejor opción; en clips completos de FLEURS gana en 12 de 14 lenguas.
-- Confusión hindi-urdu: es el principal error, ya que ambas lenguas habladas son muy cercanas; se recomienda fusionarlas como una sola clase si el caso de uso lo permite.
-- Audio muy corto: a 1,5 s la precisión en FLEURS cae al 0,498; conviene esperar a los 3 s.
-- Inglés: entrenado solo con LibriSpeech (925 clips de habla leída de EE. UU. y Reino Unido); el inglés con acento indio no está probado y puede confundirse con lenguas indias. En FLEURS a 1,5 s el inglés obtiene 0,52 frente a 0,81 de VoxLingua.
-- Habla con mezcla de códigos (hinglish, etc.): el modelo asigna una única etiqueta al clip completo y no se entrenó para mezclas.
-- Solapamiento de hablantes: parte de los hablantes de validación aparecen en entrenamiento; el autor recomienda usar ~0,87 como cifra realista en llamadas reales.
-- Licencia Apache 2.0: permite uso comercial, pero los datos de entrenamiento (IndicVoices, LibriSpeech, MUSAN) son CC BY 4.0 y requieren atribución.
-- Es un clasificador, no un modelo generativo: no genera texto, no soporta tool calling y no debe usarse para transcripción.
+- Habla leida larga y limpia: en clips completos de FLEURS, VoxLingua107 es mas exacto en 12 de las 14 lenguas; la ventaja global del modelo propio procede de urdu y odia. Para audio de estudio, VoxLingua107 es mejor opcion.
+- Hindi frente a urdu: es el principal error. En llamadas reales a 3 s, hindi 0,83 y urdu 0,76; en FLEURS a 3 s, hindi 0,47 (la mayoria de errores van a urdu). Si es posible, conviene tratar ambas como una sola clase (exactitud con hindi/urdu fusionados: 0,914 en llamadas reales y 0,842 en FLEURS a 3 s).
+- Audio muy corto: a 1,5 s solo acierta la mitad de las veces en FLEURS (0,50); se recomienda esperar a los 3 s.
+- Ingles: entrenado solo con LibriSpeech (voz leida de EE. UU. y Reino Unido, 925 clips). El ingles con acento indio no esta probado y puede confundirse con lenguas indias; a 1,5 s en FLEURS la exactitud es 0,52 (VoxLingua: 0,81).
+- Habla con mezcla de codigos (hinglish, etc.): recibe una unica etiqueta para todo el clip y no fue entrenado para mezclas.
+- Sesgo de hablantes: parte de los hablantes de test aparecen en entrenamiento; la cifra realista es ~0,87 a 3 s, no 0,917.
+- Licencia Apache 2.0, permisiva para uso comercial, pero las atribuciones de los datos de entrenamiento (IndicVoices, LibriSpeech, MUSAN, todos CC BY 4.0) deben mantenerse.
+- El archivo int8 original fallaba en macOS y navegador por el operador ConvInteger; fue reemplazado el 2026-12-09. Verificar la version descargada.
+- No es un modelo generativo: no produce texto, no razona y no soporta tool calling; su unica salida es la distribucion de probabilidad sobre 14 idiomas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/indic-spoken-lid-small
 - Modelo base: https://huggingface.co/openai/whisper-base
-- Comparativa VoxLingua107 ECAPA: https://huggingface.co/speechbrain/lang-id-voxlingua107-ecapa
+- Modelo comparable VoxLingua107 ECAPA: https://huggingface.co/speechbrain/lang-id-voxlingua107-ecapa
 - Dataset IndicVoices: https://huggingface.co/datasets/ai4bharat/IndicVoices
 - Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
-- Modelo relacionado (detección de turnos de llamada): https://huggingface.co/altslate/indic-call-turn-detector-small
-- Modelo relacionado (VAD en streaming): https://huggingface.co/altslate/stream-vad-small
-- FLEURS (solo test): https://huggingface.co/datasets/google/fleurs
+- Modelo relacionado indic-call-turn-detector-small: https://huggingface.co/altslate/indic-call-turn-detector-small
+- Modelo relacionado stream-vad-small: https://huggingface.co/altslate/stream-vad-small

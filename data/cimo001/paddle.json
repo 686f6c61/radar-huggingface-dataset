@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "cimo001/paddle",
+  "slug": "cimo001-paddle",
+  "author": "cimo001",
+  "url": "https://huggingface.co/cimo001/paddle",
+  "created_at": "2026-07-23T01:58:19.000Z",
+  "updated_at": "2026-12-11T03:37:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "onnx",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "paddle",
+    "image-to-text",
+    "multilingual",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2537156810,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": "PaddlePaddle",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

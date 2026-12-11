@@ -37,6 +37,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "reinforcement-learning",
+      "dataset": "LunarLander-v2",
+      "metric": "mean_reward",
+      "value": 250
+    }
+  ],
   "sources": []
 }

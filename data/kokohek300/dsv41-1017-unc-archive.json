@@ -5,7 +5,7 @@
   "author": "Kokohek300",
   "url": "https://huggingface.co/Kokohek300/dsv41-1017-unc-archive",
   "created_at": "2026-12-09T05:54:46.000Z",
-  "updated_at": "2026-12-09T06:03:17.000Z",
+  "updated_at": "2026-12-10T16:45:39.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -21,7 +21,6 @@
   ],
   "tags": [
     "transformers",
-    "safetensors",
     "gguf",
     "deepseek_v41",
     "text-generation",
@@ -46,7 +45,6 @@
     "base_model:finetune:deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "license:mit",
     "endpoints_compatible",
-    "8-bit",
     "region:us"
   ],
   "likes": 0,
@@ -54,13 +52,12 @@
   "trending_score": 0,
   "parameters": 763205315794,
   "parameters_human": "763.21B",
-  "storage_bytes": 510506427922,
+  "storage_bytes": 510507570107,
   "storage_human": "510.5 GB",
   "context_length": 2048,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
   "formats": [
-    "gguf",
-    "safetensors"
+    "gguf"
   ],
   "is_conversational": false,
   "gated": false,

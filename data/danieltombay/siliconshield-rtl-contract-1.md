@@ -2,111 +2,121 @@
 
 ## Resumen
 
-SiliconShield-RTL Contract-1 es un modelo de decisión especializado en evaluación de seguridad de código RTL (Verilog/SystemVerilog) condicionada por especificación. Lo desarrolla el usuario danieltombay y se publica como un fine-tune del modelo base convaiinnovations/laya. El modelo recibe una región RTL autocontenida, un requisito de seguridad en inglés y un conjunto explícito de asunciones de ejecución, y devuelve una decisión estructurada entre tres etiquetas: `satisfies_requirement`, `violates_requirement` o `insufficient_context`.
+SiliconShield-RTL Contract-1 es un modelo de decisión especializado en evaluación de seguridad de código RTL (Verilog y SystemVerilog) condicionada por especificación. Lo desarrolla el autor danieltombay y se distribuye bajo licencia Apache 2.0. El modelo recibe una región RTL junto con un requisito de seguridad en inglés y un conjunto de supuestos de ejecución explícitos, y devuelve una decisión estructurada entre tres etiquetas: `satisfies_requirement`, `violates_requirement` o `insufficient_context`.
 
-La relevancia del modelo radica en su enfoque de inferencia local: los diseños de hardware son material sensible y el modelo está pensado para ejecutarse en el hardware del usuario sin enviar RTL a servicios externos. Se posiciona como una herramienta de triaje que ayuda a priorizar simulación, verificación formal y revisión manual, no como un sustituto de estas.
+El modelo resuelve un problema concreto de la verificación de hardware: priorizar qué regiones de un diseño merecen simulación, verificación formal o revisión manual, sin sacar los diseños sensibles de la máquina local. Se presenta como un especialista en guardas de seguridad (rutas de escritura protegidas por lock, controles de privilegio antes de actualizar registros, exenciones de reset) y no como un verificador general de RTL.
 
-Con 436 millones de parámetros, es un modelo compacto que puede ejecutarse en hardware modesto. Su pipeline declarado es `text-classification` y utiliza la librería `laya`. La licencia figura como "other" y el propio autor indica que la licencia de release está pendiente de confirmación, por lo que no debe tratarse como licencia concedida.
+Arquitectura y tamaño: el checkpoint contiene 436.031.238 parámetros en safetensors (aproximadamente 436 millones), con un repositorio de 1,7 GB. Es un fine-tune de `convaiinnovations/laya`, una librería de agentes que combina un modelo de lenguaje con cabezas de clasificación por pregunta. La longitud de contexto no está publicada; el ejemplo de la model card usa `max_len=1536` para el estado y `head_max_len=256` para la cabeza de decisión.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tune de convaiinnovations/laya; adaptadores residuales de rango 256 en 28 capas) |
-| Parámetros totales | 436.031.238 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible como contexto general; presupuestos de entrada: max_len 1536, head_max_len 256 |
-| Tipos de cuantización | no disponible (evaluación en BF16; repo en safetensors) |
-| Idiomas soportados | no disponible (requisitos de entrada en inglés) |
-| Licencia | other (licencia de release pendiente de confirmación por el propietario) |
+| Arquitectura | Fine-tune de `convaiinnovations/laya` (modelo de lenguaje con cabezas de clasificación por pregunta, librería `laya`) |
+| Parametros totales | 436.031.238 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible; el ejemplo de uso fija `max_len=1536` para el estado y `head_max_len=256` para la cabeza |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible; los requisitos de seguridad se expresan en inglés |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 | Pipeline | text-classification |
-| Librería | laya |
+| Tamano del repositorio | 1,7 GB |
 | Modelo base | convaiinnovations/laya |
-| Tamaño del repo | 1.7 GB |
-| SHA-256 de pesos | f4130223ed19be5cc7e21b3da70cb7aebf944ad6ed4a8a80f11d8f59bcd05ee7 |
-| Contrato de pregunta | siliconshield-requirement-context-v1 |
-| SHA-256 del contrato | dd1f38ee223abac1f75b19d9086fd26d90865c9aa43097674fffdd61dbbf8bd3 |
-| Metadatos de adaptador | 28 capas de adaptador residual, rango 256, escala 8 |
-| Precisión de evaluación | inferencia BF16, probabilidades y métricas en FP32 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del modelo base convaiinnovations/laya en la información proporcionada. El modelo se presenta como un fine-tune con 28 capas de adaptador residual de rango 256 y escala 8, lo que indica una adaptación de bajo rango sobre el modelo fundacional. Los parámetros totales reportados en safetensors son 436.031.238.
+El modelo es un fine-tune de `convaiinnovations/laya`, una librería de agentes que carga un checkpoint y expone un método `predict_batch` sobre un contrato de preguntas (`question_contract.json`). Cada pregunta define instrucciones, criterios y orden de opciones; el modelo devuelve probabilidades por etiqueta, que se redondean a cuatro decimales. La decisión final es la etiqueta con mayor probabilidad. No se publican detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-El entrenamiento está orientado a una tarea de clasificación de tres clases condicionada por contexto: el modelo recibe un requisito de seguridad, asunciones de ejecución y una región RTL, y produce una decisión estructurada. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card menciona que la evaluación se realizó sobre "familias de desarrollo balanceadas y disjuntas por grupo", lo que sugiere una separación por familias de diseño para evitar fugas de datos, pero no se detalla la metodología de entrenamiento.
+La model card describe el modelo como un especialista estrecho en guardas: rinde mejor cuando el requisito nombra un elemento de estado visible o una ruta de escritura y las guardas relevantes están presentes en el RTL, con supuestos que definen reset y muestreo con precisión. El entrenamiento se evaluó sobre poblaciones de desarrollo revisadas y disjuntas por familia (group-disjoint), con poblaciones selladas de calificación y test que, según el autor, nunca se abrieron. No se documentan innovaciones de decodificación ni mecanismos de atención alternativos.
 
 ## Capacidades
 
-- Clasificación de seguridad RTL en tres clases: `satisfies_requirement`, `violates_requirement` e `insufficient_context`.
-- Evaluación condicionada por especificación: requiere un requisito de seguridad explícito en inglés y asunciones de ejecución.
-- Detección de violaciones en rutas de escritura con bloqueo (lock-gated write paths), controles privilegiados o autorizados antes de actualizaciones de registro, exención explícita de reset en requisitos de retención, y tratamiento diferenciado de rutas normales y de depuración.
-- Inferencia local: el modelo se ejecuta en el hardware del usuario, manteniendo los diseños sensibles fuera de servicios externos.
-- Salida estructurada con puntuaciones de las tres opciones y etiqueta ganadora.
-- No soporta tool calling ni function calling según la información disponible.
-- No se documentan capacidades de agente, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidades multilingües: no disponibles; los requisitos de entrada se formulan en inglés.
+- Clasificación de seguridad de regiones RTL en tres clases: cumple, viola o contexto insuficiente.
+- Evaluación condicionada por requisito: el mismo fragmento RTL puede recibir decisiones distintas según el requisito y los supuestos aportados.
+- Razonamiento sobre guardas de seguridad: rutas de escritura con lock, controles de privilegio o autorización antes de actualizar registros, exención explícita de reset y tratamiento diferenciado de rutas normales y de depuración.
+- Soporte de inferencia local: los diseños no salen del hardware del usuario.
+- Procesamiento por lotes (`predict_batch` con `batch_size` configurable).
+- Integración con la familia SiliconShield: se combina con Contract-2 (FIFO, contadores, arbitraje) mediante un router que consulta cada modelo en su ámbito cualificado.
+- No cubre razonamiento a nivel de IP completa, SoC, FSM, dominios de reloj, protocolos de bus, criptografía ni interfaces de firmware.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Triaje de seguridad en bloques RTL antes de simulación: el modelo evalúa una región RTL contra un requisito de seguridad y asunciones dadas, permitiendo priorizar qué bloques requieren simulación o verificación formal adicional. Es adecuado porque reduce el espacio de revisión manual en diseños grandes.
-- Revisión de rutas de escritura privilegiada: el modelo está entrenado para detectar si un control de autorización precede correctamente a una actualización de registro. Se usaría para filtrar candidatos antes de una revisión formal.
-- Verificación de requisitos de reset y retención: dado un requisito que exime el reset de una condición de retención, el modelo puede señalar inconsistencias en el RTL. Útil en revisiones de especificación frente a implementación.
-- Auditoría de rutas de depuración: el modelo distingue entre rutas normales y de depuración, lo que permite revisar si los controles de seguridad se aplican de forma consistente en ambos caminos.
-- Pre-filtrado en pipelines de verificación formal: las decisiones del modelo pueden usarse para seleccionar qué propiedades formalizar primero, reduciendo el coste de las herramientas formales.
-- Evaluación local de diseños confidenciales: al ejecutarse en hardware propio, permite evaluar RTL propietario sin exponerlo a APIs de terceros, cumpliendo requisitos de confidencialidad.
-- Priorización de revisiones en equipos de hardware security: el modelo genera una señal de triaje que ayuda a asignar esfuerzo de revisión humana donde hay mayor probabilidad de violación.
+- Triaje de revisión de seguridad en RTL: dado un fragmento de Verilog o SystemVerilog y un requisito de seguridad, el modelo prioriza qué regiones revisar primero, reduciendo el espacio de búsqueda antes de lanzar simulación o verificación formal.
+- Verificación de rutas de escritura privilegiada: comprueba si una escritura a registro está protegida por una guarda de privilegio o autorización antes de la actualización, un patrón en el que el modelo rinde especialmente bien según la model card.
+- Detección de escrituras de depuración sin guarda: evalúa si las rutas de debug respetan las mismas restricciones que las rutas normales, con la advertencia de que puede devolver "cumple" con alta confianza si solo se ha comprobado una ruta correcta.
+- Análisis de seguridad con datos que no pueden salir de la organización: al ejecutarse en local, es adecuado para diseños propietarios donde no se permite enviar código a servicios en la nube.
+- Filtrado previo en pipelines de CI de hardware: integrado como paso de clasificación que marca regiones candidatas a revisión humana o a verificación formal adicional, sin sustituir estas comprobaciones.
+- Evaluación de exenciones de reset: comprueba si una región exime explícitamente del requisito de retención durante reset, un patrón que la model card cita entre sus fortalezas.
+- Enrutado por ámbito con Contract-2: en un flujo SiliconShield, Contract-1 atiende guardas y Contract-2 atiende FIFO, contadores y arbitraje; el router consulta cada modelo en su ámbito y marca el resto como evidencia insuficiente.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Contract-1 |
+Resultados publicados por el autor sobre poblaciones de desarrollo revisadas:
+
+| Metrica | Contract-1 |
 |---|---:|
 | Decisiones completamente especificadas | 191 de 192 (99,48 %) |
-| Casos que satisfacen | 96 de 96 (100 %) |
+| Casos que cumplen | 96 de 96 (100 %) |
 | Casos que violan | 95 de 96 (98,96 %) |
-| Falsos seguros en violaciones | 0 de 96 |
-| Precisión tres vías completa | 257 de 288 (89,24 %) |
-| Cualificación contrabalanceada | 249 de 288 (86,46 %) |
-| Falsos seguros en cualificación contrabalanceada | 0 de 96 violaciones |
-| Evaluación desplazada | 330 de 756 (43,65 %) |
-| Falsos seguros en evaluación desplazada | 25 |
+| Falsos "seguros" | 0 de 96 |
+| Exactitud completa de tres vías | 257 de 288 (89,24 %) |
+| Calificación contrapesada | 249 de 288 (86,46 %), 0 falsos "seguros" sobre 96 violaciones |
+| Evaluación con requisitos reformulados | 330 de 756 (43,65 %), 25 falsos "seguros" |
 | Retención amplia | 3682 de 4095 |
 
-No se proporcionan comparaciones con otros modelos en la información disponible.
+Comparativa pública en el SiliconShield RTL benchmark (5.589 filas, 11 áreas), con el prompt fijado:
+
+| Area | Contract-1 | Contract-2 |
+|---|---:|---:|
+| fifo | 36/108 | 97/108 |
+| counter | 41/108 | 92/108 |
+| arbitration | 14/18 | 14/18 |
+| interrupt-wake | 158/234 | 145/234 |
+| input-filter | 91/162 | 94/162 |
+| ot-access-control | 108/108 | 77/108 |
+| local-safety-cwe | 2601/2610 | 933/2610 |
+| transfer-pairs | 606/621 | 275/621 |
+| write-paths | 179/432 | 244/432 |
+| guard-semantics | 171/432 | 268/432 |
+| requirement-clarity | 346/756 | 271/756 |
+| Total | 4351/5589 | 2510/5589 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 436 millones de parámetros, en BF16 los pesos ocupan aproximadamente 0,87 GB; en FP32, unos 1,74 GB. Añadiendo overhead de activaciones y contexto (max_len 1536), se estima un consumo total en torno a 2-4 GB en BF16.
-- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM debería ser suficiente (por ejemplo, RTX 3060, RTX 4060, RTX 4090). Para despliegues en servidor, A100 o H100 no son necesarias por el tamaño del modelo.
-- Cabe en GPU consumer: sí, en la mayoría de GPUs consumer modernas con 6 GB o más de VRAM.
-- Opciones de despliegue: la librería declarada es `laya`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible. El autor menciona una "interfaz de carga publicada" sin detallar el runtime exacto.
-- Latencia y throughput: no disponibles. La model card advierte que las decisiones marginales pueden diferir entre hardware aunque la identidad del modelo sea la misma, por lo que las afirmaciones reproducibles deben especificar runtime, precisión, contrato, checkpoint y población.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 436 millones de parámetros, en fp16 el peso ocupa aproximadamente 0,87 GB; a eso hay que sumar la memoria del runtime de `laya` y del estado de entrada (hasta 1536 tokens por ejemplo), pero no se publican cifras medidas.
+- GPU recomendadas: no disponible. Por tamaño, el modelo es compatible con GPU de consumo, pero la información no especifica modelos concretos ni requisitos mínimos.
+- Cabe en GPU de consumo: previsiblemente sí por el tamaño del checkpoint (1,7 GB de repositorio), aunque no se confirma en la información disponible.
+- Opciones de despliegue: la vía documentada es la librería `laya` (`from laya.agent import load` y `agent.predict_batch`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El ejemplo usa `batch_size=16` y `sort_by_length=False`, pero no se publican medidas de rendimiento.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la misma categoría (clasificación de seguridad RTL condicionada por especificación) en la documentación proporcionada. El modelo es un fine-tune especializado sobre convaiinnovations/laya, pero no se ofrecen datos de rendimiento de ese modelo base en esta tarea ni de alternativas.
-
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliconShield-RTL Contract-1 | 436 M | max_len 1536 (entrada) | Clasificación de seguridad RTL | other (pendiente) | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SiliconShield-RTL Contract-1 | 436 M | no disponible | Guardas de seguridad en RTL | Apache 2.0 | Hugging Face |
+| SiliconShield-RTL Contract-2 | no disponible | no disponible | FIFO, contadores y arbitraje | no disponible | Hugging Face (`debjyotikm/siliconshield-rtl-contract-2`) |
+| Modelos generales de análisis de código | no disponible | no disponible | Revisión de código software | variable | no disponible |
+
+La comparación directa con modelos generalistas de análisis de código no está documentada en la información proporcionada, y los dos modelos SiliconShield son complementarios más que alternativas: Contract-1 cubre guardas y Contract-2 cubre comportamiento temporal. En el benchmark compartido, Contract-1 obtiene 4351/5589 y Contract-2 2510/5589, con perfiles de área muy distintos.
 
 ## Limitaciones y advertencias
 
-- Licencia no confirmada: la licencia de release está pendiente de confirmación por el propietario. No debe tratarse el archivo como licencia concedida; los términos upstream del modelo base y del material derivado siguen aplicando en revisiones fijadas.
-- No es una prueba de violación: el modelo no demuestra la violación ni acepta la reparación. La conclusión del flujo SiliconShield combina la evaluación del modelo, comprobaciones ejecutables, una propuesta de reparación y verificación posterior al parche.
-- Envolvente de funcionamiento limitada: la evaluación desplazada cae al 43,65 % con 25 falsos seguros, lo que indica degradación fuera de la distribución de desarrollo.
-- Manejo de contexto insuficiente: la model card identifica el manejo de `insufficient_context` como área de mejora activa.
-- Precisión de bloqueo y revisión de autorización multi-ruta: identificadas como áreas de mejora activas.
-- Amplitud de representación y calibración: pendientes de mejora.
-- Fuera de alcance: aceptación no supervisada de hardware crítico para seguridad, descubrimiento amplio, clasificación CWE, localización, puntuaciones de riesgo calibradas y aprobación automática de parches.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero el modelo es un clasificador de decisión, no un generador; el riesgo se manifiesta como falsos seguros o falsos positivos.
-- Idiomas: los requisitos deben formularse en inglés; no se documentan otros idiomas.
-- Reproducibilidad: las decisiones marginales pueden diferir entre hardware; las afirmaciones reproducibles deben especificar runtime, precisión, contrato, checkpoint y población.
-- Sesgos: no documentados en la información disponible.
+- Especialista estrecho en guardas: FIFO, contadores y arbitraje quedan fuera de su ámbito; esos ámbitos deben enrutarse a Contract-2.
+- Puede pasar por alto violaciones en rutas múltiples: la model card documenta un caso de escritura de depuración sin guarda de privilegio devuelto como "cumple" con 99,74 % de confianza. Una ruta correcta no prueba que se hayan comprobado todas.
+- Fragilidad ante reformulaciones: la evaluación con requisitos y contexto reformulados cae a 330/756 con 25 falsos "seguros".
+- Errores sobreconfiados: las respuestas incorrectas suelen llevar puntuaciones muy altas; las probabilidades no son estimaciones de riesgo calibradas.
+- Ámbito de fragmento pequeño: evalúa regiones RTL acotadas contra un requisito cada vez; no razona sobre IP completa, SoC, FSM, dominios de reloj, protocolos de bus, criptografía ni interfaces de firmware.
+- La decisión del modelo por sí sola no demuestra la violación ni acepta la reparación: el flujo SiliconShield combina la evaluación del modelo, comprobaciones ejecutables, una propuesta de reparación y verificación posterior al parche.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no cuantificado; el modo de fallo documentado es la sobreconfianza en clasificaciones erróneas.
+- Uso comercial: permitido por la licencia Apache 2.0, sin restricciones adicionales documentadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/danieltombay/siliconshield-rtl-contract-1
+- Modelo en Hugging Face: https://huggingface.co/danieltombay/siliconshield-rtl-contract-1
+- Modelo complementario Contract-2: https://huggingface.co/debjyotikm/siliconshield-rtl-contract-2
+- Dataset de benchmark SiliconShield RTL: https://huggingface.co/datasets/debjyotikm/siliconshield-rtl-benchmark
 - Modelo base: https://huggingface.co/convaiinnovations/laya
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio SiliconShield (reproducción del benchmark): no disponible como URL en la información proporcionada

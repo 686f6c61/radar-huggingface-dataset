@@ -2,50 +2,50 @@
 
 ## Resumen
 
-MiloX1Onyx es un modelo de lenguaje de tipo Mixture of Experts (MoE) con 251,4 millones de parámetros totales, desarrollado por Hiakeu bajo la marca HIAKEU y entrenado desde cero específicamente para español. Se trata de un decodificador con arquitectura tipo Llama en el que solo la primera capa es densa y las 13 restantes incorporan mezcla de expertos (12 expertos enrutados, top-2 activos, más un experto compartido). El modelo se distribuye con su código de arquitectura y plantilla de chat visibles en el propio repositorio, lo que permite reconstruirlo y ejecutarlo sin dependencias de librerías de terceros más allá de PyTorch, tokenizers y safetensors.
+MiloX1 (también referido como Milo) es un modelo de lenguaje compacto de aproximadamente 251 millones de parámetros, desarrollado por Hiakeu (HIAKEU) y entrenado desde cero específicamente para conversación en español. Se distribuye a través de Hugging Face bajo el identificador Hiakeu/MiloX1Onyx, con la etiqueta de biblioteca "custom", lo que implica que no se carga con las clases estándar de Transformers y requiere código de inferencia propio.
 
-El modelo ha pasado por un pipeline de entrenamiento que incluye SFT (denominado milo-sft-2, con razonamiento regulable por bandas de tokens) y una fase de refuerzo mediante GRPO (paso 150), con recompensas verificables por código. Incorpora tokens especiales para roles de sistema, usuario, asistente, herramienta, búsqueda y etiquetas think, lo que sugiere soporte para tool calling y citación de fuentes. Su contexto máximo es de 4096 tokens y el vocabulario es un BPE español de 32768 entradas.
+El modelo se posiciona como un asistente ligero capaz de ejecutarse en una GPU modesta o incluso en CPU, orientado a conversación general, redacción y reescritura de textos cortos, explicaciones sencillas y resúmenes. Su propuesta diferencial es el entrenamiento nativo en español desde cero, en lugar de partir de un modelo multilingüe preentrenado y adaptarlo.
 
-Su relevancia radica en ser un modelo pequeño, entrenado íntegramente desde cero para español con arquitectura MoE y razonamiento regulable, lo que lo hace interesante para experimentación en entornos con recursos limitados y para estudiar dinámicas de enrutamiento y RL en modelos compactos. No obstante, la información pública es escasa: no hay benchmarks publicados ni licencia declarada.
+Es relevante por su tamaño reducido y su enfoque monolingüe, que lo sitúan en la categoría de modelos pequeños para despliegue en entornos con recursos limitados. No obstante, la documentación pública es escasa: no se detallan la arquitectura interna, los datos de entrenamiento, la licencia ni resultados de benchmarks, y el propio autor advierte de que puede equivocarse, inventar datos o repetirse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiloX1-MoE250M (decodificador tipo Llama con mezcla de expertos) |
-| Parametros totales | 251.409.052 |
-| Parametros activos | no disponible (top-2 de 12 expertos enrutados + experto compartido por capa MoE) |
-| Longitud de contexto | 4096 tokens (max_pos) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp16; existe checkpoint fp32 adicional) |
-| Idiomas soportados | es (español) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (model.safetensors, fp16) y PyTorch .pt (milox1_chat_rl.pt, fp32) |
+| Arquitectura | no disponible (modelo transformer de lenguaje, sin detalle de variante) |
+| Parametros totales | 251.409.052 (dato real de safetensors) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF) |
+| Idiomas soportados | es (espanol) |
+| Licencia | no disponible (la model card remite a un archivo LICENSE no publicado; se sugiere uso solo de inferencia) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder de 14 bloques con pre-norm RMSNorm (eps 1e-06) en float32. La dimensión del modelo es 768, con 12 cabezas de atención y 4 cabezas KV (GQA), y QK-Norm por cabeza (RMSNorm aplicado a consultas y claves antes de RoPE, con theta 500000.0). La capa 0 es densa con MLP SwiGLU de dimensión oculta 2048; las 13 capas restantes son MoE con 12 expertos enrutados (top-2 activos, capa oculta SwiGLU de 512) más un experto compartido denso de 512 que se suma siempre. El router es un lineal con sigmoide que selecciona los dos expertos con mayor `sigmoide(logits) + expert_bias`, mezclándolos con pesos sigmoide normalizados; el sesgo de balanceo es un buffer persistente (aux-loss-free, bias_rate 0.001) y se aplica una penalización `rz` sobre logits grandes del gate. Los embeddings están atados (`lm_head` comparte tensor con `embed_tokens`). El vocabulario es un BPE español de 32768 tokens con 11 tokens especiales (ids 0-10).
+La informacion disponible no detalla la arquitectura interna del modelo. La model card lo describe como un modelo de lenguaje entrenado desde cero en espanol, con aproximadamente 250 millones de parametros, pero no especifica si se trata de un transformer decoder-only convencional, ni aporta datos sobre numero de capas, dimensiones ocultas, mecanismo de atencion o tokenizador.
 
-El entrenamiento se realizó desde cero, seguido de SFT (milo-sft-2) con razonamiento regulable por bandas (seis niveles: ninguno, bajo, medio, alto, extra y máx, con presupuestos duros de 0 a 3400 tokens de pensamiento) y una fase de RL con GRPO (paso 150) usando recompensas verificables por código, KL a una referencia congelada y optimización del pensamiento regulable. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
+Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruccion tuning. La unica referencia tecnica relevante es que el modelo puede responder con o sin razonamiento visible (etiquetas think) y que puede apoyarse en resultados de busqueda aportados en el prompt, citando fuentes con marcadores numericos. La biblioteca de carga es "custom", lo que confirma que el autor publica su propio codigo de inferencia y plantilla de chat, no compatibles con AutoModel estandar.
 
 ## Capacidades
 
-- Generación de texto en español y conversación multi-turno con plantilla de chat definida (system, user, assistant, end).
-- Razonamiento regulable por bandas: el nivel de esfuerzo se declara en el mensaje de sistema y el modelo ajusta la longitud del pensamiento entre 0 y 3400 tokens, con cierre forzado si no termina antes del presupuesto.
-- Soporte de tool calling mediante el token `<|tool|>` y de resultados de búsqueda mediante `<|search|>`, con citación de fuentes como `[1]`, `[2]`.
-- Capacidades de agente y razonamiento multi-paso a través de los turnos de herramienta y búsqueda.
-- Capacidades multilingües: únicamente español declarado.
-- Modo de pensamiento con etiquetas think.
-- No se declaran capacidades de visión ni audio.
+- Generacion de texto conversacional en espanol para preguntas cotidianas y dialogo general.
+- Redaccion y reescritura de textos cortos.
+- Explicaciones sencillas y resumenes de contenido breve.
+- Modo de razonamiento visible opcional mediante etiquetas think, que el modelo puede activar o no.
+- Uso de resultados de busqueda inyectados en el prompt, con citacion de fuentes mediante marcadores como [1], [2].
+- Soporte de plantilla de chat propia para estructurar turnos de conversacion.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni capacidades multilingues mas alla del espanol.
 
 ## Casos de uso
 
-- Asistente conversacional en español para atención al cliente: el modelo gestiona diálogos multi-turno con roles definidos y contexto de hasta 4096 tokens, suficiente para conversaciones de soporte de longitud moderada.
-- Experimentación con arquitecturas MoE en recursos limitados: con 251,4 M de parámetros totales y pesos fp16, se puede ejecutar en una sola GPU consumer para estudiar enrutamiento, balanceo de expertos y dinámicas de carga.
-- Investigación en RL para modelos pequeños: el repositorio incluye logs de RL (rl_log.csv) y metadatos del checkpoint, lo que facilita reproducir o analizar la fase GRPO con recompensas verificables.
-- Generación de texto con razonamiento controlado: el ajuste por bandas permite fijar el coste de cómputo del pensamiento según la tarea (por ejemplo, nivel bajo para clasificación y nivel alto para problemas de varios pasos).
-- Integración en pipelines de búsqueda aumentada: los tokens de herramienta y búsqueda permiten construir flujos donde el modelo consume resultados y cita fuentes numeradas.
-- Prototipado de asistentes con tool calling en español: la plantilla de chat y el código autónomo permiten desplegar un servicio de inferencia sin dependencias de frameworks de terceros.
-- Educación e investigación lingüística en español: al estar entrenado desde cero con tokenizer BPE español, sirve para estudiar tokenización y comportamiento en dominios hispanohablantes.
+- Asistente conversacional ligero en espanol: el modelo puede gestionar dialogos de preguntas y respuestas cotidianas con una huella de recursos minima, adecuado para prototipos y demos en GPU modesta o CPU.
+- Redaccion y reescritura de textos breves: util para tareas de correccion de estilo, parafraseo y generacion de parrafos cortos en espanol, donde el tamano del modelo es suficiente para textos de baja complejidad.
+- Resumenes de documentos cortos: puede condensar notas, correos o articulos breves, aunque requiere supervision humana por el riesgo de omision o invencion de datos.
+- Respuestas aumentadas con busqueda (RAG ligero): el modelo acepta resultados de busqueda en el prompt y cita fuentes con marcadores, lo que permite construir un asistente documental sencillo con recuperacion externa.
+- Educacion y explicaciones divulgativas: apropiado para generar explicaciones simplificadas de conceptos, siempre que no se use para decisiones medicas, legales o financieras.
+- Despliegue en entornos con recursos limitados: por sus aproximadamente 251 millones de parametros, puede ejecutarse en CPU o en GPUs de gama baja para pruebas de integracion, chatbots internos o entornos embebidos.
+- Experimentacion e investigacion en modelos desde cero en espanol: sirve como base para estudiar el comportamiento de modelos pequenos monolingues y para tareas de evaluacion comparativa.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en fp16 ocupan aproximadamente 0,5 GB; con KV-cache y overhead de runtime, se estima un uso inferior a 2 GB en fp16 y menos de 1 GB en cuantización de 8 bits (la cuantización no está documentada oficialmente).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; una RTX 3060, RTX 4060 o superior puede ejecutar el modelo con holgura. Para lotes grandes, una A100 o H100 no aportan ventaja significativa por el tamaño reducido.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU con al menos 4 GB de VRAM.
-- Opciones de despliegue: el repositorio incluye código autónomo (milox_model.py, milox_chat.py) que requiere solo torch, tokenizers y safetensors. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, y el formato safetensors con arquitectura custom dificulta su uso directo en esos motores sin conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano, los pesos en safetensors de 251 millones de parametros ocupan aproximadamente 1 GB en precision fp32 y alrededor de 0,5 GB en fp16/bf16; el repo completo ocupa 6,0 GB, lo que sugiere artefactos adicionales no detallados.
+- GPU recomendadas: no especificadas por el autor. Por tamano, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores, e incluso en GPUs integradas o CPU.
+- Cabe en consumer GPU: si, previsiblemente en cualquier GPU con 2 GB o mas de VRAM en cuantizacion reducida, aunque no se publican cuantizaciones oficiales.
+- Opciones de despliegue: la model card indica que no se carga con AutoModel estandar y que requiere codigo de inferencia propio de HIAKEU; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| MiloX1Onyx | 251,4 M (MoE, top-2) | 4096 | no disponible | Hugging Face (custom) | Español, desde cero, RL con GRPO |
-| Qwen2.5-0.5B | 494 M (denso) | 32768 | Apache 2.0 | Hugging Face, vLLM, llama.cpp | Multilingüe, benchmarks publicados |
-| SmolLM2-360M | 362 M (denso) | 8192 | Apache 2.0 | Hugging Face, llama.cpp | Inglés principalmente, benchmarks publicados |
-| TinyLlama-1.1B | 1,1 B (denso) | 2048 | Apache 2.0 | Hugging Face, amplio ecosistema | Inglés, benchmarks publicados |
+No se dispone de datos de rendimiento del modelo que permitan una comparacion cuantitativa fiable. A continuacion se ofrece una comparacion estructural con alternativas de tamano similar, marcando como no disponible cualquier dato que no se haya verificado.
 
-La comparación es orientativa: MiloX1Onyx es el único de la lista entrenado específicamente para español y con arquitectura MoE en este rango de tamaño, pero carece de benchmarks públicos y de licencia declarada, lo que limita su comparación rigurosa con alternativas consolidadas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| MiloX1 (Hiakeu) | 251 M | no disponible | no disponible | safetensors (carga custom) | Entrenado desde cero en espanol; sin benchmarks publicados |
+| Alternativa pequena multilingue tipo Qwen2.5-0.5B | ~500 M | no disponible en esta ficha | no disponible en esta ficha | safetensors, GGUF | Ecosistema amplio y herramientas estandar; no verificado en esta busqueda |
+| Alternativa pequena tipo Gemma 2 2B | ~2 B | no disponible en esta ficha | no disponible en esta ficha | safetensors, GGUF | Mayor tamano y ecosistema maduro; no verificado en esta busqueda |
+
+La comparacion con modelos concretos queda como no disponible al no haberse aportado datos verificables de benchmarks ni especificaciones de las alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, por lo que el uso comercial queda sin autorización explícita y requiere contactar con el autor.
-- No hay benchmarks publicados que permitan evaluar su calidad frente a alternativas; el rendimiento real es desconocido.
-- Contexto máximo de 4096 tokens, inferior al de modelos comparables de tamaño similar.
-- Entrenado únicamente en español; no se garantiza comportamiento en otros idiomas.
-- Riesgo de alucinación inherente a modelos pequeños entrenados desde cero con datos no documentados.
-- Sesgos desconocidos: no se documenta la composición del dataset de entrenamiento ni procesos de mitigación de sesgos.
-- El razonamiento regulable depende de que el modelo respete el presupuesto del nivel; el cierre forzado puede truncar pensamientos y degradar la respuesta.
-- La arquitectura custom y el formato de pesos limitan el uso con motores de inferencia estándar (vLLM, llama.cpp, Ollama) sin trabajo de conversión.
-- El repositorio incluye código ejecutable (verificar_repo.py, milox_chat.py) que debe revisarse antes de ejecutar en producción.
-- El tokenizer BPE español de 32768 entradas puede tener cobertura limitada en dominios técnicos o de código.
+- Riesgo de alucinacion: el propio autor advierte de que, por su tamano, el modelo puede equivocarse, inventar datos o repetirse; se recomienda verificar siempre la informacion importante.
+- No apto para decisiones medicas, legales, financieras o de seguridad.
+- Limitado en calculo exacto y razonamiento matematico complejo.
+- Sin acceso a datos de actualidad salvo que se le aporten resultados de busqueda en el prompt.
+- Contexto maximo no documentado, lo que impide planificar conversaciones largas o documentos extensos con garantias.
+- Monolingue: solo se declara soporte de espanol, sin capacidades multilingues documentadas.
+- Licencia no disponible: la model card remite a un archivo LICENSE y sugiere que los pesos se publican solo para uso e inferencia, sin autorizacion para entrenar, destilar o replicar modelos derivados; esto debe confirmarse antes de cualquier uso comercial.
+- Carga no estandar: requiere codigo de inferencia propio y plantilla de chat especifica, lo que complica la integracion en pipelines habituales basados en Transformers, vLLM o llama.cpp.
+- Documentacion tecnica muy escasa: sin datos de arquitectura, dataset, alineacion ni evaluacion, lo que limita su adopcion en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Hiakeu/MiloX1Onyx
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/Hiakeu/MiloX1Onyx
+- Perfil del autor en Hugging Face: https://huggingface.co/Hiakeu
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales.

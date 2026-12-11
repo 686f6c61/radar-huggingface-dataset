@@ -2,92 +2,95 @@
 
 ## Resumen
 
-El modelo `minhnguyent546/lfm25-350m-nemotron-schema-grpo-merged-200_steps-vllm` es un ajuste fino del modelo base LFM2 de 350 millones de parametros, desarrollado por el usuario de Hugging Face minhnguyent546. El nombre del repositorio indica que se ha aplicado un entrenamiento con GRPO (Group Relative Policy Optimization) sobre un esquema tipo Nemotron, con 200 pasos de entrenamiento, y que los pesos han sido fusionados (merged) y preparados para su uso con vLLM. Se trata, por tanto, de un modelo derivado orientado a generacion de texto conversacional y potencialmente a tareas de razonamiento estructurado.
+El modelo `minhnguyent546/lfm25-350m-nemotron-schema-grpo-merged-200_steps-vllm` es un ajuste fino (fine-tuning) del modelo base LiquidAI/LFM2.5-350M, desarrollado por el usuario minhnguyent546. Se trata de un modelo de generacion de texto de pequeno tamano (354 millones de parametros) especializado en la generacion de salidas estructuradas en formato JSON, entrenado mediante GRPO (Group Relative Policy Optimization) sobre el dataset nvidia/Nemotron-RL-instruction_following-structured_outputs.
 
-El modelo cuenta con 354.483.968 parametros totales segun los pesos en safetensors, lo que lo situa en la categoria de modelos pequenos, adecuados para despliegue en hardware modesto o en entornos de borde. La arquitectura declarada es LFM2, una familia de modelos desarrollada por Liquid AI que combina capas de atencion con capas convolucionales para mejorar la eficiencia en inferencia. La licencia no esta especificada en la informacion disponible.
+Su relevancia radica en que aborda un problema concreto y muy practico en produccion: conseguir que un modelo pequeno genere JSON valido y conforme a un esquema definido, algo critico para pipelines de agentes, function calling y extraccion de datos. El ajuste con RL sobre recompensas de validacion de esquema, formato JSON y recuento de campos busca maximizar la tasa de salidas plenamente validas.
 
-La relevancia de este modelo radica en su caracter experimental: es un ejemplo de ajuste fino con RL (GRPO) sobre un modelo pequeno, lo que puede interesar a investigadores que exploran tecnicas de alineacion y razonamiento en modelos de baja capacidad. No obstante, la ausencia de documentacion detallada, benchmarks y licencia clara limita su uso en produccion sin una evaluacion previa por parte del usuario.
+El modelo se distribuye bajo licencia lfm1.0 (acceso restringido en Hugging Face, requiere aceptar condiciones) y esta pensado para despliegue con vLLM, segun indica el sufijo del identificador. No se dispone de informacion sobre idiomas soportados ni sobre la composicion detallada del dataset de entrenamiento mas alla de su origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2 (familia de Liquid AI; transformer hibrido con capas convolucionales, segun la denominacion del modelo base) |
+| Arquitectura | no disponible (derivada de LiquidAI/LFM2.5-350M, familia LFM2) |
 | Parametros totales | 354.483.968 |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Licencia | lfm1.0 (acceso restringido / gated) |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a LFM2, la familia de modelos de lenguaje de Liquid AI. Segun la informacion disponible, LFM2 combina bloques de atencion con bloques convolucionales, un diseno hibrido pensado para reducir el coste computacional en inferencia manteniendo calidad. El modelo base tiene 350 millones de parametros, y este ajuste conserva ese tamano (354,5 millones en los pesos fusionados). No se dispone de detalles sobre el numero de capas, dimensiones ocultas, cabezas de atencion ni la longitud de contexto nativa, ya que la model card del autor no los documenta.
+El modelo parte de LiquidAI/LFM2.5-350M como base y se somete a un ajuste fino con TRL mediante GRPO, una tecnica de aprendizaje por refuerzo que optimiza la politica del modelo frente a funciones de recompensa. En este caso, las recompensas estan orientadas a la conformidad estructural de la salida: validacion de esquema, formato JSON y recuento de campos. El entrenamiento se realizo sobre el dataset nvidia/Nemotron-RL-instruction_following-structured_outputs, orientado a seguir instrucciones y producir salidas estructuradas.
 
-En cuanto al entrenamiento, el nombre del repositorio indica el uso de GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo sin modelo critico que se ha popularizado para mejorar el razonamiento en modelos de lenguaje (utilizada, por ejemplo, en DeepSeek-R1). El sufijo "nemotron-schema" sugiere que el entrenamiento se ha orientado a un esquema de formato o plantilla especifica, posiblemente relacionada con los modelos Nemotron de NVIDIA. Se indica "200_steps" como numero de pasos de entrenamiento, y "merged" indica que los pesos del adaptador se han fusionado con el modelo base. No se dispone de informacion sobre el dataset de entrenamiento, la composicion de datos, hiperparametros, ni si hubo fases previas de SFT. La model card es una plantilla autogenerada sin contenido sustantivo.
+El identificador del modelo indica una fusion de pesos (merged) tras 200 pasos de entrenamiento y una orientacion a despliegue con vLLM. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni sobre si se aplicaron etapas adicionales de RLHF o DPO mas alla del GRPO descrito.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es text-generation y el tag "conversational" sugiere uso en dialogos multi-turno.
-- Razonamiento estructurado: el entrenamiento con GRPO y el esquema Nemotron apuntan a la produccion de respuestas con formato o pasos intermedios, aunque no se documenta explicitamente.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; no se especifican idiomas.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles. No se mencionan en la informacion proporcionada.
-- Compatibilidad con vLLM: el sufijo del nombre indica que los pesos estan preparados para su uso con vLLM.
+- Generacion de texto conversacional (pipeline text-generation).
+- Generacion de salidas estructuradas en JSON conforme a esquemas.
+- Seguimiento de instrucciones orientado a la conformidad estructural.
+- Soporte de conversacion multi-turno (tag conversational).
+- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
+- Orientado a despliegue con vLLM.
+- Capacidades multilingues: no disponible.
+- Tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado de tecnicas de RL sobre modelos pequenos: investigadores pueden usar este checkpoint como referencia para estudiar el efecto de GRPO en un modelo de 350M, comparando con el modelo base LFM2 sin ajustar.
-- Experimentacion con esquemas de formato estructurado: el sufijo "nemotron-schema" sugiere un entrenamiento orientado a plantillas concretas; puede servir para probar la adherencia a formatos en tareas de extraccion o generacion estructurada.
-- Despliegue en entornos con recursos limitados: con 354M de parametros y pesos de 0,7 GB, el modelo puede ejecutarse en GPUs de consumo (por ejemplo, RTX 3060 o superiores) o incluso en CPU, adecuado para demos y pruebas de concepto.
-- Generacion de texto conversacional ligera: para chatbots de bajo coste en escenarios controlados donde no se requiera alta calidad ni cobertura multilingue.
-- Evaluacion comparativa de checkpoints ajustados: util como punto de comparacion en estudios sobre el impacto del ajuste fino con RL en modelos de menos de 1B de parametros.
-- Integracion en pipelines con vLLM: al estar preparado para vLLM, puede desplegarse como servicio de inferencia de bajo coste en arquitecturas de microservicios para pruebas internas.
+- Extraccion de datos estructurados: el modelo puede transformar texto libre en objetos JSON con campos definidos, aprovechando su entrenamiento especifico en validacion de esquema para reducir salidas malformadas en pipelines de ingesta.
+- Function calling en agentes: al generar JSON conforme a esquemas, puede emplearse como componente de enrutamiento de llamadas a herramientas en sistemas de agentes ligeros, donde el tamano reducido permite ejecucion en recursos limitados.
+- Relleno de formularios automatizado: conversion de descripciones en lenguaje natural a estructuras de campos requeridos, util en backoffices y procesos administrativos con esquemas fijos.
+- Preprocesamiento en pipelines de datos: generacion de registros JSON normalizados antes de su carga en bases de datos o colas de mensajes, con la ventaja de un modelo de 350M parametros facil de desplegar.
+- Validacion y enriquecimiento de respuestas API: uso como capa que garantiza que las respuestas de un sistema se ajustan a un contrato de esquema antes de enviarse al cliente.
+- Prototipado rapido de asistentes con salida estructurada: por su tamano, permite iterar en local o en GPUs modestas antes de escalar a modelos mayores, sirviendo como linea base de conformidad de esquema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor sobre el split de validacion `validation[:200]` del dataset Nemotron structured outputs (no verificados de forma independiente):
+
+| Metrica | Valor |
+|---|---|
+| Fully schema-valid rate | 0.7059 |
+| Schema validation reward | 0.8647 |
+| JSON format reward | 0.951 |
+| Field count reward | 0.8897 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en precision FP16, aproximadamente 0,7 GB para los pesos, mas overhead de activaciones y cache KV; en la practica, menos de 2 GB para contextos cortos. En cuantizacion de 8 bits, alrededor de 0,4 GB; en 4 bits, alrededor de 0,2 GB (estimaciones, no datos oficiales).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son compatibles, aunque las GPU de gama alta estaran infrautilizadas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers (libreria declarada), vLLM (segun el nombre del repositorio), y potencialmente llama.cpp u Ollama si se generan conversiones a GGUF (no documentadas).
-- Latencia y throughput estimados: no disponibles. Dado el tamano, se espera una latencia baja en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 354M parametros, en precision completa (fp32) rondaria 1,4 GB, en fp16/bf16 unos 0,7 GB y en cuantizacion de 8 bits aproximadamente 0,35 GB (estimaciones teoricas a partir del numero de parametros, no confirmadas por el autor).
+- GPU recomendadas: no especificadas; por tamano, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
+- Cabe en GPU de consumo: si, previsiblemente en la mayoria de GPUs modernas con al menos 2 GB de VRAM.
+- Opciones de despliegue: vLLM (indicado en el identificador del modelo); otras opciones como llama.cpp, Ollama o TGI no estan confirmadas en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| lfm25-350m-nemotron-schema-grpo-merged-200_steps-vllm | 354M | no disponible | no disponible | Hugging Face |
-| LFM2-350M (modelo base de Liquid AI) | ~350M | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| Qwen2.5-0.5B | ~500M | 32K (segun documentacion publica del modelo) | Apache 2.0 (segun documentacion publica) | Hugging Face |
-| SmolLM2-360M | ~360M | 8K (segun documentacion publica) | Apache 2.0 (segun documentacion publica) | Hugging Face |
+No se dispone de datos de rendimiento comparables de otros modelos en la informacion proporcionada para establecer una comparativa rigurosa.
 
-Nota: los datos de los modelos comparativos provienen de documentacion publica general y no de la informacion proporcionada en esta ficha; se incluyen solo como referencia orientativa. No se dispone de comparaciones de rendimiento para este checkpoint concreto.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| lfm25-350m-nemotron-schema-grpo-merged-200_steps-vllm | 354M | no disponible | lfm1.0 (gated) | Ajuste GRPO para salidas JSON |
+| LiquidAI/LFM2.5-350M (base) | 350M aprox. | no disponible | lfm1.0 | Modelo base sin ajuste especifico |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla autogenerada sin informacion sustantiva: no se documentan datos de entrenamiento, hiperparametros, evaluacion ni uso previsto.
-- Licencia no especificada: no se puede garantizar el uso comercial sin consultar al autor o al modelo base LFM2.
-- Idiomas no declarados: se desconoce la cobertura multilingue y el rendimiento en castellano.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano, especialmente en tareas de razonamiento complejo o conocimiento factual.
-- Entrenamiento con solo 200 pasos de GRPO: el ajuste puede ser limitado y no necesariamente mejora al modelo base en todas las tareas; se recomienda evaluacion empirica.
-- Ausencia de benchmarks: no hay evidencia publicada de calidad, por lo que no debe asumirse un rendimiento superior al modelo base.
-- Sesgos: no documentados; los modelos pequenos entrenados con datos no filtrados pueden reproducir sesgos de genero, raza o idioma.
-- Uso en produccion: no recomendado sin una evaluacion previa exhaustiva y sin claridad sobre la licencia.
-- Compatibilidad: aunque el nombre indica preparacion para vLLM, no se documenta la version ni la configuracion exacta.
+- La tasa de salidas plenamente validas es del 70,59 %, lo que implica que aproximadamente 3 de cada 10 generaciones no cumplen el esquema en el conjunto evaluado; en produccion se requiere validacion y reintento.
+- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente.
+- No se dispone de informacion sobre sesgos conocidos del modelo ni de su modelo base en la informacion proporcionada.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no cuantificado para este ajuste.
+- Idiomas soportados no documentados; el comportamiento fuera del ingles (idioma predominante del dataset de origen) es incierto.
+- Licencia lfm1.0 con acceso restringido: es necesario aceptar condiciones en Hugging Face y revisar los terminos para uso comercial antes de desplegar.
+- Longitud de contexto no documentada, lo que limita la planificacion de cargas con entradas largas.
+- Modelo de muy pequeno tamano: adecuado para tareas acotadas de estructura, no para razonamiento complejo o conocimiento amplio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/minhnguyent546/lfm25-350m-nemotron-schema-grpo-merged-200_steps-vllm
-- Paper de referencia sobre calculo de impacto ambiental citado en la model card: https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ambiental: https://mlco2.github.io/impact
-- Modelo base LFM2 (familia de Liquid AI): no se proporciona enlace directo en la informacion disponible; se puede buscar en Hugging Face bajo el organizador de Liquid AI.
-- Repositorio de TRL (mencionado en los tags): https://github.com/huggingface/trl
-- Documentacion de vLLM: https://docs.vllm.ai
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-350M
+- Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/Nemotron-RL-instruction_following-structured_outputs

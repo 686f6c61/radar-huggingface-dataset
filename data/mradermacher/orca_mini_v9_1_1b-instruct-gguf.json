@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/orca_mini_v9_1_1B-Instruct-GGUF",
+  "slug": "mradermacher-orca_mini_v9_1_1b-instruct-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/orca_mini_v9_1_1B-Instruct-GGUF",
+  "created_at": "2024-12-30T01:56:38.000Z",
+  "updated_at": "2026-12-11T02:37:41.000Z",
+  "license": "llama3.2",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:pankajmathur/orca_mini_v1_dataset",
+    "dataset:pankajmathur/orca_mini_v8_sharegpt_format",
+    "base_model:pankajmathur/orca_mini_v9_1_1B-Instruct",
+    "base_model:quantized:pankajmathur/orca_mini_v9_1_1B-Instruct",
+    "license:llama3.2",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 61,
+  "trending_score": 0,
+  "parameters": 1235814432,
+  "parameters_human": "1.24B",
+  "storage_bytes": 11604182528,
+  "storage_human": "11.6 GB",
+  "context_length": 131072,
+  "base_model": "pankajmathur/orca_mini_v9_1_1B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

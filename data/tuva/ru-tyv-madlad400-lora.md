@@ -2,108 +2,106 @@
 
 ## Resumen
 
-`tuva/ru-tyv-madlad400-lora` es un adaptador LoRA (PEFT) para traduccion automatica bidireccional entre ruso (`ru`) y tuvano (`tyv`), entrenado sobre el modelo base `google/madlad400-3b-mt`. Lo desarrolla el autor tuva (proyecto y dataset atribuidos a Irgit Valerii / Иргит Валерий) y esta pensado para cubrir un par de lenguas practicamente ausente en los sistemas de traduccion comerciales: el tuvano es una lengua turquica de bajos recursos hablada en la Republica de Tuva (Federacion Rusa), con muy pocos corpus paralelos publicos de calidad.
+El modelo `tuva/ru-tyv-madlad400-lora` es un adaptador LoRA para traduccion automatica entre ruso y tuvano (idioma turquico hablado en la Republica de Tuva, Federacion Rusa), construido sobre la base `google/madlad400-3b-mt` de Google. Lo desarrolla el autor independiente Irgit Valerii (usuario `tuva` en Hugging Face) y esta orientado especificamente a textos de noticias oficiales e informativos de la Republica de Tuva. El adaptador tiene 9 437 184 parametros entrenables (rank 16, alpha 32, dropout 0,05, modulos objetivo `q` y `v`) y requiere descargar por separado la base de aproximadamente 3 000 millones de parametros.
 
-El adaptador anade un ajuste fino ligero (rango 16, alpha 32, dropout 0.05, modulos objetivo `q` y `v`) sobre el transformer encoder-decoder de MADLAD-400, que aporta el conocimiento multilingue previo. La razon de ser del proyecto es aprovechar la cobertura de 400 idiomas del modelo base y especializarla en un dominio concreto (texto gubernamental y de noticias de Tuva) mediante un corpus paralelo alineado automaticamente.
+El modelo resuelve un problema de nicho: la traduccion de un par de idiomas de bajos recursos (ruso-tuvano) para el que los sistemas comerciales genericos ofrecen calidad limitada. El adaptador mejora drasticamente la base sin ajustar (chrF++ de 18,29 a 56,99 en RU→TYV sobre la validacion de noticias) y ofrece resultados competitivos frente a sistemas como Google Translate o Claude Sonnet 3.5 en FLORES+, aunque con margen de mejora en RU→TYV segun esa evaluacion.
 
-Su relevancia actual es doble: por un lado, demuestra una mejora muy marcada de las metricas automaticas respecto al modelo base sin adaptar; por otro, es un ejemplo representativo de las tecnicas de bajo coste (LoRA) aplicadas a lenguas de bajos recursos, un area en la que la mayoria de los LLM multilingues rinden de forma deficitaria. El checkpoint subido corresponde al paso de entrenamiento 6450 y, segun el propio autor, debe considerarse experimental hasta que se complete una validacion exhaustiva.
+Es relevante para investigadores en traduccion automatica de lenguas de bajos recursos y para administraciones o medios que publiquen contenido bilingue ruso-tuvano. La licencia del adaptador esta marcada como "license-scope-under-review", lo que impide asumir uso comercial sin aclaracion previa. El repositorio ocupa 0,3 GB y solo contiene los pesos del adaptador en formato safetensors/PEFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer encoder-decoder tipo T5 (modelo base MADLAD-400) |
-| Parametros totales | Adaptador: no disponible (rango LoRA 16, alpha 32); modelo base: 3B (segun nomenclatura `3b`) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no especificados por el autor; el modelo base puede cargarse en bfloat16/float16 y cuantizarse con herramientas de terceros (8 bits, 4 bits) |
-| Idiomas soportados | Ruso (`ru`) y tuvano (`tyv`); el modelo base cubre 419 idiomas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); el modelo base debe cargarse por separado |
-| Modulos objetivo LoRA | `q`, `v` |
-| Checkpoint de entrenamiento | checkpoint-006450 (paso 6450) |
-| Direcciones de traduccion | `ru -> tyv` y `tyv -> ru` |
-| Libreria | peft (`transformers` + `peft` + `sentencepiece` + `accelerate`) |
+| Arquitectura | Transformer encoder-decoder (base google/madlad400-3b-mt) con adaptador LoRA (PEFT) |
+| Parametros totales | Base ≈3 000 millones; adaptador 9 437 184 parametros entrenables |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la generacion se limita a 512 tokens nuevos) |
+| Tipos de cuantizacion | No se documentan cuantizaciones oficiales; la evaluacion se realizo en BF16 |
+| Idiomas soportados | Ruso (ru) y tuvano (tyv) |
+| Licencia | Adaptador: "other" / `license-scope-under-review`; base: Apache-2.0; fuente biblica tuvana: CC BY-NC-ND 4.0 |
+| Formato de pesos | PEFT / LoRA en safetensors (requiere la base aparte) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre `google/madlad400-3b-mt`, un modelo de traduccion multilingue de arquitectura transformer encoder-decoder (familia T5) con aproximadamente 3000 millones de parametros, entrenado sobre el corpus MADLAD-400 de escala web y orientado a traduccion entre cientos de idiomas mediante etiquetas de idioma destino del tipo `<2xx>`. El adaptador LoRA se aplica a las proyecciones de atencion `q` y `v` con rango 16, alpha 32 y dropout 0.05, lo que mantiene un coste de parametros muy bajo respecto al modelo base congelado.
+El adaptador se aplica sobre `google/madlad400-3b-mt`, un modelo de traduccion encoder-decoder de aproximadamente 3 000 millones de parametros. El ajuste se realiza mediante LoRA con rank 16, alpha 32, dropout 0,05 y modulos objetivo `q` y `v`, lo que da 9 437 184 parametros entrenables. La version publicada corresponde al checkpoint `bible_secular_v1/checkpoint-001000`, tras un total de 15 000 + 1 000 + 1 000 + 1 000 pasos de entrenamiento.
 
-El ajuste fino se realizo sobre un corpus paralelo ruso-tuvano construido automaticamente a partir de noticias del sitio web oficial del Gobierno de la Republica de Tuva. La alineacion se hizo emparejando articulos por fecha de publicacion e imagenes compartidas y, a continuacion, alineando pares de frases con asistencia de un LLM local. El propio autor advierte que la alineacion puede contener ruido y un sesgo de dominio claro hacia texto administrativo y de noticias. No se documentan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
+El corpus inicial son 8 128 pares de noticias oficiales de la Republica de Tuva alineadas automaticamente (1 005 titulos, 6 950 frases, 173 grupos de frases). Las fases posteriores incorporaron materiales paralelos adicionales, ejemplos de diccionario y fragmentos biblicos seleccionados; la ultima fase uso una muestra de 17 623 pares. El autor advierte que no se ha realizado una verificacion manual completa del corpus y que los conjuntos de validacion estan separados del entrenamiento. No se documentan detalles sobre RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Traduccion automatica bidireccional ruso <-> tuvano, invocando la direccion con la etiqueta de prefijo `<2tyv>` (ruso a tuvano) o `<2ru>` (tuvano a ruso).
-- Generacion de traducciones de frases y parrafos de dominio administrativo, politico y de noticias.
-- Manejo de texto con terminologia institucional y nombres propios de la region (por ejemplo, toponimos como Kyzyl o Shagonar).
-- Cobertura de dos lenguas, una de ellas (tuvano) de bajos recursos y con ortografia cirilica.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modelos de razonamiento multi-paso. El modelo es especificamente de traduccion.
+- Traduccion bidireccional ruso→tuvano y tuvano→ruso mediante prefijos de idioma (`<2tyv>` y `<2ru>`).
+- Especializacion en textos de noticias oficiales e informativos de la Republica de Tuva.
+- Manejo de textos con terminologia administrativa y oficial en el par de idiomas.
+- Generacion con decodificacion greedy (`num_beams=1`, `do_sample=False`) y hasta 512 tokens nuevos.
+- No dispone de soporte documentado de tool calling, function calling ni capacidades de agente.
+- No dispone de modo de razonamiento (thinking), vision ni audio.
+- Capacidad multilingue limitada al par ru-tyv; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Traduccion de comunicados oficiales: el adaptador esta ajustado sobre texto del Gobierno de Tuva, de modo que traduce boletines, notas de prensa y comunicados institucionales con vocabulario administrativo consistente, que es precisamente el dominio del corpus de entrenamiento.
-- Localizacion de contenido periodistico regional: medios que publican en ruso y necesitan versiones en tuvano (o al reves) pueden integrar el modelo en su flujo editorial para una primera pasada que despues revisa un corrector humano.
-- Preservacion y difusion linguistica: produccion de material divulgativo y documental en tuvano a partir de fuentes rusas, apoyando iniciativas de mantenimiento de la lengua.
-- Traduccion asistida para administracion publica: servicios de atencion ciudadana en la Republica de Tuva que operan en ruso pueden ofrecer respuestas en tuvano, dado el sesgo del modelo hacia ese tipo de textos.
-- Procesamiento de archivos y hemerotecas: traduccion por lotes de colecciones de noticias historicas ya alineadas, aprovechando la ventana de generacion configurable (el ejemplo de uso emplea `max_new_tokens=256`).
-- Generacion de corpus aumentado para investigacion en PLN de bajos recursos: usar el modelo como traductor inicial para crear datos sinteticos que despues se filtran y revisan manualmente.
-- Traduccion de comentarios y redes sociales moderadas: aunque el entrenamiento es de noticias, el modelo ha sido probado con ejemplos de comentarios ciudadanos (por ejemplo, quejas sobre el precio del combustible), lo que sugiere cierta tolerancia a texto informal acotado.
+- Traduccion de comunicados oficiales: el adaptador esta entrenado sobre noticias oficiales de Tuva, por lo que encaja en la traduccion de notas de prensa, comunicados de gobierno y boletines administrativos entre ruso y tuvano, con revision humana de nombres y cifras.
+- Publicacion bilingue de medios regionales: un medio que publique en ruso y tuvano puede usar el modelo para pre-traducir articulos y reducir el trabajo editorial, dado su ajuste al dominio noticioso.
+- Localizacion de documentacion administrativa: traduccion de formularios, avisos y textos informativos de servicios publicos, siempre con verificacion por hablante nativo.
+- Investigacion en traduccion de bajas recursos: el adaptador sirve como linea base reproducible para experimentos con LoRA sobre MADLAD400 en lenguas turquicas minoritarias.
+- Generacion de datos paralelos sinteticos: el modelo puede producir traducciones candidatas para ampliar corpus ru-tyv, que luego se filtran y validan manualmente.
+- Traduccion inversa tuvano→ruso para analisis de contenido: permite procesar textos en tuvano y obtener version en ruso para busqueda, indexacion o revision por personal no hablante.
+- Prototipado de asistentes de traduccion en entornos con GPU modesta: al ser un adaptador pequeno sobre una base de 3B, el coste de almacenamiento del adaptador es bajo (0,3 GB) y puede desplegarse junto a la base en una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Metricas de validacion declaradas por el autor sobre subconjuntos de frases paralelas. chrF++ y BLEU se reportan para ambas direcciones:
+Validacion de noticias (100 pares por direccion, decodificacion greedy, maximo 512 tokens nuevos; muestra usada tambien para comparar versiones, no es un test independiente):
 
-| Modelo | Checkpoint | RU->TYV chrF++ | RU->TYV BLEU | TYV->RU chrF++ | TYV->RU BLEU |
-|---|---:|---:|---:|---:|---:|
-| MADLAD400 base | 0 | 18,29 | 1,19 | 23,55 | 4,51 |
-| LoRA adapter | 100 | 42,09 | 10,51 | 52,51 | 25,58 |
-| LoRA adapter | 1000 | 45,54 | 12,92 | 55,18 | 30,44 |
-| LoRA adapter | 6450 | 52,66* | 19,28* | 65,48* | 43,57* |
-
-Los valores marcados con `*` proceden de una validacion parcial sobre 66 traducciones generadas para la familia de checkpoints subida; el autor indica que aun no se ha completado un informe de validacion completo de 100 pares para el checkpoint 6450.
-
-Comparacion parcial entre checkpoints sobre las mismas 66 traducciones de validacion:
-
-| Checkpoint | RU->TYV chrF++ | RU->TYV BLEU | TYV->RU chrF++ | TYV->RU BLEU |
+| Version | RU→TYV chrF++ | RU→TYV BLEU | TYV→RU chrF++ | TYV→RU BLEU |
 |---|---:|---:|---:|---:|
-| 1000 | 44,27 | 10,91 | 62,40 | 39,32 |
-| 5000 | 52,66 | 19,28 | 65,48 | 43,57 |
+| MADLAD400 sin adaptador | 18,29 | 1,19 | 23,55 | 4,51 |
+| Entrenamiento inicial, 15 000 pasos | 56,73 | 25,67 | 58,87 | 34,54 |
+| Version previa, antes de la ultima fase | 56,78 | 26,50 | 59,70 | 35,92 |
+| Adaptador publicado | 56,99 | 26,81 | 59,42 | 35,66 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.), que ademas no son aplicables a un modelo especializado exclusivamente en traduccion.
+FLORES+ devtest (1 012 pares por direccion, BF16, `num_beams=1`, `do_sample=False`, `max_new_tokens=512`, SacreBLEU 2.6.0):
+
+| Modelo | RU→TYV chrF++ | RU→TYV BLEU | TYV→RU chrF++ | TYV→RU BLEU |
+|---|---:|---:|---:|---:|
+| MADLAD + LoRA (este repositorio) | 33,51 | 7,59 | 46,17 | 20,94 |
+| tyvan.ru, 2024 | 46,11 | 13,35 | 43,09 | 16,41 |
+| Google Translate v2, 2024 | 46,18 | 15,58 | 52,87 | 27,16 |
+| Claude Sonnet 3.5, 2024 | 49,08 | 17,09 | 57,41 | 33,04 |
+
+Los resultados de las otras tres filas proceden de la tabla 1 de WMT 2024 y no fueron reejecutados por el autor; las condiciones de evaluacion pueden diferir. En la evaluacion propia, 32 traducciones RU→TYV y 0 TYV→RU alcanzaron el limite de generacion.
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa un espacio minimo (el repositorio aparece como 0,0 GB); el coste real lo determina el modelo base `google/madlad400-3b-mt`.
-- VRAM estimada para el modelo base: aproximadamente 6 GB en bfloat16/float16; en torno a 3-4 GB en cuantizacion de 8 bits y cerca de 2-3 GB en 4 bits (estimaciones para 3B parametros, sujetas a la libreria de cuantizacion).
-- Cabe en GPU de consumo: tarjetas con 8 GB o mas (RTX 3060 12 GB, RTX 3080, RTX 4070, RTX 4090, etc.) pueden ejecutar el modelo base en precision completa/bf16; con 6-8 GB se recomienda cuantizacion.
-- GPU de datacenter recomendadas para produccion de alto throughput: A100, H100, L40S y similares.
-- Opciones de despliegue: `transformers` + `peft` (ruta oficial documentada por el autor), Hugging Face TGI para T5/encoder-decoder, CTranslate2 (soporta modelos tipo T5/M2M) y vLLM con soporte de adaptadores LoRA, teniendo en cuenta que el soporte seq2seq de vLLM es limitado. La integracion directa en llama.cpp/Ollama no esta documentada para este modelo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: la base de 3B en BF16 requiere aproximadamente 6-7 GB de VRAM solo para pesos, mas memoria para activaciones y cache; el adaptador anade un coste despreciable (9,4 M de parametros).
+- GPU recomendadas: A100, H100 o L40S para produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes en BF16.
+- GPU de consumo: cabe en tarjetas con 12-16 GB si se usa BF16 con cuidado de la longitud de secuencia, o en 8 GB con cuantizacion de la base (no documentada oficialmente por el autor).
+- Opciones de despliegue: `transformers` + `peft` (metodo documentado); vLLM, TGI, llama.cpp u Ollama no estan documentados para este adaptador y requeririan conversion o fusion de pesos.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la generacion usa decodificacion greedy con hasta 512 tokens nuevos, lo que condiciona la latencia en textos largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto | Licencia | Cobertura de tuvano |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tuva/ru-tyv-madlad400-lora (este) | LoRA sobre 3B | ru, tyv | no disponible | Apache 2.0 | Si (especifica) |
-| google/madlad400-3b-mt (base) | 3B | 419 idiomas | no disponible | Apache 2.0 | Parcial, sin ajuste especifico |
-| facebook/nllb-200 (familia) | 600M-54B | 200 idiomas | no disponible | CC-BY-NC-4.0 (no comercial) | No cubre `tyv` |
+| tuva/ru-tyv-madlad400-lora | Base 3B + adaptador 9,4M | No disponible | LoRA sobre MADLAD400 para ru-tyv | Adaptador en revision; base Apache-2.0 | Hugging Face (adaptador) |
+| google/madlad400-3b-mt | ≈3B | No disponible | Traduccion multilingue generica | Apache-2.0 | Hugging Face |
+| Google Translate v2 | No publico | No aplica | Servicio comercial | Propietaria | API de pago |
+| Claude Sonnet 3.5 | No publico | No disponible | LLM generalista | Propietaria | API de pago |
 
-El principal punto diferencial de este adaptador es que practicamente no existen alternativas publicas especializadas en el par ruso-tuvano. Los traductores multilingues generalistas (NLLB-200, M2M-100) no incluyen el tuvano entre sus lenguas soportadas o lo cubren de forma muy marginal, y ademas NLLB-200 usa una licencia CC-BY-NC-4.0 que restringe el uso comercial, mientras que este adaptador se distribuye bajo Apache 2.0. El modelo base MADLAD-400 si contempla el tuvano dentro de su cobertura de 419 idiomas, pero sus metricas sin ajuste (BLEU 1,19 en RU->TYV) son muy inferiores a las del adaptador entrenado.
+En FLORES+, el adaptador supera a tyvan.ru en TYV→RU (46,17 frente a 43,09 chrF++) pero queda por detras en RU→TYV (33,51 frente a 46,11). Frente a Google Translate v2 y Claude Sonnet 3.5 queda por debajo en ambas direcciones en esa evaluacion, aunque en la validacion de noticias internas alcanza valores mucho mas altos, lo que sugiere un fuerte ajuste al dominio noticioso.
 
 ## Limitaciones y advertencias
 
-- Se trata de un adaptador LoRA experimental, no de un sistema de traduccion validado para produccion; el autor lo advierte explicitamente.
-- El checkpoint subido (6450) solo cuenta con validacion parcial sobre 66 traducciones; las cifras marcadas con `*` no equivalen a una evaluacion completa de 100 pares.
-- El corpus de entrenamiento es de dominio especifico (texto gubernamental y de noticias) y arrastra sesgo hacia ese registro; el rendimiento en otros dominios (tecnico, literario, conversacional) puede degradarse.
-- La alineacion del corpus fue automatica, por lo que algunos pares de frases pueden ser imperfectos y haber introducido ruido en el entrenamiento.
-- El tuvano es una lengua de bajos recursos: las metricas automaticas deben complementarse con revision humana antes de tomar decisiones.
-- Riesgo de alucinacion y de omisiones en frases largas; no se documentan garantias de fidelidad semantica.
-- La licencia Apache 2.0 del adaptador no exime de verificar las condiciones de uso del modelo base `google/madlad400-3b-mt`, que debe cargarse por separado y no esta incluido en el repositorio.
-- No se han publicado datos de sesgos demograficos ni evaluaciones de robustez.
+- Puede omitir detalles, repetirse e invertir el sentido en textos conversacionales, argot o fuera del dominio noticioso.
+- El corpus no ha sido verificado manualmente en su totalidad; los conjuntos de validacion se usaron tambien para comparar versiones y no constituyen un test independiente.
+- Riesgo de alucinacion y errores semanticos en dominios no cubiertos; se recomienda revision por hablante nativo de nombres, cifras y terminos.
+- En FLORES+ alcanzo el limite de generacion en 32 traducciones RU→TYV, lo que puede truncar la salida en textos largos.
+- La licencia del adaptador esta "under review"; no se declara permiso de uso comercial ilimitado. La fuente biblica tuvana esta bajo CC BY-NC-ND 4.0, lo que puede afectar a usos derivados.
+- Los resultados de los pesos originales no se trasladan automaticamente a versiones cuantizadas con otras configuraciones de generacion.
+- Cobertura limitada al par ru-tyv; no se documentan sesgos especificos mas alla de los derivados del corpus de noticias oficiales.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/tuva/ru-tyv-madlad400-lora
+- Modelo en Hugging Face: https://huggingface.co/tuva/ru-tyv-madlad400-lora
 - Modelo base: https://huggingface.co/google/madlad400-3b-mt
-- Contexto geografico y linguistico de Tuva (Wikipedia): https://en.wikipedia.org/wiki/Tuva
-- Paper de MADLAD-400: no disponible en la informacion proporcionada.
-- Repositorio de codigo, demo o informe de validacion completo: no disponible en la informacion proporcionada.
+- Terminos de licencia del adaptador: https://huggingface.co/tuva/ru-tyv-madlad400-lora/blob/main/README.md#licensing-and-source-terms
+- Fuente biblica tuvana (IBT): https://ibt.org.ru/tuvinskiy/proyekty
+- Tabla de referencia WMT 2024: https://aclanthology.org/2024.wmt-1.46/

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Law_Justice-llama3_1_8B_instruct es un ajuste fino (fine-tune) del modelo meta-llama/Meta-Llama-3.1-8B-Instruct, desarrollado por el usuario XiaofengAlg y publicado en Hugging Face en septiembre de 2024. El modelo está especializado en el dominio legal y judicial, y se ha entrenado a partir de los conjuntos de datos BAAI/IndustryInstruction y BAAI/IndustryInstruction_Law-Justice, que aportan instrucciones específicas del sector legal en chino.
+Law_Justice-llama3_1_8B_instruct es un ajuste fino (fine-tuning) supervisado del modelo meta-llama/Llama-3.1-8B-Instruct, publicado por el usuario XiaofengAlg en Hugging Face. El modelo está especializado en el dominio legal y judicial, y se ha entrenado sobre el dataset BAAI/IndustryInstruction_Law-Justice, derivado de BAAI/IndustryInstruction. Su propósito es ofrecer respuestas conversacionales especializadas en terminología y razonamiento jurídico, principalmente en chino e inglés.
 
-Se trata de un transformer decoder-only de 8.030.261.248 parámetros (aproximadamente 8B), heredando la arquitectura y la ventana de contexto de Llama 3.1. El modelo se distribuye en formato safetensors y está etiquetado como "chatmodel" y "法律领域语言模型" (modelo de lenguaje del ámbito legal), lo que indica un uso previsto como asistente conversacional especializado en derecho.
+El modelo conserva la arquitectura transformer decoder-only de Llama 3.1, con 8.030.261.248 parámetros totales en formato safetensors y una ventana de contexto nativa de 128.000 tokens heredada del modelo base. El ajuste se realizó con Llama-Factory, una herramienta estándar de fine-tuning, lo que sugiere un pipeline de instrucción supervisada (SFT) sin indicios de RLHF adicional específico.
 
-Su relevancia radica en ser un ejemplo de adaptación de dominio de un modelo generalista de código abierto mediante instruction tuning sobre datos sectoriales, un patrón habitual para construir asistentes legales. No obstante, la información pública disponible es muy limitada: no se detallan hiperparámetros de entrenamiento, composición exacta del dataset ni resultados de evaluación.
+Es relevante porque representa un ejemplo típico de modelo vertical de dominio (domain-LLM) para el sector legal, un área donde los modelos generalistas suelen fallar en precisión terminológica y normativa. No obstante, su adopción es muy limitada (2 descargas, 1 like) y el repositorio está restringido (gated), por lo que debe evaluarse con cautela antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
@@ -14,78 +14,79 @@ Su relevancia radica en ser un ejemplo de adaptación de dominio de un modelo ge
 |---|---|
 | Arquitectura | Transformer decoder-only (Llama 3.1) |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base Llama 3.1 soporta 128.000 tokens) |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors en precisión original) |
-| Idiomas soportados | no disponible (datasets de instrucciones en chino; modelo base multilingüe) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base; no confirmada explícitamente en la model card) |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en precisión original) |
+| Idiomas soportados | chino (zh) e inglés (en), segun tags del repositorio |
 | Licencia | llama3.1 (Llama 3.1 Community License) |
 | Formato de pesos | safetensors |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
-| Tamano del repo | 16,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura de Llama 3.1 8B Instruct: un transformer decoder-only con atención por grupos (GQA), normalización RMSNorm y activaciones SwiGLU, tal como define el modelo base de Meta. El ajuste fino se realizó sobre los datasets BAAI/IndustryInstruction y BAAI/IndustryInstruction_Law-Justice, orientados a instrucciones del dominio legal y judicial, lo que sugiere un entrenamiento supervisado de instrucciones (SFT) centrado en terminología, razonamiento jurídico y formatos de respuesta propios del sector.
+El modelo es un fine-tuning del Llama-3.1-8B-Instruct, un transformer decoder-only denso con 8.030 millones de parámetros, atención con RoPE y ventana de contexto de 128.000 tokens. El ajuste se realizó mediante Llama-Factory, framework que estandariza el entrenamiento de instrucción supervisada (SFT) sobre modelos Llama. No se especifica en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO posteriores al SFT.
 
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de alineación adicionales como RLHF o DPO. Tampoco se documentan innovaciones técnicas propias más allá de las heredadas del modelo base (GQA, contexto largo de Llama 3.1, tokenizador de 128.000 entradas). La ausencia de una model card detallada impide verificar la metodología de entrenamiento.
+El dataset de entrenamiento es BAAI/IndustryInstruction_Law-Justice, una variante del corpus BAAI/IndustryInstruction orientada a instrucciones del ámbito legal y judicial. No se detalla el volumen de ejemplos, la proporción entre chino e inglés ni el proceso de filtrado. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) más allá de las propias del modelo base.
 
 ## Capacidades
 
-- Generación de texto y respuestas conversacionales multi-turno en el ámbito legal, heredando las capacidades de chat del modelo base.
-- Razonamiento jurídico orientado a consultas sobre normativa, procedimientos y conceptos legales, presumiblemente en chino según los datasets empleados.
-- Capacidades generales de Llama 3.1 8B Instruct: redacción, resumen, extracción de información y respuesta a preguntas.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado específicamente tras el fine-tune).
-- Capacidades multilingües del modelo base, aunque el ajuste de dominio se realizó sobre datos en chino.
-- No se documenta modo de razonamiento explícito, visión ni audio.
+- Generación de texto conversacional en chino e inglés con orientación al dominio legal.
+- Respuesta a preguntas sobre terminología jurídica, procedimientos y conceptos judiciales.
+- Razonamiento multi-turno en formato chat (heredado de Llama-3.1-8B-Instruct).
+- Soporte de tool calling / function calling: heredado del modelo base, aunque no verificado específicamente tras el fine-tuning.
+- Capacidades de agente y razonamiento multi-paso: presumiblemente conservadas del modelo base, sin validación documentada.
+- Capacidades multilingües: limitadas a chino e inglés según los tags; no se garantiza buen rendimiento en castellano.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistente de consulta legal preliminar: el modelo puede responder preguntas frecuentes sobre procedimientos y conceptos jurídicos, usando el ajuste sobre instrucciones legales para adoptar terminología adecuada. Requiere supervisión de un profesional.
-- Redacción de borradores de documentos jurídicos: generación de plantillas de contratos, demandas o escritos a partir de instrucciones, aprovechando el contexto del modelo base para mantener coherencia en textos largos.
-- Resumen de expedientes y textos normativos: el modelo puede condensar documentación legal extensa gracias a la ventana de contexto heredada de Llama 3.1, útil para revisión preliminar.
-- Formación y apoyo a estudiantes de derecho: explicación de conceptos y resolución de casos prácticos simulados en un entorno conversacional.
-- Clasificación y extracción de información en textos legales: identificación de cláusulas, partes o plazos en documentos, integrable en pipelines de procesamiento documental.
-- Chatbot de atención en despachos y servicios jurídicos: gestión de consultas iniciales de clientes en múltiples turnos, derivando los casos complejos a un profesional.
-- Prototipado de sistemas de recuperación aumentada (RAG) sobre bases de jurisprudencia: el modelo puede actuar como generador final en un pipeline RAG que recupere normativa y sentencias.
+- Asistencia en consultas jurídicas preliminares: el modelo puede responder preguntas frecuentes sobre conceptos legales en chino e inglés, sirviendo como primera capa de orientación antes de derivar a un profesional.
+- Redacción de borradores de documentos legales: generación de plantillas y textos jurídicos básicos en los idiomas soportados, con revisión humana obligatoria.
+- Explicación de terminología judicial: útil para formación de estudiantes de derecho o personal administrativo que necesite aclarar conceptos.
+- Clasificación y resumen de textos legales: con 128.000 tokens de contexto, puede procesar contratos o expedientes extensos y resumirlos.
+- Soporte a sistemas de atención al ciudadano: integración en chatbots de servicios jurídicos públicos para preguntas frecuentes, siempre con supervisión.
+- Investigación académica sobre domain-LLMs: como caso de estudio de fine-tuning vertical con Llama-Factory sobre datasets de industria.
+- Prototipado de asistentes legales bilingües: base para experimentos internos en entornos controlados antes de escalar a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para pesos, más overhead de KV cache; se recomienda un mínimo de 20-24 GB.
-- En cuantización de 8 bits: alrededor de 8-9 GB de VRAM; en 4 bits, aproximadamente 5-6 GB (estimaciones para un modelo de 8B, no verificadas para este fine-tune concreto).
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue en producción con contexto largo; RTX 4090 (24 GB) para FP16 en contexto moderado; RTX 3090/4080 para cuantización de 8 bits.
-- Cabe en GPU de consumo (RTX 3060 12 GB, RTX 4060 Ti 16 GB) si se cuantiza a 4-8 bits con llama.cpp u Ollama.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers; al ser un fine-tune de Llama 3.1, es compatible con las herramientas estándar del ecosistema.
-- Latencia y throughput: no disponibles; dependerán del hardware y la cuantización.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para pesos, más overhead de KV cache; se recomienda 24 GB o más.
+- Cuantización a 8 bits: ~8-9 GB de VRAM; a 4 bits: ~5-6 GB (estimaciones teóricas, no verificadas para este fine-tuning).
+- GPU recomendadas: A100 40/80 GB o H100 para contexto completo de 128K; RTX 4090 (24 GB) para contexto moderado en FP16.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con cuantización o contexto reducido; en GPUs de 16 GB solo con cuantización agresiva.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp/Ollama (requiere conversión a GGUF, no incluida en el repo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Law_Justice-llama3_1_8B_instruct | 8,03B | no disponible (base: 128k) | Legal (chino) | llama3.1 | Gated en HF |
-| meta-llama/Meta-Llama-3.1-8B-Instruct | 8,03B | 128.000 tokens | Generalista | llama3.1 | Gated en HF |
-| Modelos legales de 7-8B tipo LawGPT/DISC-LawLLM | ~7-8B | variable | Legal (chino) | variable | Públicos en HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Law_Justice-llama3_1_8B_instruct | 8,03 B | 128K (heredado) | llama3.1 | Gated, 2 descargas |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128K | llama3.1 | Público, ampliamente usado |
+| Modelos legales especializados (p. ej. variantes de Llama-2/Llama-3 para derecho) | variable | variable | variable | variable; no disponible comparación directa verificada |
 
-La comparación directa con otros modelos legales en chino no puede establecerse con rigor porque no hay benchmarks publicados para este modelo. Frente al modelo base, la diferencia principal es la especialización de dominio a costa de posibles regresiones en capacidades generales, algo no cuantificado en la información disponible.
+No se dispone de datos de rendimiento comparativo verificables para este fine-tuning frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No hay resultados de evaluación publicados: se desconoce el rendimiento real en tareas legales y generales, y el riesgo de regresión respecto al modelo base no está medido.
-- Riesgo de alucinación jurídica: como todo LLM, puede inventar normativa, artículos o jurisprudencia; no debe usarse como fuente de verdad legal sin verificación profesional.
-- Sesgos: al entrenarse sobre datasets de instrucciones en chino, puede presentar sesgos culturales y jurídicos propios del ordenamiento chino, poco adecuados para otras jurisdicciones.
-- Idiomas: la model card no declara idiomas soportados; el ajuste de dominio se realizó sobre datos en chino, por lo que el rendimiento en castellano u otros idiomas para tareas legales es incierto.
-- Licencia llama3.1: el uso comercial está sujeto a la Llama 3.1 Community License, con restricciones (por ejemplo, para entidades con más de 700 millones de usuarios mensuales) y obligación de incluir avisos de atribución.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que condiciona la reproducibilidad y el despliegue automatizado.
-- Metadatos escasos: sin información sobre hiperparámetros, dataset exacto ni proceso de alineación, la trazabilidad del modelo es limitada.
-- Descargas nulas y un solo "like" en el momento de la consulta: proyecto con poca validación comunitaria.
+- Modelo con adopción prácticamente nula (2 descargas, 1 like): no hay evidencia comunitaria de calidad o robustez.
+- Riesgo elevado de alucinación en materia legal: un fine-tuning SFT sobre un dataset de instrucciones no garantiza precisión normativa ni actualización legislativa.
+- No apto para asesoramiento jurídico real sin revisión de un profesional cualificado.
+- Idiomas limitados a chino e inglés según los tags; rendimiento en castellano no garantizado.
+- Repositorio restringido (gated): requiere aceptar condiciones en Hugging Face para acceder a los pesos.
+- Licencia Llama 3.1 Community License: restricciones para uso comercial a gran escala (más de 700 millones de usuarios mensuales) y obligación de incluir aviso de licencia y política de uso aceptable.
+- No se documentan sesgos específicos, pero hereda los del modelo base y los del dataset BAAI/IndustryInstruction.
+- No se especifican datos de entrenamiento suficientes para auditar el modelo; falta transparencia sobre composición y volumen del corpus.
+- No se incluyen pesos cuantizados en el repo; el despliegue eficiente requiere conversión manual.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/XiaofengAlg/Law_Justice-llama3_1_8B_instruct
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct
 - Dataset de instrucciones: https://huggingface.co/datasets/BAAI/IndustryInstruction
-- Dataset legal: https://huggingface.co/datasets/BAAI/IndustryInstruction_Law-Justice
+- Dataset específico legal: https://huggingface.co/datasets/BAAI/IndustryInstruction_Law-Justice
+- Llama-Factory (framework de entrenamiento): https://github.com/hiyouga/LLaMA-Factory
 - Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/

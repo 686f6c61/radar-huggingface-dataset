@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Drama-3 Thai es una familia de modelos de síntesis de voz (text-to-speech) derivados de `fishaudio/drama-3`, un modelo MoE disperso de 35.9B parámetros, adaptados y cuantizados por SanookAi para narración dramática en tailandés. El autor comprime el modelo original (23 GB) hasta 5.9-6.1 GB mediante una cuantización propia denominada Q2_LF (W2A16, 2.50 bpw, sin tabla de búsqueda) y poda de expertos, con el objetivo de ejecutarlo en GPUs de consumo de 8 GB como la RTX 3070 Ti.
+Drama-3 Thai es una adaptación al tailandés del modelo de síntesis de voz Fish Audio Drama-3, desarrollada por SanookAi. El modelo base es un transformer disperso de mezcla de expertos (MoE) de 35.900 millones de parámetros, orientado a generación de voz expresiva, clonación de voz y narración dramática multihablante. SanookAi publica cuatro variantes cuantizadas en formato GGUF (Any GPU, Pro, Turbo y Max) que comprimen el modelo original de 22,97 GiB hasta 3,05 GiB en el caso más agresivo, permitiendo su ejecución en GPUs de consumo con solo 4 GB de VRAM.
 
-El modelo resuelve la generación de voz con clonación, control emocional y narración multi-hablante de 1 a 16 personajes en tailandés, con soporte secundario de inglés. Se distribuye en tres ediciones (Pro, Turbo y Max) con distintos equilibrios entre calidad, velocidad y requisitos de VRAM. La relevancia actual reside en que demuestra que un modelo TTS de escala 35.9B puede desplegarse localmente en hardware asequible manteniendo una precisión de pronunciación en tailandés competitiva con servicios en la nube.
+La relevancia del proyecto reside en su estrategia de compresión: emplea una cuantización propia denominada Q2_LF (W2A16, sin tabla de consulta), poda de expertos guiada por valores atípicos de imatrix y kernels CUDA específicos para arquitecturas antiguas como Pascal (sm_61). El resultado es un modelo que corre íntegramente en VRAM en una GTX 1050 Ti de 2016, con una tasa de error de caracteres (CER) media de 0,413 % en su conjunto de validación tailandés, inferior al 0,530 % de referencia de ElevenLabs según el autor.
 
-La arquitectura subyacente es un transformer MoE disperso con 10.240 expertos, de los que se conservan 2.934 tras la poda, y un decodificador de audio DAC con streaming causal de 4 frames. La ventana de contexto y el número de tokens de entrenamiento no están disponibles en la información proporcionada.
+El modelo se distribuye bajo la licencia comunitaria Fish Audio 1.0 y está pensado para narración dramática, doblaje y clonación de voz en tailandés, con soporte secundario de inglés. La librería de referencia es audio.cpp, con binarios propios que incluyen micro-batching (B=2..8) y adaptación automática a la GPU disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (base fishaudio/drama-3) con decodificador de audio DAC causal |
-| Parametros totales | 35.9B (modelo base) |
-| Parametros activos | top_k=6 (edicion Pro), top_k=8 (edicion Turbo); numero exacto de parametros activos no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_LF (W2A16, 2.50 bpw, sin LUT) en Pro; IQ2_XS (2.31 bpw) en Turbo; Audio Tower en Q6_K; edicion Max en formato de mayor precision (detalle no disponible) |
-| Idiomas soportados | Tailandes (principal), ingles |
+| Arquitectura | Transformer disperso MoE (base fishaudio/drama-3 V2), con poda de expertos y cuantización Q2_LF |
+| Parametros totales | 35.900 millones (modelo base); variantes podadas: 1.980 de 10.240 expertos en Any GPU |
+| Parametros activos | top_k=6 expertos por token (configuración Any GPU) |
+| Longitud de contexto | 1.536 tokens (ctx por defecto en las mediciones de VRAM) |
+| Tipos de cuantizacion | Q2_LF (W2A16, sin LUT), iq1_s, iq2_xxs, F32+Q4 (modo 4 GB), res1024 sin pérdida para la torre de audio |
+| Idiomas soportados | Tailandés (principal), inglés |
 | Licencia | fish-audio-community-license-1.0 |
-| Formato de pesos | GGUF (audio.cpp) |
+| Formato de pesos | GGUF (librería audio.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `fishaudio/drama-3`, un transformer con mezcla de expertos dispersa de 35.9B parametros. SanookAi aplica una poda de expertos que reduce de 10.240 a 2.934 expertos, seguida de un proceso de "Sequential 3-Matrix Refit" que alcanza una similitud coseno de 0.99811 frente al modelo completo de 256 expertos. La cuantizacion Q2_LF propia (tipo GGML 45) elimina la tabla de busqueda y reduce el error de cuantizacion (hMSE) un 23,2% y el error de SwiGLU un 31,3% respecto a IQ2_XS.
+El modelo base fishaudio/drama-3 es un transformer de mezcla de expertos dispersa de 35.900 millones de parámetros, especializado en texto a voz con clonación y control expresivo. SanookAi no reentrena el modelo desde cero, sino que aplica un pipeline de compresión sobre los pesos originales: poda de expertos guiada por valores atípicos de imatrix (selección de 1.980 de 10.240 expertos en la variante Any GPU), cuantización Q2_LF de 2 bits en pesos con activaciones de 16 bits y reparación de las matrices down_proj en fp16 junto con 30 expertos compartidos conjuntos. Según la model card, este proceso de ajuste reduce el MSE de validación un 57,00 % y alcanza un coseno de 0,99739 en la capa 39.
 
-El decodificador de audio emplea un DAC con streaming causal de 4 frames en GPU, y el motor audio.cpp incorpora micro-batching real en C++ (B=2 a B=8) y auto-adaptacion a la GPU disponible. La calibracion se realizo con datasets de voz tailandesa de licencia abierta (Common Voice 22.0, FLEURS, yodas2_sidon_th_tts, thai-dialect-isan-dataset), sin datos privados ni de ElevenLabs segun el autor. No se especifica el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
+La calibración se realizó con corpus tailandeses de licencia abierta: Common Voice 22.0, FLEURS, el dataset Yodas2 Sidon TH TTS y el dataset de dialecto isan de Typhoon AI. El autor declara un 0 % de datos privados y un 0 % de datos de ElevenLabs. La innovación técnica principal es el motor V4 de gestión de VRAM (ahorro bit-exacto de unos 800 MiB), los kernels CUDA GEMV para Pascal sin Tensor Cores, el micro-batching real en C++ (B=2..8) y el streaming DAC causal en GPU.
 
 ## Capacidades
 
-- Sintesis de voz en tailandes con front-end de pronunciacion completo (tonos, silabas, numeros, fechas, unidades monetarias).
-- Clonacion de voz a partir de audio de referencia.
-- Control emocional y narracion dramatica.
-- Narracion multi-hablante de 1 a 16 personajes con diferenciacion de voces (narrador, personajes femeninos y masculinos).
-- Soporte de dialecto isan y vocabulario especializado (real, pali-sanscrito, literatura).
-- Generacion de voz en ingles como idioma secundario.
-- Modo de verificacion y correccion de pronunciacion (hibrido) en la edicion Turbo.
-- Streaming de audio causal por frames en GPU.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible (modelo TTS, no orientado a agentes).
+- Síntesis de voz en tailandés con pronunciación nativa y front-end fonético específico.
+- Clonación de voz a partir de muestras de referencia.
+- Narración dramática con control de emoción y entonación.
+- Diálogo multihablante de 1 a 16 personajes en una misma generación.
+- Generación de audio por streaming causal en GPU.
+- Micro-batching (B=2..8) para aumentar el rendimiento en GPUs con margen de VRAM.
+- Adaptación automática a la GPU disponible (Auto-GPU).
+- Soporte de inglés como idioma secundario.
+- No se documenta soporte de tool calling ni de razonamiento multi-paso; es un modelo exclusivamente de texto a voz.
 
 ## Casos de uso
 
-- Narracion de audiolibros y cuentos: el modelo mantiene voces diferenciadas para narrador y personajes durante sesiones largas, lo que permite producir capitulos completos con una sola pasada y coherencia de timbre.
-- Produccion de contenido para YouTube y TikTok: la edicion Turbo genera un minuto de audio en unos 13-16 segundos con B=4, lo que permite procesar lotes de guiones en una sola GPU de 8 GB.
-- Doblaje de documentales y clips educativos: el front-end de pronunciacion tailandes resuelve terminos tecnicos, cifras y fechas con una tasa de error de caracteres (CER) de 0,27% en la edicion Pro.
-- Clonacion de voz para podcasts: a partir de una muestra de referencia se replica el timbre del locutor y se genera contenido nuevo sin regrabar, util para produccion seriada.
-- Localizacion de contenido al tailandes: traduccion y sintesis de guiones en ingles al tailandes manteniendo la entonacion dramatica, con soporte de ambos idiomas.
-- Narracion de literatura clasica y textos con vocabulario pali-sanscrito: la edicion Max, con mayor precision, esta pensada para textos con raices etimologicas complejas y dialecto isan.
-- Prototipado de asistentes de voz en tailandes: despliegue local en GPU de consumo para pruebas de UX sin depender de APIs en la nube ni costes por caracter.
+- Audiolibros y literatura tailandesa: la variante Max (11,87 GiB) está pensada para textos con vocabulario real, sánscrito-pali y dialecto isan, donde su CER bruto de 0,90 % supera al resto de variantes en palabras difíciles.
+- Doblaje y narración dramática: el modelo maneja 1 a 16 personajes por generación, lo que permite producir escenas dialogadas completas sin segmentar manualmente el guion.
+- Clonación de voz para podcasts: a partir de una muestra de referencia se puede mantener la identidad vocal del locutor en episodios largos con contexto de 1.536 tokens.
+- Atención al cliente con voz sintética: la variante Any GPU cabe en 3,17 GiB de VRAM, por lo que puede desplegarse junto a otros servicios en una GPU de 8 GB sin desplazar cargas.
+- Producción audiovisual en estaciones de trabajo modestas: con una GTX 1050 Ti se obtiene entre 1,06 y 1,86 veces tiempo real, suficiente para previsualizar y generar borradores de voz.
+- Investigación en TTS de bajos recursos: el proyecto publica los binarios, las recetas de cuantización y las métricas de CER, lo que facilita reproducir y comparar estrategias de poda de expertos en modelos MoE de audio.
+- Localización de contenido al tailandés: el front-end de pronunciación y los corpus de calibración (Common Voice, FLEURS, isan) permiten adaptar material doblado a registros regionales.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor se centran en CER (tasa de error de caracteres) sobre un conjunto de prueba de 7 "beats" y en velocidad (RTF, factor de tiempo real) sobre una RTX 3070 Ti de 8 GB.
-
-| Metrica | Drama-3 Pro | Drama-3 Turbo | Drama-3 Max | Drama-3 completo | ElevenLabs (referencia) |
+| Metrica | Any GPU (3,05 GiB) | Pro (6,10 GiB) | Turbo (5,92 GiB) | Max (11,87 GiB) | Modelo completo (22,97 GiB) |
 |---|---|---|---|---|---|
-| Tamano | 6.10 GiB | 5.92 GiB | 11.87 GiB | 22.97 GiB | n/a |
-| CER (7-beat) | 0.27% | 0.75% (0.94% con correccion) | 0.90% raw (0.34% IPA PER) | 1.01% | 0.53% |
-| Velocidad B=1 (1 min audio) | ~20 s | ~24 s | ~52 s (en 8 GB) | ~4 min 17 s | n/a |
-| Velocidad B=4 (1 min audio) | ~16.5 s | ~13.3 s (4.50x RT) | no disponible | no disponible | n/a |
-| RAM requerida | no disponible | no disponible | no disponible | 39.4 GB | n/a |
-| VRAM recomendada | 8 GB+ | 8 GB+ | 12 GB+ | no disponible | n/a |
+| CER medio (7-beat) | 0,413 % (mejor 0,237 %) | 0,27 % (V3 B=4) / 0,63 % (V4 B=4) | 0,75 % (4-beat 0,00 %) | 0,90 % bruto (IPA PER 0,34 %) | 1,01 % |
+| VRAM pico (B=1, ctx=1536) | 3,17 GiB | 5,51 GiB (V4) | ~5,33 GiB (V4) | ~6,88 GiB (8 GB, c=56) | 39,4 GB RAM |
+| Tiempo por minuto de audio (RTX 3070 Ti) | ~13,0–13,7 s (B=4) | ~14,6–16,5 s (B=4) | ~13,3 s (B=4) | ~52 s en 8 GB | ~4 min 17 s |
+| Referencia ElevenLabs (7-beat) | — | — | — | — | 0,530 % |
 
-El autor reporta que la edicion Pro supera a ElevenLabs en precision (0.27% frente a 0.53% CER) y que Turbo alcanza 4.50x RT con B=4. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un modelo TTS.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al tratarse de un modelo de texto a voz. Las cifras anteriores son las reportadas por el autor en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6 GB para Pro y Turbo en 8 GB (con ~760-1.250 MiB libres tras cargar los 40/40 capas y el decodificador DAC de 856 MiB); 12 GB o mas para Max.
-- GPU recomendadas: RTX 3070 Ti (8 GB) como minimo validado; RTX 20/30/40/50 series con CUDA; se mencionan builds para Linux CUDA, macOS Metal y Vulkan/CPU.
-- Cabe en GPU de consumo: si, en RTX 3070 Ti y superiores de 8 GB (Pro y Turbo); Max requiere 12 GB para rendimiento optimo aunque puede ejecutarse en 8 GB.
-- Opciones de despliegue: audio.cpp V3 (parche y binarios incluidos en el repo, necesarios para Pro por el formato Q2_LF tipo 45); audio.cpp v0.9.7 estandar para Turbo y Max; builds para Windows x64 (sm86), Linux CUDA, macOS Metal y Vulkan/CPU.
-- Latencia y throughput: Pro ~20 s por minuto de audio a B=1 y ~16.5 s a B=4; Turbo ~24 s a B=1 y ~13.3 s a B=4 (4.50x RT); Max ~52 s a B=1 en 8 GB (1.15x RT), mas rapido en 12-24 GB.
+- VRAM mínima: 3,17 GiB para la variante Any GPU en modo 4 GB; 5,33–5,51 GiB para Turbo y Pro; unos 6,88 GiB para Max en configuración de 8 GB.
+- GPUs verificadas: GTX 1050 Ti (sm_61, Pascal, sin Tensor Cores), GTX 1650, RTX 3050, RTX 3070 Ti; el binario cubre sm_61 hasta sm_89 con PTX.
+- Cabe en GPUs de consumo: sí, desde 4 GB (Any GPU) hasta 12–24 GB para Max.
+- Despliegue: audio.cpp V3 y V4 (binarios propios del repositorio); la variante Turbo es compatible con audio.cpp v0.9.7 estándar. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: 4,39–4,60 veces tiempo real en RTX 3070 Ti con B=4; 1,06–1,86 veces tiempo real en GTX 1050 Ti; el motor V4 reduce el prefill un 50,5 % y el uso de VRAM unos 600 MiB frente a V3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER tailandes | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Drama-3 Thai (Pro/Turbo/Max) | 35.9B MoE (podado a 2.934 expertos) | no disponible | 0.27% / 0.75% / 0.90% | fish-audio-community-license-1.0 | GGUF en Hugging Face |
-| fishaudio/drama-3 (base) | 35.9B MoE | no disponible | 1.01% | fish-audio-community-license-1.0 | Hugging Face |
-| ElevenLabs (servicio propietario) | no disponible | no disponible | 0.53% | propietaria | API en la nube |
+| Drama-3 Thai (SanookAi) | 35,9B MoE (podado a 1.980 expertos) | 1.536 tokens | Fish Audio Community 1.0 | TTS tailandés cuantizado para 4 GB | Hugging Face, GGUF |
+| fishaudio/drama-3 (base) | 35,9B MoE | no disponible | Fish Audio Community 1.0 | TTS multilingüe expresivo | Hugging Face |
+| ElevenLabs (referencia propietaria) | no disponible | no disponible | Propietaria | TTS comercial | API de pago |
 
-No se dispone de datos de otros modelos TTS tailandeses comparables en la informacion proporcionada.
+La model card solo ofrece comparación cuantitativa con ElevenLabs (CER 0,530 % frente a 0,413 % del modelo) y con el modelo base completo (1,01 % de CER, 39,4 GB de RAM y 4 min 17 s por minuto de audio). No se dispone de datos de otros modelos TTS tailandeses comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia fish-audio-community-license-1.0 impone restricciones que deben revisarse antes de uso comercial; el autor la etiqueta como "other".
-- La edicion Pro utiliza un formato de cuantizacion propietario (Q2_LF, tipo 45) que requiere el binario audio.cpp V3 incluido en el repo; no funciona con versiones estandar.
-- El modelo esta optimizado para tailandes; el rendimiento en ingles es secundario y no se han publicado metricas para ese idioma.
-- Riesgo de alucinacion y errores de pronunciacion en vocabulario muy especializado, aunque el autor reporta mitigacion mediante el modo de correccion hibrido en Turbo.
-- La calibracion se basa en datasets de voz abiertos; pueden existir sesgos de dominio, acento o genero no documentados.
-- El rendimiento medido se limita a una RTX 3070 Ti de 8 GB; el comportamiento en otras GPUs puede variar.
-- El modelo base tiene 35.9B parametros y fue entrenado por Fish Audio; las condiciones de entrenamiento originales no se detallan en esta ficha.
-- No se han publicado datos sobre contexto maximo, por lo que la longitud de los guiones procesables en una sola pasada no esta garantizada.
+- El modelo está optimizado para tailandés; el rendimiento en inglés no se cuantifica en la model card.
+- Las métricas de CER proceden del conjunto de validación del propio autor (300 clips de apertura, 7-beat), por lo que pueden no generalizar a otros dominios.
+- La cuantización agresiva (iq1_s en 24 capas intermedias de Any GPU) puede degradar la fidelidad en voces o registros no representados en la calibración.
+- Riesgo de alucinación fonética y artefactos en textos con nombres propios, siglas o mezcla de idiomas no cubiertos por el front-end.
+- La licencia fish-audio-community-license-1.0 impone restricciones que deben revisarse antes de un uso comercial; no es una licencia de código abierto estándar.
+- El despliegue requiere los binarios propios de audio.cpp del repositorio (salvo Turbo con v0.9.7); no hay integración documentada con frameworks de inferencia habituales.
+- El repositorio ocupa 29,0 GB y contiene múltiples variantes; conviene descargar solo el GGUF necesario.
+- La clonación de voz plantea riesgos de suplantación y requiere consentimiento explícito de la persona cuya voz se replica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SanookAi/drama-3-thai
+- Modelo en Hugging Face: https://huggingface.co/SanookAi/drama-3-thai
+- Variante Any GPU independiente: https://huggingface.co/SanookAi/drama-3-thai-anygpu
 - Modelo base: https://huggingface.co/fishaudio/drama-3
-- Paper referenciado (arxiv:2509.17052): https://arxiv.org/abs/2509.17052
+- Paper de referencia: https://arxiv.org/abs/2509.17052
 - Dataset Common Voice 22.0: https://huggingface.co/datasets/fsicoli/common_voice_22_0
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Dataset yodas2_sidon_th_tts: https://huggingface.co/datasets/Chalermdej/yodas2_sidon_th_tts
-- Dataset dialecto isan: https://huggingface.co/datasets/typhoon-ai/thai-dialect-isan-dataset
+- Dataset Yodas2 Sidon TH TTS: https://huggingface.co/datasets/Chalermdej/yodas2_sidon_th_tts
+- Dataset de dialecto isan: https://huggingface.co/datasets/typhoon-ai/thai-dialect-isan-dataset

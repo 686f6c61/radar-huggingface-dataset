@@ -2,105 +2,89 @@
 
 ## Resumen
 
-Penguin-N/schema-t31-dssat-think-r4 es un repositorio de modelo publicado en Hugging Face por el usuario Penguin-N el 13 de septiembre de 2026. En el momento de redactar esta ficha el repositorio no incluye model card, pipeline declarado, licencia, idiomas soportados ni etiquetas descriptivas: la unica etiqueta publica es `region:us`. Acumula 2 descargas y 0 likes, por lo que se trata de una publicacion reciente y sin validacion por parte de la comunidad.
+schema-t31-dssat-think-r4 es un checkpoint de politica de gestion de cultivos desarrollado por el equipo AgriManager (Penguin-N) y publicado como parte del benchmark AgriManager, aceptado en la pista Evaluations and Datasets de NeurIPS 2026. No es un asistente agronomico de proposito general: es un modelo Qwen/Qwen3-4B-Instruct-2507 afinado con GRPO para emitir una unica accion de manejo agricola en respuesta al prompt de un simulador de cultivos concreto (DSSAT en entrenamiento; WOFOST, DSSAT y Cycles en evaluacion).
 
-El unico dato tecnico objetivo disponible es el tamano del repositorio, 17,7 GB. Ese volumen es compatible con pesos en precision completa (fp16/bf16) de un modelo denso de aproximadamente 8.000-9.000 millones de parametros, aunque esta cifra es una estimacion derivada del tamano del repositorio y no una especificacion confirmada por el autor. El nombre del repositorio sugiere componentes relacionados con esquemas estructurados ("schema", "dssat") y con modo de razonamiento explicito ("think"), pero no hay documentacion que confirme ninguna de esas capacidades.
+El modelo resuelve el problema de generalizacion entre simuladores (transferencia cruzada T3.1, Tier 3): se entrena con el simulador DSSAT como fuente y se evalua en un panel de tres simuladores. La relevancia actual esta en que sirve como evidencia reproducible de que el aprendizaje por refuerzo con LLM puede transferirse entre entornos de simulacion agronomica, con semillas y manifiestos publicados para replicacion.
 
-La relevancia de esta ficha es, por tanto, limitada y de caracter cautelar: sirve para dejar constancia de que el modelo existe, de cual es su unico dato verificable y de que carece de la informacion minima necesaria (licencia, arquitectura, contexto, evaluaciones) para evaluar su uso en produccion o en investigacion. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo; todos los resultados corresponden a entidades homonimas sin relacion tecnica.
+Arquitectura transformer heredada del modelo base (4B parametros), con formato de respuesta "think" en el que el razonamiento se emite dentro de etiquetas tool_call y la accion final dentro de etiquetas answer. El repositorio ocupa 17,7 GB y los pesos viven en ramas por checkpoint (step-100, step-200); la rama main no contiene pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el tamano del repo, 17,7 GB, sugiere del orden de 8.000-9.000 millones en fp16, estimacion no confirmada) |
-| Parametros activos | no disponible (no hay indicios de que sea MoE) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4B (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el tamano del repositorio no permite distinguir entre safetensors, GGUF, PyTorch bin ni checkpoints fragmentados) |
-
-| Parametro adicional | Valor |
-|---|---|
-| Autor | Penguin-N |
-| Fecha de creacion | 2026-09-13 |
-| Ultima actualizacion | 2026-09-13 |
-| Descargas | 2 |
-| Likes | 0 |
-| Etiquetas | region:us |
-| Tamano del repositorio | 17,7 GB |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato transformers; tamano de repo 17,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. No hay datos sobre si se trata de un transformer denso, un transformer con mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido. Tampoco hay informacion sobre el tokenizador, el mecanismo de atencion, la posicion de las capas normalizadas ni cualquier otra decision de diseno.
+El modelo parte de Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de 4B parametros, y se afina con GRPO (Group Relative Policy Optimization) mediante VeRL 0.7.0. El ajuste corresponde al brazo T3.1 de transferencia cruzada entre simuladores con DSSAT como fuente, formato de respuesta "think" y semilla de entrenamiento 73 (replicate r4). Se publican dos revisiones, step-100 y step-200, siendo step-200 la terminal y la puntuada en el articulo; no hubo parada temprana y la regla de seleccion es el checkpoint terminal o ultimo valido, nunca el de mejor validacion.
 
-Respecto al entrenamiento, no se dispone de datos sobre el numero de tokens procesados, la composicion del corpus, la existencia de fases de ajuste fino supervisado, RLHF, DPO u otras tecnicas de alineamiento. El sufijo "think" en el nombre del repositorio podria apuntar a un modelo afinado para generar cadenas de razonamiento antes de la respuesta final, y el segmento "dssat" podria relacionarse con el sistema de apoyo a decisiones agronomicas DSSAT, pero ambas son conjeturas basadas unicamente en la nomenclatura y no estan respaldadas por ninguna documentacion publicada.
+Cada revision incluye un run_manifest.json con modelo base, semillas, calendario de entrenamiento, formato de respuesta y un SHA-256 por fichero. El entorno de entrenamiento es el bucle AgriManager sobre simuladores de cultivos; el modelo aprende a mapear el estado del simulador a acciones de manejo (riego, fertilizacion, etc.) en un formato estructurado. No se detallan en la informacion disponible el volumen de tokens de entrenamiento ni la composicion exacta del dataset mas alla de la suite de evaluacion AgriManager-Framework/agrimanager-test-suite.
 
 ## Capacidades
 
-- No se ha publicado ninguna lista de capacidades.
-- No hay confirmacion de generacion de texto, razonamiento, generacion de codigo, matematicas o capacidades multimodales.
-- No hay confirmacion de soporte de tool calling ni function calling.
-- No hay confirmacion de soporte para agentes o razonamiento multi-paso.
-- No hay confirmacion de cobertura multilingue ni de idiomas concretos.
-- No hay confirmacion de modo de pensamiento (thinking mode), vision, audio u otras capacidades especiales.
-
-Cualquier afirmacion sobre capacidades concretas seria especulativa y no debe utilizarse para decidir un despliegue.
+- Generacion de acciones de manejo de cultivos en formato estructurado: razonamiento dentro de etiquetas tool_call y accion final dentro de etiquetas answer.
+- Razonamiento de varios pasos en el bucle de simulacion AgriManager (modo "think").
+- Interaccion con simuladores agronomicos: DSSAT (entrenamiento), WOFOST, DSSAT y Cycles (evaluacion).
+- Transferencia cruzada entre simuladores como capacidad central evaluada (Tier 3).
+- Generacion de texto en el dominio restringido de la gestion de cultivos; no se documentan capacidades generales de codigo, matematicas o vision.
+- Soporte multilingue: no disponible.
+- Tool calling / function calling general: no documentado; el formato tool_call se usa como contenedor del razonamiento, no como llamada a herramientas externas.
+- Capacidades de agente: limitadas al bucle de entorno AgriManager.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer la arquitectura, el entrenamiento, la licencia y el rendimiento del modelo. A continuacion se indican unicamente las comprobaciones previas que deberia realizar cualquier equipo antes de plantear un caso de uso:
-
-- Verificacion de licencia: antes de cualquier uso comercial es imprescindible que el autor publique una licencia explicita; actualmente el repositorio no la declara.
-- Auditoria de pesos: descargar el repositorio y determinar el formato real de los pesos (safetensors, GGUF, binarios de PyTorch) para saber que motores de inferencia pueden cargarlo.
-- Prueba de carga en un runtime conocido: intentar cargar el modelo con transformers, vLLM o llama.cpp para confirmar que la arquitectura es soportada por herramientas estandar.
-- Evaluacion de calidad minima: ejecutar un conjunto propio de prompts representativos del caso de uso previsto y medir calidad, coherencia y tasa de alucinacion antes de considerar cualquier integracion.
-- Medicion de latencia y throughput: establecer el coste real por peticion en el hardware objetivo, dado que no hay cifras publicadas.
-- Analisis de seguridad y sesgo: al no existir model card, no hay declaracion de sesgos ni de filtros de seguridad aplicados, por lo que seria necesario realizar una evaluacion propia.
-- Definicion de requisitos de contexto: si el caso de uso depende de conversaciones largas o de documentos extensos, hay que medir empiricamente la ventana efectiva, ya que la longitud de contexto no esta documentada.
-- Plan de contingencia: dado el estado del repositorio (2 descargas, 0 likes, sin mantenimiento declarado), conviene prever un modelo alternativo en caso de que el autor retire la publicacion.
+- Evaluacion reproducible de metodos LLM-RL: el checkpoint sirve como referencia puntuable en el benchmark AgriManager con la suite held-out y el manifiesto de scoring, permitiendo comparar metodos de RL con semillas fijas.
+- Investigacion en transferencia entre simuladores: permite estudiar como una politica entrenada en DSSAT se comporta en WOFOST y Cycles, aislando el efecto del simulador fuente.
+- Desarrollo de politicas de manejo agricola en entorno simulado: el modelo emite acciones de gestion que pueden integrarse en el bucle AgriManager para experimentar con estrategias de riego y fertilizacion sin riesgo real.
+- Base para nuevos afinamientos con GRPO: al ser Apache 2.0 y estar construido sobre Qwen3-4B, puede reutilizarse como punto de partida en otros brazos del benchmark o en variantes de simulador.
+- Auditoria de metodologia: los manifiestos con SHA-256 y las tablas por semilla permiten verificar la reproducibilidad de resultados en publicaciones.
+- Comparacion de formatos de respuesta: el evaluador rechaza puntuar el checkpoint en un formato distinto, lo que lo hace util para estudiar el impacto del modo "think" frente a otros formatos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a `results/tables/e4_by_seed.csv` del repositorio de codigo y al dataset `AgriManager-Framework/schema-results-t31` (directorio `schema-t31-dssat-think-r4/step-200/`) para los registros por episodio, pero no incluye cifras en el texto.
 
 ## Requisitos de hardware
 
-Las siguientes cifras son estimaciones derivadas del tamano del repositorio (17,7 GB) y de la suposicion de un modelo denso de aproximadamente 8.000-9.000 millones de parametros. No estan confirmadas por el autor y deben tratarse como orientativas.
-
-- VRAM para inferencia en fp16/bf16: aproximadamente 18-20 GB solo para pesos, mas la cache KV, que depende de la longitud de contexto y del numero de secuencias concurrentes.
-- VRAM para inferencia en int8: aproximadamente 9-10 GB de pesos mas cache KV.
-- VRAM para inferencia en 4 bits: aproximadamente 5-6 GB de pesos mas cache KV.
-- GPU de centro de datos: A100 (40/80 GB), H100 (80 GB), L40S o A6000 son suficientes en cualquier precision razonable, incluso con contexto largo y batching elevado.
-- GPU de consumo: una RTX 4090 o RTX 3090 con 24 GB puede alojar el modelo en fp16 con contexto moderado, y con holgura en cuantizacion int8 o 4 bits. Tarjetas de 16 GB (RTX 4080, RTX 4060 Ti 16 GB) solo serian viables con cuantizacion agresiva.
-- Opciones de despliegue: no se puede confirmar ninguna. vLLM o TGI requeririan pesos en safetensors con arquitectura soportada; llama.cpp u Ollama requeririan un archivo GGUF que no consta en el repositorio. La ausencia de formatos conocidos impide garantizar que cualquiera de estos motores pueda cargar el modelo.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas ni es posible estimarlas con fiabilidad sin conocer la arquitectura y el hardware de referencia.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 4B parametros en precision completa (fp16) se situaria en torno a 8-9 GB, pero es una estimacion no confirmada por el autor.
+- GPU recomendadas: no disponibles. El autor advierte que la re-puntuacion en otros tipos de GPU cambia algunos episodios por split, lo que implica que el hardware afecta a los resultados de evaluacion.
+- Cabe en GPU de consumo: no confirmado; por tamano del modelo base seria plausible en GPUs consumer con suficiente VRAM, pero no hay dato oficial.
+- Opciones de despliegue: transformers con revision explicita (step-100 o step-200); el bucle de evaluacion oficial es `entrypoints/eval/e5_evaluate_checkpoint.sh` del repositorio de codigo. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin datos de arquitectura, parametros confirmados, contexto, licencia ni rendimiento, cualquier comparacion con alternativas de la misma categoria seria especulativa y podria inducir a error. Para establecer una comparacion valida seria necesario, como minimo, confirmar el numero de parametros, la longitud de contexto, la licencia y disponer de resultados en un conjunto de evaluacion comun.
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| schema-t31-dssat-think-r4 | 4B | no disponible | Gestion de cultivos (simulacion) | Apache 2.0 | Hugging Face, revisiones step-100/step-200 |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | Proposito general | Apache 2.0 | Hugging Face |
+| Otros brazos del benchmark AgriManager | no disponible | no disponible | Gestion de cultivos (simulacion) | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion de arquitectura, datos de entrenamiento, hiperparametros ni proceso de alineamiento.
-- Licencia no declarada: sin licencia explicita no existe autorizacion clara para uso comercial, redistribucion ni modificacion. En la practica, esto bloquea cualquier despliegue en produccion.
-- Idiomas desconocidos: no se puede garantizar un rendimiento aceptable en castellano ni en ningun otro idioma.
-- Riesgo de alucinacion indeterminado: al no existir evaluaciones, se desconoce la tasa de invencion de hechos, especialmente en tareas de razonamiento o de dominio especializado.
-- Sesgos desconocidos: no hay declaracion de sesgos ni de filtros de seguridad, por lo que el modelo podria generar contenido inapropiado o discriminatorio sin mitigacion.
-- Contexto desconocido: se ignora la ventana maxima real y si existe extrapolacion de posiciones; asumir una ventana larga sin verificarla puede degradar la calidad.
-- Riesgo de cadena de suministro: el repositorio procede de un autor sin historial publico verificable en la informacion disponible, con 2 descargas y 0 likes. Se recomienda auditar los pesos antes de cargarlos en entornos con acceso a datos sensibles.
-- Formatos incompatibles: si los pesos no estan en un formato estandar, la integracion con los motores de inferencia habituales puede requerir conversion manual, con el consiguiente riesgo de errores.
-- Resultados de busqueda no relevantes: las consultas realizadas devolvieron exclusivamente paginas sobre el animal pinguino y sobre editoriales homonimas, sin ninguna relacion con el modelo.
-- Fecha de publicacion atipica: la fecha registrada es 2026-09-13, posterior al momento de redaccion de la mayoria de referencias disponibles, lo que refuerza la falta de contexto externo sobre esta publicacion.
+- Entrenado y evaluado solo en simulacion (WOFOST, DSSAT, Cycles); las puntuaciones de simulador no son resultados de campo y sus recomendaciones no deben aplicarse a una explotacion agricola real.
+- La referencia agronomica scriptada del articulo es un calendario codificado conservador, no calibrado con expertos ni con control optimo.
+- Las puntuaciones usan decodificacion greedy; re-puntuar en otros tipos de GPU altera algunos episodios por split.
+- El modelo no es un asistente agronomico de proposito general: espera el prompt de su simulador y responde con una unica accion.
+- El evaluador rechaza puntuar el checkpoint en un formato de respuesta distinto al declarado en run_manifest.json.
+- No hay informacion sobre sesgos, riesgo de alucinacion fuera del entorno de simulacion ni idiomas soportados.
+- La rama main no contiene pesos; es obligatorio cargar una revision explicita.
+- Licencia Apache 2.0 permite uso comercial de los pesos, pero el uso fuera de simulacion no esta validado por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Penguin-N/schema-t31-dssat-think-r4
-- Resultados de busqueda web obtenidos (ninguno relevante para el modelo):
-  - https://en.wikipedia.org/wiki/Penguin
-  - https://www.penguin.co.uk/
-  - https://fr.wikipedia.org/wiki/Pingouin
-  - https://www.penguinrandomhouse.com/
-  - https://www.britannica.com/animal/penguin
-- Paper, blog, repositorio de codigo o demo: no disponibles.
+- Modelo en Hugging Face: https://huggingface.co/Penguin-N/schema-t31-dssat-think-r4
+- Articulo (arXiv): https://arxiv.org/abs/2611.28844
+- Codigo: https://github.com/AgriManager-Framework/AgriManager
+- Suite de evaluacion held-out: https://huggingface.co/datasets/AgriManager-Framework/agrimanager-test-suite
+- Dataset de resultados por episodio: https://huggingface.co/datasets/AgriManager-Framework/schema-results-t31
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507

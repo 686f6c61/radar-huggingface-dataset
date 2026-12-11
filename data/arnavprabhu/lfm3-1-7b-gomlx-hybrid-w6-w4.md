@@ -2,107 +2,102 @@
 
 ## Resumen
 
-LFM3-1.7B-GoMLX-Hybrid-W6-W4 es una cuantización del modelo LiquidAI/LFM3-1.7B realizada por el desarrollador arnavprabhu mediante la herramienta GoMLX, orientada a la ejecución eficiente en Apple Silicon (en particular la generación M5 con unidades matriciales NAX y Metal 4). No es un modelo nuevo entrenado desde cero, sino un checkpoint cuantizado que combina precisión mixta: capas de atención, convolución y "edge" en W6S (enteros simétricos de 6 bits) y el cuerpo MLP en W4S (4 bits), con bloques de 128 elementos y una rotación Hadamard (FWHT-128) fusionada en registros para redistribuir canales atípicos.
+LFM3-1.7B-GoMLX-Hybrid-W6-W4 es una cuantizacion hibrida del modelo LiquidAI/LFM3-1.7B, publicada por el desarrollador arnavprabhu bajo el motor GoMLX, un runtime de inferencia optimizado para Apple Silicon. El modelo base LFM3-1.7B pertenece a la familia Liquid Foundation Models de Liquid AI, disenada para despliegue en el borde (edge) con arquitectura de tipo liquid/state-space hibrida. Esta version concreta aplica cuantizacion simetrica por bloques de enteros (block-integer, GS=128) combinando precision de 6 bits en capas sensibles y 4 bits en el resto, con una rotacion Walsh-Hadamard fusionada de 128 puntos (FWHT-128) para reducir el error de compresion.
 
-El modelo base LFM3-1.7B pertenece a la familia Liquid Foundation Models de Liquid AI, una arquitectura híbrida orientada a edge y conversación. El checkpoint ocupa 1,39 GB en disco, frente a los 3,46 GB del BF16 de referencia, y declara una divergencia KL de 0,03553 respecto a BF16, aproximadamente la mitad que la cuantización afín Q4 de MLX (0,06885), junto con un aumento declarado de velocidad del 30 % frente a MXFP8 en prefill y decodificación.
+El resultado es un artefacto de 1,39 GB que, segun la model card, alcanza 146,2 tok/s de decodificacion y 9.079 tok/s de prefill en un Apple M5 Pro de 64 GB, con un 96,0% de coincidencia exacta respecto al modelo original en BF16. La propuesta es clara: ofrecer la velocidad y el reducido consumo de memoria de una cuantizacion de 4 bits sin la perdida de calidad tipica, manteniendo capas criticas en 6 bits. Es relevante para desarrolladores que despliegan LLM conversacionales en Macs con memoria unificada limitada y necesitan un equilibrio entre latencia, huella de RAM y fidelidad.
 
-Su relevancia actual radica en que propone una alternativa a FP8 para hardware Apple que carece de operación tensorial nativa FP8×FP8: en lugar de dequantizar a BF16, acumula enteros exactos en INT32 sobre bloques simétricos y aplica una única escala FP32 al final, lo que reduce el ancho de banda de memoria y acelera la inferencia en equipos de consumo.
+El modelo conserva las capacidades conversacionales y multilingues del LFM3-1.7B original (17 idiomas declarados) y se distribuye con licencia LFM 1.0, que impone restricciones de uso comercial. No obstante, conviene senalar que el numero de parametros reportado en los safetensors (484.322.048) no coincide con la denominacion "1.7B" del modelo base, lo que sugiere que el checkpoint cuantizado almacena solo un subconjunto de pesos o emplea un empaquetado especifico del motor GoMLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (base LiquidAI/LFM3-1.7B); pesos cuantizados con esquema simétrico block-integer de GoMLX |
-| Parametros totales | 484.322.048 (según safetensors del checkpoint); el modelo base se denomina 1.7B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | Híbrida W6S (atención, convolución y capas edge) + W4S (cuerpo MLP), bloques simétricos de 128 elementos (GS=128), escala FP16/BF16 por bloque, rotación FWHT-128; familia también con W8S y W6S |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | lfm1.0 (LFM Open License v1.0) |
-| Formato de pesos | safetensors (librería mlx), con configuración de cuantización `gomlx_sym_block_int` y código personalizado |
+| Arquitectura | Transformer hibrido tipo liquid/state-space (LFM3), cuantizado con bloques enteros simetricos y rotacion FWHT-128 |
+| Parametros totales | 484.322.048 (segun safetensors del checkpoint cuantizado); el modelo base se denomina 1.7B |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Hibrida W6/W4 (int6 en capas sensibles, int4 en el resto), bloques simetricos GS=128, sin sesgo, sin Ra |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (17 idiomas) |
+| Licencia | LFM 1.0 (license: other / lfm1.0) |
+| Formato de pesos | safetensors (libreria mlx, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no entrena un modelo nuevo: parte de los pesos BF16 de LiquidAI/LFM3-1.7B y los cuantiza con el motor GoMLX. El esquema `gomlx_sym_block_int` divide los pesos en bloques de 128 elementos con enteros con signo sin punto cero y una única escala FP16/BF16 por bloque. En las capas de atención, convolución y edge se emplea W6S (enteros de 6 bits divididos en 4+2) y en el cuerpo MLP W4S (4 bits). Sobre cada bloque se aplica una rotación ortonormal Fast Walsh-Hadamard de 128 puntos (FWHT-128) fusionada en registros, que reparte los canales atípicos de forma uniforme y, según el autor, reduce la divergencia KL de W4S en un factor de 6,7.
+El modelo base LFM3-1.7B emplea una arquitectura de tipo Liquid Foundation Model, que combina mecanismos de atencion con componentes de estado (state-space) para mejorar la eficiencia en contextos largos y en despliegue en el borde. Esta version cuantizada no reentrena el modelo: aplica un esquema de compresion post-entrenamiento sobre los pesos originales. La tecnica central es la cuantizacion simetrica por bloques de enteros (`gomlx_sym_block_int`) con tamano de bloque GS=128, sin termino de sesgo ni escala adicional, combinada con una rotacion Walsh-Hadamard rapida de 128 puntos (FWHT-128) fusionada en registro. Esta rotacion ortogonal redistribuye la energia de los pesos para reducir outliers antes de cuantizar, y el clipping por bloque minimiza el error cuadratico medio.
 
-La innovación técnica descansa en el hardware: las unidades NAX del Apple M5 no tienen operación tensorial FP8×FP8 nativa, por lo que FP8/MXFP8 debe dequantizar a BF16 y consume ancho de banda de 8 bits durante la decodificación. GoMLX acumula enteros exactos en INT32 sobre los 128 elementos del bloque (8 pasos NAX) y aplica una epíloga FP32 con la escala, alcanzando según el autor 51,0 TOPS en W8S, 45,7 TOPS en W4S y 42,2 TOPS en W6S. La decodificación de un solo token (`sym_qmv`) no cuantiza activaciones: dequantiza los pesos simétricos en registros con una FMA por peso. No se dispone de información sobre el dataset de entrenamiento ni sobre el proceso de alineación (RLHF/DPO) del modelo base en la documentación proporcionada.
+La estrategia hibrida asigna 6 bits a las capas mas sensibles a la precision y 4 bits al resto, buscando un compromiso entre tamano y fidelidad. Segun la model card, el resultado reduce a la mitad el error de compresion frente a la cuantizacion MLX 4-bit estandar (96,0% vs 94,0% de coincidencia exacta) y ocupa un 32% menos que FP8 (1,39 GB vs 2,04 GB). El motor GoMLX sustituye FP8 por estos kernels de enteros por bloques, con soporte para las unidades matriciales NAX de Metal 4 en Apple M5 y M6. No se detalla en la informacion proporcionada el numero de tokens de entrenamiento ni la composicion del dataset del modelo base, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en 17 idiomas, incluidos español, inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso y polaco.
-- Razonamiento y respuesta multi-turno heredados del modelo base LFM3-1.7B.
-- Ejecución optimizada en Apple Silicon mediante kernels Metal 4 NAX para prefill y GEMV clásico para decodificación en M1–M5.
-- Decodificación de un solo token sin cuantización de activaciones (dequantización en registros), orientada a baja latencia en edge.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada (aunque el tag `mlx-vlm` aparece en los metadatos).
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno, orientada a asistentes locales.
+- Razonamiento basico y respuesta a instrucciones, heredado del LFM3-1.7B.
+- Capacidades multilingues en 17 idiomas, incluidos espanol, ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, vietnamita, tailandes, indonesio, hindi, ruso y polaco.
+- Inferencia optimizada en Apple Silicon con kernels Metal 4 NAX (M5 y M6) y soporte en M1-M4.
+- Servidor local compatible con la API de OpenAI y Web UI mediante `omlx serve`.
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Asistentes conversacionales locales en Mac: el modelo puede servir chat multi-turno en un portátil con Apple Silicon M5 mediante `omlx serve`, aprovechando su tamaño de 1,39 GB para mantener el modelo residente en memoria unificada y su decodificación de 146,2 tok/s para respuestas fluidas.
-- Prototipado y evaluación de cuantizaciones: investigadores que comparan esquemas de cuantización (BF16, MXFP8, Q4 afín, W8S, W6S, híbrido) pueden reproducir el checkpoint con `omlx quantize --preset hybrid_w6_w4` y medir PPL, KL y Top-1 Match sobre su propio corpus.
-- Aplicaciones de escritorio con requisitos de memoria estrictos: con 1,39 GB de pesos, encaja en equipos con 16 GB de memoria unificada, dejando margen para el sistema y otras aplicaciones, algo inviable con el BF16 de 3,46 GB.
-- Procesamiento por lotes en local para clasificación o resumen de documentos: el prefill de 9.079 tok/s en M5 Pro permite ingerir prompts largos con rapidez en flujos offline sin depender de la nube.
-- Desarrollo de kernels y motores de inferencia: el esquema `gomlx_sym_block_int` y las rutinas FWHT-128 sirven como referencia para implementar cuantización entera simétrica en Metal, con documentación técnica en `docs/SYM_BLOCK_INT.md`.
-- Despliegue multilingüe de bajo coste: al cubrir 17 idiomas, puede emplearse en herramientas de traducción o atención al cliente en mercados con idiomas menos habituales (tailandés, vietnamita, indonesio) sobre hardware de consumo.
-- Evaluación de alternativas a FP8 en edge: equipos que necesitan cuantización de 4-6 bits con calidad cercana a BF16 pueden usar este checkpoint como banco de pruebas antes de adoptar GoMLX en producción.
+- Asistente conversacional local en Mac: el modelo puede gestionar dialogos multi-turno en el dispositivo con una huella de 1,39 GB, dejando RAM libre para otras aplicaciones. Es adecuado por su velocidad de decodificacion (146 tok/s) y su bajo consumo.
+- Prototipado rapido de chatbots en Apple Silicon: gracias al servidor compatible con la API de OpenAI, se puede integrar en aplicaciones existentes sin cambiar el codigo cliente, usando `omlx serve` como backend local.
+- Procesamiento de documentos y resumenes en el borde: el prefill de 9.079 tok/s permite ingerir prompts largos (por ejemplo, 4K tokens) con baja latencia antes de generar la respuesta.
+- Traduccion y atencion multilingue: al cubrir 17 idiomas, sirve para tareas de traduccion ligera o clasificacion de texto en entornos sin conectividad.
+- Desarrollo y pruebas offline: util para desarrolladores que necesitan un LLM de referencia en un portatil sin GPU dedicada, con arranque rapido y sin dependencia de la nube.
+- Educacion e investigacion en cuantizacion: el checkpoint sirve como caso de estudio reproducible de cuantizacion hibrida W6/W4 con rotacion Hadamard y su impacto en la fidelidad (96,0% de coincidencia exacta).
+- Automatizacion de tareas de texto en pipelines locales: generacion de borradores, respuestas a correos o extraccion de informacion en flujos que priorizan privacidad y baja latencia.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor en un Apple M5 Pro de 64 GB (GPU de 20 núcleos, alimentación AC, `powermode=2`):
+Los datos disponibles provienen de la model card y se midieron en un Apple M5 Pro de 64 GB. La "precision" se expresa como coincidencia exacta de la siguiente palabra respecto al modelo original en BF16.
 
-| Formato | PPL | KL vs BF16 | Top-1 Match | Prefill 4K | Decode c1 | Tamano pesos |
-|---|---:|---:|---:|---:|---:|---:|
-| BF16 (referencia) | 2,154 | 0,00000 | 100,0 % | 7.455 tok/s | 74,7 tok/s | 3,46 GB |
-| MLX MXFP8 (E4M3, GS=32) | 2,170 | 0,00842 | 97,3 % | 6.992 tok/s | 112,7 tok/s | 2,04 GB |
-| GoMLX W8S | 2,148 | 0,00102 | 99,3 % | 9.570 tok/s | 112,1 tok/s | 2,01 GB |
-| GoMLX W6S | 2,173 | 0,00530 | 98,1 % | 8.727 tok/s | 129,3 tok/s | 1,65 GB |
-| GoMLX Hybrid W6/W4 (este modelo) | 2,203 | 0,03553 | 96,0 % | 9.079 tok/s | 146,2 tok/s | 1,39 GB |
-| MLX Affine Q4 (GS=64) | 2,200 | 0,06885 | 94,0 % | 7.409 tok/s | 161,3 tok/s | 1,35 GB |
+| Version | Precision (exact match) | Prefill (tok/s) | Decode (tok/s) | Tamano |
+|---|---:|---:|---:|---:|
+| BF16 original | 100,0% | 7.455 | 74,7 | 3,46 GB |
+| MLX MXFP8 | 97,3% | 6.992 | 112,7 | 2,04 GB |
+| GoMLX W6S | 98,1% | 8.727 | 129,3 | 1,65 GB |
+| GoMLX W8S | 99,3% | 9.570 | 112,1 | 2,01 GB |
+| GoMLX Hybrid W6/W4 (este modelo) | 96,0% | 9.079 | 146,2 | 1,39 GB |
+| MLX 4-bit (Q4) | 94,0% | 7.409 | 161,3 | 1,35 GB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 1,39 GB de pesos en el checkpoint; en Apple Silicon se usa memoria unificada, por lo que el consumo real incluye el contexto y los buffers de activación (no cuantificados).
-- GPU recomendadas: Apple M5 Pro (20 núcleos GPU) es la plataforma de referencia y la única con aceleración Metal 4 NAX para prefill; la decodificación GEMV clásica funciona en M1–M5.
-- Compatibilidad con GPU de consumo: no está pensado para GPU NVIDIA o AMD; requiere Apple Silicon. Cabe en Mac con 16 GB o más de memoria unificada.
-- Software: GoMLX (`make install` con Xcode Metal Toolchain), macOS 26.2 o superior para la aceleración NAX en prefill, y el servidor `omlx` para servir el modelo.
-- Opciones de despliegue: `omlx serve --model-dir` detecta automáticamente `quantization_config.quant_method == "gomlx_sym_block_int"`. No se indica soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: prefill de 9.079 tok/s a 4K y decodificación de 146,2 tok/s en M5 Pro; la rotación FWHT-128 consume 0,305 ms en una matriz [8192, 2048] y 6,0 µs en decodificación.
+- VRAM/RAM unificada estimada: 1,39 GB para los pesos en esta cuantizacion; el consumo total depende del contexto y del runtime.
+- GPU recomendadas: Apple Silicon M1 a M6; optimizado para M5 y M6 con kernels Metal 4 NAX. No esta pensado para GPU NVIDIA ni AMD.
+- Cabe en cualquier Mac con memoria unificada suficiente (probado en M5 Pro de 64 GB); el tamano reducido lo hace viable en equipos con 8-16 GB de RAM.
+- Opciones de despliegue: motor GoMLX (requiere Xcode Metal Toolchain para kernels nativos M5), servidor `omlx serve` con API compatible OpenAI y Web UI. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos en M5 Pro: 146,2 tok/s de decodificacion y 9.079 tok/s de prefill con prompt de 4K; la model card afirma un 30% mas de velocidad que FP8 en ambas metricas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KL vs BF16) | Decode c1 (M5 Pro) | Tamano | Licencia |
-|---|---|---:|---:|---:|---:|---|
-| LFM3-1.7B-GoMLX-Hybrid-W6-W4 | 484 M (checkpoint) | no disponible | 0,03553 | 146,2 tok/s | 1,39 GB | LFM 1.0 |
-| LFM3-1.7B-GoMLX-W6S | no disponible | no disponible | 0,00530 | 129,3 tok/s | 1,65 GB | LFM 1.0 |
-| LFM3-1.7B-GoMLX-W8S | no disponible | no disponible | 0,00102 | 112,1 tok/s | 2,01 GB | LFM 1.0 |
-| MLX Affine Q4 (GS=64) | no disponible | no disponible | 0,06885 | 161,3 tok/s | 1,35 GB | según modelo base |
-| MLX MXFP8 (E4M3, GS=32) | no disponible | no disponible | 0,00842 | 112,7 tok/s | 2,04 GB | según modelo base |
+| Modelo | Parametros | Contexto | Precision relativa | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GoMLX Hybrid W6/W4 (este) | 484M (checkpoint) / 1,7B base | no disponible | 96,0% | 1,39 GB | LFM 1.0 | Hugging Face |
+| GoMLX W6S | 1,7B base | no disponible | 98,1% | 1,65 GB | LFM 1.0 | Hugging Face |
+| MLX MXFP8 | 1,7B base | no disponible | 97,3% | 2,04 GB | LFM 1.0 | Hugging Face |
+| MLX 4-bit (Q4) | 1,7B base | no disponible | 94,0% | 1,35 GB | LFM 1.0 | Hugging Face |
 
-Las alternativas comparables son otras cuantizaciones del mismo LFM3-1.7B y los formatos nativos de MLX; no se dispone de datos sobre modelos de otros fabricantes en la información proporcionada.
+La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de benchmarks frente a modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: el checkpoint está diseñado para Apple Silicon y el motor GoMLX; no se ha validado en GPU NVIDIA, AMD ni en CPU, y no se indica compatibilidad con vLLM, llama.cpp u Ollama.
-- Requisito de sistema: la aceleración NAX en prefill exige macOS 26.2 o superior y Apple M5; en M1–M4 solo funciona la ruta de decodificación clásica.
-- Pérdida de calidad: la divergencia KL de 0,03553 y el Top-1 Match del 96,0 % implican degradación respecto a BF16, mayor que en W6S (0,00530) y W8S (0,00102); para tareas sensibles a la fidelidad puede ser preferible W6S.
-- Licencia LFM 1.0: es una licencia "other" que puede imponer restricciones al uso comercial; debe revisarse el archivo LICENSE antes de desplegar en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad ni de sesgos para este checkpoint ni para el modelo base en la documentación disponible.
-- Idiomas: aunque se listan 17 idiomas, no se aportan métricas por idioma; el rendimiento en lenguas distintas del inglés no está verificado.
-- Contexto: la longitud de contexto del modelo base no se especifica en la información proporcionada, lo que impide planificar cargas de trabajo con prompts largos.
-- Autoría: el checkpoint lo publica un desarrollador individual (arnavprabhu) con 0 descargas y 0 likes en el momento de la consulta; no es una publicación oficial de Liquid AI.
-- Reproducibilidad: los benchmarks proceden del propio autor y se midieron en un único equipo M5 Pro, sin verificación independiente.
+- La cuantizacion introduce perdida de fidelidad: un 4,0% de discrepancia respecto al BF16 original en coincidencia exacta de siguiente token, lo que puede acumularse en generaciones largas.
+- El checkpoint declara 484.322.048 parametros en safetensors frente a la denominacion "1.7B" del modelo base; conviene verificar la integridad y el empaquetado antes de usarlo en produccion.
+- Requiere el motor GoMLX y, para kernels nativos en M5, la Xcode Metal Toolchain; no es portable a otros runtimes habituales como llama.cpp u Ollama.
+- Dependencia de hardware Apple Silicon: no hay soporte documentado para GPU NVIDIA, AMD ni CPU generica.
+- Licencia LFM 1.0: impone restricciones de uso comercial; es necesario revisar los terminos antes de desplegar en productos.
+- No se documentan mitigaciones de sesgo ni evaluaciones de seguridad; el riesgo de alucinacion es el propio de un modelo de 1,7B.
+- Longitud de contexto no disponible en la informacion, lo que limita la planificacion de cargas con prompts largos.
+- No se confirma soporte de tool calling ni de agentes, por lo que no debe asumirse para flujos automatizados complejos.
+- El modelo tiene 86 descargas y 0 likes en el momento de la ficha; es un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arnavprabhu/LFM3-1.7B-GoMLX-Hybrid-W6-W4
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Repositorio GoMLX: https://github.com/arnavprabhu/GoMLX
-- Especificación técnica del esquema: https://github.com/arnavprabhu/GoMLX/blob/main/docs/SYM_BLOCK_INT.md
-- Servidor oMLX (upstream): https://github.com/jundot/omlx
-- Variante W8S: https://huggingface.co/arnavprabhu/LFM3-1.7B-GoMLX-W8S
-- Variante W6S: https://huggingface.co/arnavprabhu/LFM3-1.7B-GoMLX-W6S
-- Licencia: https://huggingface.co/arnavprabhu/LFM3-1.7B-GoMLX-Hybrid-W6-W4/blob/main/LICENSE
+- Fork upstream oMLX: https://github.com/jundot/omlx
+- Variante GoMLX W6S: https://huggingface.co/arnavprabhu/LFM3-1.7B-GoMLX-W6S
+- Variante GoMLX W8S: https://huggingface.co/arnavprabhu/LFM3-1.7B-GoMLX-W8S
+- Logo GoMLX: https://raw.githubusercontent.com/arnavprabhu/GoMLX/main/docs/images/gomlx-logo.png

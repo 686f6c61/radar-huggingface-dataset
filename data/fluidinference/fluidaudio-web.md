@@ -2,97 +2,88 @@
 
 ## Resumen
 
-FluidAudio Web es un repositorio de pesos crudos (raw weights) publicado por FluidInference, la comunidad Fluid Inference, que da soporte al proyecto homónimo de inferencia de audio completamente en navegador mediante WebGPU y WebAssembly. No se trata de un modelo único, sino de un conjunto de tensores extraídos de varios modelos de voz ya existentes (Silero VAD, Parakeet, Nemotron, Whisper, Kokoro, entre otros) y verificados contra los originales, listos para ser cargados por motores de forward pass escritos a mano en WebGPU/WASM/JS. El repositorio resuelve el problema de ejecutar tareas de audio (detección de actividad de voz, transcripción, diarización, síntesis de voz) sin servidor ni subida de datos, lo que lo hace relevante para aplicaciones web con requisitos estrictos de privacidad y latencia. El tamaño total del repositorio es de 8,2 GB, distribuido en carpetas por motor, con pesos en formato binario propio (`.bin` + `manifest.json`) y licencia MIT.
+FluidAudio Web es un repositorio de pesos de modelos de voz empaquetados para inferencia íntegramente en el navegador mediante WebGPU y WebAssembly, desarrollado por FluidInference. No se trata de un único modelo, sino de una colección de nueve motores de audio agrupados por carpeta: detección de actividad de voz (Silero VAD v5), reconocimiento de habla (Parakeet TDT 0.6B v3, Nemotron 3.5 streaming ASR 0.6B, Parakeet EOU 120M, la cadena de transcripción de usuario de NVIDIA VoiceChat-11B y Whisper base), diarización de hablantes (Sortformer streaming 4spk v2.1) y síntesis de voz (Kokoro TTS 82M en inglés y en chino).
 
-## Especificaciones tecnicas
+La propuesta diferencial es el formato: no hay ONNX ni onnxruntime. Cada motor es un forward pass escrito a mano en WebGPU, WASM o JavaScript que carga directamente los tensores desde ficheros `.bin` y, cuando corresponde, los desquantiza dentro del shader. Los pesos se extraen de los modelos originales y se verifican por paridad contra ellos antes de publicarse, lo que convierte al repositorio en una alternativa ligera para pipelines de audio en cliente sin dependencias de runtime nativo.
 
-| Parametro | Valor |
+El repositorio ocupa 8,2 GB y tiene un uso muy bajo en Hugging Face (8 descargas, 0 likes), con licencia MIT. Su relevancia actual está en el despliegue de ASR, VAD, diarización y TTS sin servidor: privacidad por diseño, latencia de red nula y coste de infraestructura cero, a cambio de depender de las capacidades WebGPU del navegador del usuario.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Multiples: FastConformer + RNNT (Parakeet, Nemotron, VoiceChat), Transformer (Whisper base), VAD recurrente (Silero), TTS (Kokoro), diarizacion (Sortformer) |
-| Parametros totales | No disponible (conjunto de modelos; cada motor tiene los suyos, p. ej. Parakeet TDT 0.6B, Nemotron 0.6B, Kokoro 82M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende de cada motor; los ASR usan ventanas de audio, no contexto textual) |
-| Tipos de cuantizacion | fp32, fp16, int8 (segun motor: VAD fp32, Parakeet int8 encoder + fp32 decoder, Nemotron int8 encoder + fp32 decoder, EOU fp16 encoder + fp32 decoder, VoiceChat fp16 encoder + fp32 decoder, Whisper fp32, Sortformer int8 encoder + fp32 head, Kokoro fp32) |
-| Idiomas soportados | No disponible en la model card; el motor Nemotron 3.5 streaming ASR indica 40 idiomas; Kokoro tiene variantes en ingles y chino; el resto depende del modelo original |
+| Arquitectura | Colección de motores: Silero VAD v5, Parakeet TDT 0.6B v3, Nemotron 3.5 streaming ASR 0.6B, Parakeet EOU 120M (FastConformer + RNNT causal), VoiceChat-11B user-transcription (609M FastConformer + RNNT), Whisper base, Sortformer streaming 4spk v2.1, Kokoro TTS 82M (inglés y chino) |
+| Parámetros totales | Variable por motor: 82M (Kokoro), 120M (Parakeet EOU), 609M (VoiceChat STT), 0,6B (Parakeet TDT, Nemotron ASR); VAD y Sortformer no disponibles |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | int8 (encoders de Parakeet, Nemotron y Sortformer), fp16 (encoders de Parakeet EOU y VoiceChat STT), fp32 (VAD, Whisper, Kokoro, decoders y cabeceras); desquantización en shader con escalas y paletas por tensor |
+| Idiomas soportados | Nemotron 3.5 streaming ASR: 40 idiomas; Kokoro TTS: inglés y chino; resto de motores: no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.bin` (tensores concatenados little-endian) + `manifest.json` (dims, offset, len en elementos) |
+| Formato de pesos | `.bin` (tensores little-endian concatenados) + `manifest.json` con `name -> { dims, offset, len }` en elementos, no en bytes |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene arquitecturas nuevas ni información de entrenamiento; son pesos extraídos de modelos ya publicados y verificados por paridad. Cada carpeta corresponde a un motor con su propia arquitectura:
+El repositorio no entrena modelos propios: redistribuye pesos ya entrenados por terceros (Silero, NVIDIA NeMo, OpenAI Whisper, Kokoro) en un formato de tensores planos optimizado para carga en navegador. La capa de innovación es de ingeniería de despliegue, no de modelado. Cada carpeta contiene un motor independiente con su propio forward pass: los encoders convolucionales de FastConformer y los bloques transformer se ejecutan en WebGPU o WASM según disponibilidad, y los decoders autorregresivos (RNNT, TDT, TTS) se implementan en JavaScript o WASM.
 
-- `vad/`: Silero VAD v5, un detector de actividad de voz recurrente a 16 kHz, en fp32.
-- `parakeet/`: Parakeet TDT 0.6B v3, un ASR basado en FastConformer con decoder RNNT, con encoder cuantizado a int8 y decoder/joint en fp32.
-- `nemotron/`: Nemotron 3.5 streaming ASR 0.6B, también FastConformer + RNNT, con soporte de 40 idiomas, encoder int8 y decoder fp32.
-- `eou/`: Parakeet EOU 120M, un modelo de detección de fin de utterance (ASR parcial), encoder fp16 y decoder fp32.
-- `voicechat-stt/`: Cadena de transcripción de usuario de NVIDIA VoiceChat-11B, compuesta por un FastConformer causal de 609M y un decoder RNNT, con encoder fp16 y decoder fp32.
-- `whisper/`: Whisper base, modelo Transformer encoder-decoder, en fp32.
-- `sortformer/`: Sortformer streaming diarization 4spk v2.1, con encoder int8 y head fp32.
-- `kokoro/` y `kokoro-zh/`: Kokoro TTS 82M, en inglés y chino respectivamente, en fp32.
-
-El formato de pesos es propietario: cada tensor se almacena en un archivo `.bin` concatenado, y el `manifest.json` mapea nombres a dimensiones, offset y longitud (en elementos, no bytes). Los motores de inferencia en el repositorio de código (`fluidaudio-web`) cargan estos tensores directamente y, en los motores cuantizados, realizan la de-cuantización en el shader. No se documenta el proceso de entrenamiento ni los datasets utilizados, ya que son modelos preentrenados de terceros.
+El esquema de cuantización es mixto y deliberado: los encoders, que concentran el coste computacional y de memoria, van en int8 o fp16, mientras que decoders y cabeceras se mantienen en fp32 para preservar precisión en la decodificación. La desquantización se realiza dentro del shader, de modo que los pesos permanecen comprimidos en memoria de GPU y se expanden por bloques durante el cálculo. Los pesos se extraen de los modelos de origen con scripts del repositorio `fluidaudio-web` (`scripts/`) y se validan por paridad numérica contra los originales antes de publicarse. No se documentan en la información disponible los volúmenes de datos de entrenamiento, la composición de los datasets ni las fases de alineación (RLHF/DPO) de los modelos de origen.
 
 ## Capacidades
 
-- Detección de actividad de voz (VAD) en tiempo real mediante Silero VAD v5, a 16 kHz, en fp32.
-- Transcripción automática de voz (ASR) con varios motores: Parakeet TDT 0.6B v3, Nemotron 3.5 streaming ASR 0.6B (40 idiomas), Whisper base y la cadena de transcripción de usuario de VoiceChat-11B.
-- Detección de fin de utterance (EOU) con Parakeet EOU 120M, útil para segmentación de turnos en conversaciones.
-- Diarización de hablantes en streaming con Sortformer (hasta 4 hablantes, versión 2.1).
-- Síntesis de voz (TTS) con Kokoro 82M, en inglés y chino.
-- Inferencia completamente en navegador: WebGPU + WebAssembly, sin servidor ni subida de datos.
-- Soporte de cuantización int8/fp16 en varios motores para reducir el peso de descarga y acelerar la inferencia en GPU.
-- Compatibilidad con el ecosistema FluidAudio: el repositorio es el hermano web del SDK Swift/CoreML FluidAudio y del Rust/WASM FluidVad.
+- Detección de actividad de voz en tiempo real con Silero VAD v5 a 16 kHz, pensada como etapa previa de segmentación.
+- Reconocimiento de habla por lotes con Parakeet TDT 0.6B v3 y Whisper base.
+- Reconocimiento de habla en streaming con Nemotron 3.5 streaming ASR 0.6B, con cobertura de 40 idiomas.
+- Detección de fin de turno con Parakeet EOU 120M, orientada a agentes conversacionales que necesitan saber cuándo el usuario ha terminado de hablar.
+- Transcripción de la voz del usuario en conversaciones de voz completas mediante la cadena VoiceChat-11B (609M FastConformer causal + RNNT).
+- Diarización de hablantes en streaming para hasta 4 hablantes con Sortformer 4spk v2.1.
+- Síntesis de voz con Kokoro TTS 82M en inglés y en chino.
+- Inferencia en cliente sin servidor: WebGPU cuando está disponible, con caída a WebAssembly y JavaScript.
+- Sin soporte de tool calling, function calling ni razonamiento multi-paso: son modelos de audio, no LLM de propósito general.
 
 ## Casos de uso
 
-- Transcripción en tiempo real en el navegador: un usuario puede dictar y ver el texto al instante sin enviar audio a ningún servidor, usando Parakeet o Nemotron con VAD para segmentar la voz.
-- Subtitulado automático de vídeos o reuniones web: la combinación de VAD + ASR + EOU permite generar subtítulos sincronizados en aplicaciones de videoconferencia o reproductores multimedia.
-- Asistentes de voz embebidos en páginas web: con Kokoro TTS se puede sintetizar la respuesta del asistente, y con ASR capturar la entrada del usuario, todo localmente.
-- Diarización de conversaciones para actas o análisis: Sortformer separa hasta 4 hablantes en streaming, útil para herramientas de toma de notas automáticas en reuniones.
-- Aplicaciones de accesibilidad: lectura de texto en voz alta (TTS) y transcripción de voz a texto para personas con discapacidad, sin depender de servicios externos.
-- Prototipado rápido de productos de audio: al ser pesos crudos con licencia MIT, los desarrolladores pueden integrarlos en sus propios motores de inferencia o adaptarlos a otras plataformas (por ejemplo, mediante los scripts de extracción del repositorio de código).
-- Evaluación de modelos de voz en el navegador: investigadores pueden comparar el rendimiento de distintos ASR (Parakeet, Nemotron, Whisper) y TTS (Kokoro) directamente en una página web, sin instalar dependencias.
+- Subtitulado en vivo dentro del navegador: encadenar Silero VAD, Nemotron streaming ASR y un renderizador de subtítulos permite transcribir audio de una videollamada o de un vídeo sin enviar muestras a ningún servidor, lo que simplifica el cumplimiento de RGPD.
+- Dictado por voz en aplicaciones web: Parakeet TDT 0.6B v3 con encoder int8 ofrece transcripción de alta calidad en una sola pasada, adecuada para editores de texto, CRM o formularios clínicos donde el audio no debe salir del dispositivo.
+- Agentes de voz conversacionales: la combinación de VAD, Parakeet EOU 120M para detección de fin de turno y Kokoro TTS 82M permite construir un bucle de voz completo en el cliente, con latencia de red eliminada en las tres etapas.
+- Actas de reuniones con separación de hablantes: Sortformer 4spk v2.1 etiqueta hasta cuatro participantes en streaming y la transcripción se alinea con cada etiqueta, útil para herramientas de notas que procesan la reunión localmente.
+- Accesibilidad y lectura de contenido: Kokoro TTS 82M en inglés y chino permite leer en voz alta artículos, correos o interfaces sin depender de APIs de terceros, con coste marginal nulo por usuario.
+- Transcripción de conversaciones de voz para analítica: la cadena VoiceChat-11B user-transcription está diseñada específicamente para aislar y transcribir la voz del usuario en grabaciones de asistentes de voz, lo que facilita la evaluación de calidad de agentes desplegados.
+- Procesamiento por lotes en el edge: un servicio web que recibe ficheros de audio y los procesa en el navegador del operador evita costes de GPU en servidor, a cambio de depender del hardware del cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión (WER, CER, etc.) ni de latencia/throughput para los motores. Se recomienda consultar los repositorios de los modelos originales (Silero, Parakeet, Nemotron, Whisper, Kokoro, Sortformer) para datos de rendimiento académico.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de WER, latencia, RTF ni comparaciones numéricas con los modelos de origen; solo indica que los pesos se verifican por paridad contra los originales antes de publicarse.
 
 ## Requisitos de hardware
 
-- Al ser inferencia en navegador, los requisitos dependen del dispositivo del usuario final, no de un servidor.
-- Se requiere un navegador con soporte WebGPU (Chrome, Edge, Firefox Nightly, Safari Technology Preview) y WebAssembly.
-- El tamaño total de los pesos es de 8,2 GB, pero cada motor se descarga por separado; por ejemplo, Kokoro TTS pesa 82M en fp32 (~328 MB), mientras que Parakeet 0.6B en int8+fp32 puede ocupar varios cientos de MB.
-- No se especifican requisitos de VRAM; la carga de tensores se realiza en la GPU del dispositivo a través de WebGPU, por lo que GPU integradas modernas deberían ser suficientes para los modelos pequeños, pero los ASR de 0.6B pueden requerir GPUs discretas con al menos 4-6 GB de VRAM.
-- Opciones de despliegue: el repositorio de código `fluidaudio-web` proporciona los motores de forward pass; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, ya que el enfoque es exclusivamente navegador.
-- Latencia y throughput: no disponibles; dependerán del hardware del cliente y del motor concreto.
+- VRAM estimada: el repositorio completo ocupa 8,2 GB, pero cada motor se carga por separado. Los motores ligeros (VAD, Kokoro 82M, Parakeet EOU 120M) caben en unos pocos cientos de MB; Parakeet TDT y Nemotron rondan los 0,6B parámetros con encoder int8; VoiceChat STT (609M) es el más exigente de los de tamaño medio.
+- GPU recomendadas: cualquier GPU integrada o dedicada con soporte WebGPU estable (Chrome/Edge en Windows, macOS con Metal). Para los motores de 0,6B en adelante conviene una GPU dedicada; las integradas pueden funcionar con latencia mayor.
+- Cabe en GPU de consumo: sí, todos los motores individuales caben en GPUs de consumo recientes; el conjunto completo no está pensado para cargarse de una vez.
+- Opciones de despliegue: el repositorio está diseñado para el runtime propio de `fluidaudio-web` (WebGPU/WASM/JS). No se distribuyen artefactos ONNX ni GGUF, por lo que vLLM, llama.cpp, Ollama y TGI no son aplicables directamente.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados para este repositorio. Como alternativa cualitativa, se puede comparar con otras soluciones de inferencia de audio en navegador:
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| FluidAudio Web | Colección de motores de audio | 82M–0,6B por motor | No disponible | MIT | `.bin` + manifest propio |
+| whisper.cpp | Runtime de Whisper | 39M–1,55B según variante | 30 s por ventana | MIT | GGML/GGUF |
+| Transformers.js | Runtime ONNX en navegador | Según modelo | Según modelo | Apache-2.0 | ONNX |
+| sherpa-onnx | Runtime de ASR/TTS en varios lenguajes | Según modelo | Según modelo | Apache-2.0 | ONNX |
 
-| Solucion | Enfoque | Modelos incluidos | Licencia | Despliegue |
-|---|---|---|---|---|
-| FluidAudio Web | WebGPU + WASM, pesos crudos | VAD, ASR (Parakeet, Nemotron, Whisper, VoiceChat), EOU, diarizacion, TTS (Kokoro) | MIT | Navegador |
-| transformers.js (Xenova) | ONNX Runtime Web, modelos convertidos | Whisper, VAD, TTS (varios) | Apache 2.0 | Navegador |
-| Web Speech API | API nativa del navegador | Depende del proveedor (Google, Apple, etc.) | Propietario | Navegador |
-
-La principal diferencia es que FluidAudio Web ofrece pesos crudos y motores escritos a mano, lo que permite un control fino sobre la cuantización y el rendimiento, mientras que transformers.js usa ONNX y un runtime estándar. No hay datos de rendimiento comparativo disponibles.
+FluidAudio Web se distingue de whisper.cpp y sherpa-onnx por evitar ONNX y por integrar VAD, ASR, diarización y TTS bajo una misma interfaz de tensores; a cambio, su ecosistema es mucho más reducido (8 descargas, 0 likes) y no ofrece el catálogo de modelos de las alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo pesos; no incluye código de inferencia, que debe obtenerse del repositorio de GitHub `fluidaudio-web`.
-- El formato de pesos es propietario (`.bin` + `manifest.json`), no es compatible con frameworks estándar como PyTorch u ONNX sin conversión.
-- El tamaño total (8,2 GB) puede ser excesivo para aplicaciones web que necesiten cargar todos los motores; se recomienda descargar solo los necesarios.
-- Dependencia de WebGPU: no todos los navegadores lo soportan completamente, lo que limita la compatibilidad en dispositivos antiguos o navegadores sin actualizar.
-- Los modelos subyacentes (Silero, Parakeet, Nemotron, Whisper, Kokoro, Sortformer) pueden tener sesgos y limitaciones propias, como errores en acentos o ruido de fondo; no se documentan aquí.
-- No hay información sobre la procedencia de los datos de entrenamiento de los modelos originales, por lo que el riesgo de alucinación o sesgo no está evaluado en este repositorio.
-- La licencia MIT aplica a los pesos tal como se distribuyen, pero los modelos originales pueden tener licencias diferentes; se debe verificar cada uno antes de uso comercial.
-- No se garantiza la paridad exacta con los modelos originales en todos los casos; aunque se indica verificación, el proceso de extracción y cuantización puede introducir pequeñas diferencias.
+- Proyecto con adopción mínima: 8 descargas y 0 likes en el momento de la consulta, lo que implica poca validación externa y riesgo de abandono.
+- No es un modelo único: quien espere un checkpoint monolítico debe elegir carpeta y motor, y asumir la integración manual del forward pass correspondiente.
+- Dependencia de WebGPU: la aceleración por GPU en navegador no está disponible de forma uniforme en todos los navegadores y sistemas; la caída a WASM reduce el rendimiento de forma significativa.
+- Idiomas: solo Nemotron 3.5 declara 40 idiomas y Kokoro cubre inglés y chino; para el resto de motores no se especifica cobertura lingüística.
+- Licencia MIT sobre los pesos empaquetados, pero la procedencia de los modelos de origen (Silero, NVIDIA NeMo, Whisper, Kokoro) puede imponer condiciones adicionales que no se detallan en la model card; conviene verificar cada modelo original antes de un uso comercial.
+- Riesgo de alucinación en la transcripción: los decoders RNNT/TDT y Whisper pueden generar texto plausible en segmentos con ruido o silencio, especialmente sin una etapa VAD previa.
+- Sin benchmarks publicados: no hay evidencia numérica de paridad de calidad frente a los modelos originales más allá de la afirmación de verificación por paridad.
+- Sesgos: no documentados en la información disponible; los sesgos de los modelos de origen en ASR y TTS (acentos, variedades dialectales, género en la síntesis) se heredan sin evaluación específica.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/FluidInference/fluidaudio-web
-- Repositorio de código fluidaudio-web (GitHub): https://github.com/FluidInference/fluidaudio-web
-- Organización FluidInference en Hugging Face: https://huggingface.co/FluidInference
-- FluidAudio (SDK Swift/CoreML): https://github.com/FluidInference/FluidAudio
-- Documentación técnica de FluidAudio (DeepWiki): https://deepwiki.com/FluidInference/FluidAudio
+- Repositorio en Hugging Face: https://huggingface.co/FluidInference/fluidaudio-web
+- Repositorio de código: https://github.com/FluidInference/fluidaudio-web

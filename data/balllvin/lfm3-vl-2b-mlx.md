@@ -2,86 +2,92 @@
 
 ## Resumen
 
-LFM3-VL-2B-MLX es una conversión comunitaria del modelo vision-lenguaje LFM3-VL-2B de LiquidAI al formato MLX, realizada por el usuario balllvin. Se trata de un modelo de 1.918.181.888 parámetros (aproximadamente 1,92 mil millones) cuantizado a 8 bits, diseñado para ejecutarse en hardware Apple Silicon mediante el framework MLX. El modelo original pertenece a la familia LFM3 de LiquidAI, orientada a modelos compactos con capacidades multimodales.
+LFM3-VL-2B-MLX es una conversión al formato MLX del modelo multimodal LiquidAI/LFM3-VL-2B, desarrollada por el usuario balllvin y publicada en Hugging Face. Se trata de un modelo de imagen-a-texto (image-text-to-text) que combina un codificador visual con un backbone de lenguaje de la familia LFM3 de Liquid AI, pensado para ejecutarse de forma eficiente en hardware Apple Silicon gracias al framework MLX. El repositorio incluye pesos en safetensors cuantizados a 8 bits y requiere código personalizado (custom_code) para su carga.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo vision-lenguaje de casi 2B parámetros en Macs con memoria unificada, algo que con el modelo original en precisión completa resultaría más costoso en memoria. El pipeline declarado es image-text-to-text, es decir, acepta imágenes y texto como entrada y genera texto como salida.
+El modelo base, LFM3-VL-2B, pertenece a la tercera generación de modelos de lenguaje de Liquid AI, una empresa conocida por sus arquitecturas híbridas basadas en capas convolucionales y de atención lineal. La variante VL añade capacidades de visión para tareas de descripción de imágenes, respuesta a preguntas visuales y conversación multimodal. Con aproximadamente 1.920 millones de parámetros, se sitúa en la gama de modelos pequeños optimizados para despliegue en dispositivos.
 
-Cabe señalar que la información pública disponible es muy limitada: el repositorio tiene cero descargas y cero likes, el acceso está restringido (gated) y no se han publicado detalles sobre el dataset de entrenamiento, los idiomas soportados ni resultados de benchmarks. Esta ficha se limita a los datos verificables del repositorio y del modelo base.
+La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de ~2B en Macs con memoria unificada, algo poco habitual en el ecosistema de modelos visuales. No obstante, conviene señalar que se trata de una conversión de terceros (no oficial de Liquid AI), con muy poca tracción (3 descargas, 0 likes) y acceso restringido, lo que limita su validación comunitaria. La licencia lfm1.0 impone condiciones específicas que deben revisarse antes de cualquier uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | lfm3_vl (transformer multimodal vision-lenguaje; detalles internos no disponibles) |
-| Parámetros totales | 1.918.181.888 (~1,92B) |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | LFM3 (hibrida, familia Liquid AI) con adaptador visual; formato MLX |
+| Parametros totales | 1.918.181.888 (~1,92 B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 8-bit (según tags del repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (licencia "other" en Hugging Face) |
-| Formato de pesos | safetensors (formato MLX), librería mlx |
+| Tipos de cuantizacion | 8-bit (unica variante publicada en este repo) |
+| Idiomas soportados | en (ingles; el resto no disponible) |
+| Licencia | lfm1.0 (other) |
+| Formato de pesos | safetensors con custom_code, libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LiquidAI/LFM3-VL-2B, un modelo de la familia LFM3 de LiquidAI con capacidades de visión y lenguaje. El tag de arquitectura en Hugging Face es `lfm3_vl`, lo que indica una arquitectura específica de la familia LFM3 para tareas vision-lenguaje. No se dispone de información pública en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su pertenencia a la familia LFM3 de Liquid AI, caracterizada por combinar capas de atencion con capas convolucionales y mecanismos de atencion lineal para reducir el coste computacional en contextos largos. La variante VL incorpora un codificador de imagenes que proyecta representaciones visuales al espacio del modelo de lenguaje, habilitando el pipeline image-text-to-text. Esta conversion concreta aplica cuantizacion a 8 bits y reempaqueta los pesos para MLX, lo que exige cargar codigo personalizado (custom_code) para reconstruir el grafo de computo.
 
-La conversión a MLX implica una cuantización a 8 bits de los pesos originales y su empaquetado en safetensors compatible con la librería MLX de Apple. El repositorio incluye `custom_code`, lo que sugiere que la arquitectura requiere código personalizado para cargarse en MLX y no se resuelve con las capas estándar de la librería. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal en la información disponible.
+No se han proporcionado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion. Tampoco se documentan innovaciones especificas de decodificacion (como decodificacion especulativa) en la informacion disponible. Se recomienda consultar la model card oficial de LiquidAI/LFM3-VL-2B para obtener estos detalles.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text): el modelo acepta pares imagen-texto y produce respuestas textuales.
-- Conversación multi-turno: el tag `conversational` indica soporte para diálogo.
-- Comprensión de imágenes: al ser un modelo VL, puede describir, responder preguntas y razonar sobre contenido visual.
-- Ejecución en Apple Silicon mediante MLX, con cuantización 8-bit para reducir el uso de memoria.
-- Capacidades de tool calling, agentes, matemáticas o código: no disponibles en la información proporcionada.
-- Modo thinking, audio u otras modalidades: no disponibles en la información proporcionada.
-- Cobertura multilingüe: no disponible.
+- Generacion de texto a partir de imagenes (image-text-to-text): descripcion de contenido visual, respuesta a preguntas sobre imagenes y conversacion multimodal.
+- Conversacion multi-turno (tag conversational) con entrada intercalada de texto e imagenes.
+- Comprension visual basica: objetos, escenas, texto en imagenes (OCR ligero, segun capacidades del modelo base, no confirmado en esta conversion).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun los tags; el resto no disponible.
+- Capacidades especiales (thinking mode, audio): no disponible.
+- Ejecucion en Apple Silicon mediante MLX con pesos en 8 bits.
 
 ## Casos de uso
 
-- Asistente visual local en Mac: ejecutar el modelo con MLX en un Mac con memoria unificada para responder preguntas sobre capturas de pantalla, fotos o documentos escaneados sin enviar datos a la nube, aprovechando la cuantización 8-bit para reducir el consumo de memoria.
-- Descripción automática de imágenes en flujos de accesibilidad: generar texto alternativo para imágenes en una aplicación o CMS local, con la ventaja de que el modelo corre en el propio dispositivo.
-- Extracción de información de documentos: dado que el pipeline es image-text-to-text, puede emplearse para leer formularios, recibos o etiquetas y devolver campos estructurados en texto.
-- Prototipado de aplicaciones multimodales en macOS/iOS: integrar el modelo en apps Swift o Python con MLX para validar experiencias de chat con imagen antes de migrar a un despliegue en servidor.
-- Moderación de contenido visual asistida: usar el modelo para clasificar o describir imágenes sospechosas en un pipeline local, con revisión humana posterior.
-- Investigación en eficiencia de modelos VL pequeños: servir como referencia para estudiar el comportamiento de un modelo de ~1,9B parámetros cuantizado a 8 bits en hardware consumer de Apple.
+- Descripcion automatica de imagenes en aplicaciones de accesibilidad: el modelo puede generar texto alternativo para imagenes en catalogo o interfaces, ejecutandose localmente en un Mac sin enviar datos a la nube.
+- Asistente de analisis de capturas y documentos escaneados: dado el pipeline image-text-to-text, permite extraer y resumir informacion de capturas de pantalla o fotos de documentos en flujos de trabajo de escritorio.
+- Prototipado rapido de aplicaciones multimodales en macOS: gracias a MLX y a los 8 bits, un desarrollador puede integrar el modelo en una app de escritorio con memoria unificada limitada (16-32 GB) sin GPU dedicada.
+- Moderacion de contenido visual en entornos de desarrollo: clasificacion y descripcion de imagenes subidas por usuarios en un pipeline de preproduccion, con la ventaja de que el modelo corre en local y evita dependencias de API.
+- Investigacion en eficiencia de modelos multimodales: sirve como banco de pruebas para comparar la calidad de un modelo VL de ~2B cuantizado frente a su version original en FP16.
+- Educacion y demos interactivas: aplicaciones de demostracion que responden preguntas sobre imagenes en tiempo real en portatiles Apple, utiles para talleres y clases.
+- Automatizacion de catalogos de producto: generacion de descripciones y etiquetas a partir de fotos de producto en pequenos comercios que trabajan con hardware Apple.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones multimodales (como MMMU o DocVQA), ni comparaciones con el modelo base en FP16. Tampoco se documentan latencias o throughput medidos en MLX.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 2,2 GB, coherente con pesos en 8-bit para ~1,92B parámetros; se debe prever memoria adicional para el encoder visual, el contexto y los estados intermedios de inferencia.
-- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4) con memoria unificada suficiente; el formato MLX no está pensado para GPU NVIDIA.
-- ¿Cabe en GPU consumer? Sí, en Macs con memoria unificada; no aplica a GPUs consumer NVIDIA por el formato MLX.
-- Opciones de despliegue: librería MLX (mlx, mlx-lm y utilidades MLX para modelos VL); no compatible directamente con vLLM, llama.cpp, Ollama o TGI sin conversión previa.
+- VRAM/memoria estimada: con ~1,92 B de parametros en 8 bits, el peso ronda los 2 GB; sumando overhead de activaciones y codificador visual, se estima un consumo de memoria unificado de 3-5 GB en inferencia, aunque no hay mediciones publicadas.
+- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4) con memoria unificada de al menos 8 GB; el modelo esta pensado para MLX, no para CUDA.
+- Cabe en GPU de consumo: si, en cualquier Mac con 8 GB o mas de memoria unificada; no esta orientado a GPUs NVIDIA/AMD de consumo.
+- Opciones de despliegue: MLX (libreria nativa); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta conversion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM3-VL-2B-MLX (este) | ~1,92B | no disponible | MLX safetensors 8-bit | lfm1.0 | Gated en Hugging Face |
-| LiquidAI/LFM3-VL-2B (base) | ~1,92B | no disponible | safetensors | lfm1.0 | Hugging Face (modelo original) |
-| Alternativas de ~2B VL | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM3-VL-2B-MLX (esta ficha) | ~1,92 B | no disponible | lfm1.0 | MLX, acceso restringido, conversion de terceros |
+| LiquidAI/LFM3-VL-2B (base) | ~1,92 B | no disponible | lfm1.0 | Pesos originales en Hugging Face, acceso segun condiciones de Liquid AI |
+| SmolVLM-2B (familia SmolVLM) | ~2 B | no disponible en esta ficha | Apache 2.0 (segun su card) | Amplia, soporte en transformers y llama.cpp |
+| Qwen2-VL-2B | ~2 B | no disponible en esta ficha | Apache 2.0 (segun su card) | Amplia, soporte en transformers, vLLM y llama.cpp |
 
-No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría en la documentación proporcionada.
+La comparativa se limita a la categoria de modelos visuales de ~2B. Los datos de contexto y rendimiento de los alternativos deben verificarse en sus respectivas model cards, ya que no se han incluido en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo.
-- Licencia lfm1.0: es una licencia "other" que puede imponer restricciones al uso comercial; es necesario revisar los términos completos antes de usarlo en producción.
-- Conversión comunitaria: al no ser un modelo oficial de LiquidAI, no hay garantía de paridad exacta con el modelo base ni soporte del autor original.
-- Requiere `custom_code`: la carga no es estándar y depende de código incluido en el repositorio, lo que añade riesgo de mantenimiento.
-- Sin datos de benchmarks ni de idiomas: no se puede evaluar su calidad multilingüe ni su rendimiento frente a alternativas.
-- Riesgo de alucinación: inherente a los modelos generativos; en tareas visuales puede describir elementos inexistentes en la imagen.
-- Sesgos: no documentados en la información disponible.
-- Ecosistema limitado: al estar en formato MLX, no se integra con los stacks de despliegue más habituales (vLLM, TGI, llama.cpp) sin trabajo adicional.
+- Conversion no oficial: realizada por un tercero (balllvin), no por Liquid AI; no hay garantia de equivalencia numerica con el modelo base.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede retrasar o impedir el uso en entornos automatizados.
+- Licencia lfm1.0: impone condiciones especificas para uso comercial; es obligatorio revisar los terminos antes de desplegar en produccion.
+- Idiomas: los tags solo declaran ingles; el rendimiento en castellano no esta verificado y probablemente sea limitado.
+- Riesgo de alucinacion: como todo modelo generativo, puede inventar detalles en la descripcion de imagenes, especialmente con texto pequeno o escenas ambiguas.
+- Requiere custom_code: la carga exige confiar en el codigo del repositorio, lo que anade superficie de riesgo de seguridad.
+- Traccion minima: 3 descargas y 0 likes; no hay validacion comunitaria ni informes de errores.
+- Sesgos: no documentados en la informacion disponible; se heredan los del modelo base y su dataset de entrenamiento.
+- Sin benchmarks: imposible estimar su calidad relativa frente al modelo original o a alternativas.
+- Limitaciones de contexto: longitud de contexto no disponible, lo que dificulta planificar conversaciones largas o documentos extensos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/balllvin/LFM3-VL-2B-MLX
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Librería MLX: https://github.com/ml-explore/mlx
-- Documentación de MLX para modelos de lenguaje: https://github.com/ml-explore/mlx-lm
+- Framework MLX: https://github.com/ml-explore/mlx
+- Documentacion de MLX: https://ml-explore.github.io/mlx/
+- Liquid AI: https://www.liquid.ai/

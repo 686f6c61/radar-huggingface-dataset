@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "khaledtin/surge-browser-comparison",
+  "slug": "khaledtin-surge-browser-comparison",
+  "author": "khaledtin",
+  "url": "https://huggingface.co/khaledtin/surge-browser-comparison",
+  "created_at": "2026-09-13T03:09:33.000Z",
+  "updated_at": "2026-12-10T22:29:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3607403997,
+  "storage_human": "3.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

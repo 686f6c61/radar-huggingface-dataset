@@ -2,111 +2,110 @@
 
 ## Resumen
 
-Mobile-Bert-Uncased-Google es una exportación optimizada del modelo MobileBERT, un codificador transformer compacto derivado de BERT y diseñado especificamente para tareas de comprensión del lenguaje en dispositivos con recursos limitados. La publicación corre a cargo de Qualcomm, que distribuye en su Hugging Face los ficheros ya compilados y perfilados para ejecutarse sobre la NPU de sus plataformas Snapdragon y Dragonwing, mediante el flujo Qualcomm AI Hub Workbench. El modelo base proviene de la implementación de Google Research referenciada en el paper arXiv:2004.02984.
+Mobile-Bert-Uncased-Google es una adaptación del modelo MobileBERT original de Google, empaquetada por Qualcomm para su despliegue optimizado en dispositivos con chipset Snapdragon y otras plataformas de cómputo de la compañía. MobileBERT es un transformer de tipo BERT comprimido mediante destilación, diseñado para obtener representaciones lingüísticas eficientes con un coste computacional muy reducido. El modelo original se describe en el paper arXiv:2004.02984 y su implementación de referencia está en el repositorio google-research de Google.
 
-El modelo resuelve el problema de desplegar representaciones lingüísticas de calidad en movil, IoT y computación de borde, donde un BERT-base de 110 M de parámetros resulta caro en memoria y latencia. Con 25,3 M de parámetros y un checkpoint en float de 130 MB, MobileBERT mantiene la estructura profunda y estrecha característica de su arquitectura y se ofrece aquí como backbone reutilizable y como cabecera de modelado de lenguaje enmascarado.
+Este repositorio no contiene un modelo entrenado desde cero, sino los artefactos pre-exportados (ONNX, QNN_DLC y TFLITE) que Qualcomm AI Hub Models genera a partir del checkpoint original, junto con métricas de rendimiento medidas en NPU de distintos chipsets. El modelo tiene 25,3 millones de parámetros y ocupa unos 130 MB en precisión float, lo que lo sitúa en la categoría de modelos ultraligeros para NLP en el borde.
 
-Aunque la pipeline declarada es text-generation, se trata en realidad de un encoder tipo BERT (no un modelo generativo autorregresivo), por lo que su uso típico es la extracción de características, la clasificación y el relleno de máscaras. La relevancia actual está en la combinación de licencia Apache 2.0, tamaño reducido y artefactos pre-exportados (ONNX y QNN_DLC) listos para cuantización y despliegue en NPU.
+Su relevancia actual radica en que permite ejecutar tareas de representación lingüística y enmascaramiento de tokens en tiempo real (del orden de 4 a 13 ms por inferencia según el chipset) directamente en la NPU de dispositivos móviles, sin necesidad de conexión a la nube. Es un componente útil como backbone para clasificación, extracción de características o filtrado previo en pipelines de NLP embebidos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder compacto basado en BERT (MobileBERT). Segun el paper de referencia (arXiv:2004.02984) emplea cuello de botella invertido y sustituye LayerNorm por NoNorm |
-| Parametros totales | 25,3 M |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 384 tokens (resolucion de entrada 1x384) |
-| Tipos de cuantizacion | float, w8a16 y w8a16_mixed_fp16 (runtime QNN_DLC); float en ONNX |
-| Idiomas soportados | no disponible (checkpoint uncased, sin lista de idiomas publicada) |
+| Arquitectura | Transformer tipo BERT (MobileBERT, destilado y comprimido) |
+| Parámetros totales | 25,3 M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 384 tokens (resolución de entrada 1x384) |
+| Tipos de cuantización | float, w8a16, w8a16_mixed_fp16 |
+| Idiomas soportados | no disponible (variante uncased, presumiblemente inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (libreria declarada), ONNX y QNN_DLC |
+| Formato de pesos | ONNX, QNN_DLC, TFLITE (repo de 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-MobileBERT es un codificador transformer de tipo "thin and deep": muchas capas y dimensión oculta reducida. Segun el paper de referencia, se entrena mediante transferencia de conocimiento progresiva desde BERT_LARGE como profesor, lo que permite que un modelo de 25,3 M de parámetros se acerque al rendimiento de BERT_BASE. El checkpoint concreto de este repositorio está "uncased" (texto en minúsculas) y se publica como artefacto ya exportado para inferencia, no como checkpoint entrenable original.
+MobileBERT es una variante de BERT diseñada para reducir el coste de inferencia manteniendo la profundidad de la red. Emplea un transformer de 24 capas con un diseño de cuello de botella (bottleneck) que reduce la dimensión de las representaciones internas, combinado con destilación de conocimiento desde un BERT-base. El resultado es un modelo con 25,3 M de parámetros (frente a los 110 M de BERT-base) que conserva una arquitectura profunda pero mucho más estrecha.
 
-Qualcomm no documenta en esta ficha el número de tokens de preentrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO; ese detalle pertenece al paper original y no se reproduce aquí. Lo que sí aporta esta publicación es la cadena de despliegue: exportación a ONNX y a QNN_DLC con precisión float, w8a16 y w8a16_mixed_fp16, compilada y perfilada con Qualcomm AI Hub Workbench para distintos chipsets.
+El modelo original fue entrenado con objetivos de modelado de lenguaje enmascarado (MLM) y predicción de siguiente frase, sobre corpus en inglés sin distinción de mayúsculas (uncased). No se dispone en la información proporcionada de detalles sobre el número exacto de tokens de entrenamiento ni sobre el uso de RLHF o DPO, que no forman parte del paradigma de entrenamiento de BERT. La innovación técnica destacable es la exportación optimizada por Qualcomm AI Hub Workbench, que compila el grafo para ejecutarse en la NPU de los chipsets Snapdragon y Dragonwing con precisión float y cuantización w8a16.
 
 ## Capacidades
 
-- Extracción de representaciones contextuales para downstream NLP (backbone para clasificación, NER, question answering y similitud semántica).
-- Modelado de lenguaje enmascarado (masked language modeling), tal y como indica la model card.
-- Inferencia de baja latencia sobre NPU de plataformas Snapdragon y Dragonwing.
-- Ejecución en formato ONNX con ONNX Runtime y en formato QNN_DLC con QAIRT.
-- Personalización mediante reexportación con pesos ajustados (fine-tuned) y formas de entrada propias a través de la librería Qualcomm AI Hub Models.
-- No soporta de forma declarada tool calling, function calling, capacidades de agente, multimodalidad (visión o audio), ni modos de "thinking".
+- Generación de representaciones lingüísticas (embeddings contextuales) para tareas downstream.
+- Modelado de lenguaje enmascarado (masked language modeling).
+- Uso como backbone para clasificación de texto, análisis de sentimiento, NER y otras tareas de NLP.
+- Inferencia en dispositivo (on-device) en la NPU de chipsets Qualcomm.
+- Ejecución con múltiples runtimes: ONNX Runtime, QNN (Qualcomm Neural Network) y TFLite.
+- Soporte de cuantización w8a16 y w8a16_mixed_fp16 para reducir huella de memoria.
+- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe: no disponible (variante uncased, presumiblemente solo inglés).
 
 ## Casos de uso
 
-- Clasificación de texto en el dispositivo: reutilizar el encoder como backbone y añadir una cabeza de clasificación para moderación de contenido, detección de spam o categorización de reseñas, ejecutando todo en la NPU sin enviar datos a la nube.
-- Extracción de entidades y análisis de sentimiento offline: al ser uncased y ligero, encaja en apps de notas, correo o mensajería que deben procesar texto de forma privada en el terminal.
-- Relleno de palabras enmascaradas para autocompletado o corrección básica: útil en teclados predictivos o asistentes de escritura con restricciones de memoria.
-- Búsqueda semántica local: generar embeddings de frases para indexar y recuperar documentos o conversaciones dentro de una app movil con contexto de hasta 384 tokens.
-- Preprocesado de pipelines de voz o asistentes: usar el modelo como componente de comprensión de lenguaje en asistentes embebidos donde la latencia de 4-13 ms es crítica.
-- IoT industrial y automoción: despliegue en plataformas Dragonwing (IQ-8275, QCS8550, QCS8450) para tareas de comprensión de texto en el borde sin conectividad.
-- Prototipado rápido con fines de investigación: base de bajo coste para estudiar destilación, cuantización w8a16 y comportamiento de modelos compactos en NPU.
+- Clasificación de texto en el dispositivo: usar los embeddings del modelo como entrada a una cabeza de clasificación ligera para filtrar correo no deseado o categorizar mensajes sin enviar datos a la nube, aprovechando su huella de 130 MB en float.
+- Extracción de características para búsqueda semántica local: generar embeddings de fragmentos de texto en tiempo real en móviles, con latencias de 4 a 13 ms por inferencia según el chipset.
+- Detección de intención en asistentes de voz embebidos: integrar el modelo como backbone para clasificar la intención del usuario antes de invocar comandos locales, con consumo mínimo de NPU.
+- Anonimización y filtrado previo en pipelines de datos: usar el modelado de lenguaje enmascarado para detectar entidades o patrones sensibles en texto antes de su procesamiento posterior.
+- Procesamiento de formularios y texto corto en aplicaciones Android: clasificar campos o validar contenido en el propio terminal gracias a los artefactos ONNX y TFLITE pre-exportados.
+- Prototipado de NLP en el borde con Qualcomm AI Hub: exportar el modelo con formas de entrada personalizadas mediante la librería ai-hub-models para adaptarlo a un caso concreto de clasificación o extracción.
+- Evaluación comparativa de backends de inferencia: usar los distintos artefactos (ONNX, QNN_DLC, TFLITE) para medir latencia y memoria en distintos chipsets antes de elegir el runtime de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (MMLU, GLUE, SQuAD, etc.) en la informacion disponible. La model card sí aporta mediciones de tiempo de inferencia y memoria pico, resumidas a continuación (ONNX float como muestra representativa):
+La model card proporciona métricas de latencia y memoria de inferencia medidas en NPU, no resultados de benchmarks de calidad NLP (MMLU, GLUE, etc.).
 
-| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
+| Chipset | Runtime | Precisión | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de cómputo |
 |---|---|---|---|---|---|
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 4,353 | 0 - 231 | NPU |
-| Snapdragon 8 Elite For Galaxy Mobile | ONNX | float | 5,843 | 0 - 230 | NPU |
-| Snapdragon X2 Elite | ONNX | float | 4,645 | 1 - 1 | NPU |
-| Snapdragon X Elite | ONNX | float | 11,146 | 81 - 81 | NPU |
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 3,675 | 0 - 222 | NPU |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 4,396 | 0 - 228 | NPU |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 4,710 | 0 - 185 | NPU |
+| Snapdragon X2 Elite | ONNX | float | 4,709 | 1 - 1 | NPU |
+| Snapdragon 8 Elite For Galaxy Mobile | ONNX | float | 5,883 | 1 - 223 | NPU |
+| Qualcomm Dragonwing Q-8750 | ONNX | float | 5,883 | 1 - 223 | NPU |
 | Snapdragon 8 Gen 3 Mobile | ONNX | float | 7,839 | 0 - 396 | NPU |
-| Snapdragon 8 Gen 1 Mobile | ONNX | float | 13,252 | 0 - 376 | NPU |
-| Dragonwing IQ-8275 | ONNX | float | 12,636 | 0 - 4 | NPU |
-| Dragonwing QCS8550 (Proxy) | ONNX | float | 10,598 | 0 - 83 | NPU |
-| QCS8450 | ONNX | float | 13,252 | 0 - 376 | NPU |
-| Dragonwing IQ-9075 | ONNX | float | 13,034 | 0 - 4 | NPU |
-| Dragonwing IQ-X7181 | ONNX | float | 11,146 | 81 - 81 | NPU |
-| Dragonwing Q-8750 | ONNX | float | 5,843 | 0 - 230 | NPU |
+| Qualcomm Dragonwing QCS8550 (Proxy) | ONNX | float | 10,712 | 0 - 82 | NPU |
+| Snapdragon X Elite | ONNX | float | 11,197 | 80 - 80 | NPU |
+| Qualcomm Dragonwing IQ-X7181 | ONNX | float | 11,197 | 80 - 80 | NPU |
+| Qualcomm Dragonwing IQ-8275 | ONNX | float | 12,853 | 0 - 5 | NPU |
+| Qualcomm Dragonwing IQ-9075 | ONNX | float | 13,180 | 0 - 4 | NPU |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 13,301 | 0 - 370 | NPU |
+| Qualcomm QCS8450 | ONNX | float | 13,301 | 0 - 370 | NPU |
 
-La model card también ofrece variantes QNN_DLC float, w8a16 y w8a16_mixed_fp16 con latencias del mismo orden (por ejemplo, 4,554 ms en Snapdragon 8 Elite Gen 5 For Galaxy Mobile con QNN_DLC float).
+No se han publicado resultados de benchmarks de calidad NLP (GLUE, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- La arquitectura está pensada para NPU de Qualcomm; el despliegue objetivo no es GPU de servidor sino movil, tableta, PC con Snapdragon X y plataformas IoT.
-- El checkpoint en float ocupa 130 MB, por lo que cabe holgadamente en cualquier dispositivo con más de 0,5 GB de memoria libre; la memoria pico medida varía entre 1 MB y 396 MB según chipset y runtime.
-- GPUs recomendadas: no disponible para inferencia en GPU de escritorio o centro de datos; no se documenta soporte CUDA en esta ficha. Los artefactos ONNX podrían ejecutarse en GPU mediante ONNX Runtime, pero sin cifras publicadas.
-- ¿Cabe en GPU de consumo? No hay datos publicados para RTX 4090 u otras; el modelo es lo bastante pequeño (25,3 M de parámetros) como para caber en cualquier GPU con al menos 1 GB de VRAM, pero Qualcomm no lo valida en ese escenario.
-- Opciones de despliegue: Qualcomm AI Hub Workbench (recomendado), ONNX Runtime 1.27.1 para el artefacto ONNX, y QAIRT 2.50 para las variantes QNN_DLC, incluida la cuantización w8a16.
-- Latencia estimada: entre 4,353 ms y 13,365 ms por inferencia según chipset, runtime y precisión, siempre sobre NPU. No se publica throughput ni datos de batch.
+- VRAM estimada para inferencia: el modelo pesa 130 MB en float; con cuantización w8a16 se reduce aproximadamente a la mitad.
+- GPU recomendadas: no aplica en el contexto de destino; el modelo está optimizado para NPU de chipsets Qualcomm (Snapdragon 8 Gen 1 a 8 Elite Gen 6, Snapdragon X Elite y X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8450, QCS8550).
+- Cabe en cualquier dispositivo móvil moderno; la memoria pico medida oscila entre 1 MB y 396 MB según chipset y precisión.
+- Opciones de despliegue: ONNX Runtime 1.30.0, QAIRT 2.51 (QNN_DLC) y TFLite; exportación personalizada con la librería ai-hub-models de Qualcomm.
+- Latencia: entre 3,675 ms y 13,301 ms por inferencia en NPU según el chipset, con entrada 1x384.
 
 ## Comparativa con modelos similares
 
-Comparación de referencia con alternativas de la misma categoría de encoder compacto. Los datos de los otros modelos son de conocimiento general y pueden variar según checkpoint y configuración.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Mobile-Bert-Uncased-Google (este) | 25,3 M | 384 | Apache 2.0 | Hugging Face, Qualcomm AI Hub | Optimizado para NPU Qualcomm |
+| BERT-base uncased | 110 M | 512 | Apache 2.0 | Hugging Face | Mayor calidad, mayor coste |
+| DistilBERT base uncased | 66 M | 512 | Apache 2.0 | Hugging Face | Destilado de BERT, sin optimización para NPU |
+| TinyBERT | ~14,5 M | 128-512 | Apache 2.0 | Hugging Face | Más pequeño, menor calidad en tareas complejas |
 
-| Modelo | Parametros | Contexto tipico | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Mobile-Bert-Uncased-Google (Qualcomm) | 25,3 M | 384 tokens | Apache 2.0 | Hugging Face + AI Hub, artefactos ONNX/QNN_DLC |
-| BERT-base uncased | ~110 M | 512 tokens | Apache 2.0 | Google Research / Hugging Face |
-| DistilBERT base uncased | ~66 M | 512 tokens | Apache 2.0 | Hugging Face |
-| ALBERT base v2 | ~12 M | 512 tokens | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de precisión comparados en la informacion proporcionada, por lo que no se puede establecer una comparación de rendimiento tarea a tarea.
+No se dispone de datos de benchmarks comparativos de calidad en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un encoder tipo BERT, no un modelo generativo autorregresivo: la etiqueta text-generation de la pipeline no implica generación libre de texto como en un modelo causal.
-- Longitud de contexto fija y corta (384 tokens). Textos mas largos requieren truncado o fragmentación.
-- Checkpoint uncased: no distingue mayúsculas y puede degradar en tareas que dependen de ellas (entidades, siglas).
-- Idiomas no declarados; al ser un BERT uncased entrenado por Google suele estar orientado al inglés, pero Qualcomm no publica lista de idiomas.
-- Riesgo de sesgos y alucinaciones heredado del corpus de preentrenamiento; no hay evaluaciones de sesgo en la ficha.
-- El repositorio está orientado a inferencia en NPU de Qualcomm; no se documentan garantías de funcionamiento en otros hardware ni cifras de precisión cuantizada w8a16 frente a float.
-- Licencia Apache 2.0, que permite uso comercial, pero se debe respetar la atribución y las condiciones del proyecto original de Google Research.
-- Advertencia de mantenimiento: el repositorio tiene muy pocas descargas e interacciones (3 descargas, 0 likes en el momento de la consulta), por lo que el soporte de la comunidad es limitado.
-- Para produccion conviene validar la calidad del modelo en la tarea concreta, dado que la ficha no aporta métricas de exactitud.
+- El pipeline declarado es text-generation, pero MobileBERT es un modelo de representaciones y modelado enmascarado, no un generador autoregresivo de texto libre; su uso como generador puede dar resultados pobres.
+- Ventana de contexto limitada a 384 tokens, insuficiente para documentos largos.
+- Variante uncased y presumiblemente solo en inglés; no se declaran idiomas soportados.
+- Riesgo de alucinación y sesgos heredados del corpus de entrenamiento original de BERT, no documentados en esta ficha.
+- Los artefactos están optimizados para hardware Qualcomm; en otras plataformas habrá que usar el checkpoint original o exportar de nuevo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del checkpoint original de Google y de los artefactos de Qualcomm AI Hub.
+- No dispone de tool calling, agentes ni capacidades multimodales; no es adecuado para tareas de razonamiento complejo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qualcomm/Mobile-Bert-Uncased-Google
-- Implementacion original MobileBERT (Google Research): https://github.com/google-research/google-research/tree/master/mobilebert
-- Libreria Qualcomm AI Hub Models (Mobile-Bert-Uncased-Google): https://github.com/qualcomm/ai-hub-models/blob/v0.64.0/src/qai_hub_models/models/mobile_bert_uncased_google
-- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/mobile_bert_uncased_google
+- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/mobile_bert_uncased_google
+- Repositorio ai-hub-models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/mobile_bert_uncased_google
+- Implementación original de MobileBERT (Google Research): https://github.com/google-research/google-research/tree/master/mobilebert
+- Paper MobileBERT: https://arxiv.org/abs/2004.02984
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Paper de MobileBERT (arXiv:2004.02984): https://arxiv.org/abs/2004.02984
-- Sitio corporativo de Qualcomm: https://www.qualcomm.com/
+- Qualcomm (sitio corporativo): https://www.qualcomm.com/

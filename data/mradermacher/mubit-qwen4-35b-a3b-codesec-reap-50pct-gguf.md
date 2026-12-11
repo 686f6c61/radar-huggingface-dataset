@@ -2,52 +2,52 @@
 
 ## Resumen
 
-Mubit-Qwen4-35B-A3B-CodeSec-REAP-50pct es un modelo de lenguaje de tipo Mixture of Experts (MoE) especializado en generacion de codigo y ciberseguridad, desarrollado por MubitLabs. Este repositorio concreto, publicado por mradermacher, contiene las cuantizaciones estaticas en formato GGUF del modelo original, lo que permite su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
+Mubit-Qwen4-35B-A3B-CodeSec-REAP-50pct es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) orientado a programación y ciberseguridad, derivado de la familia Qwen4. El modelo original fue desarrollado por MubitLabs y posteriormente sometido a una poda estructural del 50 % mediante la técnica REAP (Router-weighted Expert Activation Pruning), que reduce el número de expertos del MoE conservando los más relevantes según su activación. Esta ficha describe la versión cuantizada en formato GGUF publicada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-El modelo parte de una base Qwen4 de 35B de parametros totales con aproximadamente 3B activos por token (de ahi el sufijo A3B), sometida a un proceso de reduccion de expertos conocido como REAP al 50 por ciento, que recorta el numero de expertos del MoE a la mitad. El resultado es un modelo de 39.401.452.672 parametros totales en safetensors que conserva la capacidad de razonamiento y generacion de codigo, pero con un coste de inferencia reducido respecto al modelo original.
+El modelo cuenta con 39.401.452.672 parámetros totales (aproximadamente 39,4 mil millones) y una arquitectura MoE con 3 mil millones de parámetros activos por token (de ahí el sufijo A3B). Está especializado en tareas de generación de código y seguridad informática, y su licencia Apache 2.0 facilita el uso comercial sin restricciones adicionales. La versión GGUF incluye cuantizaciones desde Q2_K hasta Q8_0, además de un proyector multimodal (mmproj) que sugiere capacidades de visión heredadas del modelo base.
 
-La relevancia de esta ficha radica en que combina tres factores poco habituales: una arquitectura MoE eficiente, un enfoque de dominio especifico en seguridad del codigo y una licencia Apache 2.0 permisiva. El repositorio GGUF incluye cuantizaciones desde Q2_K hasta Q8_0, ademas de los ficheros mmproj para capacidades multimodales, lo que lo hace accesible tanto en GPU de consumo como en servidores de inferencia.
+La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo MoE de casi 40 mil millones de parámetros en entornos locales, gracias a la combinación de la poda REAP (que reduce el tamaño efectivo) y las cuantizaciones GGUF (que reducen el peso en disco y VRAM). El repositorio acumula 1.849 descargas y fue actualizado en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) basada en transformer, derivada de Qwen4 con reduccion REAP al 50 por ciento |
-| Parametros totales | 39.401.452.672 |
-| Parametros activos | aproximadamente 3B (indicado por el sufijo A3B); no disponible el dato exacto tras REAP |
+| Arquitectura | Mixture-of-Experts (MoE) basada en transformer, derivada de Qwen4 |
+| Parametros totales | 39.401.452.672 (≈39,4 mil millones) |
+| Parametros activos | 3 mil millones (sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16; mmproj en Q8_0 y f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (este repositorio); safetensors en el modelo base |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture of Experts con atencion de tipo transformer, construida sobre la familia Qwen4. La variante A3B indica que, de los aproximadamente 35B de parametros del modelo original, solo unos 3B se activan por token durante la inferencia, lo que reduce el coste computacional manteniendo una capacidad de representacion elevada. Sobre esta base se aplico la tecnica REAP (Reduction of Experts via Activation Pruning u operacion equivalente), que reduce el numero de expertos en un 50 por ciento, dando lugar a un modelo mas compacto en terminos de parametros totales sin degradar drasticamente el rendimiento.
+El modelo emplea una arquitectura Mixture-of-Experts (MoE) dentro de un transformer, con 39,4 mil millones de parámetros totales de los cuales solo 3 mil millones se activan por token. Esta configuración permite un coste computacional por token comparable a un modelo denso de 3B, mientras que la capacidad total de parámetros se aprovecha mediante el enrutamiento dinámico de expertos. El modelo base fue sometido a una poda REAP del 50 %, que elimina la mitad de los expertos según su peso de activación en el router, reduciendo el tamaño total sin una pérdida proporcional de calidad.
 
-La especializacion en codigo y ciberseguridad (CodeSec) sugiere un ajuste fino supervisado sobre datasets de codigo y seguridad, aunque la model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta si el proceso REAP se acompano de una fase de recuperacion o destilacion posterior. El repositorio incluye ficheros mmproj, lo que indica que el modelo base conserva capacidades multimodales (vision) heredadas de Qwen4, aunque no se especifica el alcance de dichas capacidades tras el proceso de reduccion.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La especialización en código y ciberseguridad (CodeSec) sugiere un ajuste fino sobre dominios técnicos, pero los detalles concretos no están disponibles en la información proporcionada. El modelo incluye un proyector multimodal (mmproj), lo que indica que el modelo base conserva capacidades de visión, aunque no se especifica cómo se integraron durante el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles.
-- Generacion y comprension de codigo en multiples lenguajes de programacion, con especial enfasis en seguridad del codigo.
-- Deteccion y analisis de vulnerabilidades, patrones inseguros y malas practicas de seguridad, derivado del ajuste CodeSec.
-- Capacidades multimodales (vision) segun los ficheros mmproj incluidos, aunque no se detalla su alcance.
-- Soporte de conversacion multi-turno (tag conversational en el repositorio).
-- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento general, con especial énfasis en dominios técnicos.
+- Generación y análisis de código (coding), incluyendo tareas de programación y revisión.
+- Conocimiento especializado en ciberseguridad (cybersecurity), probablemente orientado a análisis de vulnerabilidades y código seguro.
+- Capacidades multimodales: la presencia de archivos mmproj indica soporte de entrada de imágenes (visión), heredado del modelo base.
+- Soporte de conversación multi-turno (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su integración en APIs.
+- No se especifica soporte explícito de tool calling o function calling en la información disponible.
+- No se especifica soporte de agentes o razonamiento multi-paso en la información disponible.
+- Idiomas: únicamente inglés según la model card.
 
 ## Casos de uso
 
-- Revision de codigo automatizada en pipelines de CI/CD: el modelo puede analizar pull requests y senalar patrones inseguros o vulnerabilidades antes del merge, aprovechando su especializacion CodeSec y su licencia permisiva para integrarse en herramientas internas.
-- Asistente de desarrollo en el IDE: con cuantizaciones Q4_K_S o Q5_K_M de 25 a 30 GB, puede desplegarse en estaciones de trabajo con GPU de 24 a 48 GB para autocompletado y explicacion de codigo con contexto de repositorio.
-- Analisis de seguridad de dependencias y fragmentos de codigo: el modelo puede clasificar si un snippet introduce riesgos (inyeccion SQL, desbordamientos, uso inseguro de criptografia) y proponer una version corregida.
-- Generacion de pruebas unitarias y casos de fuzzing: a partir de una funcion, el modelo puede producir tests que cubran entradas maliciosas o limites, util en equipos de QA y seguridad.
-- Formacion y concienciacion en seguridad: el modelo puede explicar vulnerabilidades concretas y generar ejemplos didacticos de codigo vulnerable frente a codigo seguro para cursos internos.
-- Despliegue en entornos con hardware modesto: gracias a las cuantizaciones GGUF (desde Q2_K de 19,5 GB) y a la arquitectura MoE con 3B activos, es viable ejecutarlo en una sola GPU de consumo de 24 GB con llama.cpp u Ollama, algo inviable con modelos densos de 35B.
-- Procesamiento de documentacion tecnica con imagenes: los ficheros mmproj permiten incorporar diagramas de arquitectura o capturas de errores en el analisis, si el caso de uso requiere vision.
+- Asistente de programación en local: el modelo puede generar y completar código en inglés técnico, y al estar cuantizado en GGUF se ejecuta en estaciones de trabajo sin GPU de datacenter, lo que lo hace adecuado para entornos de desarrollo con requisitos de privacidad.
+- Revisión de código orientada a seguridad: su especialización CodeSec permite analizar fragmentos de código en busca de patrones inseguros, inyecciones o malas prácticas, integrándose en pipelines de CI/CD mediante llamadas a una API local compatible con endpoints.
+- Análisis de vulnerabilidades asistido: el modelo puede ayudar a interpretar informes de seguridad, CVE y parches, generando explicaciones técnicas en inglés para equipos de respuesta a incidentes.
+- Generación de documentación técnica: dado su entrenamiento en código, puede producir docstrings, comentarios y documentación de APIs a partir de fragmentos de código fuente.
+- Despliegue en entornos air-gapped: al ser un GGUF con licencia Apache 2.0, puede ejecutarse completamente offline en infraestructura propia, útil en organizaciones que no pueden enviar código a servicios en la nube.
+- Prototipado de asistentes conversacionales técnicos: su naturaleza conversacional y su ventana de contexto (no especificada) permiten construir chatbots especializados en soporte de desarrollo y seguridad.
+- Experimentación en investigación sobre poda MoE: la versión REAP al 50 % sirve como caso de estudio para evaluar el impacto de la poda de expertos en tareas de código, comparándola con el modelo sin podar.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +55,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 19,5 GB para Q2_K, 25,6 GB para Q4_K_S, 42,3 GB para Q8_0, y alrededor de 70 GB para la version f16. Los ficheros mmproj anaden 0,7 a 1,0 GB si se usa vision.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_S con offload parcial o Q2_K completo; A100 40 GB o 80 GB para Q5_K_M y Q8_0; H100 para despliegues de alta concurrencia con f16 o Q8_0.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con Q2_K o Q4_K_S, y en GPUs de 16 GB solo con cuantizaciones muy agresivas y offload a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; para el modelo base en safetensors, vLLM o TGI con soporte MoE.
-- Latencia y throughput estimados: no disponibles. La arquitectura MoE con aproximadamente 3B activos deberia ofrecer un throughput notablemente superior al de un modelo denso de 35B, pero no se aportan cifras.
+- VRAM estimada para inferencia (según tamaño de cuantización):
+  - Q2_K: ~19,5 GB en disco; requiere aproximadamente 20-22 GB de VRAM o RAM para cargar en memoria.
+  - Q4_K_M: ~26,3 GB; requiere aproximadamente 27-29 GB de VRAM para inferencia completa en GPU.
+  - Q8_0: ~42,3 GB; requiere aproximadamente 43-45 GB de VRAM.
+- GPU recomendadas: para cuantizaciones Q4-Q5, una RTX 4090 (24 GB) no es suficiente para cargar el modelo completo en VRAM; se necesitan GPU con 32 GB o más (A100 40 GB, A6000 48 GB, H100 80 GB) o bien configuraciones multi-GPU.
+- Cabe en GPU de consumo: parcialmente. Con Q2_K (~19,5 GB) podría caber en una RTX 4090 de 24 GB, aunque con poco margen para el contexto. Las cuantizaciones Q4 y superiores requieren offloading a RAM o GPU profesionales.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI (no confirmado para esta variante podada).
+- Latencia y throughput: no disponibles. Al ser un MoE con 3B activos, se espera un throughput por token superior al de un modelo denso de 39B, pero no se han publicado mediciones concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Mubit-Qwen4-35B-A3B-CodeSec-REAP-50pct | 39,4B | ~3B | no disponible | Apache 2.0 | GGUF, safetensors |
-| Qwen4-35B-A3B (base) | ~35B | ~3B | no disponible | segun Qwen4 | safetensors |
-| Modelos densos de ~30-35B (p. ej. familia Qwen de 32B) | ~32B | 32B | no disponible | variable | safetensors, GGUF |
+| Mubit-Qwen4-35B-A3B-CodeSec-REAP-50pct (esta ficha) | 39,4B | 3B | no disponible | Apache 2.0 | GGUF |
+| Qwen4-35B-A3B (base, sin podar) | no disponible | 3B | no disponible | no disponible | safetensors |
+| Modelos densos de ~7B (p. ej. CodeLlama-7B) | 7B | 7B (denso) | 16K típico | licencia variable | GGUF, safetensors |
 
-La ventaja principal frente al Qwen4 base es la reduccion de expertos, que disminuye el tamano total y el coste de memoria, a cambio de una posible perdida de calidad que no se cuantifica en la informacion disponible. Frente a modelos densos de 32B, la arquitectura MoE con 3B activos ofrece un coste de inferencia mucho menor por token, aunque requiere mas VRAM total para alojar todos los expertos. No se dispone de datos de benchmarks que permitan comparar calidad de forma objetiva.
+No se dispone de datos de rendimiento comparativo (benchmarks) para establecer una comparación cuantitativa con alternativas. La comparación se limita a parámetros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte para ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior.
-- La reduccion REAP al 50 por ciento puede degradar capacidades respecto al modelo original; no se aportan evaluaciones que cuantifiquen esa perdida.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente en afirmaciones sobre vulnerabilidades o APIs concretas; conviene verificar el codigo generado.
-- La especializacion en ciberseguridad no garantiza deteccion completa de vulnerabilidades; debe usarse como apoyo, no como sustituto de auditorias profesionales.
-- No se documentan sesgos conocidos, pero al entrenarse principalmente en ingles puede reproducir sesgos de los corpus de codigo y seguridad de los que proviene.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4 puede tener terminos adicionales que conviene revisar antes de produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del rendimiento real.
-- No se dispone de informacion sobre la longitud de contexto, lo que impide planificar casos de uso con documentos largos.
-- Las cuantizaciones Q2_K y Q3 sacrifican calidad de forma notable; para produccion se recomienda Q4_K_S o superior.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse principalmente en inglés y en dominios técnicos, puede presentar sesgos hacia ese idioma y ese tipo de contenido.
+- Riesgo de alucinación: presente como en cualquier modelo de lenguaje; en dominios de ciberseguridad, una alucinación puede producir recomendaciones de seguridad incorrectas, por lo que se requiere validación humana.
+- Limitaciones de contexto e idioma: solo se declara soporte de inglés; no se especifica la longitud de contexto, lo que impide planificar su uso en tareas de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, el modelo base y los datos de entrenamiento podrían tener condiciones adicionales no reflejadas en esta ficha.
+- La poda REAP del 50 % puede degradar el rendimiento en tareas fuera del dominio de código y seguridad; no hay benchmarks que cuantifiquen esa pérdida.
+- El repositorio GGUF tiene un tamaño de 297,4 GB, lo que implica descargas parciales según la cuantización elegida; verificar la integridad de los archivos multi-parte.
+- La fecha de creación (diciembre de 2026) y la escasez de metadatos (1 like, sin pipeline declarado) sugieren que el modelo es reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Mubit-Qwen4-35B-A3B-CodeSec-REAP-50pct-GGUF
 - Modelo base: https://huggingface.co/MubitLabs/Mubit-Qwen4-35B-A3B-CodeSec-REAP-50pct
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Mubit-Qwen4-35B-A3B-CodeSec-REAP-50pct-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH: https://www.nethype.de/
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Mubit-Qwen4-35B-A3B-CodeSec-REAP-50pct-i1-GGUF
+- Página de resumen del cuantizador: https://hf.tst.eu/model#Mubit-Qwen4-35B-A3B-CodeSec-REAP-50pct-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de perplejidad por cuantización: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests

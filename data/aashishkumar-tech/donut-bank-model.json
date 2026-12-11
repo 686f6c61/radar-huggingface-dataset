@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Speedtest by Ookla - The Global Broadband Speed Test",
-      "url": "https://www.speedtest.net/",
-      "snippet": "Test your internet speed on any device with Speedtest by Ookla, available for free on desktop and mobile apps."
-    },
-    {
-      "title": "Settings | Speedtest by Ookla",
-      "url": "https://www.speedtest.net/zh-Hant/settings",
-      "snippet": "Join the millions of other people helping us to accelerate the Internet! By creating an account, you'll be able to access your historical …"
-    },
-    {
-      "title": "Speedtest by Ookla - The Global Broadband Speed Test",
-      "url": "https://www.speedtest.net/run",
-      "snippet": "Test your internet speed and performance with Speedtest by Ookla, available on desktop and mobile devices for free."
-    },
-    {
-      "title": "Speedtest by Ookla - Teste de Velocidade de Conexão da Internet",
-      "url": "https://www.speedtest.net/pt/run",
-      "snippet": "Use Speedtest em todos seus dispositivos com nossos aplicativos gratuitos para celular e computador."
-    },
-    {
-      "title": "Speedtest by Ookla - The Global Broadband Speed Test",
-      "url": "https://www.speedtest.net/server/m",
-      "snippet": "Test your internet speed with Speedtest by Ookla on any device using free desktop and mobile apps."
-    }
-  ]
+  "sources": []
 }

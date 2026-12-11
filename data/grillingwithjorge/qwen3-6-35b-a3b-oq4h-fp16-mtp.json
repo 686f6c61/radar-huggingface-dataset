@@ -5,7 +5,7 @@
   "author": "GrillingWithJorge",
   "url": "https://huggingface.co/GrillingWithJorge/Qwen3.6-35B-A3B-oQ4h-fp16-mtp",
   "created_at": "2026-11-28T04:36:24.000Z",
-  "updated_at": "2026-11-28T04:55:13.000Z",
+  "updated_at": "2026-12-11T01:12:52.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": 7495550832,
   "parameters_human": "7.50B",

@@ -2,113 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-QNN es una compilación cuantizada a 2 bits del modelo Qwen4-35B-A3B (35B de parámetros totales, arquitectura MoE) realizada por omko-ai y optimizada para ejecutarse en la NPU Hexagon del SoC Snapdragon 8 Elite Gen 5 (SM8850), presente en teléfonos Android de gama alta. El problema que resuelve es la imposibilidad práctica de ejecutar un modelo MoE de 35B en un dispositivo móvil: mediante cuantización agresiva y compilación para QAIRT, el build ocupa 12,2 GB y alcanza un pico de memoria de 10,5 GB, con una velocidad de generación de 17,6 tokens por segundo directamente en la NPU del teléfono.
+Qwen4-35B-A3B-QNN es una compilacion cuantizada a 2 bits del modelo Qwen4-35B-A3B (un MoE de 35.000 millones de parametros desarrollado por el equipo Qwen) realizada por omko-ai, orientada especificamente a ejecutarse en la NPU Hexagon del SoC Snapdragon 8 Elite Gen 5 (SM8850) de Qualcomm, presente en telefonos Android de gama alta. El modelo base no lo distribuye omko-ai: este repositorio contiene unicamente los pesos cuantizados y el runtime necesario para inferencia en dispositivo movil.
 
-La relevancia de esta ficha reside en que demuestra que la inferencia local de modelos de gran tamaño en hardware móvil de consumo ya es viable con una pérdida de calidad controlada: según el autor, el build conserva el mismo token de nivel superior que el modelo original en el 86,9% de los casos, con una divergencia KL media de 0,189, frente a otros builds de 2 bits de tamaño similar. El modelo base Qwen4-35B-A3B es un MoE de la familia Qwen4 desarrollado por el equipo Qwen, con capacidad multimodal de entrada (texto e imágenes), aunque esta compilación concreta acepta únicamente texto.
+El problema que resuelve es la ejecucion local de un modelo de gran tamano (35B, arquitectura MoE) en hardware movil sin conexion a la nube, empleando cuantizacion agresiva a 2 bits y el runtime QAIRT 2.51.200 de Qualcomm. Segun la model card, alcanza 17,6 tokens por segundo en la NPU del Snapdragon 8 Elite Gen 5, con un tamano de 12,2 GB y un pico de memoria de 10,5 GB.
 
-El repositorio incluye el modelo, la herramienta `omko` empaquetada como wheel de Python (que incorpora el runtime para el teléfono), los ficheros de licencia y un `config.json` con el sha256 de cada fichero. La licencia es OOML (Omko Open Model License), propia del autor, y el runtime de Qualcomm (QAIRT 2.51.200) debe obtenerse por separado desde el centro de software de Qualcomm, ya que su licencia no permite la redistribución.
+Es relevante porque demuestra que un MoE de 35B puede ejecutarse de forma conversacional en un telefono, con una fidelidad respecto al modelo original BF16 notablemente superior a otras cuantizaciones de 2 bits del mismo modelo (86,9 % de coincidencia en el token superior y KLD medio de 0,189 frente a, por ejemplo, 80,3 % y 0,421 de bartowski IQ2_XS). La licencia es OOML (licencia propia del autor, distinta de la del modelo base).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), compilado para NPU Hexagon (Qualcomm) |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | A3B (aproximadamente 3B activos por token, segun la nomenclatura del modelo base) |
+| Arquitectura | Mixture of Experts (MoE) del modelo base Qwen4-35B-A3B; compilada para NPU Hexagon (runtime QNN/QAIRT) |
+| Parametros totales | 35.000 millones (modelo base) |
+| Parametros activos | no disponible (el modelo base es MoE; el numero de parametros activos no se indica en la informacion proporcionada) |
 | Longitud de contexto | 16.384 tokens |
-| Tipos de cuantizacion | 2 bits (build omko-2bit); el repo GGUF hermano ofrece IQ2_XS a Q4_K_M |
+| Tipos de cuantizacion | 2 bits (build "omko-2bit"); el repo incluye una tabla de comparacion con IQ2_XS, IQ2_S, IQ2_M, Q2_K_XL, pero este repositorio concreto es 2-bit |
 | Idiomas soportados | no disponible |
-| Licencia | OOML (Omko Open Model License) |
-| Formato de pesos | Formato propietario para QNN/QAIRT (libreria `qnn`); no safetensors ni GGUF en este repo |
-| Tamano del modelo | 12,2 GB (sin contar la tabla de embeddings n-gram de 11,5 GB) |
-| Memoria pico | 10,5 GB |
-| Runtime | QAIRT 2.51.200 |
-| Hardware objetivo | Snapdragon 8 Elite Gen 5 (SM8850), NPU Hexagon |
-| Entrada | Solo texto (el modelo original tambien acepta imagenes) |
-| Velocidad de generacion | 17,6 tokens/s en NPU |
-| Primer token | 49,69 s para un prompt de 2.000 tokens |
+| Licencia | OOML (license_name: ooml; license: other) |
+| Formato de pesos | Formato propietario para runtime QNN/QAIRT (libreria `qnn`); existe una build alternativa en GGUF en otro repositorio del mismo autor |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y aproximadamente 3B activos por token, según la convención de nomenclatura A3B del equipo Qwen. Esta compilación no reentrena el modelo: aplica cuantización a 2 bits de los pesos y los compila para el runtime QAIRT de Qualcomm, de modo que la inferencia se ejecuta en la NPU Hexagon del Snapdragon 8 Elite Gen 5 en lugar de en CPU o GPU. El proceso de cuantización es propio (omko-2bit) y se evaluó comparando la coincidencia del token de nivel superior y la divergencia KL frente al modelo original en BF16 sobre 854.335 tokens generados a partir de 600 prompts de dominios públicos de chat, código, uso de herramientas, matemáticas y multilingüe, sin que esos prompts se usaran para construir ni seleccionar los builds.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts de 35.000 millones de parametros, desarrollado por el equipo Qwen. La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos corresponden a la model card del modelo original, que no se incluye en la informacion disponible.
 
-No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, etapas de RLHF o DPO) en la información proporcionada. La innovación técnica destacable de esta compilación es la consecución de una velocidad de 17,6 tokens/s en NPU móvil con un modelo MoE de 35B, algo que otros builds de 2 bits no logran en el mismo hardware (el build de Unsloth UD-IQ2_XS, por ejemplo, se queda en 0,8 tokens/s según la tabla del autor). El repositorio incluye además una tabla de embeddings n-gram de 11,5 GB que todos los builds comparten y que no se contabiliza en los tamaños indicados.
+La innovacion tecnica de este repositorio no reside en el entrenamiento sino en la cuantizacion y el despliegue: omko-ai aplica una cuantizacion a 2 bits (denominada omko-2bit) y compila el modelo para la NPU Hexagon del Snapdragon 8 Elite Gen 5 mediante QAIRT 2.51.200. El modelo incluye una tabla de embeddings n-gram de 11,5 GB que no se contabiliza en los tamanos de build reportados. La evaluacion de fidelidad se realizo sobre 854.335 tokens comparando cada build con el modelo original en BF16, midiendo coincidencia en el token superior y divergencia KLD media.
 
 ## Capacidades
 
-- Generación de texto conversacional en el dispositivo, sin conexión a servicios en la nube.
-- Razonamiento y respuesta multi-turno dentro de una ventana de contexto de 16.384 tokens.
-- Capacidad de código y matemáticas heredada del modelo base Qwen4-35B-A3B, aunque degradada por la cuantización a 2 bits.
-- Soporte de tool calling y function calling heredado del modelo base (el autor evaluó el build con prompts de uso de herramientas).
-- Capacidades multilingües del modelo base, si bien los idiomas concretos no están documentados en esta ficha.
-- Ejecución exclusivamente en la NPU Hexagon del Snapdragon 8 Elite Gen 5 mediante el runtime QAIRT 2.51.200.
-- Entrada solo texto: no procesa imágenes, a diferencia del modelo original.
+- Generacion de texto conversacional: el pipeline declarado es text-generation y la etiqueta del repo es "conversational".
+- Entrada exclusivamente de texto en esta build: la model card indica explicitamente que el modelo original tambien acepta imagenes, pero esta version QNN es solo texto.
+- Razonamiento y generacion de codigo: heredados del modelo base Qwen4-35B-A3B (no se detallan capacidades especificas en la informacion proporcionada).
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo thinking o razonamiento extendido: no disponible en la informacion proporcionada.
+- Ejecucion local en dispositivo movil sin conexion: capacidad diferencial de esta build, gracias al runtime omko y la NPU Hexagon.
 
 ## Casos de uso
 
-- Asistente conversacional offline en el teléfono: el modelo puede mantener conversaciones multi-turno con hasta 16.384 tokens de contexto sin enviar datos a la nube, lo que resulta adecuado para aplicaciones de privacidad estricta o entornos sin conectividad.
-- Automatización de tareas de agente en movilidad: gracias al soporte de tool calling heredado, puede orquestar llamadas a funciones locales (calendario, contactos, APIs del sistema) desde una app Android que invoque el runtime omko.
-- Generación y revisión de código en el dispositivo: un desarrollador puede consultar fragmentos de código o generar borradores desde el propio teléfono, con la ventaja de no depender de una conexión y de mantener el código en local.
-- Procesamiento de documentos largos en local: con 16.384 tokens de contexto puede resumir o extraer información de informes, correos o transcripciones almacenadas en el dispositivo, sin salir del terminal.
-- Prototipado e investigación en IA en el borde: investigadores que estudian cuantización extrema o inferencia en NPU pueden usar este build como referencia reproducible para medir calidad (KLD, coincidencia de token) y latencia en hardware móvil real.
-- Aplicaciones de asistencia en campo: técnicos o personal sanitario en zonas sin cobertura pueden disponer de un asistente de consulta sobre manuales o protocolos precargados, con la latencia de 17,6 tokens/s como referencia de interactividad aceptable.
-- Demostraciones y evaluación de modelos Qwen4 en móvil: equipos que quieran comparar el rendimiento del modelo base frente a su versión cuantizada pueden usar este repo junto con el build GGUF hermano para contrastar calidad y velocidad entre plataformas.
+- Asistente conversacional offline en telefono: el modelo se ejecuta integramente en la NPU del Snapdragon 8 Elite Gen 5, sin enviar datos a la nube, lo que resulta adecuado para aplicaciones de privacidad estricta en dispositivos Android.
+- Chatbot embebido en aplicaciones Android de productividad: con 16.384 tokens de contexto puede mantener conversaciones multi-turno con historial moderado directamente en el dispositivo.
+- Procesamiento de documentos locales: resumenes y extraccion de informacion de textos de hasta 16K tokens sin salir del telefono, util en entornos corporativos con requisitos de confidencialidad.
+- Prototipado de agentes moviles: la build permite validar flujos conversacionales sobre hardware real antes de migrar a despliegues en servidor con el modelo original.
+- Demostraciones y evaluacion de cuantizacion extrema: investigadores pueden comparar la fidelidad de omko-2bit frente a otras builds de 2 bits (IQ2_XS, IQ2_S, Q2_K_XL) usando las metricas publicadas (coincidencia de token superior y KLD).
+- Asistencia en campo sin conectividad: tecnicos o personal en zonas sin cobertura pueden usar el modelo para consultas de texto en el propio dispositivo.
+- Educacion y accesibilidad: aplicaciones de apoyo a la escritura o tutoria conversacional que funcionan sin coste de inferencia en la nube.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa de calidad y velocidad frente a otros seis builds de baja precisión del mismo modelo base, medida sobre 854.335 tokens (600 prompts de chat, código, uso de herramientas, matemáticas y multilingüe). Los tamaños excluyen la tabla de embeddings n-gram de 11,5 GB común a todos los builds.
+La model card publica metricas de fidelidad frente al modelo original BF16 (854.335 tokens evaluados) y velocidad de generacion en la NPU del Snapdragon 8 Elite Gen 5:
 
-| Build | Tamano (GB) | Mismo token superior | KLD media | Velocidad (tok/s) |
+| Build | Tamano (GB) | Coincidencia token superior | KLD medio | Velocidad (tok/s) |
 |---|---|---|---|---|
-| bartowski IQ2_XS | 12,1 | 80,3% | 0,421 | no disponible |
-| omko-2bit (este build) | 12,2 | 86,9% | 0,189 | 17,6 |
-| Unsloth UD-IQ2_XS | 13,0 | 85,5% | 0,223 | 0,8 |
-| ISTA IQ2_S | 13,4 | 84,8% | 0,274 | no disponible |
-| bartowski IQ2_M | 14,0 | 83,6% | 0,310 | no disponible |
-| Unsloth UD-IQ2_S | 14,0 | 86,8% | 0,185 | no disponible |
-| ISTA Q2_K_XL | 14,5 | 86,8% | 0,212 | no disponible |
+| bartowski IQ2_XS | 12,1 | 80,3 % | 0,421 | no disponible |
+| omko-2bit (esta build) | 12,2 | 86,9 % | 0,189 | 17,6 |
+| Unsloth UD-IQ2_XS | 13,0 | 85,5 % | 0,223 | 0,8 |
+| ISTA IQ2_S | 13,4 | 84,8 % | 0,274 | no disponible |
+| bartowski IQ2_M | 14,0 | 83,6 % | 0,310 | no disponible |
+| Unsloth UD-IQ2_S | 14,0 | 86,8 % | 0,185 | no disponible |
+| ISTA Q2_K_XL | 14,5 | 86,8 % | 0,212 | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La latencia de primer token es de 49,69 s para un prompt de 2.000 tokens.
+Otros datos de rendimiento reportados: primer token en 49,69 s para un prompt de 2.000 tokens; pico de memoria de 10,5 GB; tamano del modelo de 12,2 GB. No se publican resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo: teléfono Android con SoC Snapdragon 8 Elite Gen 5 (SM8850) y NPU Hexagon; es el único hardware soportado por este build.
-- Memoria: pico de 10,5 GB durante la inferencia; el modelo ocupa 12,2 GB (más 11,5 GB de tabla de embeddings n-gram compartida, según la model card).
-- Almacenamiento: 31,2 GB de repositorio, que se descargan en la caché de Hugging Face y se instalan en `/data/local/tmp/omko` del teléfono.
-- Entorno: ordenador con Linux, macOS o Windows y `adb`, con depuración USB activada en el teléfono, `pipx` y el CLI de Hugging Face.
-- Runtime: QAIRT 2.51.200 de Qualcomm, que debe descargarse por separado desde el centro de software de Qualcomm (su licencia no permite redistribuirlo).
-- Despliegue: herramienta `omko` (wheel de Python `omko-0.2.0-py3-none-any.whl`) con los comandos `omko chat`, `omko device install` y `omko doctor`; no es compatible con vLLM, llama.cpp, Ollama ni TGI en este repositorio (para GPU, CPU y Mac existe el build GGUF hermano).
-- Throughput: 17,6 tokens/s de generación en NPU; primer token en 49,69 s para 2.000 tokens de prompt.
-- No cabe en GPU de consumo convencional mediante este build; requiere el hardware móvil indicado.
+- Hardware objetivo: telefono Android con SoC Snapdragon 8 Elite Gen 5 (SM8850) y NPU Hexagon.
+- Memoria: pico de 10,5 GB durante la inferencia; el modelo ocupa 12,2 GB (sin contar la tabla de embeddings n-gram de 11,5 GB que todos los builds incorporan).
+- Almacenamiento: la descarga completa del repositorio es de 31,2 GB; el modelo se instala en el telefono en `/data/local/tmp/omko` por defecto.
+- Runtime: QAIRT 2.51.200 de Qualcomm (no redistribuible por licencia; debe descargarse aparte del software center de Qualcomm).
+- Sistema: Android con depuracion USB activada, y un ordenador con Linux, macOS o Windows con `adb`, `pipx` y la CLI de Hugging Face.
+- Despliegue: herramienta `omko` (paquete pip `omko-0.5.2-py3-none-any.whl` incluido en el repo); comandos `omko chat`, `omko device install` y `omko doctor` para diagnostico.
+- Alternativa fuera de movil: existe una build GGUF del mismo autor para llama.cpp en GPUs, CPUs y Macs (cuatro variantes, de IQ2_XS a Q4_K_M).
+- Latencia y throughput: 17,6 tok/s de generacion en la NPU; 49,69 s hasta el primer token con prompt de 2.000 tokens.
+- GPU de escritorio: no aplica a esta build QNN; para GPUs se debe usar la build GGUF alternativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (mismo token / KLD) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Coincidencia token superior / KLD | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| omko-2bit (este build) | 35B MoE (3B activos) | 16.384 | 86,9% / 0,189 | OOML | Hugging Face, requiere QAIRT y Snapdragon 8 Elite Gen 5 |
-| Unsloth UD-IQ2_S | 35B MoE (3B activos) | no disponible | 86,8% / 0,185 | no disponible | Hugging Face (GGUF) |
-| ISTA Q2_K_XL | 35B MoE (3B activos) | no disponible | 86,8% / 0,212 | no disponible | Hugging Face (GGUF) |
-| bartowski IQ2_XS | 35B MoE (3B activos) | no disponible | 80,3% / 0,421 | no disponible | Hugging Face (GGUF) |
+| omko-2bit (esta build) | 35B MoE (base) | 16.384 | 86,9 % / 0,189 | OOML | Hugging Face, runtime omko + QAIRT |
+| Unsloth UD-IQ2_S | 35B MoE (base) | no disponible | 86,8 % / 0,185 | segun build | Hugging Face (build GGUF) |
+| ISTA Q2_K_XL | 35B MoE (base) | no disponible | 86,8 % / 0,212 | segun build | Hugging Face (build GGUF) |
+| bartowski IQ2_XS | 35B MoE (base) | no disponible | 80,3 % / 0,421 | segun build | Hugging Face (build GGUF) |
 
-Los tres builds alternativos son cuantizaciones GGUF del mismo modelo base Qwen4-35B-A3B, por lo que comparten arquitectura y número de parámetros; la diferencia principal es la plataforma de ejecución (este build está atado a la NPU del Snapdragon 8 Elite Gen 5, mientras que los GGUF funcionan en GPU, CPU y Mac mediante llama.cpp). En calidad medida, Unsloth UD-IQ2_S y ISTA Q2_K_XL igualan o superan ligeramente a este build en KLD, pero no ofrecen la velocidad de 17,6 tokens/s en NPU móvil.
+Todas las alternativas comparadas son cuantizaciones del mismo modelo base Qwen4-35B-A3B; la diferencia principal de esta build es su compilacion para NPU Hexagon con runtime omko, que le permite alcanzar 17,6 tok/s en telefono frente a los 0,8 tok/s reportados para Unsloth UD-IQ2_XS. No se dispone de comparacion con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantización a 2 bits: la pérdida de calidad es medible (86,9% de coincidencia de token superior y KLD de 0,189 frente al BF16), por lo que no es adecuado para tareas que exijan la fidelidad del modelo original.
-- Entrada solo texto: no procesa imágenes, aunque el modelo base Qwen4-35B-A3B sí es multimodal.
-- Contexto limitado a 16.384 tokens, inferior al del modelo original.
-- Hardware restringido: solo funciona en Snapdragon 8 Elite Gen 5 con QAIRT 2.51.200; no hay soporte para GPU, CPU ni otros SoC en este repositorio.
-- Dependencia de software propietario: el runtime QAIRT de Qualcomm no se redistribuye y debe descargarse aparte, con las condiciones de licencia de Qualcomm.
-- Licencia OOML propia del autor: es necesario revisar el fichero LICENSE del repositorio para conocer las restricciones de uso comercial, que no se detallan en la información disponible.
-- Riesgo de alucinación inherente al modelo base, agravado por la cuantización agresiva; no se han publicado evaluaciones de sesgos en la información disponible.
-- Idiomas soportados no documentados en esta ficha; la cobertura multilingüe depende del modelo base y puede degradarse con la cuantización.
-- Primer token lento (49,69 s para 2.000 tokens de prompt), lo que limita su uso en escenarios de baja latencia con prompts largos.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validación independiente por parte de la comunidad.
+- Entrada solo de texto: esta build no procesa imagenes, a diferencia del modelo base original.
+- Contexto limitado a 16.384 tokens, inferior al que puede ofrecer el modelo base sin cuantizar.
+- Cuantizacion a 2 bits: aunque la fidelidad es alta (86,9 % de coincidencia en el token superior), existe degradacion medible respecto al BF16; el KLD medio de 0,189 implica divergencia en la distribucion de probabilidad.
+- Hardware muy restringido: solo funciona en telefonos con Snapdragon 8 Elite Gen 5; no es ejecutable en GPU de escritorio ni en CPU convencional (para ello existe la build GGUF).
+- Dependencia de QAIRT 2.51.200: la licencia de Qualcomm impide redistribuirlo, por lo que el usuario debe obtenerlo por su cuenta; versiones distintas hacen que `omko` se detenga.
+- Primer token lento en prompts largos: 49,69 s para 2.000 tokens, lo que limita su uso en escenarios interactivos con contextos extensos.
+- Licencia OOML propia del autor, distinta de la del modelo base Qwen; es necesario revisar los terminos del archivo LICENSE antes de uso comercial.
+- Idiomas soportados no documentados en la informacion disponible; no se puede garantizar calidad multilingue.
+- Riesgo de alucinacion y sesgos: no se documentan en la model card; son heredados del modelo base y pueden verse amplificados por la cuantizacion.
+- Instalacion compleja: requiere `adb`, `pipx`, depuracion USB y espacio suficiente en el dispositivo (31,2 GB de descarga).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/omko-ai/Qwen4-35B-A3B-QNN
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build GGUF hermano: https://huggingface.co/omko-ai/Qwen4-35B-A3B-llama_cpp-GGUF
-- Equipo Qwen: https://huggingface.co/Qwen
-- Centro de software de Qualcomm (QAIRT): https://softwarecenter.qualcomm.com/
+- Build GGUF alternativa del mismo autor: https://huggingface.co/omko-ai/Qwen4-35B-A3B-llama_cpp-GGUF
+- Equipo Qwen en Hugging Face: https://huggingface.co/Qwen
+- Qualcomm Software Center (QAIRT): https://softwarecenter.qualcomm.com/

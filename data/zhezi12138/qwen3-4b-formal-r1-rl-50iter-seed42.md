@@ -2,79 +2,105 @@
 
 ## Resumen
 
-Qwen3-4B-formal-r1-RL-50iter-seed42 es un modelo de lenguaje entrenado mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization) sobre la base de Qwen/Qwen3-4B-Instruct-2507. Está desarrollado por zhezi12138 como parte del proyecto Formal-R1, orientado a la demostración de teoremas en un formato de lenguaje natural controlado (CNL). El repositorio contiene los pesos de inferencia del checkpoint de 50 iteraciones con semilla 42, que sirvió como baseline antes de experimentos posteriores de optimización por preferencias on-policy (OPD) y continuación del entrenamiento por RL. Resuelve un problema específico: generar pruebas matemáticas en un formato intermedio que un verificador externo pueda validar, reduciendo la brecha entre el razonamiento en lenguaje natural y la verificación formal. Es relevante en el contexto de la investigación en RL aplicada a razonamiento matemático, pues permite evaluar la efectividad de GRPO en tareas de este tipo.
+Qwen3-4B-formal-r1-RL-50iter-seed42 es un ajuste fino por aprendizaje por refuerzo del modelo Qwen/Qwen3-4B-Instruct-2507, publicado por el usuario zhezi12138. El modelo está especializado en demostración automática de teoremas en lenguaje natural controlado (CNL, *controlled natural language*), un formato intermedio que se puede verificar mecánicamente con un comprobador de pruebas interactivo (ITP). Se trata de un checkpoint de investigación, no de un modelo de propósito general.
 
-## Especificaciones técnicas
+El entrenamiento emplea GRPO (*Group Relative Policy Optimization*) durante 50 iteraciones sobre el conjunto de datos `real_ok_valid.jsonl`, con semilla de rollout 42. El resultado es un modelo de 4.022 millones de parámetros que parte de la base instructiva de Qwen3 y añade capacidad específica para generar pruebas CNL aceptadas por un verificador. El repositorio contiene únicamente los pesos de inferencia, sin estado del optimizador ni del entrenamiento distribuido.
+
+Su relevancia es acotada pero clara: demuestra que un modelo de 4B puede alcanzar un pass@1 del 40,33 % en miniF2F-valid y del 34,03 % en miniF2F-test (subconjuntos convertidos a CNL) y mejorar hasta el 64,20 % y 59,24 % respectivamente con refinamiento iterativo. Es un artefacto útil para quienes investigan RL aplicado a razonamiento formal y verificación automática, no para despliegues de producto generalistas.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (decoder-only) derivado de Qwen3 |
+| Arquitectura | Transformer decoder-only (Qwen3), ajustado con GRPO |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-4B-Instruct-2507) |
+| Tipos de cuantizacion | No disponible; pesos en safetensors (se puede cuantizar con herramientas estandar) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
+| Metodo de entrenamiento | GRPO, 50 iteraciones (checkpoint `iter_0000049`) |
+| Semilla de rollout | 42 |
+| Tamano del repositorio | 16,1 GB |
+| Fecha de creacion | 2026-09-07 |
+| Ultima actualizacion | 2026-10-14 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint de instrucciones Qwen/Qwen3-4B-Instruct-2507 y se afina con GRPO, una variante de PPO orientada a mejorar la robustez de la política mediante grupos de rollouts. El entrenamiento se realizó durante 50 iteraciones (checkpoint iter_0000049) con semilla de rollout 42, utilizando como datos de entrenamiento el fichero `examples/formal-r1/data/real_ok_valid.jsonl` y como datos de evaluación para el launcher `examples/formal-r1/data/real_valid.jsonl`. El repositorio se generó a partir de la revisión `6541bdf` de `cnl_rl` y de la actualización de la fuente de prompts `ee4cde0` de `cnl_itp`. No se incluyen el estado del optimizador ni el estado de entrenamiento distribuido, solo los pesos de inferencia. La innovación técnica principal es el uso de RL para alinear el modelo con un formato específico de lenguaje natural controlado para theorem proving; las salidas deben comprobarse con el verificador correspondiente.
+La arquitectura subyacente es la de Qwen3-4B-Instruct-2507, un transformer decoder-only denso de aproximadamente 4.000 millones de parámetros. Sobre esa base, el autor aplica un ciclo de aprendizaje por refuerzo con GRPO, una variante de optimización de política que estima la ventaja relativa dentro de grupos de rollouts en lugar de depender de un modelo crítico separado. El entrenamiento se ejecuta durante 50 iteraciones sobre el fichero `real_ok_valid.jsonl`, con semilla 42 para los rollouts y las revisiones `cnl_rl` (`cd5923be...`) y `cnl_itp` (`651c1f3c...`) fijadas.
+
+La innovación técnica principal no está en la arquitectura, sino en el bucle de entrenamiento: el modelo genera pruebas en lenguaje natural controlado que se validan con un verificador ITP, y la señal de recompensa proviene de la aceptación o rechazo de esas pruebas. Este esquema de RL con verificación formal permite mejorar el pass@1 sin supervisión humana directa sobre las demostraciones. El repositorio solo incluye pesos de inferencia; no contiene estado del optimizador ni del entrenamiento distribuido, por lo que no es posible reanudar el entrenamiento desde este artefacto.
 
 ## Capacidades
 
-- Generacion de texto especializada en la demostracion de teoremas matematicos en un formato de lenguaje natural controlado (CNL) definido por el proyecto Formal-R1.
-- Razonamiento logico-matematico básico, derivado de la tarea de teorema en el conjunto de entrenamiento.
-- Capacidad de seguir un formato de salida estricto, necesario para la validacion posterior por un verificador automatico.
-- No se documenta soporte de tool calling, function calling, vision, audio ni capacidades de agente en la informacion proporcionada.
-- La capacidad de generalizacion fuera del ambito del proyecto no esta evaluada ni documentada.
+- Generación de demostraciones de teoremas en lenguaje natural controlado (CNL), orientadas a verificación con un ITP.
+- Razonamiento matemático formal y paso a paso, con capacidad de refinar una prueba fallida de forma iterativa (hasta 10 refinamientos por trayectoria según la evaluación).
+- Generación de texto general heredada del modelo base Qwen3-4B-Instruct-2507.
+- Capacidad de seguir instrucciones y mantener conversaciones multi-turno, heredada de la base instructiva.
+- Soporte de tool calling y function calling: no documentado en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: parcialmente implícitas en el bucle de refinamiento de pruebas, no documentadas como funcionalidad de agente general.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales: modo de refinamiento iterativo de pruebas; no se documentan visión, audio ni modo de pensamiento explícito.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje por refuerzo aplicado a razonamiento matematico: el modelo puede usarse como baseline para comparar la efectividad de GRPO con otros algoritmos o configuraciones en la misma tarea.
-- Generacion de demostraciones en un formato de lenguaje natural controlado para su posterior verificacion automatica, integrandose en flujos de trabajo de pruebas formales asistidas.
-- Estudio de la dinamica de entrenamiento: permite analizar como evoluciona la calidad de las salidas a lo largo de 50 iteraciones y con distintas semillas de rollout.
-- Soporte en el desarrollo de datasets y verificadores de teoremas, al proporcionar muestras de salida que permiten depurar el verificador frente a formatos CNL.
-- Comparacion de tecnicas de RL on-policy por grupos frente a enfoques de aprendizaje supervisado o DPO, dentro del marco Formal-R1.
-- Experimento de ablacion en el pipeline de RL: al ser un checkpoint intermedio, sirve para inspeccionar si el entrenamiento adicional (self-OPD) aporta mejoras reales sobre este baseline.
+- Investigación en RL para razonamiento formal: usar el modelo como punto de partida o referencia para reproducir el entrenamiento GRPO sobre CNL y comparar curvas de pass@1 frente a la base sin ajustar.
+- Generación asistida de pruebas CNL: dado un enunciado formalizado en CNL, el modelo produce una demostración candidata que luego se valida con la revisión `cnl_itp` indicada en la model card.
+- Refinamiento iterativo de demostraciones: integrar el modelo en un bucle que reenvía las pruebas rechazadas por el verificador y deja que el modelo las corrija, aprovechando la mejora de pass@1 a refine x10@8 (64,20 % en valid, 59,24 % en test).
+- Evaluación de verificadores ITP: emplear el modelo como generador de pruebas adversariales o de casos límite para probar la robustez del verificador CNL.
+- Docencia e investigación en matemática formal: generar borradores de demostraciones en CNL para su revisión manual en cursos o seminarios de lógica y verificación.
+- Baseline en experimentos de scaling: comparar el rendimiento de modelos de 4B frente a alternativas mayores en tareas de demostración formal, usando los subconjuntos CNL de miniF2F como referencia.
+- Prototipado de pipelines de verificación automática: conectar el modelo a un servicio de inferencia compatible con la API de Hugging Face (tag `endpoints_compatible`) para construir demos de demostración automática verificada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados en la model card. Muestreo determinista (semilla 42), trayectorias secuenciales, máximo 10 refinamientos por trayectoria y hasta 8 trayectorias. Los subconjuntos CNL contienen 243 problemas de validación y 238 de test, y no son los splits canónicos completos de miniF2F (244/244). Todos los valores son porcentajes de pruebas aceptadas por el verificador.
+
+| Split | pass@1 | refine x10@1 | refine x10@4 | refine x10@8 |
+|---|---:|---:|---:|---:|
+| miniF2F-valid | 40,33 | 53,09 | 60,91 | 64,20 |
+| miniF2F-test | 34,03 | 47,90 | 55,46 | 59,24 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia sin cuantizar en bf16: unos 16 GB (los pesos en bf16 ocupan aproximadamente 8 GB, a lo que hay que sumar KV cache y activaciones).
-- Con cuantizacion no disponible en el repositorio, no se pueden ofrecer cifras para precisiones reducidas.
-- GPU recomendadas: NVIDIA RTX 4090 (24 GB), A100 (40 o 80 GB), H100 (80 GB) o equivalentes con al menos 16 GB de memoria.
-- Cabe en GPUs de consumo de gama alta (24 GB), aunque la ventana de contexto disponible no esta especificada y podria limitar la longitud de las secuencias.
-- Opciones de despliegue: vLLM, Hugging Face Transformers; tambien seria posible convertir a GGUF para usar en llama.cpp u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 8 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 10 y 12 GB para contextos moderados.
+- Cuantización a 8 bits: alrededor de 4-5 GB de pesos; a 4 bits: alrededor de 2,5-3 GB de pesos, con margen adicional para el contexto.
+- GPU recomendadas: A100 40 GB u H100 para evaluación por lotes con contexto largo; RTX 4090 (24 GB) para inferencia en FP16 sin problemas; RTX 3090 (24 GB) igualmente viable.
+- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 (16 GB) en FP16 con contexto limitado, y en GPUs de 8-12 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles con la API de Hugging Face; vLLM, llama.cpp y Ollama no están documentados explícitamente en la información disponible, aunque al ser un transformer Qwen3 estándar deberían ser compatibles tras conversión.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Longitud de contexto | Licencia | Particularidad |
-|---|---|---|---|---|
-| Qwen/Qwen3-4B-Instruct-2507 | ~4.02B | no disponible | Apache 2.0 | Modelo base sin el afinado GRPO |
-| zhezi12138/Qwen3-4B-formal-r1-RL-50iter-seed42 | 4.022.468.096 | no disponible | Apache 2.0 | Baseline GRPO, 50 iteraciones, seed 42 |
-| zhezi12138/Qwen3-4B_RL_valid | no disponible | no disponible | Apache 2.0 | Variante del autor en Hugging Face, sin detalles publicados |
-| zhezi12138/Qwen3-4B_RL_combined | no disponible | no disponible | Apache 2.0 | Variante del autor en Hugging Face, sin detalles publicados |
+| Modelo | Parametros | Contexto | Pass@1 miniF2F-test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-4B-formal-r1-RL-50iter-seed42 | 4,02B | No disponible | 34,03 (subconjunto CNL) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 (base) | ~4B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| DeepSeek-Prover-V2-7B | ~7B | No disponible | No disponible | No disponible | No disponible |
+| Goedel-Prover-V2-8B | ~8B | No disponible | No disponible | No disponible | No disponible |
 
-Los dos ultimos modelos se encuentran en el mismo espacio de Hugging Face del autor, pero no se dispone de especificaciones ni evaluaciones publicas para compararlos con rigor.
+La comparación directa con otros demostradores formales no es posible con rigor porque los resultados publicados aquí usan subconjuntos CNL convertidos, no los splits canónicos de miniF2F, y las cifras de los modelos alternativos no están disponibles en la información proporcionada. La referencia más fiable es la propia base Qwen3-4B-Instruct-2507, cuyo rendimiento en esta tarea no se documenta en la model card.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion en las demostraciones generadas: el modelo puede producir pruebas incorrectas o incompletas, por lo que las salidas deben comprobarse siempre con el verificador correspondiente.
-- Especializado en un formato CNL muy concreto; es probable que su rendimiento se degrade en otros dominios o con prompts fuera de ese formato.
-- No se han publicado evaluaciones independientes ni benchmarks, por lo que no se puede estimar su calidad relativa frente a otros modelos de tamano similar.
-- El conjunto de datos de entrenamiento no esta documentado en detalle, lo que dificulta conocer sesgos linguisticos o tematicos del modelo.
-- Al tratarse de un checkpoint de investigacion, no se garantiza soporte ni estabilidad para produccion.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el funcionamiento del modelo.
-- El repositorio solo contiene pesos de inferencia; para reproducir el entrenamiento se necesitaria el checkpoint distribuido original, no incluido.
+- Modelo de investigación con 6 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni garantías de mantenimiento.
+- Los resultados de miniF2F se calculan sobre subconjuntos convertidos a CNL (243 valid, 238 test), no sobre los splits canónicos completos; no son directamente comparables con la literatura estándar de demostración formal.
+- Las pruebas generadas deben verificarse con la revisión concreta de `cnl_itp` (`651c1f3c...`); otras versiones del verificador pueden aceptar o rechazar pruebas de forma distinta.
+- Riesgo de alucinación en la generación de pruebas: el modelo puede producir demostraciones sintácticamente plausibles pero inválidas, por lo que la verificación mecánica es obligatoria.
+- Sesgos conocidos: no documentados; al heredar la base Qwen3, arrastra los sesgos de su corpus de entrenamiento original.
+- Limitaciones de idioma y contexto: no documentadas en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo solo se ha evaluado en demostración formal; no hay evidencia de calidad en tareas de producto generalistas.
+- El repositorio contiene únicamente pesos de inferencia; no se puede reanudar el entrenamiento ni auditar el proceso completo desde este artefacto.
+- No se documentan capacidades de tool calling, agentes ni multilingüismo; asumirlas sería una extrapolación no verificada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zhezi12138/Qwen3-4B-formal-r1-RL-50iter-seed42
+- Modelo en Hugging Face: https://huggingface.co/zhezi12138/Qwen3-4B-formal-r1-RL-50iter-seed42
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Variante relacionada del autor: https://huggingface.co/zhezi12138/Qwen3-4B_RL_valid
-- Variante relacionada del autor: https://huggingface.co/zhezi12138/Qwen3-4B_RL_combined
+- Repositorio `cnl_rl` (revisión `cd5923be65e0af6f76089e9c99b965367698d488`): no disponible como URL directa en la información proporcionada
+- Repositorio `cnl_itp` (revisión `651c1f3cf7236cf8e626a8ed2b8996d33a499656`): no disponible como URL directa en la información proporcionada
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

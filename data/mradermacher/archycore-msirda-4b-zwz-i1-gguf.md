@@ -2,48 +2,53 @@
 
 ## Resumen
 
-ArchyCore-Msirda-4B-ZwZ-i1-GGUF es una cuantizacion en formato GGUF del modelo ArchyCore-Msirda-4B-ZwZ, publicada por el usuario mradermacher, conocido en Hugging Face por generar versiones cuantizadas de modelos de terceros con la herramienta llama.cpp. El repositorio no contiene un modelo original entrenado por este autor, sino una conversion a distintos niveles de cuantizacion del modelo base alojado en la cuenta medismera.
+ArchyCore-Msirda-4B-ZwZ es un modelo multimodal de tipo image-text-to-text de 4.205.751.296 parametros (aproximadamente 4,2 mil millones), desarrollado originalmente por el usuario medismera y distribuido en formato GGUF por mradermacher. Se presenta como un modelo de la serie "Msirda", orientado a casos de uso de agente autonomo, tool calling, ciberseguridad ofensiva (red-team) y razonamiento, con un enfoque declarado de "zero-refusal" o "abliterated", es decir, sin los filtros de rechazo habituales en modelos alineados. La model card lo etiqueta como derivado de la familia Qwen3.5 y con capacidades de vision.
 
-La informacion disponible es muy limitada: la model card se reduce a comentarios tecnicos internos del proceso de cuantizacion (version de quantize, tipo de conversion, lista de quants generados) y a la referencia al modelo original. No se documentan arquitectura, datos de entrenamiento, idiomas ni licencia en la informacion proporcionada.
+El modelo resuelve el problema de disponer de un asistente local pequeno, bilingue ingles-arabe, capaz de procesar imagenes y texto, y de integrarse en flujos de agente con llamadas a funciones. Su relevancia actual radica en que ofrece capacidades multimodales y de razonamiento en un tamano que cabe en GPUs de consumo, con cuantizaciones que van desde 1,6 GB hasta 3,6 GB.
 
-El dato de parametros totales reportado en safetensors es de 1.550.888, una cifra que no es coherente con el nombre "4B" del modelo ni con el tamano del repositorio (0.0 GB), por lo que debe tratarse con cautela. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion queda condicionada a la documentacion del modelo base, que no se ha proporcionado.
+La informacion publica disponible es escasa: no se detallan datos de entrenamiento, composicion del dataset ni resultados de benchmarks. La licencia no esta declarada en la informacion proporcionada, lo que constituye un riesgo importante para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.550.888 (segun metadatos de safetensors; incoherente con el nombre "4B", tratar con cautela) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text), etiquetada como derivada de Qwen3.5; detalles no disponibles |
+| Parametros totales | 4.205.751.296 (aproximadamente 4,2 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | i1 (imatrix/weighted): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, Q4_0, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | ingles y arabe (segun metadatos de la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo base) |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors y bfloat16 |
+| Tamano del repo | 54,5 GB (incluye todas las cuantizaciones) |
+| Rango de tamano de cuantizaciones | 1,6 GB (IQ1_S) a 3,6 GB (Q6_K) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base ArchyCore-Msirda-4B-ZwZ en la documentacion proporcionada. La model card del repositorio GGUF unicamente documenta el proceso de cuantizacion: version 2 de quantize, salida con tensor quantised, tipo de conversion "hf" y generacion de cuantizaciones ponderadas con imatrix (weighted/imatrix quants) a partir del modelo original.
+La informacion disponible no detalla la arquitectura interna mas alla de las etiquetas de la model card, que la asocian a la familia Qwen3.5 y la clasifican como modelo multimodal de tipo image-text-to-text con pesos en bfloat16 en su version base. El pipeline declarado es image-text-to-text, lo que implica un codificador visual acoplado a un modelo de lenguaje, aunque no se especifica el mecanismo de fusion ni el numero de capas, cabezas de atencion o dimension del estado oculto.
 
-El nombre del modelo base sugiere un tamano de aproximadamente 4B parametros, pero no se confirma ni la arquitectura (transformer denso, MoE, hibrido) ni el volumen o composicion de los datos de entrenamiento, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas.
+No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. Las etiquetas "abliterated" y "zero-refusal" sugieren un proceso de modificacion de pesos para eliminar comportamientos de rechazo, pero no se documenta el metodo. Esta version concreta es una cuantizacion GGUF generada con imatrix (quantize_version 2, output_tensor_quantised 1, convert_type hf), no un reentrenamiento.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No se especifican capacidades multilingues.
-- No se confirman capacidades especiales (modo thinking, vision, audio).
-- La unica capacidad verificable es la de ser un modelo de lenguaje cuantizado en formato GGUF, presumiblemente ejecutable con llama.cpp y derivados.
+- Generacion de texto conversacional en ingles y arabe.
+- Procesamiento de imagenes y texto combinados (vision multimodal, pipeline image-text-to-text).
+- Tool calling y function calling, segun las etiquetas del modelo.
+- Orientacion a agentes autonomos y razonamiento multi-paso.
+- Generacion de codigo.
+- Casos de ciberseguridad y red-team (etiquetas declaradas por el autor).
+- Modo sin rechazo ("zero-refusal", "uncensored", "abliterated"), con las advertencias que ello implica.
+- Capacidades de razonamiento declaradas, sin documentacion tecnica sobre un modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Evaluacion local en hardware de consumo: las cuantizaciones Q4_K_M e IQ4_XS permitirian, si el modelo base es realmente de ~4B parametros, ejecutar inferencia en GPUs con 8-12 GB de VRAM mediante llama.cpp u Ollama, aunque no se confirma el rendimiento real.
-- Pruebas de concepto de generacion de texto: el modelo puede emplearse para experimentar con prompts en entornos de desarrollo, siempre que se valide previamente la calidad del modelo base.
-- Integracion en pipelines de prototipado: al estar en GGUF, encaja en flujos que ya usan llama.cpp como backend de inferencia ligera.
-- Despliegue en CPU: las cuantizaciones de menor precision (Q2_K, IQ2) permiten ejecucion en CPU para tareas de baja exigencia, con la perdida de calidad asociada.
-- Comparacion de niveles de cuantizacion: util para estudiar el impacto de Q2 frente a Q6 en la calidad de salida sobre un mismo modelo base.
-- Investigacion sobre cuantizacion con imatrix: el repositorio documenta el uso de weighted/imatrix quants, lo que lo hace util como referencia metodologica.
+- Agente autonomo local: el modelo puede encadenar llamadas a herramientas y razonar sobre resultados intermedios gracias a su soporte de tool calling, desplegado en una estacion de trabajo con GPU de consumo.
+- Asistencia en ciberseguridad ofensiva: analisis de configuraciones, generacion de payloads de prueba y apoyo en ejercicios de red-team, aprovechando su orientacion declarada a este dominio.
+- Procesamiento de documentos con imagenes: extraccion de informacion de capturas, diagramas o formularios combinando entrada visual y texto, util para pipelines de digitalizacion.
+- Desarrollo de software asistido: generacion y revision de codigo integrada en editores o pipelines de CI/CD mediante function calling.
+- Atencion al cliente bilingue ingles-arabe: conversaciones multi-turno en ambos idiomas, con la salvedad de que la longitud de contexto no esta documentada.
+- Prototipado de asistentes sin filtros en entornos controlados: investigacion sobre comportamiento de modelos "abliterated" y evaluacion de riesgos, siempre en sandbox.
+- Inferencia en hardware modesto: con cuantizaciones de 2,7 a 3,2 GB (Q4_K_S, Q4_K_M, Q5_K_M) puede ejecutarse en GPUs de consumo de 6-8 GB de VRAM.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con fiabilidad, dado que el dato de parametros (1.550.888) es incoherente con el nombre "4B". Si el modelo base tuviera ~4B parametros, las cuantizaciones Q4 rondarian 2,5-3 GB y las Q8 unos 4,5 GB.
-- GPU recomendadas: no disponible. Si se confirma el tamano ~4B, una RTX 3060 de 12 GB o una RTX 4090 serian suficientes para todas las cuantizaciones.
-- Cabe en GPU de consumo: probablemente si para cuantizaciones Q4-Q6 si el modelo es de ~4B, pero no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (LM Studio, koboldcpp). No se confirma compatibilidad con vLLM o TGI, que requieren pesos en safetensors o formatos propios.
-- Latencia y throughput: no disponible.
+- VRAM estimada: aproximadamente 2 GB para IQ2_M (1,9 GB de pesos) mas overhead de contexto y del codificador visual; aproximadamente 3 GB para Q4_K_M (2,8 GB); aproximadamente 4 GB para Q6_K (3,6 GB).
+- El codificador visual (mmproj) anade memoria adicional no cuantificada en esta informacion; los ficheros mmproj se encuentran en el repositorio estatico del autor.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones altas; A100 o H100 no son necesarias para un modelo de 4,2 mil millones de parametros.
+- Cabe en GPUs de consumo desde 6-8 GB de VRAM con cuantizaciones Q4.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base soporta vLLM y SGLang segun las etiquetas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha proporcionado informacion sobre el modelo base ni sobre alternativas comparables de la misma categoria, por lo que no es posible establecer una comparativa rigurosa de parametros, contexto, rendimiento o licencia.
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ArchyCore-Msirda-4B-ZwZ (este) | 4,2 B | no disponible | Si | no disponible | GGUF en HF |
+| Qwen2.5-VL-3B | 3 B aprox. | 32k (segun familia) | Si | Apache 2.0 (familia Qwen) | HF, amplia comunidad |
+| Gemma 3 4B | 4 B aprox. | 128k (segun familia) | Si | Gemma Terms | HF, amplia comunidad |
+
+No se dispone de datos de rendimiento comparativo del modelo evaluado, por lo que la comparacion se limita a parametros, licencia y disponibilidad. Las cifras de contexto de los modelos alternativos corresponden a sus familias y deben verificarse en sus model cards respectivas.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta documentada, lo que impide determinar si se permite uso comercial. Es imprescindible consultar la licencia del modelo base antes de cualquier uso en produccion.
-- El dato de parametros totales (1.550.888) contradice el nombre "4B" y el tamano del repositorio (0.0 GB), lo que sugiere metadatos incompletos o erroneos. No debe tomarse como referencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Las cuantizaciones de baja precision (Q2, IQ1, IQ2) degradan la calidad de forma significativa; para uso real se recomienda Q4_K_M o superior.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma del modelo base.
-- Al ser una cuantizacion de terceros, no existe garantia de fidelidad respecto al modelo original; conviene validar la salida frente al modelo base.
-- La fecha de creacion (2026-12-07) es posterior a la fecha actual en la mayoria de contextos de consulta, lo que anade incertidumbre sobre la trazabilidad del repositorio.
+- Licencia no declarada: no se puede asumir permiso para uso comercial; verificar con el autor antes de cualquier despliegue productivo.
+- Modelo "uncensored" y "abliterated": la ausencia de filtros de rechazo implica riesgo elevado de generar contenido danino, ilegal o inseguro; no apto para exposicion directa a usuarios finales sin moderacion externa.
+- Riesgo de alucinacion inherente a modelos de 4 B; sin benchmarks publicados no hay evidencia de fiabilidad en tareas de razonamiento o codigo.
+- Cobertura linguistica limitada a ingles y arabe segun los metadatos; el rendimiento en castellano no esta documentado.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin verificacion empirica.
+- Procedencia y trazabilidad del modelo base poco documentadas: no se detalla el dataset de entrenamiento ni el proceso de alineacion.
+- Las cuantizaciones IQ1 e IQ2 degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
+- El repositorio incluye 54,5 GB de cuantizaciones; descargar solo los ficheros necesarios.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/ArchyCore-Msirda-4B-ZwZ-i1-GGUF
+- Modelo GGUF: https://huggingface.co/mradermacher/ArchyCore-Msirda-4B-ZwZ-i1-GGUF
 - Modelo base: https://huggingface.co/medismera/ArchyCore-Msirda-4B-ZwZ
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/ArchyCore-Msirda-4B-ZwZ-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#ArchyCore-Msirda-4B-ZwZ-i1-GGUF
+- Guia de uso de GGUF referenciada: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -2,93 +2,90 @@
 
 ## Resumen
 
-Pyannote-segmentation-3.0-loom es una version cuantizada en formato GGUF del modelo pyannote/segmentation-3.0, publicada por el usuario loom-ai-org dentro del ecosistema de runtime "loom-py-rt". El modelo base, desarrollado por el proyecto pyannote (Herault y colaboradores), es una red neuronal de segmentacion de audio pensada para tareas de deteccion de actividad de voz (VAD), segmentacion de hablantes y deteccion de habla solapada. Esta variante concreta empaqueta esos pesos en un contenedor GGUF para su ejecucion con la libreria loom-py-rt, con una licencia MIT.
+pyannote-segmentation-3.0-loom es una conversión al formato GGUF del modelo pyannote/segmentation-3.0, publicada por el usuario loom-ai-org bajo licencia MIT. Se trata de un modelo de segmentación de audio orientado a la detección de actividad de voz (voice activity detection, VAD) y a la diarización de hablantes, es decir, la tarea de identificar qué fragmentos de una señal de audio contienen voz y, en su caso, a qué hablante corresponden. El modelo original lo desarrolla el equipo de pyannote (Hervé Bredin y colaboradores), referencia consolidada en el procesamiento de audio para habla.
 
-El modelo es extremadamente compacto: 1.489.169 parametros totales segun los metadatos de safetensors, lo que lo situa en el rango de los modelos de segmentacion ligeros aptos para ejecucion en CPU o en GPU de gama baja. La tarea declarada en la ficha de Hugging Face es voice-activity-detection, y entre sus etiquetas aparecen audio-classification y voice-activity-detection, ademas de la referencia explicita al modelo base pyannote/segmentation-3.0.
+La conversión se distribuye con la librería loom-py-rt y el tag gguf, lo que sugiere un empaquetado orientado a inferencia ligera, aunque no se detalla en la información disponible qué runtime concreto lo consume ni qué nivel de cuantización se ha aplicado. El recuento de parámetros declarado en safetensors es de 1.489.298, un tamaño muy reducido (del orden de 1,5 millones de parámetros) coherente con un modelo de segmentación acústica más que con un modelo generativo de lenguaje.
 
-La relevancia de esta publicacion es practica: ofrece una conversion GGUF de un modelo de diarizacion/VAD de referencia, lo que facilita su integracion en pipelines de procesamiento de audio que ya trabajen con runtimes GGUF en lugar de con PyTorch. No obstante, el repositorio presenta cero descargas y cero likes en el momento de la consulta, y el acceso esta restringido (gated), por lo que no puede considerarse un artefacto ampliamente validado por la comunidad.
+La relevancia de esta ficha es acotada: se trata de un artefacto derivado de un modelo de referencia, con muy poca tracción en Hugging Face (2 descargas, 0 likes) y acceso restringido (gated). No debe confundirse con los modelos Loom de grabación de pantalla que aparecen en los resultados de búsqueda web, que no guardan relación con este artefacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de segmentacion de audio derivado de pyannote/segmentation-3.0; arquitectura concreta no especificada en la informacion disponible |
-| Parametros totales | 1.489.169 |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (segun las etiquetas del repositorio) |
-| Idiomas soportados | no disponible (modelo sobre audio, no sobre texto) |
+| Arquitectura | no disponible (modelo de segmentación de audio; arquitectura del base pyannote/segmentation-3.0 no detallada en la información proporcionada) |
+| Parametros totales | 1.489.298 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible (el repo incluye formato gguf, pero no se especifica el nivel) |
+| Idiomas soportados | no disponible (modelo agnóstico al idioma en la tarea de VAD/segmentación) |
 | Licencia | MIT |
-| Formato de pesos | GGUF; los metadatos de parametros provienen de safetensors |
-| Libreria | loom-py-rt |
-| Pipeline declarado | voice-activity-detection |
-| Modelo base | pyannote/segmentation-3.0 |
-| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
+| Formato de pesos | gguf (conversión); el modelo base original en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo convertido ni el proceso de cuantizacion aplicado. Se sabe que deriva del modelo base pyannote/segmentation-3.0, un modelo del proyecto pyannote.audio orientado a la segmentacion de audio en hablantes y a la deteccion de actividad de voz. No se especifican en la ficha el numero de tokens o horas de audio de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO (procedimientos poco habituales en modelos de segmentacion de audio).
+No se dispone de información detallada sobre la arquitectura interna en la información proporcionada. El modelo base, pyannote/segmentation-3.0, es un segmentador de audio entrenado para producir activaciones por marco temporal que indican presencia de voz y cambios de hablante; la versión 3.0 de la familia pyannote se emplea habitualmente como componente en pipelines de diarización (por ejemplo, junto a pyannote/embedding y un clustering posterior). El recuento de 1.489.298 parámetros es consistente con una red convolucional o un transformer pequeño especializado en features acústicas, no con un modelo de lenguaje.
 
-La unica transformacion documentada es la conversion al formato GGUF y su empaquetado para el runtime loom-py-rt, identificado por la etiqueta loom-py-rt y por la etiqueta base_model:quantized:pyannote/segmentation-3.0. No se indica el tipo exacto de cuantizacion (por ejemplo, Q4_K_M, Q8_0), el nivel de precision original de los pesos ni si hubo destilacion o pruning adicional. Cualquier afirmacion sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa u otras) no puede respaldarse con los datos proporcionados.
+No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset, ni si hubo etapas de ajuste fino con RLHF o DPO (poco probables en esta familia de modelos). Tampoco se documenta ninguna innovación técnica específica de esta conversión a GGUF más allá del cambio de formato y del empaquetado bajo loom-py-rt.
 
 ## Capacidades
 
-- Deteccion de actividad de voz (VAD): la tarea declarada del pipeline es voice-activity-detection, por lo que el modelo esta orientado a identificar tramos con presencia de voz.
-- Segmentacion de audio: al derivar de pyannote/segmentation-3.0, la funcion prevista es la segmentacion en el dominio del audio, base habitual para tareas de diarizacion de hablantes.
-- Clasificacion de audio: la etiqueta audio-classification figura entre las asociadas al repositorio.
-- Ejecucion mediante runtime GGUF: el modelo esta empaquetado para su uso con loom-py-rt.
-- Capacidades multilingues: no disponibles; el modelo opera sobre senal de audio y la ficha no documenta idiomas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica a un modelo de segmentacion de audio.
-- Capacidades especiales (vision, audio generativo, modo thinking): no disponibles.
+- Detección de actividad de voz (VAD): identifica tramos con voz frente a silencio o ruido.
+- Segmentación de hablantes: produce marcas temporales que permiten separar intervenciones de distintos locutores en una grabación.
+- Integración en pipelines de diarización: pensado como primer estadio antes de la extracción de embeddings y el clustering de hablantes.
+- Procesamiento de audio en bruto: no requiere transcripción previa; opera sobre la señal acústica.
+- No dispone de generación de texto, razonamiento, código, matemáticas ni visión.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no aplica en el sentido habitual; la tarea es independiente del idioma, aunque no se documenta el rendimiento por idioma.
 
 ## Casos de uso
 
-- Deteccion de actividad de voz en pipelines de transcripcion: segmentar previamente un audio para eliminar silencios y tramos sin habla antes de enviarlos a un sistema ASR, reduciendo coste de computo y tiempo de proceso.
-- Preprocesado para diarizacion de hablantes: usar la salida de segmentacion como entrada a un sistema de clustering de embeddings que asigne hablantes a cada tramo, aprovechando que el modelo deriva de pyannote/segmentation-3.0.
-- Filtrado de grabaciones largas: procesar reuniones, entrevistas o podcasts para localizar automaticamente los intervalos con voz y descartar musica, ruido o silencio.
-- Analisis de calidad de llamadas: en centros de atencion telefonica, detectar los tramos hablados de cada grabacion para medir tiempos de habla, turnos y solapamientos.
-- Monitorizacion en tiempo real de flujos de audio: al ser un modelo de 1,5 millones de parametros, puede ejecutarse en dispositivos con recursos limitados para activar la grabacion o el analisis solo cuando se detecta voz.
-- Etiquetado de corpus de audio a escala: generar automaticamente anotaciones de segmentos con voz sobre grandes volumenes de audio para construir datasets de entrenamiento o evaluacion.
-- Integracion en entornos edge o embebidos: su tamano reducido permite desplegarlo en CPU o en hardware modesto dentro de aplicaciones de domotica, transcripcion local o asistentes de voz.
-
-En todos los casos, la idoneidad se apoya en el tamano reducido del modelo (1.489.169 parametros) y en su formato GGUF, no en metricas de rendimiento publicadas, que no estan disponibles.
+- Preprocesado de reuniones y transcripciones: el modelo recorta los tramos sin voz antes de enviar el audio a un sistema de reconocimiento automático del habla, reduciendo coste de cómputo y ruido en la transcripción.
+- Diarización de entrevistas y podcasts: combinado con un modelo de embeddings de hablante y clustering, permite etiquetar quién habla en cada momento para generar transcripciones atribuidas por locutor.
+- Moderación y análisis de llamadas de atención al cliente: detecta turnos de palabra y silencios para medir tiempos de respuesta y solapamientos entre agente y cliente.
+- Indexación y búsqueda en archivos audiovisuales: segmenta grandes volúmenes de audio para construir índices temporales de habla antes de aplicar búsqueda por contenido.
+- Sistemas de subtitulado automático: alinea los subtítulos con los intervalos reales de voz, evitando subtítulos sobre música o silencio.
+- Investigación en lingüística de corpus: extrae estadísticas de turnos de palabra y duración de intervenciones en grabaciones etiquetadas.
+- Filtrado previo en asistentes de voz: activa el reconocimiento solo cuando hay voz humana, reduciendo falsos positivos por ruido ambiental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de DER (Diarization Error Rate), precision/recall de VAD ni comparaciones numericas con otros modelos en la informacion proporcionada, y los resultados de busqueda web no aportan datos tecnicos sobre este artefacto (remiten a servicios y marcas homonimas sin relacion con el modelo).
+No se han publicado resultados de benchmarks en la información disponible para esta conversión concreta. El modelo base pyannote/segmentation-3.0 cuenta con evaluaciones públicas en el repositorio original de pyannote, pero no se han incluido en la información proporcionada y no se reproducen aquí para no inventar cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 1.489.169 parametros, el modelo ocupa aproximadamente 6 MB en fp32, 3 MB en fp16 y por debajo de 2 MB en cuantizaciones de 8 bits o inferiores, segun el tipo exacto de GGUF (no especificado).
-- GPU recomendadas: no se requieren GPU de gama alta. Cualquier GPU con unos pocos cientos de MB de VRAM libre es suficiente; una RTX 4090, A100 o H100 estarian enormemente sobredimensionadas para este modelo.
-- Ejecucion en GPU de consumo: si, cabe sin problema en cualquier GPU de consumo actual e incluso en GPU integradas o aceleradores edge.
-- Ejecucion en CPU: si, es probablemente el modo de despliegue mas razonable dado el tamano del modelo. No se dispone de mediciones concretas de latencia.
-- Opciones de despliegue: el repositorio esta asociado al runtime loom-py-rt y al formato GGUF; no se documenta compatibilidad explicita con vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada. Dado que el modelo no es un LLM generativo, el soporte en frameworks de inferencia de texto no es directamente aplicable.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con 1,49 millones de parámetros, el modelo ocupa del orden de 6 MB en FP32 y menos de 2 MB en cuantización de 8 bits; la VRAM dominante será la del runtime de audio y los buffers de la señal, no los pesos.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100. Una RTX 3060 o superior cubre con holgura el modelo y el preprocesado de audio.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2-4 GB de VRAM, e incluso en CPU para flujos de baja concurrencia.
+- Opciones de despliegue: el repo declara la librería loom-py-rt; no se confirma compatibilidad con llama.cpp, Ollama, vLLM o TGI, que están orientados a modelos de lenguaje y no a segmentación de audio.
+- Latencia y throughput: no disponibles. Al tratarse de un modelo de 1,5 M de parámetros, la latencia esperada es baja, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pyannote-segmentation-3.0-loom | 1.489.169 | no disponible | no disponible | MIT | gated en Hugging Face |
-| pyannote/segmentation-3.0 (modelo base) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face (referenciado como base) |
-| Otras alternativas de VAD (por ejemplo, Silero VAD) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| pyannote-segmentation-3.0-loom (esta ficha) | 1.489.298 | VAD / segmentación de hablantes | no aplica | MIT | gated en Hugging Face, 2 descargas |
+| pyannote/segmentation-3.0 (base) | no disponible en la información | VAD / segmentación de hablantes | no aplica | condiciones del repo original | público en Hugging Face |
+| Silero VAD | no disponible en la información | VAD | no aplica | MIT (según el proyecto original) | público |
+| WebRTC VAD | no disponible en la información | VAD | no aplica | BSD | incluido en WebRTC |
 
-No se dispone de datos suficientes para una comparativa numerica fiable. La unica relacion verificable es la dependencia directa respecto a pyannote/segmentation-3.0, del cual este repositorio es una conversion cuantizada. Cualquier comparacion de rendimiento, contexto o licencia con terceros modelos requeriria datos que no se han proporcionado.
+La comparación con Silero VAD y WebRTC VAD se ofrece como referencia de categoría; no se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. Al ser un modelo derivado de un sistema de segmentacion de audio, podria heredar los sesgos del corpus de entrenamiento original, pero no se documentan en la ficha.
-- Riesgo de alucinacion: no aplica en el sentido generativo; en segmentacion de audio el riesgo equivalente es la clasificacion erronea de tramos (falsos positivos o negativos de voz), sin tasas conocidas.
-- Limitaciones de contexto o idioma: no se especifica la ventana temporal de analisis ni los idiomas o acentos cubiertos.
-- Restricciones de licencia: la licencia declarada es MIT, lo que en principio permite uso comercial, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene verificar las condiciones del modelo base pyannote/segmentation-3.0, que no se detallan aqui.
-- Trazabilidad limitada: el repositorio registra cero descargas y cero likes, no incluye tarjeta de modelo con datos de evaluacion y no detalla el tipo exacto de cuantizacion GGUF.
-- Riesgo de conversion: al tratarse de una conversion cuantizada por un tercero, no hay garantia documentada de que el comportamiento coincida con el modelo base original.
-- Uso en produccion: la ausencia de benchmarks, de pruebas de reproducibilidad y de documentacion sobre el proceso de cuantizacion desaconseja su adopcion directa en entornos criticos sin una validacion propia.
+- Artefacto derivado y de muy baja adopción: 2 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por terceros.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización en CI/CD.
+- La información disponible no detalla el nivel de cuantización aplicado ni el proceso de conversión, por lo que no se puede garantizar la equivalencia funcional con el modelo base.
+- La licencia MIT del artefacto no exime de revisar las condiciones del modelo base pyannote/segmentation-3.0, que puede tener términos adicionales.
+- Riesgo de degradación en audio con ruido, música o solapamiento intenso de hablantes; no se documentan métricas de robustez en esta conversión.
+- No es un modelo de lenguaje: no genera texto, no responde a instrucciones y no debe evaluarse con benchmarks tipo MMLU o HumanEval.
+- Los resultados de búsqueda web sobre "Loom" corresponden a la herramienta de grabación de pantalla y a una marca de ropa, sin relación con este modelo; conviene no confundirlos al documentar el artefacto.
+- No se documentan sesgos específicos ni evaluación por idioma o acento en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/loom-ai-org/pyannote-segmentation-3.0-loom
-- Modelo base referenciado: pyannote/segmentation-3.0 (referencia indicada en las etiquetas del repositorio, sin URL directa en la informacion proporcionada)
-- Resultados de busqueda web: no aportan enlaces relevantes sobre este modelo; las coincidencias corresponden a servicios y marcas homonimas (grabador de pantalla Loom y marca de ropa Loom), sin relacion tecnica con el artefacto descrito.
+- Hugging Face: https://huggingface.co/loom-ai-org/pyannote-segmentation-3.0-loom
+- Modelo base: https://huggingface.co/pyannote/segmentation-3.0
+- Repositorio de pyannote (referencia del modelo base): https://github.com/pyannote/pyannote-audio
+- Resultados de búsqueda web sin relación con el modelo (herramienta de grabación de pantalla): https://www.loom.com/
+- Resultados de búsqueda web sin relación con el modelo (marca de ropa): https://www.loom.fr/

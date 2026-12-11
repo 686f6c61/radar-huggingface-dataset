@@ -2,89 +2,94 @@
 
 ## Resumen
 
-Darwin-9B-MFP4 es una cuantización de precisión mixta en FP4 del modelo Darwin-9B-Opus, desarrollada por FINAL-Bench. Se construye sobre la arquitectura Qwen3.5 híbrida (atención completa más atención lineal) y aplica NVFP4, el formato de coma flotante de 4 bits con escalas FP8 por microbloques de 16 elementos de NVIDIA, únicamente a las capas MLP mientras preserva atención, embeddings, LM head y LayerNorms en BF16. El resultado ocupa aproximadamente 11 GB en disco frente a los 19 GB del checkpoint base en BF16.
+Darwin-9B-MFP4 es una cuantización de precisión mixta en FP4 del modelo Darwin-9B-Opus, desarrollada por FINAL-Bench. El modelo base procede de un proceso de fusión evolutiva dentro de la familia Qwen3.5 de Alibaba y emplea la arquitectura híbrida Qwen3_5ForConditionalGeneration, que combina atención completa con bloques de atención lineal. Esta versión cuantizada aplica la estrategia MFP4 (Mixed FP4) mediante NVIDIA ModelOpt, comprimiendo únicamente las capas MLP a NVFP4 mientras preserva en BF16 la atención, las proyecciones de entrada y salida y las LayerNorms.
 
-La propuesta diferencial es la asignación selectiva de precisión: en lugar de comprimir uniformemente todos los pesos a 4 bits, MFP4 aísla el coste de cuantización en las capas que toleran mejor el ruido numérico (las MLP, que concentran la mayor parte de los parámetros) y mantiene en precisión completa los caminos de coordinación de largo alcance (atención), donde pequeñas perturbaciones degradan las cadenas de razonamiento y provocan patologías de decodificación como bucles o repeticiones.
+El modelo resuelve un problema concreto de despliegue: reducir el coste de memoria y aumentar el throughput sin degradar las rutas de coordinación del transformer, que son las más sensibles a la cuantización. Frente a una cuantización uniforme de 4 bits, MFP4 aísla el ruido numérico en las capas que lo toleran (las MLP) y mantiene la precisión completa en la atención, donde pequeñas perturbaciones se propagan a lo largo del contexto y fragmentan las cadenas de razonamiento.
 
-El modelo está pensado para servir en hardware Blackwell (B200, RTX 5090), donde los GEMM en NVFP4 se ejecutan de forma nativa en tensor cores sin emulación software. Se distribuye bajo licencia Apache 2.0, soporta inglés y coreano, y se integra con vLLM 0.19 o superior mediante el backend `modelopt_fp4`.
+Con 8.953.803.264 parámetros totales y un tamaño en disco de aproximadamente 11 GB (frente a los 19 GB del base en BF16), el modelo está pensado para servir en hardware NVIDIA Blackwell (B200, RTX 5090) con aceleración nativa de GEMM en NVFP4. Su licencia Apache 2.0 y su compatibilidad con vLLM lo hacen relevante para equipos que necesitan un modelo de razonamiento de ~9B con requisitos de VRAM reducidos. Los idiomas declarados son inglés y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 híbrida (atención completa + atención lineal); clase `Qwen3_5ForConditionalGeneration` |
-| Parametros totales | 8.953.803.264 (≈ 8,95 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de despliegue usa `--max-model-len 8192`) |
-| Tipos de cuantizacion | MFP4: MLP/FFN en NVFP4 (4 bits, escalas FP8 por grupo de 16); atención Q/K/V/O, bloques de atención lineal, LM head, embeddings y LayerNorms en BF16 |
+| Arquitectura | Qwen3.5 híbrida (atención completa + atención lineal), clase Qwen3_5ForConditionalGeneration |
+| Parametros totales | 8.953.803.264 |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MFP4: MLP/FFN en NVFP4 (4 bits, grupos de 16 con escalas FP8); atención Q/K/V/O, bloques de atención lineal, LM head, embeddings y LayerNorms en BF16 |
 | Idiomas soportados | inglés (en), coreano (ko) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers; cuantización generada con NVIDIA ModelOpt) |
+| Formato de pesos | safetensors (librería transformers; repo de 11,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3.5 de Alibaba Qwen, un transformer híbrido que combina atención completa con bloques de atención lineal (stateful, de tipo recurrente). Sobre esa base, Darwin-9B-Opus se obtuvo mediante un proceso de fusión evolutiva a través de la familia Qwen3.5, según describe el autor. Darwin-9B-MFP4 no es un reentrenamiento: es una cuantización post-entrenamiento del checkpoint Opus aplicada con NVIDIA ModelOpt.
+El modelo base Darwin-9B-Opus se construye mediante fusión evolutiva (evolutionary merge) a través de la familia Qwen3.5, heredando la arquitectura híbrida de esta última: una combinación de capas de atención completa y bloques de atención lineal con estado recurrente. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La innovación técnica reside en la política de asignación de precisión. Las capas MLP, que concentran el grueso del cómputo y de los parámetros, se convierten a NVFP4, un formato de 4 bits con representación en coma flotante y escalas FP8 por bloque de 16 elementos, que ofrece mayor exactitud numérica que INT4 al mismo ancho de bits. Las rutas de atención (Q/K/V/O), los bloques de atención lineal, el LM head, los embeddings y las LayerNorms permanecen en BF16. El autor justifica esta decisión argumentando que las MLP operan de forma local y paralela y absorben bien el ruido de compresión, mientras que la atención actúa como sustrato de coordinación y es sensible al redondeo. No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
+La innovación técnica de esta ficha es la estrategia de cuantización MFP4, implementada con NVIDIA ModelOpt. En lugar de aplicar un único ancho de bits a todos los pesos, se asigna precisión por región funcional: las capas MLP, que concentran la mayor parte de los parámetros y cuyo cómputo es local y paralelo, se comprimen a NVFP4; la atención, los bloques lineales, el LM head, los embeddings y las LayerNorms permanecen en BF16. NVFP4 es el formato de coma flotante de 4 bits con microbloques de 16 elementos y escalas en FP8 de NVIDIA, que ofrece mayor exactitud numérica que INT4 al mismo ancho de bits y aceleración nativa en tensor cores de segunda generación FP4 en Blackwell. El resultado es un ahorro de memoria de clase FP4 en el grueso del modelo con un comportamiento de atención equivalente a BF16.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento (la model card etiqueta el modelo con `reasoning` y `conversational`).
-- Procesamiento de entrada multimodal imagen-texto (`image-text-to-text` según los tags de Hugging Face), heredado de la arquitectura base.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües limitadas a inglés y coreano según la model card.
-- Modo de razonamiento extenso (thinking mode): no disponible en la información proporcionada.
-- Inferencia acelerada en hardware Blackwell gracias a los GEMM nativos en NVFP4.
+- Generación de texto conversacional y razonamiento de múltiples pasos (etiquetas think según la model card).
+- Razonamiento matemático y resolución de problemas, heredado del linaje Qwen3.5.
+- Procesamiento de imagen y texto: la arquitectura base es de tipo image-text-to-text, aunque la información disponible no detalla el módulo de visión de esta variante cuantizada.
+- Soporte multilingüe limitado a inglés y coreano según los metadatos declarados.
+- Compatibilidad con endpoints de inferencia (tag endpoints_compatible).
+- Integración con tool calling y function calling: no confirmado explícitamente en la información disponible.
+- Capacidades de agente autónomo: no confirmadas en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en GPUs Blackwell con requisitos de memoria ajustados: el checkpoint de 11 GB permite servir el modelo en una sola GPU consumer de gama alta (RTX 5090, 32 GB) con margen para caché KV y contexto extendido, algo inviable con el base de 19 GB en configuraciones más justas.
-- Razonamiento conversacional multi-turno: el modelo mantiene las rutas de atención en BF16, lo que según el autor preserva la coherencia en cadenas de razonamiento largas y evita bucles o repeticiones típicos de cuantizaciones uniformes a 4 bits.
-- Asistentes en inglés y coreano: la cobertura bilingüe declarada lo hace adecuado para productos dirigidos a esos dos mercados sin necesidad de modelos adicionales.
-- Procesamiento de documentos con imagen y texto: la pipeline `image-text-to-text` permite extracción y descripción de contenido visual combinado con consultas textuales.
-- Servicio de inferencia de alto throughput en vLLM: con el backend `modelopt_fp4` y tensor cores FP4, el coste dominante (GEMM de las MLP) se ejecuta a throughput de segunda generación FP4, reduciendo el coste por token en producción.
-- Base para fine-tuning con QLoRA o adaptadores sobre el checkpoint cuantizado: al mantener atención y embeddings en BF16, los adaptadores pueden entrenarse sobre esas rutas sin lidiar con la cuantización de 4 bits en las capas más sensibles.
-- Evaluación comparativa de estrategias de cuantización: sirve como referencia práctica para medir la diferencia entre cuantización uniforme y asignación por región funcional en un transformer híbrido.
+- Servicio de razonamiento en producción sobre Blackwell: desplegar el modelo con vLLM 0.19 o superior usando el backend `modelopt_fp4` para aprovechar los GEMM en NVFP4 en B200 o RTX 5090, obteniendo el throughput de FP4 en las capas MLP sin sacrificar la calidad de la atención.
+- Asistente conversacional multilingüe inglés-coreano: el modelo cubre ambos idiomas declarados y puede gestionar diálogos multi-turno; conviene validar la longitud de contexto real antes de fijar políticas de truncado.
+- Razonamiento con trazas explícitas: útil en pipelines que necesitan cadenas de razonamiento auditables (por ejemplo, verificación de respuestas o generación de explicaciones paso a paso) gracias a las etiquetas think.
+- Reducción de costes de inferencia en clústeres con GPU de gama alta: al ocupar aproximadamente 11 GB en disco frente a los 19 GB del base en BF16, permite mayor densidad de instancias por GPU y menor huella de memoria en el servidor de inferencia.
+- Evaluación comparativa de estrategias de cuantización: sirve como referencia para medir el impacto de MFP4 frente a cuantizaciones uniformes de 4 bits en tareas de razonamiento de contexto largo.
+- Prototipado en estaciones de trabajo con RTX 5090: el modelo cabe con holgura en la VRAM de una GPU consumer de la generación Blackwell, lo que facilita ciclos de iteración locales antes de pasar a despliegue en B200.
+- Fine-tuning o adaptación ligera sobre el modelo cuantizado: no recomendado de forma directa; para ajuste fino conviene partir del base Darwin-9B-Opus en BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni comparativas numéricas de esta variante cuantizada frente al base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 11 GB de pesos más caché KV y overhead del runtime; con `--gpu-memory-utilization 0.85` y contexto de 8192 tokens, un presupuesto de 16-24 GB es razonable.
-- GPU recomendadas: NVIDIA B200 y RTX 5090 para aceleración nativa NVFP4 en tensor cores. En GPUs sin soporte NVFP4 nativo (A100, H100, RTX 4090) el rendimiento sería inferior o requeriría emulación, aunque la información disponible no detalla el comportamiento en esas arquitecturas.
-- Cabe en GPU consumer: sí, en RTX 5090 (32 GB) con holgura; en GPUs de 24 GB el margen depende de la longitud de contexto y del tamaño de lote.
-- Opciones de despliegue: vLLM 0.19 o superior con `--quantization modelopt_fp4` y `--trust-remote-code` (recomendado por el autor); TensorRT-LLM según la model card; llama.cpp, Ollama y TGI no se mencionan como soportados para este checkpoint.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 11 GB de pesos en disco; en VRAM se requiere espacio adicional para caché KV y activaciones, por lo que conviene reservar entre 14 y 16 GB como mínimo orientativo (estimación, no dato del autor).
+- GPU recomendadas: NVIDIA B200 y RTX 5090 para aceleración nativa NVFP4; el modelo puede ejecutarse en otras GPU compatibles con vLLM, pero sin las ventajas de throughput de los tensor cores FP4.
+- GPU consumer: sí cabe en RTX 5090 (Blackwell). En generaciones anteriores (Ada, Ampere) la viabilidad depende del soporte del backend `modelopt_fp4` en vLLM y de la emulación del formato, con menor rendimiento.
+- Opciones de despliegue: vLLM ≥ 0.19 con `--quantization modelopt_fp4`; TensorRT-LLM; el stack de inferencia de NVIDIA en general. No se menciona soporte de llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Darwin-9B-MFP4 | 8,95 B | no disponible | MFP4 (MLP NVFP4, atención BF16) | Apache 2.0 | Hugging Face |
-| Darwin-9B-Opus (base) | 8,95 B | no disponible | BF16 (19 GB) | Apache 2.0 | Hugging Face |
-| Alternativas de ~9B en FP4 uniforme | no disponible | no disponible | FP4 uniforme | no disponible | no disponible |
+| Darwin-9B-MFP4 | 8,95B | no disponible | MFP4 (MLP NVFP4, atención BF16) | Apache 2.0 | Hugging Face, vLLM |
+| Darwin-9B-Opus (base) | 8,95B | no disponible | BF16 (~19 GB) | Apache 2.0 | Hugging Face |
+| Cuantización uniforme de 4 bits del mismo base | 8,95B | no disponible | 4 bits en todas las capas | Apache 2.0 | no disponible en la información |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos competidores en la información proporcionada que permitan una comparación cuantitativa de rendimiento.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización NVFP4 solo está acelerada de forma nativa en hardware Blackwell; en GPUs anteriores el beneficio de throughput se pierde y puede degradarse el rendimiento frente al checkpoint BF16.
-- Requiere vLLM 0.19 o superior y `--trust-remote-code`, lo que implica ejecutar código del repositorio del modelo; conviene auditar el checkpoint antes de desplegarlo en producción.
-- Cobertura lingüística limitada a inglés y coreano; el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
-- No se publican resultados de benchmarks que permitan cuantificar la pérdida de calidad frente al modelo base en tareas de razonamiento, código o matemáticas.
-- Riesgo de alucinación inherente a los modelos generativos de ~9B; no se documentan evaluaciones específicas de factualidad ni de sesgos.
-- La información sobre el proceso de entrenamiento del modelo base (datos, alineación, filtros) no está disponible, lo que dificulta evaluar sesgos heredados.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el modelo base deriva de Qwen3.5; conviene verificar las condiciones de la familia Qwen para el linaje completo.
-- El ejemplo de despliegue usa `--enforce-eager`, lo que desactiva CUDA graphs y puede reducir el throughput respecto a una configuración optimizada.
+- La cuantización NVFP4 requiere hardware Blackwell para aprovechar su aceleración; en GPU sin soporte nativo el rendimiento puede degradarse respecto al base en BF16.
+- El backend `modelopt_fp4` exige vLLM ≥ 0.19; versiones anteriores no cargarán los pesos correctamente.
+- Solo se declaran inglés y coreano como idiomas soportados; el rendimiento en castellano no está garantizado.
+- No se ha publicado información sobre sesgos, tasa de alucinación ni evaluaciones de seguridad de esta variante.
+- La longitud de contexto no está documentada, lo que impide planificar políticas de truncado o recuperación en tareas de contexto largo.
+- El ajuste fino directo sobre pesos cuantizados en NVFP4 no es una ruta soportada por el autor; para entrenamiento debe usarse el base en BF16.
+- Aunque la arquitectura base es image-text-to-text, no se confirma que esta variante conserve capacidades de visión funcionales.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las licencias de los componentes del linaje Qwen3.5.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-9B-MFP4
-- Modelo base Darwin-9B-Opus: https://huggingface.co/FINAL-Bench/Darwin-9B-Opus
-- NVIDIA ModelOpt (TensorRT Model Optimizer): https://github.com/NVIDIA/TensorRT-Model-Optimizer
-- Paper referenciado (arXiv:2605.14386): https://arxiv.org/abs/2605.14386
-- Demo POCKET en CPU (familia relacionada): https://huggingface.co/spaces/FINAL-Bench/POCKET-35B-CPU
+- Modelo base: https://huggingface.co/FINAL-Bench/Darwin-9B-Opus
+- Paper referenciado: arxiv:2605.14386
+- NVIDIA ModelOpt: https://github.com/NVIDIA/TensorRT-Model-Optimizer
+- Familia POCKET (Darwin-35B-ZTC-ColdWeight): https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
+- Build POCKET del 35B: https://huggingface.co/FINAL-Bench/POCKET-Darwin-35B-ZTC-ColdWeight
+- Demo en CPU: https://huggingface.co/spaces/FINAL-Bench/POCKET-35B-CPU
 - Colección POCKET: https://huggingface.co/collections/FINAL-Bench/pocket-models-6a618ee5d23eafb7e185a5c6
+- POCKET-35B GGUF: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF
+- POCKET-KR MLX: https://huggingface.co/FINAL-Bench/POCKET-KR-MLX
+- POCKET-EN GGUF: https://huggingface.co/FINAL-Bench/POCKET-EN-GGUF

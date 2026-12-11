@@ -2,83 +2,90 @@
 
 ## Resumen
 
-Qwopus3.8-27B-Flash-EXL3 es una cuantización en formato EXL3 (ExLlamaV3) del modelo Qwopus3.8-27B-Flash, creada por BennyDaBall y publicada en Hugging Face bajo licencia Apache-2.0. El modelo base, desarrollado por Jackrong, es a su vez una adaptación multimodal (image-text-to-text) de Qwen3.8-27B, un modelo denso de 27.000 millones de parámetros de Alibaba que, según el blog de explainx.ai, se acerca a puntuaciones de Claude Opus en SWE-bench Pro y puede ejecutarse en una RTX 4090.
+Qwopus3.8-27B-Flash-EXL3 es una cuantizacion en formato EXL3 del modelo Jackrong/Qwopus3.8-27B-Flash, un modelo multimodal de 27.000 millones de parametros derivado a su vez de Qwen3.8-27B. La publica BennyDaBall, un autor independiente especializado en cuantizaciones EXL3 para ExLlamaV3 y TabbyAPI, y su proposito es hacer viable el despliegue del modelo original en GPUs de consumo sin renunciar a la torre de vision ni a la cabeza MTP de decodificacion especulativa.
 
-Esta versión EXL3 está optimizada para inferencia local con la librería ExLlamaV3 y el servidor TabbyAPI. Mantiene intactos el MTP draft head (para decodificación especulativa) y el vision tower, lo que permite aprovechar la generación anticipada de tokens y la capacidad multimodal del modelo base sin necesidad de recargar componentes adicionales. Con un tamaño de repositorio de 15,4 GB y una cuantización principal de 3,50 bits por peso (bpw), el modelo resulta atractivo para quienes buscan ejecutar un modelo de 27B en una GPU de consumo, conservando funcionalidades de visión, tool use y generación de código.
+La relevancia de esta publicacion esta en que conserva componentes que habitualmente se pierden en las cuantizaciones: el cabezal de borrador MTP (multi-token prediction) a 4 bits y la torre de vision en BF16, ademas del decoder a 3,50 bits por peso y el LM head a 6 bits. El resultado es un paquete de 15,4 GB en el repositorio que mantiene capacidades de imagen-texto, tool calling y generacion de codigo.
+
+El modelo cubre cinco idiomas (ingles, chino, espanol, ruso y japones) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. Esta pensado para servidores de inferencia ExLlamaV3 y TabbyAPI, no para llama.cpp ni Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura Qwen3.8, no detallada en la informacion disponible) |
-| Parametros totales | 27.000 millones (27B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | EXL3 3.50 bpw (decoder), 6 bpw (LM head), 4 bpw (MTP), BF16 (vision tower) |
+| Arquitectura | Transformer multimodal con cabeza MTP para decodificacion especulativa (derivada de Qwen3.8-27B) |
+| Parametros totales | 27B (modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3: decoder 3,50 bpw, LM head 6 bpw, MTP 4 bpw, vision tower BF16 |
 | Idiomas soportados | en, zh, es, ru, ja |
-| Licencia | Apache-2.0 |
-| Formato de pesos | EXL3 (ExLlamaV3) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | EXL3 (ExLlamaV3), con tokenizer, chat template y procesador multimodal incluidos |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización EXL3 del modelo base Qwopus3.8-27B-Flash, que a su vez parte de Qwen3.8-27B. No se han publicado detalles sobre el proceso de entrenamiento del modelo base (tamaño del dataset, tokens, técnica de alineación como RLHF o DPO) en la información disponible. La innovación principal de esta versión es la conservación del MTP draft head, un módulo de decodificación especulativa que permite anticipar múltiples tokens por paso, y del vision tower, que habilita la entrada de imágenes. La cuantización reduce el peso del decoder a 3,50 bpw, manteniendo el LM head a 6 bpw y el vision tower en BF16, lo que busca equilibrar compresión y calidad en tareas de lenguaje y visión. El formato EXL3 es específico de ExLlamaV3 y no es directamente compatible con otros motores de inferencia como llama.cpp o vLLM sin conversión.
+El modelo subyacente es Qwopus3.8-27B-Flash, construido por Jackrong sobre Qwen3.8-27B de Qwen. La model card de esta cuantizacion no detalla la arquitectura interna del modelo base mas alla de su caracter multimodal (torre de vision y pipeline image-text-to-text) y de la presencia de una cabeza MTP. La MTP permite decodificacion especulativa: un cabezal ligero predice varios tokens por paso y el modelo principal los verifica, lo que reduce la latencia de generacion.
+
+La aportacion de esta ficha es exclusivamente la cuantizacion: un decoder a 3,50 bits por peso, LM head a 6 bpw, MTP a 4 bpw y torre de vision en BF16 sin cuantizar. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto y conversación multimodal: al ser un modelo image-text-to-text, puede procesar tanto texto como imágenes y generar respuestas contextuales.
-- Soporte de tool calling / function calling, según los tags del modelo (tool-use).
-- Generación de código (code-generation) y asistencia en tareas de programación.
-- Razonamiento multi-paso y uso de agentes, apoyado en la capacidad de tool use.
-- Decodificación especulativa mediante MTP, lo que puede reducir la latencia de generación en ExLlamaV3.
-- Soporte multilingüe en cinco idiomas: inglés, chino, español, ruso y japonés.
-- Capacidad de visión gracias al vision tower retenido en BF16.
+- Generacion de texto conversacional multi-turno.
+- Generacion de codigo (tag code-generation).
+- Tool calling y function calling (tag tool-use).
+- Procesamiento de imagen y texto combinados (pipeline image-text-to-text, torre de vision en BF16).
+- Decodificacion especulativa mediante cabeza MTP, con aceleracion de inferencia.
+- Capacidades multilingues en ingles, chino, espanol, ruso y japones.
+- Integracion con servidores TabbyAPI y ExLlamaV3.
+- No se documentan en la informacion disponible modos de razonamiento extendido, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Asistente de programación en producción: el modelo puede integrarse en un entorno de desarrollo mediante TabbyAPI, generando código, explicaciones de fragmentos y soportando llamadas a herramientas para automatizar tareas como ejecutar pruebas o buscar documentación.
-- Análisis de capturas y diagramas técnicos: gracias al vision tower, puede interpretar imágenes de arquitecturas de software, diagramas de flujo o pantallas de error, y sugerir correcciones.
-- Chatbot multilingüe para atención al cliente: con soporte para cinco idiomas, puede mantener conversaciones multi-turno en un entorno de servidor local, gestionando consultas con contexto y derivando acciones mediante tool calling.
-- Agente autónomo de investigación: puede planificar y ejecutar pasos de búsqueda, leer contenido textual e imágenes, y resumir resultados en un flujo de trabajo de agente.
-- Prototipado de modelos de visión en hardware de consumo: la cuantización 3,50 bpw permite ejecutar el modelo en una RTX 4090, lo que facilita experimentar con tareas de visión-lenguaje sin depender de infraestructura cloud.
-- Generación de documentación técnica: el modelo puede redactar manuales, comentarios de código y guías de usuario a partir de texto e imágenes de referencia, aprovechando su capacidad multilingüe.
+- Asistente conversacional multilingue: el modelo cubre cinco idiomas y puede atender conversaciones multi-turno en espanol, ingles, chino, ruso y japones desde un unico despliegue.
+- Analisis de imagenes en soporte tecnico: gracias a la torre de vision en BF16, puede recibir capturas de pantalla o fotografias y responder preguntas sobre su contenido sin perdida de precision visual por cuantizacion.
+- Generacion de codigo en flujos de desarrollo: la cuantizacion a 3,50 bpw reduce los requisitos de VRAM, lo que permite ejecutar el modelo en una sola GPU de consumo para autocompletado y generacion de funciones.
+- Agentes con tool calling: el modelo puede invocar funciones externas en pipelines de automatizacion, integrado en TabbyAPI como backend compatible con la API de OpenAI.
+- Despliegue en estaciones de trabajo con GPU unica: el paquete de 15,4 GB cabe en GPUs de 24 GB, lo que habilita prototipado local de aplicaciones multimodales sin infraestructura de centro de datos.
+- Servicio de inferencia de baja latencia: la cabeza MTP a 4 bpw mantiene la decodificacion especulativa activa, lo que resulta adecuado para aplicaciones interactivas donde la latencia por token es critica.
+- Documentacion tecnica con imagenes: extraccion y descripcion de contenido de diagramas, graficos o esquemas en informes, combinando vision y generacion de texto en un solo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. En una búsqueda web se menciona que Qwen3.8-27B-FP8, el modelo base sin cuantizar, se acerca a puntuaciones de Claude Opus en SWE-bench Pro, pero no se aportan cifras concretas ni se ofrecen datos de rendimiento específicos para esta cuantización EXL3.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 16-20 GB, considerando el tamaño del repositorio (15,4 GB) más la memoria para KV cache y buffers de ExLlamaV3. El contexto máximo no se conoce, por lo que la ocupación puede variar.
-- GPU recomendada: RTX 4090 (24 GB) para ejecutar el modelo completo con contexto amplio. También podría funcionar en RTX 3090 o RTX 4080 con un contexto reducido.
-- No es recomendable para GPUs de 12 GB o menos, dado el tamaño del modelo.
-- Opciones de despliegue: ExLlamaV3 y TabbyAPI de forma nativa. No compatible con vLLM, llama.cpp u Ollama en este formato sin conversión.
-- Latencia y throughput estimados: no disponibles. La inclusión del MTP draft head sugiere una posible mejora en la velocidad de generación, pero no se aportan mediciones.
+- VRAM estimada: el repositorio ocupa 15,4 GB en la variante 3.50bpw; se necesita margen adicional para el contexto KV y el procesador multimodal, por lo que se recomienda al menos 20-24 GB de VRAM.
+- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090, A6000, L40S o superiores.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB como la RTX 3090 o la RTX 4090 con cuantizacion 3.50bpw.
+- Opciones de despliegue: ExLlamaV3 y TabbyAPI son los entornos soportados oficialmente. No se indica compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: no disponibles; la decodificacion especulativa via MTP deberia reducirlos frente a una decodificacion autoregresiva estandar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Qwopus3.8-27B-Flash-EXL3 (este modelo) | 27B | No disponible | Apache-2.0 | EXL3 3.50 bpw |
-| Qwopus3.8-27B-Flash (modelo base) | 27B | No disponible | Apache-2.0 | Safetensors (presumiblemente) |
-| Qwen3.8-27B (original de Alibaba) | 27B | No disponible | Apache-2.0 | Safetensors / FP8 |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwopus3.8-27B-Flash-EXL3 (esta ficha) | 27B | no disponible | Si (vision BF16) | Apache 2.0 | EXL3 |
+| Jackrong/Qwopus3.8-27B-Flash | 27B | no disponible | Si | Apache 2.0 | safetensors (BF16) |
+| Qwen3.8-27B | 27B | no disponible | no disponible | no disponible | safetensors |
 
-No se dispone de datos de rendimiento comparativos (MMLU, HumanEval, GSM8K) para ninguno de estos modelos en la información disponible.
+La comparativa se limita al linaje directo del modelo, ya que la informacion proporcionada no incluye datos de rendimiento ni especificaciones de alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos o comportamientos específicos del modelo; se requiere evaluación previa en cada caso de uso.
-- Existe riesgo de alucinación, especialmente en tareas de razonamiento complejo o con datos no incluidos en el entrenamiento, pero no se han publicado análisis al respecto.
-- La longitud de contexto no está especificada, lo que limita las garantías de rendimiento en conversaciones muy largas o documentos extensos.
-- El formato EXL3 es exclusivo de ExLlamaV3 y TabbyAPI, lo que restringe las opciones de despliegue y exige una conversión si se desea usar otros motores.
-- La cuantización a 3,50 bpw puede implicar una pérdida de precisión en comparación con el modelo base, aunque no se han publicado mediciones concretas.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base por si hubiera restricciones adicionales.
-- El modelo es relativamente nuevo (creado en septiembre de 2026) y no cuenta con una comunidad amplia ni un historial de uso en producción.
+- La cuantizacion a 3,50 bpw introduce perdida de precision frente al modelo original en BF16; puede degradar tareas de razonamiento complejo o generacion de codigo exigente.
+- El modelo base no documenta sesgos conocidos ni evaluaciones de seguridad en la informacion disponible; se desconoce su comportamiento en dominios sensibles.
+- Riesgo de alucinacion inherente a los modelos generativos; no hay datos de evaluacion que lo cuantifiquen.
+- Licencia Apache 2.0: permite uso comercial, pero el autor de la cuantizacion no ofrece garantias sobre el modelo base ni sobre su procedencia de datos de entrenamiento.
+- Solo es compatible con ExLlamaV3 y TabbyAPI; no funciona en llama.cpp, Ollama o vLLM sin conversion adicional.
+- La longitud de contexto no esta documentada, lo que impide planificar despliegues con ventanas largas.
+- El repositorio tiene un unico branch de pesos (3.50bpw) en el momento de la consulta; no hay alternativas de mayor o menor precision.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/BennyDaBall/Qwopus3.8-27B-Flash-EXL3
-- Modelo base (Jackrong): https://huggingface.co/Jackrong/Qwopus3.8-27B-Flash
-- Qwen3.8-27B (Alibaba): https://huggingface.co/Qwen/Qwen3.8-27B
+- Modelo en Hugging Face: https://huggingface.co/BennyDaBall/Qwopus3.8-27B-Flash-EXL3
+- Modelo base: https://huggingface.co/Jackrong/Qwopus3.8-27B-Flash
+- Modelo Qwen original: https://huggingface.co/Qwen
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
 - TabbyAPI: https://github.com/theroyallab/tabbyAPI
-- Blog de explainx.ai sobre Qwen3.8-27B: https://www.explainx.ai/blog/qwen-3-8-27b-open-weight-model-claude-opus-comparison-august-2026
+- Perfil del autor en X: https://x.com/BennyDaBall_OG
+- Apoyo al autor: https://ko-fi.com/bennydaball

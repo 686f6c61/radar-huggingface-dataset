@@ -57,5 +57,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3 — Abliterated Model Card",
+      "url": "http://go/v1/AXuKGRh41rBLaxtnMAEZf6rDg6gNThbJfID7Lu1ggzZjQ4z3-tGfgNXbxMu6q6LGywvGzGieNDwKNe9EYXwN5VuMJR_WA_TviuY437GWEeC0dT3upWQbDcVMoA1WsH_oxflFsrCoJwOAVMUSFNco94D1pn8twdAmEocby8TqCGtjG4sR_N4851KyKqfoLwmrQ5cyc2aKvXMTkoQ3STJCosMYXBOiGplX9vumqmZL_yOrZEWikLvNlC4imHdtXVUmAQ",
+      "snippet": "It is 35B total parameters (mixture-of-experts), 48GB VRAM class class and apache-2.0 licence."
+    }
+  ]
 }

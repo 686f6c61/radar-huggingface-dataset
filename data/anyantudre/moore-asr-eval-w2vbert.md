@@ -2,86 +2,90 @@
 
 ## Resumen
 
-moore-asr-eval-w2vbert es un modelo de reconocimiento automático del habla (ASR) para el mooré (código ISO 639-3: mos), lengua gur hablada por varios millones de personas en Burkina Faso. Ha sido desarrollado por Alban NYANTUDRE (anyantudre), investigador enfocado en tecnologías del habla para lenguas de bajos recursos, como afinado del modelo base facebook/w2v-bert-2.0 de Meta con una cabecera CTC para transcripción. El nombre y la etiqueta tts-evaluation indican que su propósito principal es servir de componente de evaluación para sistemas de síntesis de voz (TTS) en mooré: transcribir el audio sintetizado y compararlo con el texto fuente mediante métricas como el WER.
+`anyantudre/moore-asr-eval-w2vbert` es un modelo de reconocimiento automatico del habla (ASR) especializado en el idioma moore (codigo ISO `mos`), una lengua gur hablada principalmente en Burkina Faso por varios millones de personas. El modelo parte de `facebook/w2v-bert-2.0` y se ha afinado con cabecera CTC para transcribir audio en moore, con un uso declarado en el propio nombre del repositorio: la evaluacion de sistemas de sintesis de voz (TTS) mediante comparacion de transcripciones ASR.
 
-Con unos 606 millones de parámetros y licencia MIT, el modelo es relevante porque cubre un hueco importante: existen muy pocos sistemas de ASR abiertos para el mooré. Al heredar el preentrenamiento de w2v-BERT 2.0 (realizado sobre millones de horas de audio en más de 1.100 lenguas), ofrece un punto de partida sólido tanto para la evaluación de TTS como para la investigación en tecnologías del habla de bajos recursos.
+El autor es `anyantudre`, un desarrollador individual, y el modelo se publica bajo licencia CC BY-NC 4.0 con acceso restringido (gated), lo que limita su uso a fines no comerciales y requiere aceptar condiciones en Hugging Face. Con 605,7 millones de parametros y un repositorio de 2,4 GB en formato safetensors, se trata de un modelo de tamano medio pensado para investigacion en lenguas de bajos recursos.
 
-## Especificaciones técnicas
+Su relevancia radica en cubrir una lengua africana con escasisimos recursos ASR publicos, usando una arquitectura wav2vec2-bert que combina preentrenamiento autosupervisado con modelado acustico eficiente. No obstante, la ausencia de descargas y likes en el momento de la consulta indica que es un artefacto de investigacion reciente y poco validado por la comunidad.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | w2v-BERT (codificador Conformer con preentrenamiento auto-supervisado, cabecera CTC) |
-| Parámetros totales | 605.715.300 (~606 M) |
-| Parámetros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible (modelo de audio; no aplica ventana de contexto textual) |
-| Tipos de cuantización | No disponible (los pesos del repositorio, 2,4 GB, corresponden a punto flotante de 32 bits) |
-| Idiomas soportados | Mooré (mos) |
-| Licencia | MIT |
+| Arquitectura | Wav2Vec2-BERT (encoder convolucional + transformer) con cabecera CTC |
+| Parametros totales | 605.715.300 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de entrada tipica de w2v-bert-2.0, no confirmada en la ficha) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se listan variantes GGUF/ONNX) |
+| Idiomas soportados | moore (`mos`) |
+| Licencia | CC BY-NC 4.0 (uso no comercial) |
 | Formato de pesos | safetensors |
+| Modelo base | facebook/w2v-bert-2.0 |
+| Acceso | Restringido (gated) en Hugging Face |
+| Tamano del repositorio | 2,4 GB |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura w2v-BERT combina el aprendizaje auto-supervisado de wav2vec 2.0 con un objetivo tipo BERT de predicción enmascarada sobre unidades de audio discretizadas; el codificador está construido con bloques Conformer. El modelo base, facebook/w2v-bert-2.0, fue preentrenado por Meta dentro del proyecto Massively Multilingual Speech (MMS) sobre 4,5 millones de horas de audio en más de 1.100 lenguas, lo que proporciona representaciones fonéticas robustas incluso para lenguas con muy pocos datos anotados.
+El modelo hereda la arquitectura de `facebook/w2v-bert-2.0`, un encoder de voz que combina un extractor de caracteristicas convolucional con un transformer y que fue preentrenado de forma autosupervisada sobre audio multilingue a gran escala. Sobre esa base, el autor ha anadido una cabeza de clasificacion CTC para producir transcripciones a nivel de caracteres o subpalabras en moore, siguiendo el esquema clasico de fine-tuning para ASR de bajos recursos.
 
-Sobre esta base, el autor ha añadido una cabecera CTC y ha afinado el modelo para transcribir mooré. La ficha no detalla el conjunto de datos empleado en el afinado (horas de audio ni composición), aunque el autor mantiene el proyecto MooreSpeechCorpora, un toolkit para recopilar, preprocesar, alinear y preparar datos de voz y texto en mooré para TTS y ASR, lo que apunta a su uso como fuente de datos. No se ha documentado el uso de RLHF ni de técnicas de decodificación especulativa; la decodificación CTC es el procedimiento estándar en este tipo de modelos.
+No se dispone en la informacion proporcionada de detalles sobre el volumen de horas de audio de entrenamiento, la composicion del corpus, el uso de aumentacion de datos ni si se aplicaron tecnicas como especaugment o decodificacion con modelo de lenguaje. Tampoco se documenta si hubo etapas de RLHF o DPO, algo por otra parte poco habitual en ASR. La innovacion principal es el propio hecho de adaptar un modelo multilingue preentrenado a una lengua africana de bajos recursos mediante fine-tuning supervisado con CTC.
 
 ## Capacidades
 
-- Transcripción de voz a texto en mooré mediante decodificación CTC.
-- Evaluación de sistemas TTS: transcripción del audio sintetizado y comparación con el texto de entrada para calcular el WER (etiqueta tts-evaluation de la ficha).
-- Integración con la librería transformers de Hugging Face (pipeline `automatic-speech-recognition`, clase `Wav2Vec2BertForCTC`).
-- Baseline reproducible para investigación en ASR de lenguas de bajos recursos.
-- No es un LLM: no ofrece tool calling, razonamiento multi-paso ni capacidades de agente; su salida se limita a transcripciones de audio.
-- No incluye capacidades de visión, audio generativo ni modo de pensamiento extendido.
+- Transcripcion de audio a texto en moore (ASR) mediante decodificacion CTC.
+- Reconocimiento de habla espontanea y de dominio general, segun el corpus de fine-tuning (no documentado en detalle).
+- Uso previsto como evaluador automatico de TTS: transcribir la salida sintetizada y compararla con el texto de referencia para medir inteligibilidad (p. ej. WER/CER).
+- Procesamiento de audio mono a la frecuencia de muestreo esperada por w2v-bert-2.0 (16 kHz, segun la arquitectura base).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio generation ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al moore; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Evaluación automática de TTS en mooré: se sintetiza voz a partir de texto, el modelo transcribe el audio resultante y se compara con el texto fuente para medir inteligibilidad (WER), el flujo de trabajo estándar para validar sistemas de síntesis de voz en lenguas de bajos recursos.
-- Transcripción de radio y medios comunitarios: puede convertir emisiones y podcasts en mooré de Burkina Faso a texto para archivado, indexación y análisis de contenidos locales.
-- Anotación asistida de corpus de voz: genera transcripciones preliminares que los anotadores humanos corrigen, acelerando la construcción de datasets de voz en mooré.
-- Subtitulado y accesibilidad: permite generar subtítulos para vídeos y contenidos educativos en mooré, mejorando el acceso de hablantes que no dominan el francés.
-- Documentación lingüística: transcripción de grabaciones de campo (entrevistas, narraciones orales) para proyectos de preservación y estudio del mooré.
-- Investigación en ASR de bajos recursos: sirve como baseline reproducible (licencia MIT, pesos safetensors) para experimentos de fine-tuning, adaptación de dominio o comparación de arquitecturas.
-- Procesamiento de datos de campo: transcripción de encuestas y grabaciones de programas de desarrollo o salud pública realizadas en mooré sobre el terreno.
+- Evaluacion de sistemas TTS en moore: transcribir con el modelo el audio generado por un sintetizador y calcular WER/CER frente al texto de entrada, lo que permite comparar vocoders o modelos de sintesis sin anotadores humanos.
+- Investigacion linguistica de campo: transcribir grabaciones de hablantes nativos para construir corpus anotados de moore y alimentar posteriores modelos ASR o de traduccion.
+- Creacion de datasets paralelos audio-texto: usar las transcripciones como preanotacion y revision humana, acelerando la construccion de recursos para una lengua de bajos recursos.
+- Prototipos de subtitulado para contenidos en moore: generar subtitulos automaticos en radios comunitarias o videos divulgativos, con revision posterior.
+- Evaluacion comparativa de modelos ASR multilingues: medir la degradacion de modelos como Whisper o MMS frente a un modelo especifico afinado en moore.
+- Docencia y demos de ASR de bajos recursos: servir como ejemplo reproducible de fine-tuning de w2v-bert-2.0 sobre una lengua africana en cursos de PLN.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La ficha del modelo no incluye valores de WER ni comparaciones con otros sistemas de ASR para mooré; la métrica estándar para validar este modelo sería el WER (word error rate) sobre un conjunto de prueba en mooré.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en FP32 ocupan 2,4 GB; en FP16, unos 1,2 GB; con cuantización int8, unos 0,6 GB. Con 2-4 GB de VRAM es suficiente para inferencia.
-- No requiere aceleradores de datacenter (A100/H100): cualquier GPU de consumo (RTX 3060, RTX 4060 o superior) es más que suficiente, e incluso puede ejecutarse en CPU dada su escala moderada (~606 M de parámetros).
-- Cabe con holgura en GPUs de consumo actuales; no es necesario offloading ni paralelismo.
-- Despliegue: librería transformers de Hugging Face (pipeline de ASR o `Wav2Vec2BertForCTC`), exportación a ONNX Runtime para inferencia optimizada y demos con Gradio. No hay pesos en formato GGUF, por lo que llama.cpp y Ollama no aplican directamente; vLLM y TGI están orientados a LLMs y no aportan beneficio en este caso.
-- Latencia: los modelos CTC son de una sola pasada y suelen transcribir por encima del tiempo real en GPU; no hay cifras publicadas para este modelo concreto.
+- VRAM estimada para inferencia en fp32: en torno a 2,4-3 GB solo para pesos, mas activaciones; en fp16 aproximadamente 1,2-1,5 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para fp16 (RTX 3060, RTX 4060, T4). Para lotes grandes o evaluacion masiva, A10G, L4 o A100.
+- Cabe en GPU consumer: si, en tarjetas con 6 GB o mas (GTX 1660 Super, RTX 2060 en adelante) usando fp16 o cuantizacion.
+- Opciones de despliegue: `transformers` con `Wav2Vec2BertForCTC` y `AutoProcessor`; servidores de inferencia tipo Hugging Face Inference Endpoints. No se documentan variantes GGUF para llama.cpp/Ollama ni soporte explicito en vLLM/TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Observaciones |
-|---|---|---|---|---|
-| anyantudre/moore-asr-eval-w2vbert | 606 M | Mooré (mos) | MIT | Afinado específico para mooré; pensado para evaluación de TTS |
-| facebook/w2v-bert-2.0 | ~600 M | Preentrenado en 1.100+ lenguas | MIT | Modelo base sin afinar; requiere fine-tuning para ASR en una lengua concreta |
-| facebook/mms-1b-all | ~1.000 M | 1.100+ lenguas (adaptadores por lengua) | CC-BY-NC 4.0 | Cobertura multilingüe amplia, pero licencia de uso no comercial |
-| openai/whisper-large-v3 | 1.550 M | ~99 lenguas oficiales (sin soporte oficial del mooré) | Apache-2.0 | Muy robusto al ruido, pero no cubre el mooré de forma oficial |
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Acceso |
+|---|---|---|---|---|---|
+| anyantudre/moore-asr-eval-w2vbert | 605,7 M | no disponible | moore | CC BY-NC 4.0 | Gated |
+| facebook/w2v-bert-2.0 (base) | ~580 M | audio multilingue | multilingue | CC BY-NC 4.0 (uso no comercial) | Abierto |
+| openai/whisper-small | ~244 M | 30 s por ventana | 99 idiomas (moore no oficial) | MIT | Abierto |
+| facebook/mms-1b-all | ~1 B (adaptadores por idioma) | audio variable | >1000 idiomas | CC BY-NC 4.0 | Abierto |
 
-La ventaja diferencial de este modelo es la especialización: frente a alternativas multilingües genéricas, está afinado explícitamente para mooré y su licencia MIT permite uso comercial sin restricciones.
+La comparativa se basa en caracteristicas publicas de los modelos citados; no se dispone de resultados de WER comparativos para moore en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos.
-- Sin métricas publicadas: la ficha no incluye WER ni benchmarks, y el modelo registra 0 descargas, por lo que no existe validación comunitaria de su calidad.
-- Al usar decodificación CTC, la salida carece de puntuación y mayúsculas, y puede producir repeticiones o alucinaciones en segmentos de silencio o audio degradado, un comportamiento típico de esta arquitectura.
-- Es un modelo monoidioma: solo transcribe mooré y no incorpora detección de idioma; el audio en otras lenguas producirá transcripciones erróneas.
-- El rendimiento en entornos ruidosos o con múltiples hablantes no está documentado.
-- La licencia MIT permite uso comercial, pero las condiciones de acceso gated del repositorio pueden añadir requisitos adicionales que conviene revisar antes de desplegar en producción.
-- No es un modelo de lenguaje: no debe usarse para generación de texto, razonamiento ni tareas conversacionales.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion expresa del autor.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Modelo de investigacion con 0 descargas y 0 likes en el momento de la consulta: sin validacion externa ni reporte de metricas.
+- Entrenado unicamente en moore: no debe esperarse transferencia a otras lenguas gur ni a variantes dialectales no cubiertas.
+- Riesgo de alucinacion y de transcripciones plausibles pero incorrectas, habitual en ASR CTC con decodificacion greedy; se recomienda decodificacion con modelo de lenguaje y revision humana.
+- Sesgos potenciales derivados del corpus de fine-tuning (hablantes, registro, dominio, genero, edad) no documentados.
+- Sin informacion sobre robustez frente a ruido, acentos o audio telefónico.
+- No apto como unico sistema de evaluacion TTS sin calibrar contra juicios humanos.
 
 ## Enlaces
 
-- Ficha del modelo: https://huggingface.co/anyantudre/moore-asr-eval-w2vbert
+- Modelo en Hugging Face: https://huggingface.co/anyantudre/moore-asr-eval-w2vbert
 - Modelo base: https://huggingface.co/facebook/w2v-bert-2.0
-- Perfil de GitHub del autor: https://github.com/ANYANTUDRE
-- Repositorio MooreSpeechCorpora: https://github.com/ANYANTUDRE/MooreSpeechCorpora
-- Proyectos del autor: https://anyantudre.github.io/projects/
-- Curso de audio de Hugging Face (evaluación de ASR): https://huggingface.co/learn/audio-course/chapter5/evaluation
+- Paper de Wav2Vec2-BERT (Facebook AI Research): https://arxiv.org/abs/2305.12419
+- Perfil del autor: https://huggingface.co/anyantudre

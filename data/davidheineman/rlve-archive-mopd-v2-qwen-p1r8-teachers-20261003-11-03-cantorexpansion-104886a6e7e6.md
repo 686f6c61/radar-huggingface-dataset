@@ -2,100 +2,88 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo publicado al uso, sino un checkpoint archivado de un entrenamiento finalizado. Lo publica el usuario de Hugging Face davidheineman dentro de un proyecto etiquetado como `rlve` y `scratch-archive`, y su nombre interno es `03-CantorExpansion`. El checkpoint corresponde al paso 149 de un run identificado en Weights & Biases con el ID `d168a336`, dentro de la ruta `runs/mopd-v2-qwen-p1r8-teachers-20261003-115039/resumable/03-CantorExpansion`.
+El modelo identificado como `davidheineman/rlve-archive-mopd-v2-qwen-p1r8-teachers-20261003-11-03-cantorexpansion-104886a6e7e6` es un checkpoint archivado de un experimento de investigación, no un modelo publicado para uso general. Lo desarrolla el usuario de Hugging Face `davidheineman` en el marco de un proyecto etiquetado como `rlve` (probablemente relacionado con entrenamiento por refuerzo con verificación de ejecución, del inglés *reinforcement learning with verifiable execution* o similar) y se distribuye como parte de un archivo histórico de checkpoints. El nombre indica que forma parte de un grupo de experimentos `mopd-v2-qwen-p1r8-teachers` con fecha 2026-10-03 y una variante denominada `03-CantorExpansion`.
 
-El modelo tiene 1.543.714.304 parametros (aproximadamente 1,54 mil millones) segun el recuento real de los ficheros safetensors, y el tag `qwen2` indica que la arquitectura pertenece a la familia Qwen2. Se trata, por tanto, de un transformer denso de escala ~1,5B, no de un modelo MoE. El repositorio ocupa 3,1 GB, coherente con pesos en precision de 16 bits mas el directorio de checkpoints distribuidos de Megatron.
+El checkpoint contiene 1.543.714.304 parámetros en formato safetensors (aproximadamente 1,54 mil millones), lo que lo sitúa en la categoría de modelos pequeños tipo Qwen2. La etiqueta `qwen2` sugiere que la arquitectura subyacente es un transformer decoder-only de la familia Qwen2, aunque la model card no aporta detalles sobre contexto, tokenizador o datos de entrenamiento. El tamaño del repositorio es de 3,1 GB, coherente con pesos en precisión de 16 bits.
 
-Su relevancia es exclusivamente de investigacion y trazabilidad: preserva el estado exacto de un experimento de entrenamiento (probablemente destilacion o alineacion con multiples profesores, a juzgar por el nombre del run) para poder reproducirlo o reanudarlo. No hay model card descriptiva, ni licencia declarada, ni resultados de evaluacion, ni pipeline asignado, y acumula 0 descargas y 0 likes, por lo que no debe considerarse un modelo listo para produccion.
+Su relevancia es limitada fuera del contexto del experimento: se trata de un artefacto de investigación con 5 descargas, sin licencia declarada, sin idiomas especificados y sin documentación de uso. Resulta útil únicamente para reproducir o auditar el experimento original, no como modelo de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder de la familia Qwen2 (segun el tag `qwen2` del repositorio); denso, no MoE |
-| Parametros totales | 1.543.714.304 (≈1,54B), recuento real de safetensors |
-| Parametros activos | No aplica: el recuento y las etiquetas no indican arquitectura MoE |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible. El repositorio solo publica pesos safetensors en precision completa; no incluye GGUF, AWQ ni GPTQ |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | `safetensors` (`hf-safetensors`); incluye ademas checkpoints distribuidos de Megatron en el directorio `checkpoint/` |
-
-Otros metadatos: autor `davidheineman`, creado el 2026-10-05, actualizado el 2026-10-05, tamano del repositorio 3,1 GB, 0 descargas, 0 likes, region `us`, pipeline `no disponible`.
+| Arquitectura | Transformer decoder-only (etiqueta `qwen2`; detalles no disponibles) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La unica informacion arquitectonica disponible es el tag `qwen2`, que situa el modelo en la familia Qwen2 de Alibaba. Con 1,54B de parametros y pesos safetensors de 3,1 GB, encaja en la escala de un transformer decoder denso auto-regresivo con atencion causal estandar, sin indicios de mezcla de expertos, atencion lineal ni arquitecturas hibridas SSM. No se documenta el tokenizador concreto, la longitud de contexto, el vocabulario ni si se aplicaron variantes como GQA o QKV-bias, mas alla de lo heredado por la familia Qwen2.
+La model card no describe la arquitectura más allá de la etiqueta `qwen2`, que apunta a un transformer decoder-only con atención causal estándar de la familia Qwen2. El checkpoint corresponde al paso 149 de un experimento denominado `mopd-v2-qwen-p1r8-teachers-20261003-115039/resumable/03-CantorExpansion`, con ID de ejecución de Weights & Biases `d168a336`. El prefijo `p1r8` podría indicar un tamaño de 1,8 mil millones de parámetros en la configuración de entrenamiento, aunque los pesos exportados suman 1,54 mil millones.
 
-Respecto al entrenamiento, la model card se limita a identificar el checkpoint: paso final 149, formato `hf-safetensors`, run de W&B `d168a336` y ruta original dentro de un directorio de runs reanudables. El nombre del run, `mopd-v2-qwen-p1r8-teachers-20261003-115039`, sugiere un esquema de destilacion con multiples profesores sobre una base Qwen de ~1,8B, pero esto es una inferencia a partir del nombre y no una afirmacion documentada por el autor. Tampoco hay datos sobre volumen de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion.
+No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO o aprendizaje por refuerzo. La etiqueta `rlve` y la mención a "teachers" en el nombre del grupo de experimentos sugieren un esquema de destilación o de aprendizaje por refuerzo con modelos profesores, pero no hay documentación que lo confirme. El autor indica que los checkpoints distribuidos conservan el estado de optimizador y RNG cuando está presente, y que debe restaurarse el directorio `checkpoint/` completo antes de reanudar el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: es la capacidad intrinseca de un decoder transformer Qwen2, pero no hay ninguna evaluacion publicada que la cuantifique.
-- Razonamiento, matematicas, codigo y vision: no disponible; el repositorio no documenta ninguna de estas capacidades ni incluye evaluaciones.
-- Tool calling / function calling: no disponible; no hay plantilla de chat ni formato de herramientas declarado.
+- Generación de texto autoregresiva propia de un transformer decoder-only de ~1,5 mil millones de parámetros.
+- Razonamiento y código: capacidad esperable por la familia Qwen2, pero no verificada ni documentada para este checkpoint.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, audio, vision): no disponible.
-- Uso previsto declarado: preservacion de un checkpoint de entrenamiento para reproducibilidad y reanudacion de experimentos. No es un modelo instruction-tuned y no se ofrece como tal.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Reproducibilidad de experimentos: el repositorio conserva el estado exacto (paso 149) de un run concreto, por lo que sirve para replicar resultados de un articulo o informe interno comparando el mismo checkpoint bit a bit.
-- Reanudacion de entrenamientos interrumpidos: al incluir checkpoints distribuidos de Megatron en el directorio `checkpoint/`, permite continuar el entrenamiento desde el paso 149 en lugar de reiniciarlo.
-- Investigacion sobre destilacion con multiples profesores: si el nombre del run refleja realmente un esquema `mopd` con profesores Qwen 1.8B, este checkpoint es un punto de comparacion util para medir la evolucion de la destilacion a lo largo de los pasos.
-- Baseline en experimentos de alineacion: un modelo denso de 1,54B sin instruction tuning sirve como referencia de partida para medir la ganancia de tecnicas posteriores (SFT, DPO, RLHF) en la misma escala.
-- Punto de partida para fine-tuning propio: al ser un checkpoint pequeno, se puede adaptar con LoRA o QLoRA en una unica GPU consumer para tareas concretas, asumiendo que antes hay que validar que la licencia lo permite (actualmente no declarada).
-- Experimentacion local en hardware modesto: con 1,54B de parametros, el modelo cabe en GPUs de gama media y permite pruebas de generacion, analisis de representaciones internas o extraccion de activaciones sin infraestructura dedicada.
-- Auditoria de artefactos de entrenamiento: util para equipos que necesiten inspeccionar como se serializan los checkpoints de Megatron a safetensors y que estructura de ficheros genera este pipeline.
+- Reproducción de experimentos: restaurar el directorio `checkpoint/` con el estado de optimizador y RNG para reanudar el entrenamiento en el paso 149 y comparar con otras variantes del grupo `mopd-v2-qwen-p1r8-teachers`.
+- Auditoría de linaje: inspeccionar los pesos y metadatos para verificar la evolución del entrenamiento dentro del proyecto `rlve`.
+- Investigación sobre destilación con profesores: analizar si el esquema "teachers" del nombre del grupo produce diferencias medibles frente a checkpoints sin profesores.
+- Evaluación comparativa interna: usar el checkpoint como línea base de 1,5 mil millones de parámetros en pruebas controladas del propio equipo.
+- Estudio de estabilidad del entrenamiento: comparar el paso 149 con checkpoints posteriores del mismo experimento para detectar divergencias o sobreajuste.
+- Docencia y experimentación académica: servir como ejemplo de artefacto de investigación archivado con trazabilidad de W&B, sin pretensión de uso en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ninguna otra tarea, y la busqueda web no ha devuelto ninguna referencia tecnica al modelo (los resultados obtenidos eran anuncios de compraventa sin relacion alguna con el proyecto).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (valores calculados a partir de los 1,54B de parametros, no publicados por el autor):
-  - FP16/BF16: aproximadamente 3,1 GB de pesos, mas cache KV y activaciones; en la practica entre 4 y 6 GB segun longitud de contexto y tamano de lote.
-  - INT8: aproximadamente 1,6 GB de pesos; alrededor de 3 GB en total.
-  - INT4: aproximadamente 0,8-1 GB de pesos; alrededor de 2 GB en total.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM para FP16 (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, L4, A10G). Para INT4 basta con 4-6 GB, por lo que tambien es viable en iGPU con memoria unificada o en CPU.
-- Cabe en GPU consumer: si, en practicamente toda la gama media y alta actual, e incluso en portatiles con 6-8 GB de VRAM si se cuantiza.
-- Opciones de despliegue: Hugging Face Transformers como via directa; vLLM y TGI para servido con batching continuo; llama.cpp y Ollama requieren convertir previamente los pesos safetensors a GGUF, ya que el repositorio no publica cuantizaciones.
-- Latencia y throughput estimados: no disponibles. Al no existir evaluacion publicada ni configuracion de referencia (longitud de contexto, batch, precision), cualquier cifra seria especulativa.
+- VRAM estimada para inferencia en FP16: en torno a 3,1 GB solo para pesos, más overhead de activaciones y caché KV; con contexto largo puede requerir 5-8 GB.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 1,6-2 GB para pesos.
+- VRAM estimada en cuantización de 4 bits: aproximadamente 0,8-1,2 GB para pesos (si se generan variantes GGUF, no documentadas).
+- GPU recomendadas: cualquier GPU consumer con 8 GB o más (RTX 3060, RTX 4060, RTX 4070) para FP16 con contexto moderado; A100/H100 no son necesarias por el tamaño del modelo.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 12 GB y superiores.
+- Opciones de despliegue: al no haber variantes GGUF ni configuraciones publicadas, el despliegue requeriría cargar los safetensors con `transformers` o convertirlos manualmente a GGUF para llama.cpp/Ollama; vLLM y TGI serían viables si se dispone de la configuración original del tokenizador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La comparativa se establece con modelos densos de escala ~1-2B ampliamente documentados. Los datos de las alternativas proceden de su documentacion publica, no de este repositorio; para el modelo analizado, la mayoria de campos no estan disponibles.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| rlve-archive-mopd-v2...-CantorExpansion (este) | 1,54B | no disponible | no disponible | Hugging Face, 0 descargas |
-| Qwen2.5-1.5B | ~1,54B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| Llama-3.2-1B | ~1,24B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, con gating |
-| Gemma 2 2B | ~2,6B | 8.192 tokens | Gemma Terms of Use | Hugging Face, con gating |
+| Este checkpoint (`rlve-archive-mopd-v2-qwen-p1r8-...`) | 1,54 B | no disponible | no disponible | 5 descargas, archivo de investigación |
+| Qwen2-1.5B | 1,54 B | 32 768 tokens (versión oficial) | Apache 2.0 (versión oficial) | Amplia, con variantes GGUF y cuantizaciones |
+| Qwen2.5-1.5B | 1,54 B | 32 768 tokens (versión oficial) | Apache 2.0 (versión oficial) | Amplia, con variantes GGUF y cuantizaciones |
+| SmolLM2-1.7B | 1,7 B | 8 192 tokens | Apache 2.0 | Amplia |
 
-No hay datos de rendimiento comparables para el modelo analizado, por lo que no es posible establecer una comparacion cuantitativa de calidad. En terminos practicos, las alternativas citadas son modelos publicados con licencia explicita, contexto documentado y soporte en los principales runners, mientras que este repositorio es un checkpoint de investigacion sin garantias de ningun tipo.
+La comparación se basa en el tamaño de parámetros; no hay datos de rendimiento de este checkpoint que permitan contrastarlo con las alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo publicado: es un checkpoint intermedio archivado, sin model card descriptiva, sin evaluacion y sin garantia de funcionamiento fuera del pipeline que lo genero.
-- Licencia no declarada: al no especificarse licencia, no hay autorizacion explicita de uso comercial. En ausencia de licencia, hay que asumir reserva de derechos y contactar con el autor antes de cualquier uso productivo.
-- Riesgo de alucinacion: no evaluado. Al no haber datos de alineacion ni de evaluacion de veracidad, se debe asumir un comportamiento equivalente al de un modelo base sin ajustar, con alta propension a generar contenido plausible pero incorrecto.
-- Ausencia de instruction tuning: no hay plantilla de chat ni formato de prompt documentado, por lo que no cabe esperar seguimiento de instrucciones fiable.
-- Idiomas no especificados: se desconoce que lenguas cubre el entrenamiento. No se puede asumir un buen rendimiento en castellano.
-- Contexto desconocido: se ignora la ventana maxima soportada. Usar secuencias largas sin verificacion previa puede producir degradacion o errores.
-- Sesgos: no documentados ni medidos. Cualquier sesgo presente en los datos de entrenamiento (no publicados) se traslada al modelo sin mitigacion conocida.
-- Sin soporte de la comunidad: 0 descargas y 0 likes implican ausencia total de validacion externa, issues resueltos o ejemplos de uso.
-- Pesos en precision completa: el repositorio no incluye cuantizaciones, de modo que desplegarlo en entornos con poca memoria requiere un paso adicional de conversion y validacion.
-- Trazabilidad limitada: el unico identificador del experimento es el run de W&B `d168a336`, sin publicacion asociada que explique la metodologia.
+- Licencia no declarada: no se puede asumir uso comercial ni redistribución sin consultar al autor.
+- Sin idiomas declarados: se desconoce el soporte multilingüe real.
+- Sin documentación de contexto, tokenizador ni plantilla de chat: el uso directo con `transformers` puede requerir reconstruir la configuración original.
+- Riesgo de alucinación y sesgos: no evaluados; al ser un checkpoint intermedio de investigación, no ha pasado filtros de seguridad ni alineamiento documentados.
+- Checkpoint intermedio (paso 149): no es un modelo final; puede presentar inestabilidad o calidad inferior a un modelo entrenado por completo.
+- Estado de optimizador y RNG incluido: aumenta el tamaño del repositorio y requiere restaurar el directorio `checkpoint/` completo para reanudar correctamente.
+- Sin benchmarks publicados: imposible validar su calidad frente a alternativas.
+- Uso en producción no recomendado: es un artefacto de archivo con 5 descargas y sin mantenimiento declarado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/davidheineman/rlve-archive-mopd-v2-qwen-p1r8-teachers-20261003-11-03-cantorexpansion-104886a6e7e6
-- Paper: no disponible
-- Blog o informe tecnico: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-- Run de Weights & Biases: ID `d168a336` citado en la model card, sin URL publica proporcionada
-- Nota sobre la busqueda web: no se ha encontrado ninguna referencia tecnica al modelo. Los resultados devueltos por el buscador eran listados de compraventa de articulos sin relacion con el proyecto.
+- Perfil del autor: https://huggingface.co/davidheineman
+- Ejecución de W&B (ID `d168a336`): no disponible como enlace directo
+- Paper, blog o repositorio del proyecto `rlve`: no disponibles en la información proporcionada

@@ -2,102 +2,87 @@
 
 ## Resumen
 
-Cohere Transcribe 2.0 Nano Core ML es una conversión a Core ML del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0-nano, desarrollado originalmente por Cohere. La conversión la firma el usuario ysrdevs y está pensada para ejecutar la transcripción de voz de forma local en equipos macOS, sin depender de servicios en la nube. El paquete se distribuye como tres submodelos Core ML (Frontend, Encoder8 y Decoder8) con pesos cuantizados a 8 bits, más un vocabulario y un fichero de especificación.
+Cohere Transcribe 2.0 Nano (Core ML) es una conversión del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0-nano, publicada por el usuario ysrdevs, para su ejecución local en Apple Silicon mediante Core ML. El modelo original lo desarrolla Cohere Labs y esta conversión lo empaqueta en tres programas Core ML (frontend de extracción de características, encoder y decoder) más un cuarto opcional para marcas de tiempo por palabra, con pesos de 8 bits y un peso total de 448 MB en disco. El objetivo es ofrecer transcripción de voz totalmente offline en macOS, sin dependencias de servicios en la nube ni de frameworks de Python en tiempo de ejecución.
 
-El modelo resuelve el problema de la transcripción y el dictado multilingüe en local, con una latencia muy baja: según la model card, 17 segundos de audio se transcriben en unos 0,2 segundos en un Mac Studio con M3 Ultra. Soporta 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino) y permite tanto transcripción literal como texto "ordenado" (con puntuación y formato).
+La arquitectura es un modelo encoder-decoder de reconocimiento de voz, con entrada de audio mono a 16 kHz en ventanas de hasta 35 segundos y salida de tokens de texto decodificados de forma voraz. Soporta 14 idiomas con detección automática de idioma, salida con puntuación y mayúsculas, y modo verbatim o texto limpio. La licencia Apache 2.0 facilita su integración en aplicaciones comerciales.
 
-Es relevante ahora porque ofrece una alternativa de inferencia privada en el dispositivo para dictado y subtitulado, con licencia Apache 2.0 y sin necesidad de GPU dedicada. Su integración de referencia es Dotspeak, una aplicación de dictado libre para macOS, aunque cualquier runtime compatible con Core ML puede cargar los ficheros.
+Su relevancia radica en que traslada un modelo ASR multilingüe a inferencia puramente on-device en Mac, un escenario donde las alternativas suelen depender de Whisper en formatos GGUF o de APIs externas. Con 448 MB y requisitos de macOS 15 o superior, es una opción ligera para aplicaciones nativas Swift que necesiten transcripción privada y de baja latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (conversión a Core ML en tres submodelos: Frontend, Encoder8, Decoder8) |
-| Parametros totales | no disponible (repo de 0,4 GB; pesos en 8 bits) |
+| Arquitectura | Encoder-decoder de reconocimiento del habla, exportado como tres programas Core ML (Frontend, Encoder8, Decoder8) más Timing8 opcional |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 35 segundos de audio por ventana (560.000 muestras a 16 kHz); audio más largo se trocea en silencios |
-| Tipos de cuantizacion | Pesos a 8 bits (Encoder8 y Decoder8); Frontend en 32 bits |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh; opción de detección automática (token 21) |
+| Longitud de contexto | Ventanas de audio de hasta 35 segundos (560.000 muestras a 16 kHz); decodificación limitada a 512 tokens |
+| Tipos de cuantizacion | Pesos de 8 bits (paleta k-means por tensor en encoder y timing; lineal simétrica por canal en decoder); activaciones en float16 |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas, con detección automática) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (.mlmodelc compilado y .mlpackage), más vocab.json, spec.json y mel_filters.f32 |
-| Requisitos de sistema | macOS 15 o superior (el decoder usa estado persistente de Core ML) |
-| Tamano del repo | 0,4 GB |
+| Formato de pesos | Core ML (.mlmodelc compilado y .mlpackage), más vocab.json, spec.json, mel_filters.f32 y timing.json |
 
 ## Arquitectura y entrenamiento
 
-La model card del autor no detalla la arquitectura interna del modelo original más allá de describir el pipeline de inferencia. El modelo base es CohereLabs/cohere-transcribe-2.0-nano, de Cohere, y esta conversión lo divide en tres piezas con tamaños fijos. El Frontend convierte hasta 35 segundos de audio mono a 16 kHz en representaciones tipo mel (32 bits, 3,3 MB). El Encoder8 procesa esas representaciones y genera las claves y valores de atención cruzada (cross_k, cross_v) con forma (4, 8, 438, 128), con pesos cuantizados a 8 bits (352 MB). El Decoder8 genera el texto token a token, con pesos a 8 bits (73 MB) y un estado de Core ML de 8 búferes que mantiene la memoria de la generación.
+El modelo base es un sistema encoder-decoder de reconocimiento automático del habla. La conversión Core ML lo divide en cuatro componentes: `Frontend` (extracción de log-mel a partir de audio crudo, float32, 3,3 MB), `Encoder8` (encoder de audio y proyecciones de atención cruzada, 352 MB con cuantización de paleta k-means de 8 bits por tensor), `Decoder8` (decoder autorregresivo de texto, un token por llamada, 73 MB con cuantización lineal simétrica de 8 bits por canal) y `Timing8` (opcional, puntuaciones para marcas de tiempo por palabra, una cada 80 ms de audio, 153 MB con paleta de 8 bits y última capa en float32). El decoder usa modelos con estado de Core ML para mantener la caché de autoatención, lo que exige macOS 15 o superior.
 
-El proceso de conversión se realizó en la revisión 5c711e69110b7a9759876fe2e1ad4d831ab7bdc8 del modelo original. Se eliminaron las partes que estiman la marca temporal de cada palabra. La decodificación es autorregresiva: se alimenta primero un prompt de seis tokens (13764, 7, 4, 5, luego 221 para texto literal o 222 para texto ordenado, y después el token de idioma) y se reinyecta cada next_token en la posición siguiente hasta el token de parada 3 o hasta 512 tokens con el prompt. El vocabulario reserva los tokens 0 a 254 para marcas, 255 a 510 para bytes individuales y el resto para UTF-8 con ▁ como separador de espacio.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original en la información proporcionada.
+La decodificación es voraz, con un prompt fijo de seis tokens que incluye el modo de salida (verbatim o limpio) y el identificador de idioma; el id 21 activa la detección automática. El vocabulario tiene 16.384 entradas y la detokenización distingue ids especiales (0-254), bytes crudos (255-510) y piezas UTF-8 con el prefijo ▁ para espacios. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Transcripción de voz a texto en 14 idiomas, con opción de detección automática del idioma.
-- Dos modos de salida: transcripción literal ("as said") y texto ordenado ("tidied"), con token dedicado para cada uno.
-- Procesamiento local en el dispositivo mediante Core ML, sin envío de audio a servidores externos.
-- Segmentación automática de audio largo: los clips de más de 35 segundos se cortan en momentos de silencio y se transcriben por partes.
-- Inferencia de baja latencia: 17 segundos de voz en unos 0,2 segundos en un Mac Studio M3 Ultra.
-- Reproducibilidad verificada: 80 de 80 ejecuciones sobre los mismos clips dieron el mismo texto que el modelo original en PyTorch.
-- No incluye marcas de tiempo por palabra (se eliminaron en la conversión).
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; el modelo es específicamente de ASR.
+- Transcripción de voz a texto multilingüe en 14 idiomas con detección automática de idioma.
+- Salida con puntuación y mayúsculas, en modo verbatim o en modo texto limpio.
+- Marcas de tiempo por palabra opcionales mediante el modelo Timing8, con resolución de 80 ms.
+- Procesamiento de ventanas de audio de hasta 35 segundos, con regla de troceado descrita en spec.json.
+- Ejecución totalmente offline en Apple Silicon mediante Core ML, sin llamadas a red.
+- Inferencia con pesos de 8 bits y activaciones float16, con reparto de cómputo configurable por componente (CPU, GPU o ambos).
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Dictado en macOS: integrado en Dotspeak, permite escribir texto en cualquier aplicación del sistema mediante voz, con la ventaja de que el audio no sale del equipo y la latencia es de décimas de segundo.
-- Subtitulado local de vídeo: procesar pistas de audio en lotes, troceando los clips largos en ventanas de 35 segundos cortadas en silencios, para generar subtítulos en cualquiera de los 14 idiomas soportados.
-- Transcripción de reuniones y notas de voz: convertir grabaciones en actas o notas de texto sin depender de APIs externas, útil en entornos con requisitos de privacidad o sin conectividad.
-- Accesibilidad: dictado por voz para usuarios con movilidad reducida o para personas que necesitan escribir en otro idioma, con detección automática del idioma hablado.
-- Aplicaciones de atención al cliente o asistentes de voz en local: como componente ASR dentro de un pipeline mayor que después pase el texto a un LLM, manteniendo el audio en el dispositivo.
-- Investigación y evaluación de ASR: al ser una conversión fiel y verificada del modelo original, sirve para comparar el rendimiento de PyTorch frente a Core ML en el mismo hardware, o para experimentar con cuantización a 8 bits.
-- Herramientas de transcripción para periodistas o investigadores de campo: procesar entrevistas en un portátil Mac sin conexión y sin subir material sensible a la nube.
+- Transcripción de reuniones en local: una aplicación macOS puede capturar audio del sistema, trocearlo en ventanas de 35 segundos y transcribir con el encoder y decoder Core ML, manteniendo los datos en el dispositivo.
+- Subtitulado de vídeo con marcas de tiempo: el modelo Timing8 proporciona puntuaciones cada 80 ms, lo que permite alinear subtítulos por palabra en editores de vídeo nativos de Mac.
+- Dictado por voz en aplicaciones de escritorio: la integración en Swift mediante `MLModel(contentsOf:)` permite añadir dictado multilingüe a editores de texto sin depender de servicios externos.
+- Actas y notas de voz en entornos con requisitos de privacidad: al ejecutarse completamente offline, es adecuado para sectores como salud o legal donde no se permite enviar audio a la nube.
+- Búsqueda y indexación de archivos de audio: la transcripción por lotes con detección automática de idioma permite generar índices de texto sobre grabaciones en 14 idiomas.
+- Herramientas de accesibilidad: transcripción en tiempo real de conversaciones para personas con dificultades auditivas, con salida puntuada y limpia para su lectura.
+- Aplicaciones de investigación lingüística: el modo verbatim y las marcas de tiempo facilitan el análisis de corpus orales con alineación temporal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta una métrica de fidelidad y latencia:
-
-| Metrica | Resultado |
-|---|---|
-| Coincidencia con el modelo original en PyTorch | 80 de 80 ejecuciones con el mismo texto |
-| Latencia en Mac Studio (M3 Ultra) | 17 s de audio transcritos en ~0,2 s |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 448 MB para los tres .mlmodelc más vocab.json; el repo completo ocupa 0,4 GB.
-- Memoria: no se especifica un mínimo; el decoder mantiene 8 búferes de estado en Core ML, por lo que se recomienda un Mac con al menos 8 GB de RAM unificada.
-- Hardware: cualquier Mac con macOS 15 o superior. La model card recomienda ejecutar Frontend y Decoder8 en la CPU y Encoder8 en la GPU; el decoder es lento en la GPU.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica, el paquete es exclusivamente Core ML para Apple Silicon y macOS.
-- Consumer GPU: no aplica en el sentido de GPUs NVIDIA/AMD; el equivalente es el chip Apple (M1 en adelante) con Neural Engine y GPU integrada.
-- Opciones de despliegue: Core ML mediante MLModel(contentsOf:) en Swift, o coremltools en Python; la aplicación de referencia es Dotspeak.
-- Throughput: aproximadamente 85 veces más rápido que tiempo real en un M3 Ultra (17 s en 0,2 s); no se dispone de cifras para otros chips.
+- Espacio en disco: 448 MB para los pesos en 8 bits; el repositorio completo ocupa 0,6 GB.
+- Memoria: no se especifica un requisito de RAM o VRAM; el encoder y el decoder se cargan como modelos Core ML independientes.
+- Hardware: Apple Silicon (Mac con chip M1 o posterior); la model card indica ejecución en Apple Silicon.
+- Sistema operativo: macOS 15 o superior, necesario por el uso de modelos Core ML con estado en el decoder.
+- Reparto de cómputo recomendado en el ejemplo: Frontend en CPU, Encoder8 en CPU y GPU, Decoder8 en CPU.
+- Despliegue: Core ML de forma nativa; no se documentan opciones con vLLM, llama.cpp, Ollama ni TGI, al ser un modelo ASR convertido a Core ML.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formato |
+| Modelo | Tipo | Idiomas | Contexto de audio | Licencia | Formato |
 |---|---|---|---|---|---|
-| Cohere Transcribe 2.0 Nano Core ML (este) | no disponible (8 bits) | 35 s por ventana | 14 | Apache 2.0 | Core ML |
-| CohereLabs/cohere-transcribe-2.0-nano (original) | no disponible | 35 s por ventana | 14 | Apache 2.0 | PyTorch |
-| Whisper (variantes de OpenAI) | 39 M a 1,55 B según variante | 30 s por ventana | ~99 | MIT | PyTorch, GGUF, Core ML, etc. |
+| Cohere Transcribe 2.0 Nano (Core ML) | Encoder-decoder ASR, 8 bits | 14 | 35 s por ventana | Apache 2.0 | Core ML |
+| CohereLabs/cohere-transcribe-2.0-nano (original) | Encoder-decoder ASR | 14 | no disponible | Apache 2.0 | no disponible |
+| Whisper (variantes GGUF/Core ML) | Encoder-decoder ASR | multilingüe | 30 s por ventana | MIT | GGUF, Core ML, etc. |
 
-La comparación con Whisper se ofrece como referencia de categoría, pero no se dispone de datos de benchmarks que permitan comparar la precisión de ambos modelos en la información proporcionada. La ventaja principal de esta conversión frente al original es la ejecución nativa en macOS con Core ML y pesos a 8 bits; frente a Whisper, el soporte de idiomas es menor (14 frente a ~99).
+La comparación se limita a los datos disponibles; no se dispone de cifras de rendimiento del modelo original ni de alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en macOS 15 o superior; no es portable a Linux, Windows ni GPUs NVIDIA.
-- Ventana máxima de 35 segundos por segmento; los audios largos dependen de un troceado correcto en silencios, lo que puede partir palabras si no hay pausas claras.
-- No genera marcas de tiempo por palabra, lo que limita su uso en subtitulado con sincronización fina.
-- El audio debe ser mono, 16 kHz y flotante de 32 bits; hay que añadir un ruido gaussiano muy leve (0,00001 × normal estándar) sobre las muestras de voz, porque el silencio perfecto puede producir palabras espurias.
-- Riesgo de alucinación en pasajes de silencio o ruido, inherente a los modelos ASR autorregresivos.
-- No se documentan sesgos específicos por idioma o acento; al ser una conversión fiel del original, hereda los sesgos del modelo de Cohere.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base de Cohere por si hubiera condiciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una conversión reciente y poco validada por la comunidad.
-- El autor no publica métricas de WER ni comparativas de precisión frente al original más allá de la coincidencia exacta en 80 ejecuciones.
+- El modelo procesa ventanas de hasta 35 segundos; audios más largos requieren troceado según la regla de spec.json, con riesgo de errores en las fronteras.
+- La decodificación está limitada a 512 tokens por ventana, lo que acota la longitud de transcripción por segmento.
+- Requiere macOS 15 o superior y Apple Silicon; no es portable a otros sistemas operativos ni a GPU no Apple.
+- El ejemplo de uso añade dither (ruido gaussiano de 1e-5) a las muestras válidas; sin él, el silencio digital puede degradar la transcripción.
+- No se dispone de información sobre sesgos, tasas de alucinación ni evaluación por idioma en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia y condiciones del modelo base CohereLabs/cohere-transcribe-2.0-nano.
+- Al ser una conversión comunitaria (ysrdevs), no está respaldada oficialmente por Cohere Labs; conviene validar la calidad frente al modelo original antes de producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ysrdevs/cohere-transcribe-2.0-nano-coreml
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Aplicación Dotspeak: https://github.com/ysrdevs/dotspeak
-- Scripts de conversión: https://github.com/ysrdevs/dotspeak/tree/main/Scripts/convert
-- Referencia en Python: https://github.com/ysrdevs/dotspeak/blob/main/Scripts/convert/reference.py
-- Implementación en Swift: https://github.com/ysrdevs/dotspeak/blob/main/Sources/Dotspeak/Speech/Nano.swift
+- Revisión del modelo base usada: 5c711e69110b7a9759876fe2e1ad4d831ab7bdc8

@@ -62,6 +62,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Stage-2 Top-20 Cross-Encoder Reranking for Indonesian RAG",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID Top-20 Pools",
+      "metric": "Asymmetric Slang nDCG@10 (Merged FP16, n=500)",
+      "value": 0.8534
+    },
+    {
+      "task": "Stage-2 Top-20 Cross-Encoder Reranking for Indonesian RAG",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID Top-20 Pools",
+      "metric": "Regional Code-Mix nDCG@10 (Merged FP16, n=500)",
+      "value": 0.8553
+    },
+    {
+      "task": "Stage-2 Top-20 Cross-Encoder Reranking for Indonesian RAG",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID Top-20 Pools",
+      "metric": "Long-Context Traps nDCG@10 (Merged FP16, n=300)",
+      "value": 0.4433
+    },
+    {
+      "task": "Stage-2 Top-20 Cross-Encoder Reranking for Indonesian RAG",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID Top-20 Pools",
+      "metric": "TyDiQA-ID Validation nDCG@10 (Merged FP16, n=565)",
+      "value": 0.9759
+    },
+    {
+      "task": "Stage-2 Top-20 Cross-Encoder Reranking for Indonesian RAG",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID Top-20 Pools",
+      "metric": "TyDiQA-ID Validation Recall@10 (Merged FP16, n=565)",
+      "value": 0.9841
+    }
+  ],
   "sources": []
 }

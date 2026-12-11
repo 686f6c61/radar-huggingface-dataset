@@ -2,106 +2,131 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Culmination es una release de inferencia comprimida del modelo Qwen4-35B-A3B-FP8 de Qwen, publicada por el usuario moon-lunetta en Hugging Face. Su objetivo es ejecutar un modelo de arquitectura mixture-of-experts (MoE) de gran tamano en GPUs de clase 16 GB, combinando ejecucion de pesos MoE comprimidos, lookup de positional embeddings comprimido, atencion dispersa con estado TurboQuant, un indexer comprimido en INT8 y volcado de paginas ShadowKV a memoria host. El resultado es un modelo capaz de mantener contextos logicos de hasta 1.048.576 tokens con un pico de VRAM de aproximadamente 14,3 GB en una Tesla T4.
+Qwen4-35B-A3B-Culmination v4 es una versión comprimida y destilada del modelo Qwen4-35B-A3B-FP8 del equipo Qwen, publicada por el usuario moon-lunetta. El objetivo declarado es ejecutar un modelo de arquitectura MoE de gran tamaño en máquinas con 16 GB de VRAM y 32 GB de RAM (perfil P1) o con 8 GB de VRAM y 16 GB de RAM (perfil P2), mediante cuantización mixta de expertos y destilación KL contra el modelo FP8 editado.
 
-El modelo se distribuye con codigo propio (`custom_code`) y requiere `trust_remote_code=True` para cargarse. Segun los safetensors, el checkpoint contiene 15.393.425.911 parametros, aunque el nombre comercial hace referencia a 35B totales y 3B activos por token, lo que sugiere que los pesos almacenados corresponden a una representacion comprimida o parcial del modelo original. La licencia es Apache 2.0 y los idiomas declarados son ingles y japones.
+El repositorio incluye, además de los pesos, el motor de inferencia propio (`qwen4_culmination_vllm/`) y un sidecar opcional de razonamiento en bucle (`looped/`). Incorpora un adaptador LoRA multilingüe fusionado y una edición de rango 2 procedente de una variante sin censura, ambos con licencia Apache-2.0. El pipeline declarado es image-text-to-text, por lo que el modelo mantiene capacidades de visión.
 
-Es relevante ahora porque demuestra una via practica para servir modelos MoE de gran contexto en hardware consumer y de gama media, con mediciones verificadas de throughput, VRAM y RAM. No obstante, el autor advierte explicitamente de que la release esta en desarrollo activo y de que la generacion de razonamiento largo (4.096+ tokens con `reasoning_effort` en `high` o `xhigh`) puede no emitir EOS y entrar en bucles repetitivos, por lo que no debe considerarse lista para produccion sin validacion adicional.
+La relevancia actual reside en la combinación de tres técnicas en un mismo paquete: cuantización mixta por expertos, decodificación especulativa por n-gram con verificación en grafo CUDA y reutilización de prefijo sobre capas de atención lineal. Los datos de rendimiento publicados están medidos en una L40S con los límites de memoria aplicados, con velocidades de decodificación de 45 a 71 tok/s en contexto corto para P1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) transformer con atencion dispersa comprimida; codigo propio (`qwen4_culmination`) |
-| Parametros totales | 15.393.425.911 segun safetensors; el nombre indica 35B totales / 3B activos |
-| Parametros activos | 3B (segun denominacion A3B; no verificado en la informacion disponible) |
-| Longitud de contexto | Hasta 1.048.576 tokens logicos validados; presupuestos de 262.144 tokens de thinking y 131.072 de respuesta |
-| Tipos de cuantizacion | Pesos comprimidos, positional embeddings comprimidos, indexer INT8, atencion `k4v3_hadamard` (4-bit keys, 3-bit values) por defecto y `k3qjl_v3` (3-bit, alta recall) opcional; tag 8-bit |
-| Idiomas soportados | Ingles y japones |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con codigo Python propio; tamano del repo 37,8 GB |
+| Arquitectura | MoE transformer con capas de atención lineal (qwen4_moe) |
+| Parametros totales | 17.649.375.607 (según safetensors); el nombre del modelo indica 35B-A3B |
+| Parametros activos | no disponible (el nombre sugiere A3B, 3B activos) |
+| Longitud de contexto | 262.144 tokens verificados en P1; 131.072 en P2 |
+| Tipos de cuantizacion | FP8 (base), cuantización mixta de expertos; caché KV en bf16, fp8_e4m3 y tq6 (6 bits) |
+| Idiomas soportados | en, ja, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con varias capas de compresion orientadas a reducir el coste de memoria en inferencia. Los pesos MoE se ejecutan comprimidos, el lookup de positional embeddings se realiza desde CPU (con opcion de memory mapping), y el estado de atencion usa TurboQuant: por defecto `k4v3_hadamard` (claves a 4 bits, valores a 3 bits con rotacion Hadamard) y, como alternativa de alta recall, `k3qjl_v3` (3 bits con QJL). El indexer de atencion dispersa opera en INT8 y las paginas frias de la cache KV se vuelcan a memoria host mediante ShadowKV, manteniendo un pool residente en GPU de 131.072 tokens.
+El modelo parte de Qwen4-35B-A3B-FP8, una arquitectura MoE con capas de atención lineal, y se construye mediante una edición de pesos de rango 2 procedente de OpenUncensored/Qwen4-35B-A3B-Uncensored (commit 0b86787a) y la fusión del adaptador LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA. Sobre ese modelo editado se aplica cuantización de precisión mixta por expertos y destilación KL, de modo que el resultado aproxima el comportamiento del FP8 original con una huella de memoria mucho menor.
 
-El modelo base es Qwen4-35B-A3B-FP8. La model card describe un proceso de calibracion de pesos y una destilacion con router congelado: el KL medio frente al FP8 oficial paso de 0,0150998 a 0,0036498 tras la calibracion, y de 0,0046405 a 0,0048827 en la destilacion (pequeno retroceso divulgado explicitamente). La tasa de exito en instrucciones restringidas subio de 0,71875 a 1,0 sobre el conjunto de prompts de destilacion. No se detalla el volumen ni la composicion del dataset de entrenamiento original de Qwen4, ni si hubo RLHF o DPO en esta release.
+El motor de inferencia incorpora varias innovaciones técnicas destacables. La caché KV admite tres formatos con costes medidos de 20.480 bytes por token en bf16, 10.240 en fp8_e4m3 y 7.760 en tq6 para las 10 capas de atención, más 640 bytes por token de claves de índice. La decodificación especulativa genera hasta 7 tokens por ronda mediante coincidencia de sufijo más larga (n-gram) sobre el prompt y el texto generado, verifica el borrador en una pasada forward de 8 filas capturada en grafo CUDA y conserva el prefijo correcto más largo, con un guardián que mide el tiempo real y pausa el borrador cuando no compensa. La reutilización de prefijo reanuda desde un estado guardado de las capas de atención lineal cuando la petición comparte tokens iniciales con la anterior.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con niveles de esfuerzo configurables: `off`, `low`, `high` y `xhigh`.
-- Modo thinking con presupuesto independiente del de respuesta: hasta 262.144 tokens de razonamiento y 131.072 de respuesta.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), segun el campo pipeline del repositorio.
-- Contexto largo: recuperacion tipo needle-in-a-haystack validada a 64K tokens y prueba de memoria completada a 1.048.576 tokens.
-- Multilinguee limitado a ingles y japones declarados.
-- Presets de muestreo `auto` y `phase_aware` (temperatura 0,9 en fase think y 0,6 en fase answer, top-p 0,95, top-k 20).
-- Retencion opcional del razonamiento previo en conversaciones multi-turno (`preserve_thinking`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad verificada; el razonamiento largo presenta fallos conocidos.
+- Generación de texto y razonamiento, con modo de pensamiento opcional mediante etiquetas think.
+- Generación de código: la suite de calidad reporta un 76,5% en MBPP.
+- Matemáticas: 76,5% en la suite de matemáticas de 200 ítems.
+- Tool calling y function calling: 95,0% de éxito en llamadas a herramientas en la suite medida.
+- Respuesta a imágenes (image QA): 94,3% en la suite de 200 ítems.
+- Capacidades multilingües en inglés, japonés y chino, reforzadas por el adaptador multilingüe fusionado.
+- Razonamiento en bucle opcional: las capas 12 a 27 se ejecutan dos o tres veces por token dentro de las etiquetas think y una vez tras cerrarlas.
+- Decodificación especulativa y reutilización de prefijo integradas en el motor propio.
+- Compatibilidad con endpoints (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Analisis de documentos extensos: el modelo puede ingerir hasta 1.048.576 tokens logicos con un pico de VRAM de 14,3 GB, lo que permite resumir o consultar corpus de cientos de miles de palabras en una sola GPU de 16 GB.
-- Recuperacion sobre repositorios de codigo o bases documentales: la atencion dispersa con indexer INT8 y las paginas ShadowKV en host permiten mantener cache KV de gran volumen sin agotar la VRAM.
-- Procesamiento de imagenes con texto asociado: al declarar pipeline `image-text-to-text`, puede emplearse para descripcion de imagenes o respuesta a preguntas visuales en entornos con GPU modesta.
-- Atencion al cliente en japones e ingles: los idiomas declarados y el control de presupuesto de respuesta permiten conversaciones multi-turno con contexto largo, aunque la validacion de calidad solo cubre respuestas cortas.
-- Despliegue en estaciones de trabajo con Tesla T4 o L40S: las mediciones publicadas (11 tok/s en T4 y 20,5 tok/s en L40S en decodificacion corta) permiten planificar capacidad para prototipos y demos internas.
-- Investigacion sobre cuantizacion y atencion dispersa: la release expone esquemas `k4v3_hadamard` y `k3qjl_v3`, util para experimentar con compromisos entre recall y velocidad en contextos largos.
-- Evaluacion de tecnicas de volcado a host: ShadowKV y el memory mapping de positional embeddings (10,6 GB residentes) sirven como banco de pruebas para servir modelos grandes con RAM limitada.
+- Despliegue en estaciones de trabajo con GPU de consumo: el perfil P2 permite ejecutar el modelo con 8 GB de VRAM y 16 GB de RAM, lo que habilita prototipado local de asistentes multimodales sin infraestructura de centro de datos.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto verificados en P1, el modelo puede resumir o extraer información de contratos, informes o bases de código completas en una sola petición.
+- Agentes con llamadas a herramientas: el 95,0% de éxito en tool-call success lo hace adecuado para orquestar APIs y flujos multi-paso donde la fiabilidad de la llamada es crítica.
+- Asistencia a la programación: con soporte de tool calling y buen rendimiento en MBPP, puede integrarse en pipelines de revisión de código o generación de parches con contexto de repositorio largo.
+- Razonamiento matemático con modo de pensamiento: el bucle opcional de capas 12 a 27 permite activar cómputo adicional por token en problemas de matemáticas, a costa de bajar de 47 a 36 tok/s.
+- Atención al cliente multilingüe: los idiomas en, ja y zh cubren mercados asiáticos y anglófonos, con conversaciones multi-turno beneficiadas por la reutilización de prefijo, que acelera el prefill entre 5,1 y 5,6 veces cuando las peticiones comparten los primeros 4.096 tokens.
+- Transcripción y copia de contexto: la decodificación especulativa acelera entre 1,24 y 1,41 veces las tareas de copia de texto desde el contexto, útil en extracción estructurada y reformateo de documentos.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de inferencia verificado por el autor:
+Calidad frente al FP8 oficial, suites de 200 ítems cada una:
 
-| GPU | Decode corto 64 tok | Decode corto 128 tok | Prefill 4K | Decode 64K | VRAM pico 64K | RAM 64K |
-|---|---:|---:|---:|---:|---:|---:|
-| Tesla T4 16 GB (sm_75) | 11,00 tok/s | 11,01 tok/s | 128,08 tok/s | 8,93 tok/s | 14,85 GB | 17,18 GB |
-| NVIDIA L40S 16 GB cap (sm_89) | 20,51 tok/s | 20,04 tok/s | 1138,58 tok/s | 7,11 tok/s | 14,22 GB | 12,44 GB |
+| Suite | FP8 oficial | Este modelo |
+|---|---|---|
+| Matemáticas | 76,5% | 76,5% |
+| Código (MBPP) | 79,0% | 76,5% |
+| Éxito en tool-call | 91,5% | 95,0% |
+| Image QA | 97,7% | 94,3% |
 
-Validacion de memoria a contexto millon:
+Rendimiento del motor medido en L40S con los límites de memoria aplicados:
 
-| GPU | Contexto logico | Pool residente GPU | Posicion de scan | VRAM pico | RAM host | Gather PCIe |
-|---|---:|---:|---:|---:|---:|---:|
-| Tesla T4 16 GB | 262.144 tokens | 131.072 tokens | 262.143 | 14,03 GB | 18,65 GB | 4,49 ms |
-| Tesla T4 16 GB | 1.048.576 tokens | 131.072 tokens | 1.048.575 | 14,30 GB | 24,35 GB | 4,33 ms |
-| L40S 16 GB cap | 262.144 tokens | 131.072 tokens | 262.143 | 14,03 GB | 18,58 GB | 2,71 ms |
-| L40S 16 GB cap | 1.048.576 tokens | 131.072 tokens | 1.048.575 | 14,30 GB | 24,29 GB | 2,97 ms |
+| Métrica | P1 | P2 |
+|---|---|---|
+| Memoria | 16 GB VRAM / 32 GB RAM | 8 GB VRAM / 16 GB RAM |
+| Contexto verificado (needle in a haystack) | 262.144 tokens | 131.072 tokens |
+| Prefill a esa longitud | 551 tok/s | 139 tok/s |
+| Decodificación en contexto corto | 45–71 tok/s | 11 tok/s (contexto 4k) |
+| Decodificación a esa longitud | 26 tok/s | 13 tok/s |
+| VRAM pico a esa longitud | 14,8 GB | 7,27 GB (de 8,3 GB asumidos) |
 
-Otras metricas publicadas: needle-in-a-haystack a 64K con `k3qjl_v3` 3/3 y `k4v3_hadamard` 3/3 (decode medio de 10,06 y 8,75 tok/s respectivamente); monotonicidad media de tokens de thinking sobre cuatro prompts dificiles de 0,0 (off), 171,5 (low), 1206,5 (high) y 1784,8 (xhigh); tasa de bucles por n-gramas repetidos del 0,0% en la suite corta (<= 768 tokens). No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Decodificación especulativa en P1 con max_context_tokens=16384:
+
+| Prompt | Velocidad frente a decodificación plana | Tokens por ronda |
+|---|---|---|
+| Copia de texto del contexto (código) | 1,24–1,41× | 7,7 |
+| Texto libre, 160 tokens | 0,90–0,97× | 2,8–5,5 |
+| Texto libre, 800 tokens | 0,93–0,97× | 4,0–4,2 |
+| Prompt de código largo (6.800 tokens) | 0,94–0,97× | 5,0 |
+
+Razonamiento en bucle sobre 10 prompts (8 de matemáticas, 2 de código, hasta 1.024 tokens nuevos):
+
+| Métrica | T = 1 | T = 2 | T = 3 |
+|---|---|---|---|
+| Terminados con token de fin | 10/10 | 10/10 | 10/10 |
+| Respuestas correctas (matemáticas / código) | 8/8, 2/2 | 8/8, 2/2 | 8/8, 2/2 |
+| Mismos tokens que T = 1 | — | 4/10 | 3/10 |
+| Velocidad de decodificación | 47 tok/s | 39 tok/s | 36 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 14,0-14,9 GB para contexto de 64K a 1M tokens, segun las mediciones del autor.
-- RAM host: entre 12,4 GB y 24,4 GB segun GPU y contexto; con `ple_mode="mmap"` el footprint residente verificado es de 10,6 GB.
-- GPU validadas: Tesla T4 16 GB (sm_75) y NVIDIA L40S con limite de 16 GB (sm_89).
-- Cabe en GPU consumer de 16 GB (por ejemplo, RTX 4060 Ti 16 GB, RTX 4070 Ti Super 16 GB) siempre que el soporte de sm_89 sea equivalente; no se han publicado pruebas en estas tarjetas.
-- Despliegue: la model card solo documenta carga via `transformers` con `trust_remote_code=True` y el motor propio `inference_engine.generate_chat_fast`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 11 tok/s en T4 y 20,5 tok/s en L40S en decodificacion corta; 8,93 y 7,11 tok/s en decodificacion a 64K; prefill de 128,08 tok/s (T4) y 1138,58 tok/s (L40S) a 4K.
+- VRAM estimada: 14,8 GB pico en P1 con contexto de 262.144 tokens; 7,27 GB pico en P2 con 131.072 tokens.
+- RAM: 32 GB en P1 y 16 GB en P2. En P1, el 15% de las filas de caché KV (unas 222.880 filas en VRAM) reside en memoria de host a contexto máximo.
+- GPU recomendadas: L40S para las mediciones publicadas; por huella de memoria, caben en GPU de consumo de 16 GB (P1) y de 8 GB (P2).
+- Cabe en GPU de consumo: sí, en los perfiles P1 y P2 definidos por el autor.
+- Despliegue: motor propio `qwen4_culmination_vllm` incluido en el repositorio; los pesos son compatibles con transformers. No se documenta soporte de vLLM estándar, llama.cpp, Ollama ni TGI.
+- Latencia: un prefill de 256k tarda unos 8 minutos en P1. Un paso plano de decodificación cuesta 14–18,5 ms y una ronda especulativa 75–111 ms.
+- La decodificación especulativa requiere unos 1,8 GB de VRAM adicionales sobre la caché KV; si no hay espacio, el motor decodifica sin ella. P2 no se probó con especulación.
+- La primera decodificación tras la carga compila kernels y tardó 14 s en P1 y 25 s en P2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-Culmination | 15,39B en safetensors (35B/3B activos nominales) | Hasta 1.048.576 tokens | Apache 2.0 | Hugging Face, codigo propio |
-| Qwen4-35B-A3B-FP8 (modelo base) | 35B totales / 3B activos | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face |
-| Alternativas de clase 16 GB | No disponible | No disponible | No disponible | No disponible |
+| Qwen4-35B-A3B-Culmination (este) | 17,65B en safetensors (nombre 35B-A3B) | 262.144 (P1) | Apache-2.0 | Hugging Face, 150 descargas |
+| Qwen/Qwen4-35B-A3B-FP8 (base) | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored (fuente de la edición) | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA (adaptador) | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, salvo la columna de FP8 oficial de la tabla de calidad.
 
 ## Limitaciones y advertencias
 
-- Release en desarrollo activo: el propio autor la marca como no finalizada.
-- Razonamiento largo defectuoso: con `reasoning_effort` en `high` o `xhigh` y 4.096+ tokens, especialmente en japones y STEM, puede no emitir EOS, entrar en bucles repetitivos en las fases de thinking y answer, y degradar la calidad de texto y formulas. La tasa de bucles del 0,0% solo aplica a prompts cortos (<= 768 tokens).
-- Decodificacion greedy: puede ser mas repetitiva que el muestreo oficial.
-- Idiomas: solo ingles y japones declarados; el rendimiento en castellano no esta validado.
-- Alucinacion: no se han publicado evaluaciones de factualidad; el riesgo no esta cuantificado.
-- Sesgos: no se documentan evaluaciones de sesgo en la model card.
-- Licencia Apache 2.0 permite uso comercial, pero el codigo propio y los esquemas de compresion deben auditarse antes de integrarlos en produccion.
-- Dependencia de `trust_remote_code=True`: ejecuta codigo Python del autor, lo que implica un riesgo de seguridad que debe revisarse.
-- Soporte de tooling limitado: solo se documenta el motor propio; no hay integracion verificada con vLLM, TGI u otros servidores.
-- Diferencia entre parametros nominales (35B/3B) y parametros en safetensors (15,39B): conviene verificar la equivalencia funcional antes de asumir el comportamiento del modelo base.
+- El modelo incorpora una edición de pesos procedente de una variante sin censura, lo que puede reducir los filtros de seguridad del modelo base; conviene evaluar el comportamiento antes de exponerlo a usuarios finales.
+- La cuantización mixta y la destilación KL degradan algunas métricas: código baja de 79,0% a 76,5% e image QA de 97,7% a 94,3% frente al FP8 oficial.
+- La decodificación especulativa puede producir tokens distintos a la decodificación plana: en 4 de 5 prompts de prueba la primera diferencia apareció entre los tokens 14 y 93, por redondeos en bf16 entre la pasada de 8 filas y el paso de una fila.
+- La especulación solo compensa cuando la salida repite el contexto; en texto libre cuesta entre un 3% y un 10% de velocidad.
+- El razonamiento en bucle no mostró diferencias de precisión en los 10 prompts de prueba (problemas fáciles) y reduce la velocidad de 47 a 36 tok/s con T = 3; las ganancias reportadas para el sidecar original no se volvieron a medir.
+- El perfil P2 asume 8,3 GB de VRAM y 16 GB de RAM sin nada más ejecutándose, y no se probó con decodificación especulativa.
+- Idiomas soportados limitados a inglés, japonés y chino; no se declara castellano.
+- La licencia Apache-2.0 permite uso comercial, pero el sidecar en bucle procede de un modelo con licencia MIT y tiene su propio NOTICE.md que debe respetarse.
+- El autor advierte que la velocidad de decodificación varía según la máquina: de 45 a 71 tok/s en contexto corto en tres equipos distintos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/moon-lunetta/Qwen4-35B-A3B-Culmination
+- Modelo en Hugging Face: https://huggingface.co/moon-lunetta/Qwen4-35B-A3B-Culmination
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Fuente de la edición de pesos: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Adaptador multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- Sidecar de razonamiento en bucle: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B

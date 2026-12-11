@@ -2,83 +2,90 @@
 
 ## Resumen
 
-Aerospace-llama3_1_8B_instruct es un ajuste fino (fine-tuning) del modelo meta-llama/Meta-Llama-3.1-8B-Instruct, publicado por el usuario XiaofengAlg en Hugging Face. El modelo está especializado en el dominio aeroespacial (el tag "航空航天" significa exactamente eso en chino) y se ha entrenado con los datasets BAAI/IndustryInstruction y BAAI/IndustryInstruction_Aerospace, orientados a instrucciones técnicas de industria. El objetivo es ofrecer un asistente que responda con mayor precisión en terminología, procedimientos y conceptos del sector aeroespacial que el modelo base genérico.
+Aerospace-llama3_1_8B_instruct es un ajuste fino (fine-tuning) supervisado del modelo Meta Llama 3.1 8B Instruct, desarrollado por el usuario XiaofengAlg y publicado en Hugging Face en septiembre de 2024. El modelo está especializado en el dominio aeroespacial y entrenado con datasets de instrucciones de industria, concretamente BAAI/IndustryInstruction y su variante BAAI/IndustryInstruction_Aerospace. El objetivo es ofrecer un asistente conversacional bilingüe (chino-inglés) que responda con vocabulario y contexto propios del sector aeroespacial, donde los modelos generalistas suelen ser imprecisos.
 
-Arquitectura y tamaño son los del Llama 3.1 8B Instruct original: un transformer decoder-only denso de 8.030.261.248 parámetros (unos 8,03 mil millones), con una ventana de contexto de 128.000 tokens según la especificación de Llama 3.1. El ajuste se distribuye en formato safetensors con un tamaño de repositorio de 16,1 GB, lo que corresponde a pesos en precisión bf16/fp16.
+Técnicamente es un transformer decoder-only denso de 8.030.261.248 parámetros (8B), derivado directamente de la arquitectura Llama 3.1, por lo que hereda su ventana de contexto de 128.000 tokens, su tokenizador de 128.256 entradas y su soporte nativo de tool calling y multilingüismo. El ajuste se realizó con Llama-Factory, el framework de fine-tuning ampliamente usado en la comunidad, y el resultado se distribuye en formato safetensors compatible con transformers y text-generation-inference.
 
-La relevancia del modelo es acotada: se trata de un fine-tuning comunitario con muy poca tracción (3 descargas y 1 like en el momento de la consulta), sin model card pública más allá de los metadatos y sin benchmarks publicados. Resulta útil como ejemplo de adaptación de dominio de Llama 3.1 a un vertical técnico, pero no debe considerarse un modelo validado para producción sin una evaluación propia. El acceso está restringido (gated) y requiere aceptar las condiciones en Hugging Face, además de cumplir la licencia Llama 3.1.
+Su relevancia es acotada pero clara: es un ejemplo de especialización vertical de bajo coste sobre un modelo abierto consolidado, útil para prototipos de asistentes técnicos en aviación, satélites o ingeniería aeronáutica. La ficha se basa únicamente en la información disponible en la model card y los metadatos de Hugging Face; no se han publicado resultados de benchmarks ni detalles del proceso de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only denso (Llama 3.1) |
-| Parametros totales | 8.030.261.248 (aproximadamente 8,03 B) |
+| Parametros totales | 8.030.261.248 (8B) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1 8B Instruct; no verificada en la model card del fine-tuning) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; al ser pesos safetensors de Llama 3.1, son compatibles con cuantizaciones estándar (GGUF, AWQ, GPTQ) mediante herramientas externas |
-| Idiomas soportados | No disponibles de forma explícita; los tags indican "中英文语言模型" (modelo de lenguaje chino-inglés) |
+| Longitud de contexto | 128.000 tokens (heredado de Llama 3.1 8B Instruct) |
+| Tipos de cuantizacion | No disponible en la model card; al ser safetensors es cuantizable a GGUF/AWQ/GPTQ con herramientas estándar (no confirmado por el autor) |
+| Idiomas soportados | Chino e inglés (bilingüe según tags); la lista oficial de idiomas figura como no disponible |
 | Licencia | Llama 3.1 Community License (license:llama3.1) |
 | Formato de pesos | safetensors |
+| Modelo base | meta-llama/Meta-Llama-3.1-8B-Instruct |
+| Metodo de ajuste | Fine-tuning supervisado con Llama-Factory sobre datasets de industria |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Tamano del repositorio | 16,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Meta-Llama-3.1-8B-Instruct, un transformer decoder-only denso con atención por grupos (GQA) y RoPE, entrenado originalmente por Meta con una ventana de contexto de 128.000 tokens y alineado mediante SFT y RLHF (DPO). Sobre esa base, XiaofengAlg aplica un ajuste fino supervisado orientado a instrucciones de dominio, usando los datasets BAAI/IndustryInstruction y BAAI/IndustryInstruction_Aerospace, que aportan pares instrucción-respuesta de temática industrial y aeroespacial.
+El modelo reutiliza íntegramente la arquitectura de Llama 3.1 8B Instruct: un transformer decoder-only denso con atención por grupos (GQA), activación SwiGLU, normalización RMSNorm pre-normativa y embeddings rotatorios (RoPE) con escalado para contexto largo. No hay cambios arquitectónicos respecto al modelo base; el ajuste es puramente de pesos. El tokenizador es el de Llama 3.1, con 128.256 tokens y vocabulario optimizado para multilingüismo, lo que facilita el soporte chino-inglés sin retokenización.
 
-No se dispone de información sobre el número de tokens de entrenamiento del fine-tuning, la composición exacta del dataset, la mezcla de datos, ni si se aplicaron técnicas adicionales como RLHF, DPO o decodificación especulativa. Tampoco se documentan innovaciones arquitectónicas propias: el modelo conserva la arquitectura del base y solo modifica los pesos mediante el ajuste de dominio.
+El entrenamiento consistió en un fine-tuning supervisado (SFT) usando Llama-Factory sobre los datasets BAAI/IndustryInstruction y BAAI/IndustryInstruction_Aerospace, orientados a instrucciones de dominio industrial y aeroespacial. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, la presencia de RLHF/DPO posteriores ni hiperparámetros como tasa de aprendizaje o número de épocas. Tampoco se documentan innovaciones técnicas propias (decodificación especulativa, atención lineal, etc.); las capacidades de contexto largo y tool calling provienen del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados de Llama 3.1 8B Instruct.
-- Respuesta a instrucciones técnicas con vocabulario y conceptos del dominio aeroespacial, gracias al ajuste con IndustryInstruction_Aerospace.
-- Soporte de tool calling / function calling: el modelo base Llama 3.1 8B Instruct lo incluye de serie; se asume conservado tras el fine-tuning, aunque no está verificado en la model card.
-- Capacidades de agente y razonamiento multi-paso: disponibles en el base, no verificadas específicamente en este fine-tuning.
-- Capacidades multilingües: los tags indican soporte chino-inglés; el resto de idiomas no está documentado.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Generación de texto conversacional multi-turno en chino e inglés, con vocabulario y terminología del sector aeroespacial.
+- Razonamiento técnico de dominio: consultas sobre componentes, procedimientos, normativa y conceptos de ingeniería aeroespacial.
+- Soporte de tool calling / function calling heredado de Llama 3.1 8B Instruct (formato de herramientas de Llama 3.1).
+- Capacidad de agentes y razonamiento multi-paso, limitada por el tamaño de 8B y la calidad del ajuste de dominio.
+- Contexto largo de hasta 128.000 tokens, útil para documentación técnica extensa, manuales o informes.
+- Capacidades multilingües del modelo base (Llama 3.1 soporta oficialmente ocho idiomas), aunque el ajuste se centra en chino e inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Asistente técnico interno para ingeniería aeroespacial: el modelo puede responder consultas sobre terminología, procedimientos y normativa del sector con mayor adecuación que el base genérico, gracias al ajuste con datos de IndustryInstruction_Aerospace.
-- Documentación técnica asistida: generación y resumen de fichas de componentes, manuales de mantenimiento o especificaciones de sistemas, aprovechando el vocabulario de dominio aprendido.
-- Formación de personal: creación de preguntas y respuestas explicativas sobre conceptos aeroespaciales para materiales de onboarding, con revisión humana obligatoria.
-- Clasificación y extracción de información en textos técnicos: uso del modelo como base para tareas de etiquetado o extracción de entidades en documentos de ingeniería, con contexto largo de hasta 128.000 tokens si se confirma.
-- Prototipado de pipelines con tool calling: integración en flujos que consulten bases de datos de componentes o calculadoras de ingeniería, apoyándose en las capacidades de function calling del base.
-- Investigación académica sobre adaptación de dominio: servir como punto de partida o comparativa en estudios sobre fine-tuning vertical de Llama 3.1 en sectores técnicos.
-- Atención al cliente especializada: respuestas de primer nivel en consultas técnicas de la industria, con derivación a expertos cuando la consulta exceda el alcance validado.
+- Asistente técnico de atención al cliente en aerolíneas o fabricantes: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 128.000 tokens) para resolver dudas sobre especificaciones de aeronaves, procedimientos de mantenimiento o políticas de equipaje, usando el vocabulario de dominio aprendido.
+- Consulta de documentación técnica y manuales: con su ventana de contexto extendida, se puede cargar un manual de mantenimiento o una normativa aeronáutica completa y hacer preguntas concretas sobre procedimientos, sin necesidad de fragmentar el documento.
+- Generación y revisión de textos técnicos bilingües: redacción de informes de ingeniería, fichas de componentes o correspondencia técnica en chino e inglés, aprovechando el ajuste bilingüe del modelo.
+- Prototipado de agentes de soporte a ingenieros: integrado mediante tool calling en un pipeline que consulte bases de datos de componentes, catálogos de piezas o sistemas de tickets, el modelo puede orquestar pasos y devolver respuestas contextualizadas.
+- Formación y onboarding interno: chatbot que responde preguntas de nuevos empleados sobre terminología aeroespacial, procesos internos o conceptos de ingeniería, con un tono y vocabulario adaptados al sector.
+- Extracción y resumen de información de informes técnicos: resumir documentos largos de ensayos, certificaciones o análisis de fallos en chino o inglés, apoyándose en el contexto de 128.000 tokens.
+- Base para fine-tuning adicional: al ser un modelo de 8B con licencia Llama 3.1 y pesos safetensors, sirve como punto de partida para especializaciones más concretas (por ejemplo, aviónica o propulsión) con coste de cómputo moderado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones específicas del dominio aeroespacial, ni comparaciones con el modelo base. Cualquier cifra de rendimiento debería obtenerse mediante evaluación propia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 16 GB solo para pesos, más memoria para KV cache y activaciones; en la práctica se recomiendan 20-24 GB para contextos moderados.
-- Cuantización a 8 bits: alrededor de 8-9 GB de pesos; cuantización a 4 bits: alrededor de 4,5-5 GB de pesos, con margen adicional para el contexto.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegues con contexto largo y concurrencia; L40S o RTX 6000 Ada para servicio single-node; RTX 4090 (24 GB) para bf16 con contexto moderado o cuantizaciones.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) en bf16 con contexto recortado, y en GPUs de 12-16 GB usando cuantización de 4-8 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers, al tratarse de pesos safetensors compatibles con el ecosistema Llama 3.1; las cuantizaciones GGUF/AWQ/GPTQ habría que generarlas a partir de los pesos publicados.
-- Latencia y throughput: no disponibles; no se han publicado mediciones para este fine-tuning.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 18-24 GB para contexto moderado.
+- Cuantización a 8 bits (INT8): alrededor de 8-9 GB de VRAM; a 4 bits (GGUF Q4_K_M o AWQ/GPTQ): aproximadamente 5-6 GB.
+- GPU recomendadas: A100 40/80 GB o H100 para servicio de producción con contexto largo y concurrencia; L40S o RTX A6000 (48 GB) para despliegues de gama profesional.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16 con contexto moderado, y en RTX 3090/4080 o superiores con cuantización 4-8 bits; en GPUs de 8-12 GB solo con cuantización agresiva y contexto reducido.
+- Opciones de despliegue: transformers, text-generation-inference (TGI, etiqueta endpoints_compatible), vLLM, llama.cpp/Ollama (tras conversión a GGUF), Llama-Factory para reentrenamiento.
+- Latencia y throughput: no disponibles en la información proporcionada; dependerán del hardware, la cuantización y la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Aerospace-llama3_1_8B_instruct | 8,03 B | 128.000 (heredado, no verificado) | Aeroespacial / industrial | Llama 3.1 Community License | Gated en Hugging Face |
-| meta-llama/Meta-Llama-3.1-8B-Instruct | 8,03 B | 128.000 | General | Llama 3.1 Community License | Público con aceptación de términos |
-| Fine-tunings comunitarios de Llama 3.1 8B en otros verticales | ~8 B | 128.000 (heredado) | Variable según dominio | Llama 3.1 Community License | Variable, habitualmente públicos |
+| Aerospace-llama3_1_8B_instruct | 8B | 128.000 | Aeroespacial, bilingüe zh/en | Llama 3.1 Community | Gated |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | 128.000 | Generalista, multilingüe | Llama 3.1 Community | Gated |
+| Qwen2.5-7B-Instruct | 7B | 128.000 (32.768 nativo, extensible) | Generalista, fuerte en chino | Apache 2.0 | Abierto |
+| Mistral-7B-Instruct-v0.3 | 7B | 32.000 | Generalista | Apache 2.0 | Abierto |
 
-No se dispone de datos de rendimiento comparado para este modelo, por lo que la comparativa se limita a parámetros, contexto y licencia.
+El modelo se diferencia de las alternativas generalistas por su ajuste de dominio aeroespacial y su enfoque bilingüe chino-inglés, pero no se dispone de datos de rendimiento que permitan afirmar que supera al modelo base o a Qwen2.5 en tareas del sector. Frente a Qwen2.5-7B-Instruct, la licencia Llama 3.1 es más restrictiva que Apache 2.0, y el acceso es gated.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks publicados ni evaluación independiente; el rendimiento real en el dominio aeroespacial es desconocido.
-- Riesgo de alucinación inherente a los modelos de 8 B, especialmente crítico en un dominio donde errores técnicos pueden tener consecuencias graves; requiere revisión humana en cualquier uso profesional.
-- El ajuste con datasets de instrucciones puede degradar capacidades generales del base (olvido catastrófico parcial) si la mezcla de datos no fue equilibrada; no se documenta la composición.
-- Idiomas: solo se declara chino-inglés en los tags; el rendimiento en castellano no está garantizado ni documentado.
-- Licencia Llama 3.1 Community License: permite uso comercial con condiciones (atribución, límite de 700 millones de usuarios mensuales para titulares de licencia, restricciones de uso aceptable); debe revisarse antes de desplegar en producción.
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face y disponer de cuenta para descargar los pesos.
-- Modelo con muy poca adopción (3 descargas, 1 like): sin comunidad, sin issues resueltos ni soporte del autor documentado.
-- No se documenta si el fine-tuning conserva el soporte completo de tool calling y contexto de 128.000 tokens del base; conviene verificarlo empíricamente.
+- Acceso restringido: el repositorio es gated y requiere aceptar las condiciones de la licencia Llama 3.1 en Hugging Face antes de descargar los pesos.
+- Licencia Llama 3.1 Community: permite uso comercial con condiciones (atribución, límite de 700 millones de usuarios mensuales para licenciatarios, restricciones de uso aceptable); no es una licencia de código abierto pura y debe revisarse antes de producción.
+- Riesgo de alucinación: como todo modelo de 8B ajustado por SFT, puede generar datos técnicos plausibles pero incorrectos (especificaciones, cifras, normativa), especialmente en un dominio de alta precisión como el aeroespacial.
+- Especialización limitada: el ajuste se basa en datasets de instrucciones de industria; no hay evidencia de evaluación en tareas aeroespaciales reales ni de validación por expertos del sector.
+- Idiomas: el ajuste se centra en chino e inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea inferior al del modelo base.
+- Sesgos: no se documentan análisis de sesgos; al heredar el modelo base, puede reproducir sesgos de sus datos de preentrenamiento.
+- Sin benchmarks publicados: no hay métricas que permitan comparar su calidad con el modelo base o con alternativas; se recomienda evaluación propia antes de cualquier uso en producción.
+- Madurez del proyecto: 4 descargas y 1 like en el momento de la consulta, lo que indica escasa validación comunitaria; el autor no ofrece documentación detallada de entrenamiento ni soporte.
+- No apto para decisiones críticas de seguridad: no debe usarse como única fuente en contextos de certificación aeronáutica o decisiones de ingeniería sin revisión humana.
 
 ## Enlaces
 
@@ -86,4 +93,5 @@ No se dispone de datos de rendimiento comparado para este modelo, por lo que la 
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct
 - Dataset BAAI/IndustryInstruction: https://huggingface.co/datasets/BAAI/IndustryInstruction
 - Dataset BAAI/IndustryInstruction_Aerospace: https://huggingface.co/datasets/BAAI/IndustryInstruction_Aerospace
+- Llama-Factory (framework de entrenamiento): https://github.com/hiyouga/LLaMA-Factory
 - Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/

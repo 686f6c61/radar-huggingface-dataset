@@ -25,7 +25,7 @@
     "base_model:quantized:webbrain-one/WebBrain-LingLoop-8B-A1.3B",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 7905987712,

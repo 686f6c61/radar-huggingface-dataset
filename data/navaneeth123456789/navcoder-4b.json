@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 68,
+  "downloads_30d": 187,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -53,6 +53,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval (Greedy)",
+      "metric": null,
+      "value": 85.4
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval+ (Greedy)",
+      "metric": null,
+      "value": 79.9
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "MBPP (Greedy)",
+      "metric": null,
+      "value": 82.8
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "MBPP+ (Greedy)",
+      "metric": null,
+      "value": 71.4
+    },
+    {
+      "task": "Code Generation (Best-of-8 Self-Verification)",
+      "dataset": "HumanEval (Bo8)",
+      "metric": null,
+      "value": 89
+    },
+    {
+      "task": "Code Generation (Best-of-8 Self-Verification)",
+      "dataset": "HumanEval+ (Bo8)",
+      "metric": null,
+      "value": 83.5
+    },
+    {
+      "task": "Code Generation (Best-of-8 Self-Verification)",
+      "dataset": "MBPP (Bo8)",
+      "metric": null,
+      "value": 89.4
+    },
+    {
+      "task": "Code Generation (Best-of-8 Self-Verification)",
+      "dataset": "MBPP+ (Bo8)",
+      "metric": null,
+      "value": 75.1
+    }
+  ],
   "sources": []
 }

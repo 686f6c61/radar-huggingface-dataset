@@ -2,92 +2,89 @@
 
 ## Resumen
 
-MedAgent MedGemma es una distribución del modelo MedGemma 1.5 4B IT de Google, publicada por el usuario ralsalman como copia sin modificaciones del artefacto `medgemma-1.5-4b-it_q4_block32_vision_ekv2048.litertlm` del repositorio litert-community/MedGemma-1.5-4B-IT. No se trata de un fine-tuning propio ni de un modelo entrenado por el autor: es el mismo binario cuantizado que consume la aplicación Android MedAgent, empaquetado en formato LiteRT-LM para inferencia en dispositivo.
+MedAgent MedGemma es una réplica no modificada de los ficheros oficiales empleados por la aplicación Android MedAgent, publicada por el usuario ralsalman en Hugging Face. El artefacto concreto es `medgemma-2-e4b-it.litertlm`, una conversión al formato LiteRT-LM del modelo MedGemma 2 E4B, derivado a su vez del modelo base `google/medgemma` de Google. No se trata, por tanto, de un modelo entrenado por el autor del repositorio, sino de una redistribución de pesos ya existentes empaquetados para inferencia en dispositivo.
 
-El modelo base, MedGemma 1.5 4B IT, es un modelo multimodal de dominio médico desarrollado por Google dentro del programa Health AI Developer Foundations (HAI-DEF). Combina procesamiento de texto e imagen con 4.000 millones de parámetros, lo que lo sitúa en el rango de modelos que pueden ejecutarse en hardware móvil o de gama consumer cuando se cuantizan a 4 bits. La variante aquí publicada incorpora visión y una ventana de contexto efectiva declarada de 2048 tokens en el nombre del artefacto.
+El interés de esta ficha radica en su formato: LiteRT-LM es el runtime de Google para ejecutar modelos de lenguaje en Android y otros entornos de borde, lo que permite desplegar un modelo médico de aproximadamente 4 000 millones de parámetros efectivos en teléfonos y tablets sin conexión a la nube. El repositorio ocupa 7,7 GB y acumula 16 descargas en el momento de la consulta.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso real de despliegue on-device de un modelo médico multimodal mediante LiteRT-LM; por otro, deja claro que el repositorio no aporta pesos nuevos ni mejoras sobre el modelo original, y que su uso está restringido por los términos HAI-DEF a investigación y educación, con prohibición explícita de uso clínico.
+La licencia es la Health AI Developer Foundations (HAI-DEF) de Google, que restringe el uso a investigación y educación y prohíbe explícitamente el uso clínico. Cualquier evaluación debe partir de esa base: el modelo no está pensado para diagnóstico ni para toma de decisiones médicas en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + visión), derivado de Gemma; empaquetado en LiteRT-LM |
-| Parametros totales | 4.000 millones (heredados de MedGemma 1.5 4B IT) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (según el nombre del artefacto `ekv2048`) |
-| Tipos de cuantizacion | Q4 con bloque de 32 (`q4_block32`) |
+| Arquitectura | no disponible (modelo base MedGemma 2 E4B; presumiblemente transformer con parametros efectivos E4B) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (la nomenclatura E4B sugiere ~4B efectivos, sin confirmacion en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | formato LiteRT-LM precompilado (nivel de cuantizacion no especificado) |
 | Idiomas soportados | no disponible |
-| Licencia | Health AI Developer Foundations (HAI-DEF), marcada como `other` |
-| Formato de pesos | LiteRT-LM (`.litertlm`) |
-| Tamano del repositorio | 3,0 GB |
-| Modalidad | Texto e imagen (vision) |
-| Modelo base | google/medgemma-1.5-4b-it |
-| Libreria | litert-lm |
+| Licencia | health-ai-developer-foundations (HAI-DEF), uso solo investigacion y educacion |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no incluye información sobre el entrenamiento: no se detallan tokens, composición del dataset, ni si hubo RLHF o DPO. Lo único verificable es que el artefacto es una copia literal del binario publicado por litert-community, por lo que la arquitectura y el entrenamiento corresponden íntegramente a MedGemma 1.5 4B IT de Google, un transformer multimodal con torre de visión y decodificador de lenguaje.
+No se dispone de informacion sobre la arquitectura interna, el volumen de tokens de entrenamiento, la composicion del dataset ni las fases de alineacion (RLHF, DPO u otras) en la informacion proporcionada. El autor indica que se trata de copias no modificadas de los ficheros oficiales de `litert-community/medgemma-2-e4b-it-litert-lm`, por lo que las caracteristicas arquitectonicas reales corresponden al modelo MedGemma 2 E4B de Google, no documentadas aqui.
 
-La innovación técnica relevante aquí no está en el modelo sino en el formato: LiteRT-LM es el runtime de Google para ejecutar modelos de lenguaje en dispositivo (Android, principalmente) con cuantización de 4 bits por bloques de 32 y una ventana de clave-valor de 2048 tokens. Esa combinación es la que permite que un modelo de 4B con visión quepa en un repositorio de 3 GB y se ejecute en un teléfono. No hay decodificación especulativa ni atención lineal documentadas en la información disponible.
+La unica innovacion tecnica constatable es el empaquetado en LiteRT-LM, un formato orientado a inferencia en dispositivo con aceleracion por GPU/NPU movil. El sufijo `-it` indica que es una variante instruida (instruction-tuned), es decir, ajustada para seguir instrucciones en formato conversacional.
 
 ## Capacidades
 
-- Generación de texto en dominio médico y general, heredada del modelo base.
-- Procesamiento de imágenes médicas o clínicas junto con texto (entrada multimodal).
-- Conversación multi-turno con instrucciones (variante IT, instruction-tuned).
-- Razonamiento clínico básico orientado a investigación y educación.
-- Ejecución en dispositivo mediante LiteRT-LM, sin dependencia de servidor.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Generacion de texto conversacional en el dominio medico, segun la denominacion del modelo base.
+- Inferencia en dispositivo (on-device) sin necesidad de servidor ni conexion permanente.
+- Ejecucion en Android mediante el runtime LiteRT-LM.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling o function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking explícito: no disponible.
+- Capacidades de vision o audio: no disponibles.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Prototipado de asistentes médicos en Android: el artefacto `.litertlm` está pensado para cargarse directamente en la app MedAgent, de modo que un desarrollador puede reproducir el entorno de inferencia on-device sin infraestructura de servidor.
-- Investigación sobre modelos médicos multimodales en móvil: permite medir latencia, consumo de memoria y calidad de respuesta de un 4B cuantizado a Q4 en hardware real, algo difícil de evaluar solo con benchmarks de servidor.
-- Educación médica interactiva: el modelo puede describir y comentar imágenes clínicas en un contexto de formación, siempre con supervisión humana y sin uso diagnóstico.
-- Evaluación de privacidad por diseño: al ejecutarse localmente, los datos del paciente no salen del dispositivo, lo que lo hace útil para estudiar arquitecturas que cumplan requisitos de minimización de datos.
-- Comparación de runtimes on-device: sirve como referencia para contrastar LiteRT-LM con llama.cpp u Ollama en tareas médicas multimodales con el mismo modelo base.
-- Base para experimentos de fine-tuning posterior: aunque este repositorio no modifica los pesos, un investigador puede partir de MedGemma 1.5 4B IT y validar después el resultado empaquetándolo en LiteRT-LM con la misma receta de cuantización.
+- Prototipado de asistentes medicos en Android: el modelo puede integrarse en una app movil mediante LiteRT-LM para experimentar con triaje conversacional o educacion sanitaria, sin enviar datos a la nube.
+- Investigacion sobre privacidad en IA medica: al ejecutarse localmente, permite estudiar flujos donde los datos del paciente no abandonan el dispositivo, un requisito habitual en entornos regulados.
+- Docencia y simulacion clinica: util para generar dialogos de practica o material formativo controlado, siempre bajo la restriccion de uso educativo de la licencia HAI-DEF.
+- Evaluacion comparativa de formatos de despliegue: sirve como referencia para medir latencia y consumo de memoria de un modelo de ~4B en hardware movil frente a alternativas en GGUF o cuantizaciones de llama.cpp.
+- Desarrollo de demos offline en ferias o entornos sin conectividad: el caracter on-device permite demostraciones en tablets o telefonos sin red.
+- Base para experimentos de destilacion o ajuste fino posterior: al ser pesos accesibles, un equipo de investigacion puede estudiar adaptaciones sobre el modelo, respetando los terminos HAI-DEF.
+- Integracion en pipelines de investigacion con requisitos de baja latencia local: la inferencia en el dispositivo elimina la latencia de red en escenarios de respuesta inmediata.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el artefacto pesa 3,0 GB en disco; en ejecución necesita al menos ese espacio en memoria más el overhead del runtime LiteRT-LM y de la ventana KV de 2048 tokens, por lo que conviene reservar del orden de 4 GB de RAM.
-- GPU recomendadas: no aplica en el caso principal, ya que LiteRT-LM está orientado a aceleradores móviles (GPU/NPU de Android); para escritorio no hay GPU recomendada en la información disponible.
-- Cabe en hardware consumer: sí, está diseñado para dispositivos móviles de gama alta y para equipos de escritorio con 4-8 GB de RAM.
-- Opciones de despliegue: LiteRT-LM es la vía nativa; el uso con vLLM, llama.cpp, Ollama o TGI requeriría convertir los pesos a otro formato, algo no documentado en este repositorio.
+- VRAM estimada: no disponible con precision; el repositorio ocupa 7,7 GB, lo que da una cota superior del espacio de almacenamiento necesario.
+- GPU recomendadas: no disponible. El formato LiteRT-LM esta orientado a aceleradores moviles (GPU/NPU de Android) mas que a GPU de escritorio.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion; el destino declarado es el dispositivo movil.
+- Opciones de despliegue: runtime LiteRT-LM; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedAgent MedGemma (este repo) | 4B | 2048 | Texto + visión | HAI-DEF | LiteRT-LM |
-| google/medgemma-1.5-4b-it | 4B | no disponible | Texto + visión | HAI-DEF | safetensors |
-| litert-community/MedGemma-1.5-4B-IT | 4B | 2048 | Texto + visión | HAI-DEF | LiteRT-LM |
+| MedAgent MedGemma (este) | no disponible (~4B efectivos por nomenclatura) | no disponible | LiteRT-LM | HAI-DEF (investigacion) | Hugging Face, 16 descargas |
+| google/medgemma (base) | no disponible | no disponible | no disponible | HAI-DEF | Hugging Face |
+| litert-community/medgemma-2-e4b-it-litert-lm (origen) | no disponible | no disponible | LiteRT-LM | HAI-DEF | Hugging Face |
 
-La comparativa se limita al ecosistema MedGemma porque no se dispone de datos de rendimiento de alternativas en la información proporcionada. La diferencia entre este repositorio y litert-community es únicamente de empaquetado: los pesos son idénticos.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: es una copia sin modificaciones del artefacto de litert-community, por lo que no aporta mejoras ni ajustes propios.
-- Uso restringido a investigación y educación; la model card indica explícitamente que no es para uso clínico.
-- La licencia HAI-DEF impone restricciones de uso adicionales recogidas en NOTICE.txt y en los términos de Google; es obligatorio revisarlas antes de cualquier uso comercial.
-- Ventana de contexto corta (2048 tokens), insuficiente para historiales clínicos largos o documentos extensos.
-- Riesgo de alucinación inherente a un modelo de 4B en dominio médico; cualquier salida debe validarse por profesionales.
-- Idiomas soportados no documentados; no se puede asumir un buen rendimiento en castellano.
-- Sin datos de benchmarks ni de sesgos conocidos en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes, sin señales de validación por parte de la comunidad.
+- Uso restringido a investigacion y educacion; prohibido el uso clinico segun la propia model card.
+- Licencia HAI-DEF con terminos adicionales de uso recogidos en NOTICE.txt; es imprescindible revisarlos antes de cualquier uso comercial, que en principio no esta permitido.
+- Al ser una copia no modificada, el autor no aporta garantias ni soporte tecnico sobre el modelo.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, especialmente critico en dominio medico.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Idiomas soportados: no disponibles; no debe asumirse un buen rendimiento en castellano.
+- Longitud de contexto desconocida, lo que limita el diseno de aplicaciones con historiales largos.
+- El formato LiteRT-LM restringe las opciones de despliegue fuera de Android.
+- El repositorio tiene un volumen de descargas muy bajo (16), lo que reduce la validacion comunitaria disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ralsalman/medagent-medgemma
-- Modelo base: https://huggingface.co/google/medgemma-1.5-4b-it
-- Origen del artefacto: https://huggingface.co/litert-community/MedGemma-1.5-4B-IT
-- Términos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Modelo origen de la conversion: https://huggingface.co/litert-community/medgemma-2-e4b-it-litert-lm
+- Modelo base: https://huggingface.co/google/medgemma
+- Terminos de uso HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms

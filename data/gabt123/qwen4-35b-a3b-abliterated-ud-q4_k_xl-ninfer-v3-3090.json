@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 93,
+  "downloads_30d": 109,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Gabt123/SC117-Qwen4-35B-A3B-abliterated-UD-Q4_K_XL-NInfer-V3-3090",
+  "renamed_at": "2026-12-11T03:27:13.009Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,93 +2,97 @@
 
 ## Resumen
 
-Qwen3.8-27B-NVFP4-MLX es una conversión de pesos del modelo Qwen/Qwen3.8-27B al formato MLX con cuantización NVFP4 de 4 bits, publicada por el usuario balllvin en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una redistribución de los pesos del modelo base de Qwen adaptada para ejecución eficiente en hardware Apple Silicon mediante el framework MLX. El repositorio contiene 27.356.728.560 parámetros en safetensors, lo que sitúa al modelo en la categoría de 27B densos.
+`balllvin/Qwen3.8-27B-NVFP4-MLX` es una conversión al formato MLX de un modelo multimodal de la familia Qwen 3.5, derivado a su vez de la cuantización NVFP4 publicada por NVIDIA (`nvidia/Qwen3.8-27B-NVFP4`). El artefacto lo mantiene el usuario independiente `balllvin` y está pensado para ejecutarse sobre el stack MLX de Apple (Apple Silicon), no sobre CUDA. El pipeline declarado es `image-text-to-text`, lo que indica que acepta imágenes además de texto como entrada.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto derivado, con cero descargas y cero likes en el momento de la consulta, publicado el 15 de noviembre de 2026. La información pública disponible se limita a los metadatos del repositorio, sin model card descriptiva, sin datos de benchmarks y sin documentación sobre el proceso de cuantización. El acceso está restringido (gated), por lo que se requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+El modelo cuenta con 27.356.728.560 parámetros (unos 27,4 mil millones) y el repositorio ocupa 28,3 GB, coherente con pesos en 4 bits. La licencia declarada es Apache 2.0, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face. La relevancia actual es doble: por un lado, permite probar un modelo multimodal de ~27B en hardware de Apple; por otro, ilustra la cadena de dependencias que se genera al reconvertir cuantizaciones (NVIDIA NVFP4 → MLX), con los riesgos de fidelidad que ello implica.
 
-El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada (imagen y texto), aunque no se dispone de detalles sobre el codificador visual ni sobre la resolución de imagen soportada. La licencia declarada es Apache 2.0, heredada presumiblemente del modelo base.
+Se trata de un artefacto de conversión, no de un modelo entrenado desde cero: no hay información publicada sobre datos de entrenamiento, proceso de alineamiento ni evaluación propia. Cualquier dato de rendimiento debe remitirse al modelo base original de Qwen/NVIDIA, que no se incluye en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiqueta `qwen3_5`); detalles no disponibles |
-| Parametros totales | 27.356.728.560 (27,36 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (familia Qwen 3.5, tag `qwen3_5`); detalles internos no disponibles |
+| Parametros totales | 27.356.728.560 (~27,4 B) |
+| Parametros activos | no disponible (no se declara variante MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 de 4 bits (formato MLX); otras no disponibles |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | 4 bits (NVFP4 en el modelo base, reconvertido a MLX); otras cuantizaciones no disponibles |
+| Idiomas soportados | no disponible (el tag de idioma solo declara `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 4-bit NVFP4 |
-| Tamano del repositorio | 28,3 GB |
+| Formato de pesos | safetensors (librería `mlx`) |
 | Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen3.8-27B |
-| Acceso | Restringido (gated) |
-| Libreria | MLX |
+| Tamano del repositorio | 28,3 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Modelo base | `nvidia/Qwen3.8-27B-NVFP4` |
+| Descargas / likes | 4 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Qwen/Qwen3.8-27B en la documentacion proporcionada. La etiqueta `qwen3_5` sugiere la familia Qwen 3.5/3.8 de Qwen (Alibaba), pero no se confirma ni el tipo de atencion, ni la composicion del dataset de entrenamiento, ni si hubo fases de RLHF o DPO, ni el numero de tokens de preentrenamiento. Tampoco se documenta el proceso de cuantizacion NVFP4 aplicado por el autor de la conversion, ni las herramientas utilizadas (presumiblemente el flujo de conversion MLX de Apple).
+La información disponible solo permite afirmar que se trata de un transformer de la familia Qwen 3.5 con capacidad de entrada de imagen y texto (pipeline `image-text-to-text`) y 27,4 mil millones de parámetros. No se publican detalles sobre número de capas, dimensión oculta, mecanismo de atención, tipo de codificador visual ni si emplea atención lineal o híbrida.
 
-Lo unico verificable es que se trata de una conversion de pesos con cuantizacion de 4 bits en formato NVFP4, un esquema de punto flotante de 4 bits con escala por bloque orientado a hardware Blackwell y a implementaciones optimizadas. La integracion con MLX implica que los tensores estan preparados para ejecutarse en GPU unificadas de Apple Silicon mediante `mlx-lm` o `mlx-vlm`, aunque no se documenta la compatibilidad exacta con versiones del framework.
+Respecto al entrenamiento, no hay datos en la información proporcionada sobre volumen de tokens, composición del dataset, fases de preentrenamiento, SFT, RLHF o DPO. El artefacto es una conversión de formato y cuantización: parte de `nvidia/Qwen3.8-27B-NVFP4` (pesos en NVFP4, formato nativo de las GPU Blackwell de NVIDIA) y los reempaqueta para MLX. Esta doble conversión (FP original → NVFP4 → MLX 4 bits) es el aspecto técnico más relevante y también el principal riesgo de degradación de calidad, ya que no se documenta ningún proceso de calibración o validación de la cuantización resultante.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational`.
-- Procesamiento image-text-to-text: acepta imagenes y texto como entrada y genera texto, segun el pipeline declarado.
-- Razonamiento y codigo: no confirmado en la informacion disponible (se infiere del modelo base, pero no se documenta).
+- Generación de texto conversacional multi-turno (tag `conversational`).
+- Entrada multimodal imagen-texto: el pipeline declarado es `image-text-to-text`, por lo que se espera soporte de descripción de imágenes y preguntas sobre ellas; el alcance exacto no está documentado.
+- Razonamiento y conocimiento general: presumible por el tamaño (27,4 B) y la familia Qwen 3.5, pero sin evaluación publicada en este artefacto.
+- Generación de código y matemáticas: no confirmado en la información disponible.
 - Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking u otras capacidades especiales: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Modo thinking con etiquetas think: no disponible en la información proporcionada.
+- Multilingüismo: el único idioma declarado en los tags es `en`; no hay lista oficial de idiomas.
+- Ejecución en Apple Silicon mediante MLX (requisito implícito del formato).
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX y la cuantizacion NVFP4 de 4 bits permiten cargar un modelo de 27B en equipos con memoria unificada de 32-64 GB, sin depender de CUDA ni de GPUs dedicadas. Es el caso de uso principal de esta conversion.
-- Prototipado de asistentes multimodales en escritorio: al declarar pipeline image-text-to-text, permite experimentar con entrada de imagenes y texto en un flujo local, util para demos y pruebas de concepto sin coste de API.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la perdida de calidad de NVFP4 frente a FP16/BF16 del modelo base en tareas de texto e imagen, siempre que se disponga del original para comparar.
-- Desarrollo de aplicaciones de vision-lenguaje en local: integrable en herramientas de escritorio basadas en MLX para descripcion de imagenes, respuesta a preguntas visuales o extraccion de informacion de capturas, con la cautela de que no hay benchmarks publicados.
-- Fine-tuning ligero o adaptadores sobre la version cuantizada: no recomendado de forma directa, pero puede servir como base para experimentos de LoRA sobre MLX si el framework lo soporta.
-- Distribucion interna en entornos Apple: al tener licencia Apache 2.0, puede integrarse en productos internos de una organizacion que ya opere con hardware Apple, evitando dependencias de proveedores cloud.
-- No se recomienda como sustituto de produccion del modelo base sin una evaluacion previa: la ausencia de model card, benchmarks y documentacion de la cuantizacion impide garantizar la paridad de comportamiento.
+- Prototipado multimodal en Mac: cargar el modelo con MLX en un Mac con memoria unificada suficiente para experimentar con preguntas sobre imágenes sin depender de GPU NVIDIA. Es adecuado porque el formato está empaquetado específicamente para MLX.
+- Asistente conversacional local: desplegar un chatbot multi-turno en estación de trabajo Apple, con la ventaja de que los pesos en 4 bits (~28 GB) reducen el requisito de memoria frente a una versión FP16.
+- Evaluación comparativa de cuantizaciones: usar este artefacto junto al modelo NVFP4 original para medir la pérdida de calidad introducida por la doble conversión en tareas concretas del dominio propio.
+- Investigación sobre portabilidad de formatos: estudiar cómo se comportan pesos NVFP4 reconvertidos a MLX en términos de perplejidad y coherencia, un área con poca literatura práctica.
+- Procesamiento de documentos con imagen: extracción de información de capturas, formularios o gráficos en un flujo local, aprovechando la entrada image-text-to-text.
+- Docencia y demos sin infraestructura cloud: ejecutar un modelo de ~27B en un portátil o Mac Studio para talleres, aceptando el acceso gated como paso previo.
+- Verificación de licencia en producto: al ser Apache 2.0, puede integrarse en productos comerciales, siempre que se respeten las condiciones de acceso del repositorio y las del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, MMMU ni de ninguna otra evaluacion, ni del modelo base ni de la conversion cuantizada. Tampoco se documentan metricas de latencia o throughput en hardware Apple.
+No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni métricas multimodales para este artefacto, ni comparación con el modelo NVFP4 original que permita cuantificar la degradación por la reconversión.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 28,3 GB en disco para 27,36 B parametros en 4 bits. En ejecucion se requiere al menos esa cantidad de memoria unificada, mas overhead de activaciones y KV cache; como referencia practica, un Mac con 32 GB de memoria unificada es el minimo ajustado y 48-64 GB es recomendable para contextos largos.
-- GPU recomendadas: GPU unificadas de Apple Silicon (series M1/M2/M3/M4, especialmente variantes Pro, Max y Ultra). No es compatible con CUDA de forma nativa; el formato MLX esta pensado para Metal.
-- Cabe en GPU de consumo: si, en equipos Apple con memoria unificada suficiente. No aplica a GPUs NVIDIA de consumo por el formato MLX.
-- Opciones de despliegue: `mlx-lm` para texto y `mlx-vlm` para el pipeline multimodal; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato es especifico de MLX.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el repositorio ocupa 28,3 GB; en MLX se necesita memoria unificada suficiente para pesos más caché KV y activaciones, por lo que conviene contar con al menos 36-48 GB de memoria unificada.
+- Hardware objetivo: Apple Silicon (series M1/M2/M3/M4, especialmente Max, Pro y Ultra). No está pensado para GPU NVIDIA ni AMD.
+- GPU consumer: cabe en Mac con 64 GB o más de memoria unificada (Mac Studio, MacBook Pro configurados alto). En Mac de 16-32 GB no es viable con esta cuantización.
+- Opciones de despliegue: `mlx-lm` y ecosistema MLX (`mlx`, `mlx-lm`); no es compatible directamente con vLLM, llama.cpp, Ollama o TGI, que esperan otros formatos (GGUF, safetensors estándar).
+- Latencia y throughput: no disponibles. Dependen del chip concreto (ancho de banda de memoria) y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-NVFP4-MLX (este) | 27,36 B | no disponible | MLX 4-bit NVFP4 | Apache 2.0 | Gated, 0 descargas |
-| Qwen/Qwen3.8-27B (base) | 27,36 B (presumible) | no disponible | safetensors originales | Apache 2.0 (presumible) | No verificado en la informacion |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | GGUF, AWQ, etc. | no disponible | no disponible |
+| `balllvin/Qwen3.8-27B-NVFP4-MLX` (este) | ~27,4 B | no disponible | safetensors MLX 4 bits | Apache 2.0 | Gated, 4 descargas |
+| `nvidia/Qwen3.8-27B-NVFP4` (base) | ~27,4 B | no disponible | NVFP4 (CUDA/Blackwell) | Apache 2.0 (según tag heredado) | No verificado en esta búsqueda |
+| Modelos Qwen 3.5 de tamano similar | no disponible | no disponible | safetensors, GGUF | Apache 2.0 en la mayoría de variantes | Públicos en Hugging Face |
 
-No se dispone de informacion sobre alternativas comparables verificadas. Cualquier comparacion de rendimiento seria especulativa y no se incluye.
+No se dispone de datos de rendimiento comparado entre estas opciones en la información proporcionada; la comparación se limita a parámetros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin model card: no hay documentacion sobre el proceso de cuantizacion, los hiperparametros usados ni las evaluaciones de calidad tras el paso a 4 bits.
-- Cero adopcion verificable: 0 descargas y 0 likes en el momento de la consulta, lo que impide validar la calidad de la conversion por parte de la comunidad.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que anade friccion para su uso en pipelines automatizados.
-- Riesgo de degradacion por cuantizacion: la conversion a NVFP4 de 4 bits puede introducir perdida de precision en tareas sensibles (matematicas, codigo, razonamiento largo) sin que existan datos publicados que lo cuantifiquen.
-- Sesgos y alucinacion: no documentados para este artefacto; se heredan del modelo base, sobre el que tampoco hay informacion en la documentacion proporcionada.
-- Compatibilidad limitada: el formato MLX restringe el despliegue a ecosistema Apple Silicon; no es portable a CUDA sin reconversion.
-- Idiomas: no se especifican los idiomas soportados ni la cobertura multilingue.
-- Licencia: Apache 2.0 permite uso comercial, pero el acceso gated y la falta de garantias del autor de la conversion recomiendan auditoria propia antes de produccion.
-- Fecha de publicacion futura en los metadatos (2026-11-15): conviene verificar la vigencia y el estado del repositorio antes de depender de el.
+- Artefacto de conversión no oficial: no lo publica Qwen ni NVIDIA, sino un usuario independiente; no hay garantía de fidelidad respecto al modelo base.
+- Doble cuantización: NVFP4 → MLX 4 bits puede acumular error y degradar la calidad frente a los pesos originales; no se documenta calibración ni evaluación.
+- Sin benchmarks: no hay evidencia publicada de rendimiento, lo que impide recomendarlo para producción sin validación propia.
+- Idiomas: solo se declara `en` en los tags; el rendimiento en castellano no está verificado.
+- Sesgos y alucinaciones: no documentados en este artefacto; se heredan los del modelo base, que no se detallan aquí.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la automatización de descargas.
+- Licencia: Apache 2.0 permite uso comercial, pero deben revisarse las condiciones del modelo base `nvidia/Qwen3.8-27B-NVFP4` y de la familia Qwen 3.5 original.
+- Ecosistema limitado: solo MLX; no hay pesos GGUF ni compatibilidad con vLLM/Ollama, lo que restringe el despliegue fuera de Apple Silicon.
+- Fecha de creación futura (2026-11-15): conviene verificar la autenticidad y vigencia del repositorio antes de confiar en él.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/balllvin/Qwen3.8-27B-NVFP4-MLX
-- Modelo base referenciado: https://huggingface.co/Qwen/Qwen3.8-27B (no verificado en la informacion proporcionada)
-- Framework MLX: https://github.com/ml-explore/mlx (referencia general, no citado en la informacion)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/balllvin/Qwen3.8-27B-NVFP4-MLX
+- Modelo base: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
+- Librería MLX: https://github.com/ml-explore/mlx
+- MLX-LM: https://github.com/ml-explore/mlx-lm
+- Paper NVFP4 de NVIDIA: no disponible en la información proporcionada
+- Blog o demo oficial: no disponible en la información proporcionada

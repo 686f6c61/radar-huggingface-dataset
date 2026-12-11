@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "richmondsin/Qwen3-VL-8B-Thinking-PPO-Action-Only",
+  "slug": "richmondsin-qwen3-vl-8b-thinking-ppo-action-only",
+  "author": "richmondsin",
+  "url": "https://huggingface.co/richmondsin/Qwen3-VL-8B-Thinking-PPO-Action-Only",
+  "created_at": "2026-11-16T19:09:06.000Z",
+  "updated_at": "2026-12-11T03:10:59.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_vl",
+    "image-text-to-text",
+    "merged-lora",
+    "conversational",
+    "base_model:Qwen/Qwen3-VL-8B-Thinking",
+    "base_model:finetune:Qwen/Qwen3-VL-8B-Thinking",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 124,
+  "trending_score": 0,
+  "parameters": 8767123696,
+  "parameters_human": "8.77B",
+  "storage_bytes": 17534339512,
+  "storage_human": "17.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-8B-Thinking",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "MonLycee.net - Accueil - Place de services Monlycée.net",
+      "url": "https://monlycee.net/",
+      "snippet": "En se connectant à monlycee.net, la plateforme numérique dédiée à la scolarité des lycéens en Île-de-France, lycéens et …"
+    },
+    {
+      "title": "Accueil | Place de services MonLycée.net",
+      "url": "https://transfonum.monlycee.net/",
+      "snippet": "Présentation de l'offre de services proposés par la Région Île-de-France pour les lycéens, enseignants, personnels de direction et …"
+    },
+    {
+      "title": "Accueil - Place de services Monlycée.net - MonLycee.net",
+      "url": "https://www.monlycee.net/auth/",
+      "snippet": "Accueil - Place de services Monlycée.net"
+    },
+    {
+      "title": "Monlycee.net - Se connecter - Etablissements de Paris",
+      "url": "https://pia.ac-paris.fr/serail/jcms/s2_2326268/fr/monlycee-net-se-connecter",
+      "snippet": "Oct 14, 2019 · Établissements scolaires de Paris, Mot de passe ou identifiant oublié ou entrée en Seconde, comment se connecter à …"
+    }
+  ]
+}

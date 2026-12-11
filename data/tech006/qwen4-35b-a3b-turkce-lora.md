@@ -2,90 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Turkce-LoRA es un adaptador LoRA de cuarta iteracion para el modelo base Qwen/Qwen4-35B-A3B, orientado a mejorar la ortografia, la puntuacion y la gramatica del turco. Lo publica el usuario tech006 como parte de un proyecto personal de asistente local, y lo comparte para quienes quieran mejorar el rendimiento del modelo base en turco. El adaptador no es un modelo completo: se aplica sobre los pesos del modelo base y modifica unicamente ciertas proyecciones de atencion y el experto compartido.
+Qwen4-35B-A3B-Turkce-LoRA es un adaptador LoRA publicado por el usuario tech006 sobre el modelo base Qwen/Qwen4-35B-A3B, orientado a mejorar la ortografía, la puntuación y la gramática del turco. No es un modelo completo: el repositorio contiene únicamente los pesos del adaptador (50.135.040 parámetros, unos 0,2 GB en total), que deben aplicarse sobre el modelo base Qwen4-35B-A3B para funcionar. El autor lo entrenó para un proyecto personal de asistente local y lo comparte con la comunidad que quiera mejorar el rendimiento del turco en Qwen4.
 
-La relevancia del adaptador reside en su enfoque: la cuarta ronda de entrenamiento ensena al modelo a invocar una herramienta llamada `yazim_kurali_ara`, que recupera el texto de la guia de estilo de la Asociacion de la Lengua Turca (TDK), y a fundamentar la respuesta exclusivamente en ese texto citando la fuente. De este modo se reduce la tendencia a inventar reglas ortograficas. El adaptador se distribuye en formato GGUF para llama.cpp y Ollama, con dos variantes de fichero segun el tratamiento de las capas de atencion lineal.
+El problema que aborda es concreto: según la model card, el Qwen4 base mezcla ocasionalmente caracteres chinos y palabras en inglés dentro de respuestas en turco, y comete errores de escritura frecuentes en turco (apóstrofos, partículas "de/da" y "ki", mayúsculas, letras específicas del alfabeto turco). El adaptador se entrenó en tres rondas encadenadas (9.698, 6.686 y 5.938 ejemplos) e incluye una capacidad de llamada a herramienta (`yazim_kurali_ara`) para fundamentar las respuestas en el texto de la guía ortográfica de la TDK (Türk Dili Kurumu) y citar la fuente.
 
-El modelo base es un MoE de 35B de parametros totales y 3B activos, pero el repositorio solo contiene los tensores del adaptador LoRA (50.135.040 parametros segun safetensors, ~0,2 GB). El adaptador esta entrenado con transformers y peft en bf16 sobre una GPU Colab RTX PRO 6000 de 96 GB, con rango 32 y alpha 64.
+La relevancia es doble: por un lado demuestra un patrón práctico de ajuste fino de subconjunto de capas (atención completa, atención lineal y experto compartido) sobre una arquitectura MoE con atención híbrida; por otro, publica una evaluación manual de 14 preguntas con puntuaciones de 61,8 (base), 82,5 (escala 0,8) y 70,0 (escala 1,0), lo que da una referencia cuantitativa poco habitual en adaptadores LoRA de idioma. La licencia es Apache 2.0 y los pesos se distribuyen en formato GGUF para llama.cpp y Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer MoE (modelo base Qwen4-35B-A3B) |
-| Parametros totales | 50.135.040 (solo el adaptador LoRA) |
-| Parametros activos | no disponible (depende del modelo base) |
-| Longitud de contexto | no disponible (heredada del modelo base) |
-| Tipos de cuantizacion | adaptador en f16 (~77 MB); cuantizacion del modelo base no especificada |
-| Idiomas soportados | turco (tr) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA); safetensors para los tensores del adaptador |
+| Arquitectura | LoRA sobre transformer MoE con atención híbrida (atención completa + atención lineal); el adaptador no define arquitectura propia |
+| Parametros totales | 50.135.040 (solo el adaptador LoRA; el modelo base Qwen4-35B-A3B no se incluye en el repo) |
+| Parametros activos | no disponible (depende del modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el entrenamiento usó ejemplos de hasta 2.048 tokens) |
+| Tipos de cuantizacion | GGUF f16 para el adaptador (~77 MB); el modelo base puede cuantizarse de forma independiente (no especificado) |
+| Idiomas soportados | Turco (tr) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (`qwen4_turkce_lora_v4.gguf` y `qwen4_turkce_lora_v4_birlesik.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 con dropout 0,05, aplicado sobre las proyecciones de atencion completa q/k/v/o, sobre las proyecciones de atencion lineal `in_proj_qkv`, `in_proj_z` y `out_proj`, y sobre el experto compartido del modelo base. El entrenamiento se realizo con transformers y peft en bf16, sin Unsloth, con la tabla de embeddings n-gram en memoria de CPU y el resto en GPU. La perdida se calculo unicamente sobre las respuestas del asistente, con 1 epoca, tamano de lote 16 (1 x 16 de acumulacion), scheduler cosine y longitud maxima de 2048 tokens por ejemplo.
+El adaptador se entrena con transformers + peft en bf16 (sin Unsloth), sobre una GPU Colab RTX PRO 6000 de 96 GB, con la tabla de embeddings n-gram en memoria de CPU y el resto en GPU. La configuración LoRA es r=32, alpha=64, dropout 0,05, y los módulos objetivo son: atención completa q/k/v/o, atención lineal `in_proj_qkv`, `in_proj_z`, `out_proj` y el experto compartido. La pérdida se calcula solo sobre las respuestas del asistente. Se usa 1 época, batch de 16 (1 × 16 de acumulación), scheduler cosine y longitud máxima de 2.048 tokens por ejemplo.
 
-El adaptador publicado es el resultado de tres rondas de entrenamiento apiladas (rondas 1, 3 y 4; la ronda 2, un experimento separado con rango 64, se descarto por perder el manejo del apostrofo). La ronda 1 uso 9.698 ejemplos (preguntas y respuestas de articulos de la Enciclopedia del Islam, 3.000 ejemplos del corpus Aya en turco escrito por humanos y 3.762 de conversacion general, uso de herramientas y escritura), con tasa de aprendizaje 1e-4. La ronda 3 uso 6.686 ejemplos centrados en la guia de estilo TDK, ejemplos de apostrofo, letras turcas y diccionario, con tasa 5e-5. La ronda 4 uso 5.938 ejemplos para ensenar a consultar el indice TDK mediante herramienta, fundamentar la respuesta en el texto de la guia y responder preguntas de gramatica con justificacion, con tasa 5e-5. Parte de los datos se genero con IA (Qwen4 local y Google Gemini) y se filtro; los scripts se escribieron con Anthropic Claude. Los datos de entrenamiento no se publican.
+El entrenamiento se organiza en tres rondas encadenadas (la ronda 2, con rank 64, se descartó por olvidar el apóstrofo y no forma parte del adaptador publicado):
+
+| Ronda | Ejemplos | Composición de datos | Learning rate |
+|---|---|---|---|
+| 1 | 9.698 | 2.936 QA de la Enciclopedia del Islam, 3.000 de Aya (turco escrito por humanos), 3.762 de chat general, uso de herramientas y escritura en turco | 1e-4 |
+| 3 | 6.686 | 2.436 reglas, tests y corrección de errores de la guía de la TDK, 900 de apóstrofo, 850 de letras y diccionario turco, 2.500 de repetición de la ronda 1 | 5e-5 |
+| 4 | 5.938 | 471 de respuesta consultando el índice TDK con herramienta, 417 de respuesta fundamentada en el texto de la regla TDK, 1.500 de preguntas gramaticales con justificación, 1.550 de repetición de la ronda 3, 2.000 de repetición de la ronda 1 | 5e-5 |
+
+Parte de los datos se generó con IA y se filtró: los enunciados y parte de las respuestas de las rondas 1 a 3 con el Qwen4 local, y las respuestas de reglas y justificaciones de la ronda 4 con Google Gemini (Antigravity, Gemini 4 Neon). Los scripts de preparación y entrenamiento se escribieron con Anthropic Claude. Los datos de entrenamiento no se publican. La innovación técnica más destacable es la fusión de los tensores `attn_qkv` y `attn_gate` en un único `attn_qkv_gate` para el fichero `birlesik`, porque Ollama almacena ese tensor de forma fusionada en su blob de `qwen4`; el fichero estándar mantiene los tensores separados para llama.cpp.
 
 ## Capacidades
 
-- Correccion ortografica en turco: apostrofo (por ejemplo, "Ankara'da"), escritura separada de "de/da" y "ki", "halâ", y errores de letras turcas como "sofor" en lugar de "sofor".
-- Respuestas fundamentadas en la guia de estilo TDK mediante la herramienta `yazim_kurali_ara`, con cita de la fuente para reducir la invencion de reglas.
-- Respuestas justificadas a preguntas de gramatica de opcion multiple.
-- Generacion de texto, conversacion general y uso de herramientas heredados del modelo base Qwen4-35B-A3B.
-- Capacidad multilingue limitada al turco en el adaptador; el modelo base conserva sus capacidades originales.
-- Modo de razonamiento desactivable mediante `chat_template_kwargs` con `reasoning_effort: off` y `enable_thinking: false`.
+- Mejora de ortografía y puntuación en turco: apóstrofo en nombres propios ("Ankara'da"), partículas "de/da" y "ki" separadas, "hâlâ", corrección de letras turcas ("şöför" → "şoför").
+- Reducción de la mezcla de idiomas: según la model card, en sus pruebas desaparecen los caracteres chinos y las palabras en inglés que el Qwen4 base introducía en respuestas turcas.
+- Llamada a herramienta `yazim_kurali_ara`: el modelo consulta el texto de la guía de la TDK y fundamenta la respuesta solo en ese texto, citando la fuente.
+- Respuestas razonadas a preguntas gramaticales de opción múltiple, con justificación.
+- Generación de texto y conversación general en turco (heredadas del modelo base).
+- Capacidad de razonamiento desactivable: la model card indica el uso con `chat_template_kwargs: {"reasoning_effort": "off", "enable_thinking": false}`.
+- No se documentan capacidades de visión, audio ni otros idiomas distintos del turco.
 
 ## Casos de uso
 
-- Correccion ortografica y de puntuacion en turco: el adaptador detecta y corrige errores de apostrofo, separacion de sufijos y letras turcas en textos de produccion, con una mejora medida de 61,8 a 82,5 sobre 100 en la prueba manual de 14 preguntas a escala 0,8.
-- Asistente de escritura para redaccion formal: el modelo puede revisar correspondencia oficial y textos administrativos en turco, ambito en el que se entreno con ejemplos de escritura formal y estilo.
-- Atencion al cliente en turco: el adaptador mejora la calidad linguistica de las respuestas en conversaciones multi-turno, aunque la ventana de contexto efectiva depende del modelo base.
-- Respuestas fundamentadas en normativa linguistica: integrado con la herramienta `yazim_kurali_ara`, el modelo consulta el texto de la guia TDK y cita la fuente, lo que lo hace adecuado para herramientas de consulta ortografica con trazabilidad.
-- Ensenanza de gramatica turca: genera respuestas justificadas a preguntas de opcion multiple, util en plataformas de aprendizaje de idiomas.
-- Despliegue local en llama.cpp u Ollama: el adaptador en GGUF (~77 MB) se aplica sobre el modelo base con `--lora-scaled` a escala 0,8, lo que permite un asistente turco local sin reentrenar el modelo completo.
-- Normalizacion de texto en pipelines de datos: puede emplearse para limpiar y estandarizar corpus en turco antes de indexarlos o publicarlos.
+- Corrección ortográfica y de estilo en turco: integrado en un editor o pipeline de publicación, el adaptador corrige apóstrofos, partículas y letras turcas en textos generados o redactados, con una tasa de acierto respaldada por la prueba manual de 14 preguntas (82,5/100 a escala 0,8 frente a 61,8 del base).
+- Asistente local en turco: desplegado con llama.cpp u Ollama sobre el blob de `qwen4`, sirve como asistente conversacional que no mezcla idiomas en las respuestas, un fallo frecuente del base que rompe la experiencia de usuario.
+- Atención al cliente en turco: respuestas multi-turno con registro formal y ortografía consistente; el adaptador puede combinarse con el contexto largo del modelo base (no documentado en esta ficha) para hilos de conversación extensos.
+- Herramienta de consulta normativa: el modelo aprende a invocar `yazim_kurali_ara` y a responder citando el texto de la TDK, lo que encaja en asistentes de redacción académica o administrativa que exigen fundamentar cada corrección.
+- Enseñanza de turco y gramática: genera preguntas de opción múltiple con justificación, útil en plataformas de ejercicios o en un tutor automatizado.
+- Localización de contenido: revisión de traducciones al turco para detectar calcos, errores de puntuación y mayúsculas antes de publicar.
+- Moderación de calidad lingüística en pipelines de generación: actuar como segunda pasada (post-proceso) sobre textos producidos por otros modelos para normalizar ortografía turca.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Modelo base | Ronda 4, escala 0,8 | Ronda 4, escala 1,0 |
-|---|---|---|---|
-| Prueba manual de 14 preguntas de escritura turca (media sobre 100, puntuada por Google Gemini) | 61,8 | 82,5 | 70,0 |
+La model card solo publica una evaluación manual propia de 14 preguntas (ortografía, modismos, errores de expresión, traducción, estilo, correspondencia oficial, lenguaje cotidiano, lógica, seguimiento de instrucciones, apóstrofo y simplificación), puntuada por Google Gemini sobre 100:
 
-La prueba cubre ortografia, modismos, errores de expresion, traduccion, estilo, correspondencia oficial, lenguaje cotidiano, logica, seguimiento de instrucciones, apostrofo y simplificacion. A escala 1,0 se observo un bucle de repeticion en una pregunta; la escala recomendada es 0,8. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Configuración | Puntuación media (sobre 100) |
+|---|---|
+| Qwen4-35B-A3B base | 61,8 |
+| Adaptador ronda 4, escala 0,8 | 82,5 |
+| Adaptador ronda 4, escala 1,0 | 70,0 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa unos 77 MB en f16 y se aplica sobre el modelo base; la VRAM necesaria la determina el modelo base Qwen4-35B-A3B, no el adaptador.
-- El entrenamiento se realizo en una GPU Colab RTX PRO 6000 de 96 GB, con la tabla de embeddings n-gram en memoria de CPU.
-- Para inferencia con el modelo base cuantizado se requiere hardware acorde al modelo base; no se especifican requisitos concretos en la informacion disponible.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--lora-scaled`) y Ollama (con el fichero `qwen4_turkce_lora_v4_birlesik.gguf` para el blob `qwen4` de Ollama).
-- No se dispone de datos de latencia ni de throughput.
+- El adaptador en sí ocupa ~77 MB en f16 (GGUF) y 0,2 GB el repositorio completo; el coste real de VRAM lo determina el modelo base Qwen4-35B-A3B.
+- VRAM estimada para el modelo base: no disponible en la información proporcionada; al ser un MoE de 35B totales con activos no especificados, la VRAM depende de la cuantización elegida y del número de expertos activos.
+- GPU recomendadas: no disponible para el base; el entrenamiento del adaptador se realizó en una RTX PRO 6000 de 96 GB, lo que da una referencia del orden de magnitud para ajuste fino.
+- Despliegue: llama.cpp (`llama-server -m  --lora-scaled qwen4_turkce_lora_v4_birlesik.gguf 0.8 --jinja`) y Ollama con el blob `qwen4` y el fichero `birlesik`. También admite `--lora ... --lora-init-without-apply` y escala por petición con `"lora": [{"id": 0, "scale": 0.8}]`.
+- Latencia y throughput: no disponibles; el adaptador añade una sobrecarga mínima frente al base, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Turkce-LoRA (este) | 50,1 M (adaptador) sobre base 35B-A3B | no disponible | Adaptador LoRA para turco | apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | Modelo MoE generalista | no disponible | Hugging Face |
-| CohereLabs/aya_dataset | no aplica (dataset) | no aplica | Corpus multilingue usado en el entrenamiento | no disponible | Hugging Face |
+| Qwen4-35B-A3B-Turkce-LoRA | LoRA de idioma sobre MoE | 50,1 M (adaptador) | no disponible | Apache 2.0 | Hugging Face (89 descargas) |
+| Qwen4-35B-A3B (base) | MoE multimodal | 35B (activos no disponibles) | no disponible | no disponible en esta ficha | Hugging Face (modelo base) |
+| Adaptadores LoRA de turco para Llama/Mistral | LoRA de idioma | variable | depende del base | variable | Hugging Face |
 
-No se dispone de informacion sobre otros adaptadores LoRA para turco comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks comparables con otras alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador puede inventar reglas ortograficas al explicar una correccion; el uso con la herramienta `yazim_kurali_ara` y el texto de la guia reduce este problema de forma notable, pero no lo elimina.
-- Las excepciones del apostrofo (nombres propios con sufijo derivativo como "Turkcenin" y nombres de instituciones como "Turkiye Buyuk Millet Meclisine") siguen confundiendose en ocasiones.
-- A escala 1,0 se observo un bucle de repeticion; se recomienda usar escala 0,8.
-- El adaptador esta orientado exclusivamente al turco; no mejora otros idiomas y puede degradar el rendimiento del modelo base fuera del turco.
-- Parte de los datos de entrenamiento se genero con IA y se filtro, pero no se publican, lo que limita la reproducibilidad.
-- La licencia apache-2.0 se aplica al adaptador; el uso comercial del modelo base queda sujeto a la licencia del modelo Qwen4-35B-A3B, no disponible en la informacion proporcionada.
-- El repositorio no incluye el modelo base; es necesario descargarlo por separado y aplicar el adaptador con la herramienta adecuada.
+- El adaptador puede inventar reglas ortográficas al justificar una corrección; la model card indica que este comportamiento se reduce de forma notable cuando se usa con la herramienta y el texto de la guía TDK.
+- Las excepciones del apóstrofo siguen fallando a veces: nombres propios con sufijo derivativo ("Türkçenin") y nombres de instituciones ("Türkiye Büyük Millet Meclisine").
+- A escala 1,0 se observó un bucle de repetición en una de las preguntas; la escala recomendada es 0,8.
+- El adaptador está entrenado solo para turco; no se documenta comportamiento en otros idiomas y podría degradar el rendimiento multilingüe del base si se aplica de forma indiscriminada.
+- No se publican los datos de entrenamiento, lo que limita la reproducibilidad y la auditoría de sesgos.
+- Parte de los datos se generaron con IA (Qwen4 local y Google Gemini) y se filtraron; los criterios de filtrado no se detallan más allá de dos reglas (proporción de palabras fuera de la guía y justificaciones que no señalan la opción correcta).
+- El repositorio no incluye el modelo base; es obligatorio descargarlo por separado y respetar su licencia, que no se especifica en esta ficha.
+- La evaluación se basa en 14 preguntas puntuadas por un modelo (Gemini), no por evaluadores humanos; el tamaño de la muestra es reducido y no permite extrapolar a producción.
+- Requiere una versión de llama.cpp u Ollama compatible con el tensor fusionado `attn_qkv_gate` para el fichero `birlesik`; con otras versiones debe usarse el fichero estándar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tech006/Qwen4-35B-A3B-Turkce-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Guía ortográfica de la TDK: https://yazim.tdk.gov.tr
 - Dataset Aya: https://huggingface.co/datasets/CohereLabs/aya_dataset
-- Dataset Turkish-Spelling-Dictionary: https://huggingface.co/datasets/asimokby/Turkish-Spelling-Dictionary
-- Guia de estilo TDK: https://yazim.tdk.gov.tr
+- Diccionario ortográfico turco: https://huggingface.co/datasets/asimokby/Turkish-Spelling-Dictionary

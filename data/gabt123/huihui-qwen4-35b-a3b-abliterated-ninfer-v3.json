@@ -39,8 +39,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 34205638660,
-  "storage_human": "34.2 GB",
+  "storage_bytes": 68411330568,
+  "storage_human": "68.4 GB",
   "context_length": null,
   "base_model": "huihui-ai/Huihui-Qwen4-35B-A3B-abliterated",
   "formats": [],
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Gabt123/Huihui-Qwen4-35B-A3B-abliterated-NVFP4-Ninfer-V3",
+  "renamed_at": "2026-12-11T03:27:10.449Z",
   "benchmarks": [],
   "sources": []
 }

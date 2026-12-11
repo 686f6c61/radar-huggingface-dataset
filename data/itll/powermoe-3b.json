@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "ITLL/PowerMoE-3b",
+  "slug": "itll-powermoe-3b",
+  "author": "ITLL",
+  "url": "https://huggingface.co/ITLL/PowerMoE-3b",
+  "created_at": "2026-12-11T00:04:12.000Z",
+  "updated_at": "2026-12-11T00:04:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "granitemoe",
+    "text-generation",
+    "arxiv:2408.13359",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3374286336,
+  "parameters_human": "3.37B",
+  "storage_bytes": 13497180496,
+  "storage_human": "13.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ARC",
+      "metric": "accuracy-norm",
+      "value": 58.1
+    },
+    {
+      "task": null,
+      "dataset": "BoolQ",
+      "metric": "accuracy",
+      "value": 65
+    },
+    {
+      "task": null,
+      "dataset": "Hellaswag",
+      "metric": "accuracy-norm",
+      "value": 71.5
+    },
+    {
+      "task": null,
+      "dataset": "OpenBookQA",
+      "metric": "accuracy-norm",
+      "value": 41
+    },
+    {
+      "task": null,
+      "dataset": "PIQA",
+      "metric": "accuracy-norm",
+      "value": 79.1
+    },
+    {
+      "task": null,
+      "dataset": "Winogrande",
+      "metric": "accuracy-norm",
+      "value": 65
+    },
+    {
+      "task": null,
+      "dataset": "MMLU (5 shot)",
+      "metric": "accuracy",
+      "value": 42.8
+    },
+    {
+      "task": null,
+      "dataset": "GSM8k (5 shot)",
+      "metric": "accuracy",
+      "value": 25.9
+    },
+    {
+      "task": null,
+      "dataset": "math (4 shot)",
+      "metric": "accuracy",
+      "value": 14.8
+    },
+    {
+      "task": null,
+      "dataset": "humaneval",
+      "metric": "pass@1",
+      "value": 20.1
+    },
+    {
+      "task": null,
+      "dataset": "MBPP",
+      "metric": "pass@1",
+      "value": 32.4
+    }
+  ],
+  "sources": []
+}

@@ -2,99 +2,91 @@
 
 ## Resumen
 
-Trellis-text-coreml es un paquete de pesos en formato Core ML que implementa una canalización completa de texto a 3D ejecutable en dispositivo (iPhone o Mac), sin servidor. Lo desarrolla HaploApps como parte de su motor 3D nativo Kuzco3D, y combina dos componentes: por un lado, la etapa de forma de Microsoft TRELLIS (codificador de texto CLIP, modelo de flujo de estructura dispersa y decodificador) convertida a Core ML; por otro, Stable Diffusion 1.5 con un ControlNet de profundidad que pinta la malla desde seis vistas y las fusiona en una textura plana.
+trellis-text-coreml es un paquete de pesos convertidos a Core ML que implementa una pipeline completa de generacion de modelos 3D texturizados a partir de un prompt de texto, ejecutable integramente en un iPhone o un Mac sin conexion a un servidor. Lo publica HaploApps como parte de su motor 3D on-device Kuzco3D. No se trata de un modelo entrenado desde cero: combina Microsoft TRELLIS (etapa de forma, incluyendo el codificador de texto CLIP, el modelo de flujo de estructura dispersa y el decodificador), Stable Diffusion 1.5 con un ControlNet de profundidad para pintar seis vistas del mallado, y un horneado posterior que fusiona las vistas en una unica textura. El resultado se entrega como USDZ.
 
-El resultado es un modelo que recibe un prompt de texto y devuelve un modelo 3D texturizado en formato USDZ. La versión 3 del repositorio ocupa 2,91 GB en total y el pico de memoria de la etapa de texturizado ronda 1 GB en un Mac, gracias al uso de paletización de 6 bits en los modelos de textura. No hay entrenamiento ni ajuste fino: todos los pesos son los originales de TRELLIS, CLIP ViT-L/14, SD 1.5 y ControlNet v1-1, convertidos y comprimidos, y las mejoras de calidad residen en el código de la canalización.
+La relevancia del paquete esta en el despliegue: convierte una pipeline de difusion 3D que normalmente requiere GPU de servidor en algo que cabe en un dispositivo movil, con un total de 2,91 GB en su version 3 y un pico de memoria de unos 1 GB durante la fase de texturizado. Los pesos van comprimidos mediante palettization (6 bits en los modelos de textura), lo que reduce drasticamente el consumo de memoria frente a los 5 GB de las versiones previas.
 
-Su relevancia actual es que demuestra una generación 3D multimodal viable en hardware de consumo y en móvil, con un manifiesto versionado (`manifest.json`) que permite a las aplicaciones gestionar actualizaciones de modelo. Está pensado para desarrolladores que integren generación 3D en apps iOS o macOS sin depender de infraestructura en la nube.
+El repositorio incluye un `manifest.json` con tamano y SHA-256 de cada fichero, fijado al commit correspondiente y con un campo `version` que permite a la app ofrecer actualizaciones de modelo; las versiones antiguas quedan accesibles como etiquetas git (`v1`, `v2`, etc.). La licencia es mixta y remite a las licencias de los modelos base, por lo que su uso comercial exige revisar cada componente por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: CLIP ViT-L/14 (texto) + modelo de flujo de estructura dispersa TRELLIS (forma) + Stable Diffusion 1.5 con ControlNet de profundidad (texturizado multi-vista) |
-| Parametros totales | No disponible (repo de 5,4 GB; versión 3 desplegable de 2,91 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Paletización de 6 bits en los modelos de textura (versión 3); resto de etapas en Core ML sin detallar |
-| Idiomas soportados | No disponible (prompts en inglés en los ejemplos de la model card) |
-| Licencia | Other / mixed-see-licenses (licencias mixtas heredadas de los modelos base) |
-| Formato de pesos | Core ML (.mlpackage/.mlmodelc), distribuidos vía manifiesto JSON con SHA-256 y versionado por tags git (v1, v2, ...) |
+| Arquitectura | Pipeline hibrida: CLIP ViT-L/14 (texto) + TRELLIS flow model de estructura dispersa + decodificador + Stable Diffusion 1.5 con ControlNet de profundidad + horneado de textura |
+| Parametros totales | no disponible (repo de 5,4 GB; version 3 de pesos: 2,91 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a esta pipeline) |
+| Tipos de cuantizacion | Palettization a 6 bits en los modelos de textura; pesos convertidos a Core ML |
+| Idiomas soportados | no disponible (prompts en lenguaje natural, sin lista oficial) |
+| Licencia | other / mixed-see-licenses (licencia mixta; ver limitaciones) |
+| Formato de pesos | Core ML (.mlpackage / .mlmodelc), con manifest.json de integridad |
 
 ## Arquitectura y entrenamiento
 
-La canalización tiene dos fases. La fase de forma usa TRELLIS-text-large de Microsoft: un codificador de texto CLIP ViT-L/14 genera el embedding del prompt, un modelo de flujo de estructura dispersa produce la estructura 3D y un decodificador la convierte en malla. La fase de texturizado emplea Stable Diffusion 1.5 con un ControlNet v1-1 de profundidad: se renderizan seis vistas de la malla, se pintan con el modelo de difusión y se hornean en una textura plana mediante una fusión ponderada de vistas, con relleno de zonas no vistas a partir de sus vecinas.
+La pipeline encadena tres etapas. Primero, un codificador de texto CLIP ViT-L/14 (openai/clip-vit-large-patch14) convierte el prompt en embeddings. Segundo, el modelo de flujo de estructura dispersa de Microsoft TRELLIS (variante text-large) genera la geometria del objeto, y un decodificador la convierte en mallado; el mesher del pipeline (round 13) elimina cascaras huecas, terracing y fragmentos flotantes, y reduce la proporcion de triangulos interiores del 27,5 % a aproximadamente el 8 % de media en los 16 objetos de prueba. Tercero, Stable Diffusion 1.5 con un ControlNet de profundidad (lllyasviel/ControlNet-v1-1) pinta seis vistas del mallado con 12 pasos de difusion y guia de pintor ajustable; un horneado mezclado fusiona las vistas en una textura plana y rellena las zonas no vistas a partir de sus vecinas. La version 3 anade un ancla de color en el horneado que corrige desviaciones cromaticas (por ejemplo, el plateado y melocoton de un coche deportivo azul).
 
-No se ha entrenado ni ajustado ningún peso: la model card indica explícitamente que todo son pesos originales convertidos y comprimidos. Las innovaciones están en la canalización: selección de la redacción del prompt de forma por tipo de objeto (ronda 13), anclaje de color en el horneado de textura (build 33), paletización a 6 bits para reducir el pico de memoria de 5 GB a unos 1 GB, y un manifiesto con tamaños, hashes SHA-256 y versión para actualizaciones controladas desde la app. Se probaron y descartaron variantes como 20 pasos de pintado, prompts anti-brillo o un selector de formas basado en CLIP.
+No hay entrenamiento ni fine-tuning: los pesos son los originales de TRELLIS, CLIP, Stable Diffusion 1.5 y ControlNet, convertidos y comprimidos. Las mejoras documentadas (rounds 1 a 13) residen en el codigo de la pipeline alrededor de los modelos. Se probaron y descartaron variantes como 20 pasos de pintura, prompts anti-brillo o matte, guia de pintor 6, 10 y 11, y un selector de formas basado en CLIP; tambien se revirtio una reduccion a 8 pasos porque lavaba el color de la pintura del coche.
 
 ## Capacidades
 
-- Generación de mallas 3D a partir de prompts de texto, con topología mejorada en la ronda 13 (sin cascarones huecos, terrazas ni fragmentos flotantes).
-- Texturizado multi-vista con seis vistas pintadas y horneado fusionado, con anclaje de color para corregir derivas cromáticas.
-- Salida en USDZ lista para usar en apps iOS y macOS.
-- Ejecución completamente en dispositivo, sin conexión a servidor.
-- Gestión de versiones de modelo mediante `manifest.json` (tamaño, SHA-256, versión y tags git).
-- Presets de calidad (por ejemplo, "Balanced") y control de semilla para reproducibilidad.
-- No dispone de tool calling, modo de razonamiento, visión de entrada, audio ni capacidades de agente: es un generador texto-a-3D especializado.
+- Generacion de malla 3D a partir de texto, con estructura dispersa y decodificacion a mallado triangular.
+- Texturizado multivista: seis vistas pintadas con difusion condicionada por profundidad y fusionadas en una textura unica.
+- Exportacion a USDZ lista para usar en apps iOS y macOS.
+- Ejecucion on-device sin servidor, con pico de memoria de aproximadamente 1 GB en la fase de textura.
+- Gestion de versiones y actualizaciones mediante `manifest.json` con SHA-256 y etiquetas git.
+- Presets de calidad (por ejemplo, Balanced) y control de semilla para reproducibilidad.
+- No soporta tool calling, agentes ni razonamiento multi-step: es una pipeline de generacion 3D, no un LLM conversacional.
+- Capacidades multilingues: no documentadas; el comportamiento depende del codificador CLIP.
 
 ## Casos de uso
 
-- Generación de assets 3D en apps iOS: el motor descarga los pesos desde este repo y convierte un prompt en un USDZ en el propio dispositivo, útil para apps de creación de contenido sin backend.
-- Prototipado rápido de objetos para realidad aumentada: un desarrollador puede generar una silla, una taza o una torre y colocarla en una escena AR sin salir del iPhone.
-- Herramientas de diseño para no expertos: la app ofrece un preset "Balanced" y semilla fija, de modo que un usuario sin conocimientos de modelado obtiene mallas texturizadas reproducibles.
-- Docencia y demostraciones de IA generativa 3D: al ejecutarse en local y con pesos públicos, sirve para explicar el pipeline TRELLIS + SD + ControlNet en un portátil Mac.
-- Generación de variantes de objetos para catálogos o videojuegos indie: con 16 prompts de referencia y control de semilla se pueden producir lotes pequeños de mallas base para retocar después.
-- Evaluación comparativa de canalizaciones 3D: la model card publica métricas por objeto (CLIP score, error de costuras, recuento de triángulos y proporción de triángulos interiores), lo que permite medir cambios de pipeline con datos objetivos.
+- Creacion de assets 3D para apps iOS: un estudio puede generar props texturizados (muebles, frutas, edificios) desde prompts y cargarlos como USDZ en SceneKit o RealityKit sin backend.
+- Prototipado rapido en diseno de producto: generar variantes de un objeto (por ejemplo, "a red wooden chair") con semilla fija para comparar formas y texturas antes de modelar en detalle.
+- Filtros y experiencias de realidad aumentada: generar un modelo en el dispositivo y colocarlo en AR de inmediato, sin latencia de red ni subida de datos.
+- Educacion y demostraciones: explicar el pipeline texto-a-3D en un aula o taller ejecutandolo en un Mac, con pico de 1 GB de memoria.
+- Herramientas de accesibilidad offline: crear objetos 3D bajo demanda en entornos sin conectividad, como kioscos o dispositivos de campo.
+- Pruebas de regresion de pipelines de difusion: el repositorio incluye 16 prompts de benchmark con puntuacion CLIP y error de costura, utiles para validar cambios en el horneado o en el mesher.
+- Generacion de contenido para juegos indie: producir modelos de baja complejidad texturizados para prototipos, aceptando la calidad limitada del texturizado actual.
 
 ## Benchmarks y rendimiento
 
-La model card no publica tablas de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.), pero sí métricas internas de calidad 3D sobre 16 prompts de referencia:
-
-| Metrica | Round 1 | Hoy (ronda 13 + 12 pasos + ancla de color) |
-|---|---|---|
-| Proporción media de triángulos interiores (16 objetos) | 27,5 % | ~8 % (ronda 11) |
-| Error de costuras y parches planos | Visible en las cuatro parejas de ejemplo | Corregido mediante fusión de vistas y relleno de zonas no vistas |
-| CLIP score por objeto | Publicado en la rejilla comparativa de la model card | Publicado en la misma rejilla |
-| Pico de memoria en texturizado | ~5 GB (versión anterior) | ~1 GB (versión 3, 6 bits) |
-
-No se han publicado resultados de benchmarks estándar de texto a 3D (por ejemplo, evaluaciones tipo T3Bench) en la información disponible.
+La model card no publica tablas numericas de benchmarks estandar (MMLU, HumanEval, GSM8K no aplican). Si documenta una evaluacion interna sobre 16 prompts con puntuacion CLIP por item y error de costura, comparando el round 1 con el estado actual (shape round 13, 12 pasos, ancla de color, build 33). Los valores concretos no se transcriben en la informacion disponible; solo se indica que la costura y las zonas rellenas planas del round 1 se corrigen con la fusion de vistas y el relleno desde vecinos. La proporcion de triangulos interiores baja del 27,5 % al 8 % aproximado de media. No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 2,91 GB para la versión 3 desplegable; el repositorio completo ocupa 5,4 GB.
-- Memoria: pico de unos 1 GB en la etapa de texturizado en un Mac (versión 3 con paletización de 6 bits); las versiones anteriores alcanzaban unos 5 GB.
-- Hardware objetivo: iPhone y Mac con Neural Engine o GPU compatible con Core ML; la model card menciona explícitamente iPhone y Mac.
-- GPU de escritorio: no se documentan requisitos para A100, H100 o RTX 4090, ya que el formato Core ML está orientado a Apple Silicon y Neural Engine.
-- Despliegue: Core ML nativo; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: no disponibles; la model card solo indica que 8 pasos de pintado suponen aproximadamente 0,68 veces el tiempo de 12 pasos.
+- Inferencia on-device en iPhone y Mac; tamano total de la version 3: 2,91 GB de pesos.
+- Pico de memoria en texturizado: aproximadamente 1 GB (frente a 5 GB en versiones anteriores con modelos de textura sin palettizar).
+- GPU recomendadas: no disponibles; el diseno apunta a hardware Apple (Neural Engine y GPU integrada via Core ML).
+- Cabe en hardware consumer Apple; no se documentan requisitos para GPU NVIDIA ni CUDA.
+- Despliegue: Core ML en iOS y macOS a traves del motor Kuzco3D; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a esta pipeline).
+- Latencia y throughput: no disponibles en cifras absolutas; la model card menciona que 8 pasos de pintura suponen aproximadamente 0,68x el tiempo de 12 pasos, pero se revirtio por perdida de calidad.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HaploApps/trellis-text-coreml | Texto a 3D en dispositivo (Core ML) | No disponible (2,91 GB desplegable) | No aplica | Mixta (other) | Hugging Face, 94 descargas |
-| microsoft/TRELLIS-text-large | Texto a 3D (modelo base, PyTorch) | No disponible en la información | No aplica | No disponible en la información | Hugging Face |
-| stable-diffusion-v1-5/stable-diffusion-v1-5 | Texto a imagen (usado aquí para texturizar) | No disponible en la información | No aplica | CreativeML Open RAIL-M (según el modelo base original) | Hugging Face |
-| lllyasviel/ControlNet-v1-1 | Control de difusión (profundidad) | No disponible en la información | No aplica | No disponible en la información | Hugging Face |
+| trellis-text-coreml (este) | Pipeline texto-a-3D texturizado, Core ML on-device | no disponible (2,91 GB v3) | no aplica | Mixta (other) | Hugging Face, 121 descargas |
+| microsoft/TRELLIS-text-large | Modelo base de forma 3D | no disponible | no aplica | Ver licencia original de Microsoft | Hugging Face |
+| Stable Diffusion 1.5 + ControlNet v1-1 | Difusion 2D para pintado de vistas | no disponible | no aplica | CreativeML OpenRAIL-M (SD 1.5) | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada; la comparativa se limita a la relacion de dependencia (este paquete envuelve y comprime los tres modelos base).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, código ni razonamiento; solo produce mallas 3D texturizadas.
-- Calidad variable por objeto: la propia model card reconoce defectos visibles, como parches planos de color rojo en la piel de una manzana.
-- La proporción de triángulos interiores varía mucho entre objetos (la media baja al ~8 %, pero objetos como la taza, el sillón o la guitarra se desvían).
-- Idiomas: los ejemplos y prompts documentados están en inglés; no se confirma soporte multilingüe.
-- Licencia mixta ("mixed-see-licenses"): al heredar pesos de TRELLIS, SD 1.5 y ControlNet, el uso comercial exige revisar las licencias de cada modelo base por separado.
-- Dependencia del ecosistema Apple: el formato Core ML limita el despliegue a dispositivos Apple; no hay pesos GGUF ni PyTorch en este repositorio.
-- Riesgo de deriva cromática y de brillos: la model card documenta intentos fallidos de corregir brillos y reflejos con prompts, resueltos solo parcialmente con el ancla de color.
-- El repositorio se actualiza con frecuencia (builds 30 a 33 en tres días) y algunos archivos de modelo cambian entre versiones; conviene fijar el tag git y verificar los SHA-256 del manifiesto en producción.
+- Licencia mixta: cada componente (TRELLIS, CLIP, SD 1.5, ControlNet) tiene su propia licencia; el uso comercial requiere revision legal individual y el campo `license: other` no aclara los terminos.
+- Calidad de textura imperfecta: la model card reconoce parches planos de color rojo en la piel de una manzana como defecto visible.
+- Sin entrenamiento propio: no hay garantias de mejora sobre los modelos base mas alla de la pipeline; los fallos de TRELLIS o SD 1.5 se heredan.
+- Dependencia de hardware Apple: al ser Core ML, no es portable a CUDA sin reconversion.
+- Riesgo de alucinacion geometrica: el mesher puede producir artefactos en objetos complejos; la proporcion de triangulos interiores varia por objeto (mug, armchair y guitarra se mencionan como casos particulares).
+- Idiomas no documentados: prompts fuera del ingles pueden degradar la calidad via CLIP.
+- Sin soporte de tool calling, agentes ni contexto largo; no es un LLM.
+- Versionado por etiquetas git: la app debe respetar `manifest.json` y los SHA-256 para evitar pesos corruptos o desactualizados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HaploApps/trellis-text-coreml
-- Manifiesto de modelos: https://huggingface.co/HaploApps/trellis-text-coreml/blob/main/manifest.json
 - Modelo base de forma: https://huggingface.co/microsoft/TRELLIS-text-large
 - Codificador de texto: https://huggingface.co/openai/clip-vit-large-patch14
-- Modelo de difusión: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
+- Modelo de difusion: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
 - ControlNet de profundidad: https://huggingface.co/lllyasviel/ControlNet-v1-1
+- Manifest del repositorio: https://huggingface.co/HaploApps/trellis-text-coreml/blob/main/manifest.json

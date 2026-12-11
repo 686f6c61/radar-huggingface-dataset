@@ -2,101 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Splash-4bit es un empaquetado del checkpoint Qwen4-35B-A3B (un modelo MoE multimodal de la familia Qwen4) preparado por el usuario Duckets para el motor de inferencia Splash de Inco AI. El modelo original es un transformer MoE de 40 capas con 256 expertos (8 activos por token), convertido desde el checkpoint oficial en BF16 mediante mlx_vlm 0.8.1 y el parche `patch_qwen4_moe()` de Unsloth, y cuantizado a MXFP4 (4,346 bits por peso, con routers y gates en 8-bit afín). El resultado ocupa 30,4 GB en 6 shards.
+Qwen4-35B-A3B-Splash-4bit es un empaquetado cuantizado en 4 bits (MXFP4) del modelo multimodal Qwen4-35B-A3B, preparado por el usuario Duckets para el motor de inferencia Splash de Inco AI. El modelo base es un transformer de mezcla de expertos (MoE) con 40 capas y 256 expertos (8 activos por token), convertido desde el checkpoint oficial en BF16 mediante mlx_vlm 0.8.1 y el parche `patch_qwen4_moe()` de Unsloth. El resultado ocupa 30,4 GB repartidos en 6 shards, con los routers y compuertas en precisión afín de 8 bits y un promedio de 4,346 bits por peso.
 
-El paquete no modifica los pesos: replica el layout de mlx_vlm (claves bajo `language_model.`, tensores de experto `switch_mlp` apilados por capa, 333 claves del torre de visión) y añade un sidecar `splash-prep.json` que declara la familia, el drafter y los parámetros de muestreo. No incluye los pesos del cabezal MTP: Splash empareja el modelo con un drafter externo (RadixArk/Qwen4-35B-A3B-Dflash2) para decodificación especulativa.
+La relevancia de este paquete reside en que permite ejecutar un modelo MoE multimodal de gran tamano en hardware Apple Silicon mediante MLX, combinando cuantizacion agresiva con decodificacion especulativa sin perdida (DFlash2). El paquete no incluye los pesos del cabezal MTP: Splash empareja su propio modelo borrador, recomendandose el checkpoint oficial `incoai/Qwen4-35B-A3B-DFlash2`, afinado sobre datos de contexto largo.
 
-Es relevante porque demuestra un flujo de despliegue de un MoE multimodal de gran tamaño en hardware Apple Silicon con decodificación especulativa, alcanzando 202 tok/s sostenidos en un M5 Max con 40 núcleos GPU, y porque documenta con detalle las incompatibilidades actuales con LM Studio (pack de Splash 1.7.4 sin la familia Qwen4). La licencia es Apache 2.0.
+La model card documenta un problema relevante en produccion: un bucle de repeticion en sesiones de agente largas cuando el harness reinyecta el razonamiento previo del modelo en el historial. El fallo se ha verificado de forma independiente y persiste en Splash 1.7.8; la mitigacion recomendada es un presupuesto de tokens de razonamiento (`--thinking-token-budget`), no el cambio de borrador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe), 40 capas, 256 expertos, 8 activos por token |
-| Parametros totales | 55.964.637.075 (~56B segun safetensors; el nombre comercial indica 35B-A3B) |
-| Parametros activos | 3B (segun denominacion A3B del modelo base) |
-| Longitud de contexto | 1.024K (1M) tokens, segun la prueba de humo del autor |
-| Tipos de cuantizacion | MXFP4 (4,346 bits/peso), routers y gates en 8-bit afín; existe variante MXFP8 en repo hermano |
+| Arquitectura | Transformer MoE multimodal (Qwen4-35B-A3B), 40 capas, 256 expertos, 8 activos por token |
+| Parametros totales | 55.964.637.075 (55,96 mil millones, segun safetensors) |
+| Parametros activos | 8 de 256 expertos por token (total activo no disponible) |
+| Longitud de contexto | 128k tokens (mencionado en la seccion de bucle de repeticion; contexto nativo del modelo base no confirmado) |
+| Tipos de cuantizacion | MXFP4 (4,346 bits/peso; routers y compuertas en afín de 8 bits); existe variante MXFP8 en repo hermano |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (layout mlx_vlm, 6 shards, 30,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 40 capas y 256 expertos por capa, de los cuales 8 se activan por token, lo que da lugar a la denominación A3B (unos 3B parámetros activos). Es multimodal: incluye una torre de visión con 333 claves en el checkpoint. El paquete conserva el layout de mlx_vlm con los tensores de experto `switch_mlp` apilados por capa y las claves del modelo de lenguaje bajo el prefijo `language_model.`. No se incluyen los pesos del cabezal MTP (multi-token prediction).
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas y 256 expertos, de los cuales se activan 8 por token, e incluye una torre de vision (333 claves en el layout de pesos). Este paquete concreto no entrena el modelo: es una conversion y cuantizacion del checkpoint oficial BF16 `Qwen/Qwen4-35B-A3B` realizada con mlx_vlm 0.8.1 y el parche `patch_qwen4_moe()` de Unsloth. La cuantizacion MXFP4 aplica 4,346 bits por peso, manteniendo routers y compuertas en afín de 8 bits para preservar la calidad del enrutamiento de expertos.
 
-La conversión parte del checkpoint oficial `Qwen/Qwen4-35B-A3B` en BF16 y se realiza con mlx_vlm 0.8.1 más el parche `patch_qwen4_moe()` de Unsloth. La cuantización es MXFP4 con routers y gates en 8-bit afín. El autor no documenta en esta ficha el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card del modelo base, no incluida en la información disponible. La innovación práctica del paquete es la integración con decodificación especulativa mediante el drafter Dflash2, con una tasa de aceptación de borradores de aproximadamente 2,5 tokens por ciclo.
+El paquete se disena para funcionar con decodificacion especulativa DFlash2, que es sin perdida: el borrador propone tokens y el modelo objetivo verifica cada uno, de modo que la distribucion de salida coincide bit a bit con la del objetivo independientemente del borrador adjunto. El borrador recomendado es `incoai/Qwen4-35B-A3B-DFlash2`, afinado por Inco sobre datos de contexto largo a partir del Dflash2 de RadixArk; no se incluye en el repositorio y Splash lo descarga automaticamente o se apunta con `--draft-model`. Los pesos no incluyen el cabezal MTP. La configuracion de muestreo por defecto es temperatura 1.0, top_p 0.95 y top_k 20, y el esfuerzo de razonamiento se controla mediante la plantilla del modelo con los niveles low, high, xhigh y off (sin medium).
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables mediante la plantilla del propio modelo: low, high, xhigh y off (no hay nivel medium).
-- Razonamiento matemático: la prueba de humo del autor reporta 13 aciertos en una batería de matemáticas (391/13 correctos).
-- Comprensión visual: la sonda de visión identifica correctamente el color de una imagen sólida ("light red").
-- Decodificación especulativa: soporta el drafter RadixArk/Qwen4-35B-A3B-Dflash2 para acelerar la generación.
-- Contexto largo: servido a la ventana completa de 1M tokens en la verificación del autor.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling y function calling: no documentado en la información disponible.
-- Soporte de agentes: el autor advierte de un bucle de repetición dentro del bloque de razonamiento en sesiones largas con arneses de agente que reinyectan el razonamiento previo (por ejemplo, Hermes) sobre el serve DFlash.
+- Generacion de texto y razonamiento con modo de pensamiento configurable (low, high, xhigh, off).
+- Procesamiento multimodal: incluye torre de vision con 333 claves en el layout de pesos.
+- Razonamiento multi-paso y uso en agentes, con advertencia de bucle de repeticion en sesiones largas.
+- Decodificacion especulativa sin perdida mediante DFlash2 (borrador externo).
+- Integracion con el motor Splash y con LM Studio (a partir del pack `@18`, basado en Splash 1.7.7).
+- Soporte de presupuesto de tokens de razonamiento (`--thinking-token-budget`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el paquete está pensado para `splash serve` sobre Macs con chip M-series; el autor mide 202 tok/s sostenidos en un M5 Max con 40 núcleos GPU, lo que permite servir un MoE de ~56B en un equipo de sobremesa.
-- Despliegue con decodificación especulativa: apuntando `--draft-model` al drafter pristine RadixArk/Qwen4-35B-A3B-Dflash2 se obtiene la ruta rápida (202,0 y 190,9 tok/s en dos ejecuciones), adecuada para aplicaciones interactivas que exigen baja latencia.
-- Procesamiento de documentos largos: con 1M tokens de contexto, el modelo puede ingerir manuales, expedientes o bases de código completas en una sola pasada sin troceado.
-- Tareas multimodales: la torre de visión permite clasificar o describir imágenes, útil en pipelines de moderación de contenido o etiquetado semiautomático.
-- Razonamiento matemático asistido: los niveles de esfuerzo de razonamiento permiten ajustar el coste computacional según la dificultad de la consulta, desde respuestas rápidas (off) hasta análisis profundos (xhigh).
-- Entornos sin conexión: el autor documenta un arranque totalmente local con `--model-dir` y `--draft-model`, sin contacto con el Hub, apto para despliegues air-gapped.
-- Pruebas de integración con LM Studio: sirve como referencia para validar la familia Qwen4 en el motor Splash de LM Studio una vez que su pack incluya Splash 1.7.6 o posterior.
+- Inferencia local en Apple Silicon: el paquete MXFP4 de 30,4 GB esta pensado para ejecutarse con MLX en equipos con memoria unificada suficiente, permitiendo servir un MoE multimodal sin GPU dedicada.
+- Sesiones de agente de contexto largo: con 128k tokens de ventana, el modelo puede mantener historiales extensos, siempre que se aplique un presupuesto de tokens de razonamiento para evitar el bucle de repeticion documentado.
+- Tareas multimodales: la torre de vision incluida permite procesar imagenes junto con texto en pipelines de analisis de documentos o descripcion de contenido visual.
+- Despliegue con decodificacion especulativa: emparejando el modelo con el borrador `incoai/Qwen4-35B-A3B-DFlash2` se acelera la generacion manteniendo paridad exacta de salida, adecuado para entornos interactivos.
+- Prototipado en LM Studio: el pack `@18` de LM Studio permite cargar y servir el paquete directamente, util para evaluacion rapida sin montar infraestructura propia.
+- Razonamiento con esfuerzo configurable: los niveles low, high y xhigh permiten ajustar el coste computacional segun la tarea, desde respuestas rapidas hasta razonamiento profundo.
+- Evaluacion comparativa de cuantizaciones: disponer de variantes MXFP4 y MXFP8 en repos hermanos facilita medir el compromiso entre tamano y calidad en hardware MLX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas de su prueba de humo y de rendimiento de decodificación:
-
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Decodificacion sostenida con drafter pristine | 202,0 y 190,9 tok/s | M5 Max 40 GPU, Splash 1.7.6, generaciones de 2.000 tokens, temp 1.0, top_p 0.95, top_k 20 |
-| Decodificacion sostenida con drafter parcheado | 140,9 y 129,8 tok/s | Mismas condiciones; parche de config (`is_causal: false`, `num_target_layers: 40`) |
-| Aceptacion de borradores | ~2,5 tok/ciclo | Con drafter pristine |
-| Ráfaga de decodificacion | 194,6 tok/s | 400 tokens, 945 borradores / 255 aceptados; cifra de ráfaga, superada por las sostenidas |
-| Bateria de matematicas | 391 / 13 correctos | Prueba de humo del autor |
-| Sonda de vision | Correcta ("light red") | Imagen solida roja |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el repo ocupa 30,4 GB en 6 shards; en Apple Silicon unificado se necesita al menos esa cantidad de memoria unificada más el drafter y el overhead del motor.
-- GPU recomendadas: el autor verifica funcionamiento en un M5 Max con 40 núcleos GPU; no hay datos de rendimiento en GPU NVIDIA (A100, H100, RTX 4090) porque el formato es MLX, específico de Apple Silicon.
-- GPU de consumo: cabe en equipos Apple con memoria unificada suficiente (Mac Studio, MacBook Pro de gama alta); no es ejecutable en GPUs consumer NVIDIA por el formato MLX.
-- Opciones de despliegue: Splash 1.7.6 o posterior en modo standalone (`splash serve`); LM Studio no puede seleccionar este paquete actualmente porque su pack de Splash 1.7.4 no incluye la familia qwen4_moe. La ruta GGUF del mismo modelo sí carga en LM Studio.
-- Latencia y throughput: 202 tok/s sostenidos con el drafter pristine; el uso de una copia parcheada del drafter reduce el rendimiento a ~130-141 tok/s.
+- VRAM/memoria estimada: 30,4 GB de pesos en MXFP4; se necesita memoria unificada o VRAM suficiente para cargar los 6 shards mas el borrador DFlash2.
+- Hardware objetivo: Apple Silicon con MLX (memoria unificada); el paquete esta empaquetado para el motor Splash, no para CUDA.
+- GPU dedicadas (A100, H100, RTX 4090): no disponible en la informacion proporcionada; el layout mlx_vlm apunta a ejecucion en Apple Silicon.
+- Cabe en consumer GPU: no confirmado; en equipos Apple con memoria unificada de 32 GB o superior es el escenario plausible segun el tamano del repo.
+- Opciones de despliegue: Splash 1.7.6 o superior (`splash serve`), LM Studio con el pack `@18` (Splash 1.7.7), y la ruta GGUF de Qwen4-35B-A3B en LM Studio.
+- Latencia y throughput: no disponibles; la decodificacion especulativa con DFlash2 mejora la velocidad respecto a la decodificacion estandar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Splash-4bit (este) | ~56B totales, 3B activos | 1M | MXFP4 | Apache 2.0 | Splash standalone 1.7.6+; LM Studio pendiente |
-| Duckets/Qwen4-35B-A3B-Splash-8bit | ~56B totales, 3B activos | 1M | MXFP8 | Apache 2.0 | Splash standalone 1.7.6+ |
-| Duckets/Qwen4-35B-A3B-MLX-mxfp4 | ~56B totales, 3B activos | 1M | MXFP4 | Apache 2.0 | MLX genérico; LM Studio MLX pendiente de mlx-vlm 0.8.3 |
-| Qwen/Qwen4-35B-A3B (BF16) | ~56B totales, 3B activos | 1M | BF16 | Apache 2.0 | Checkpoint oficial |
-
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
+| Qwen4-35B-A3B-Splash-4bit (este) | 55,96 mil millones totales, MoE 8/256 | 128k | MXFP4 | Apache 2.0 | Hugging Face, Splash, LM Studio |
+| Qwen4-35B-A3B-Splash-8bit | mismo modelo base | 128k | MXFP8 | Apache 2.0 | Hugging Face (repo hermano de Duckets) |
+| Qwen4-35B-A3B-MLX-mxfp4 | mismo modelo base | no disponible | MXFP4 | Apache 2.0 | Hugging Face (repo base de Duckets) |
+| Qwen4-35B-A3B (BF16 oficial) | mismo modelo base | no disponible | BF16 | Apache 2.0 | Hugging Face (Qwen) |
 
 ## Limitaciones y advertencias
 
-- El paquete no incluye los pesos del cabezal MTP; requiere el drafter externo RadixArk/Qwen4-35B-A3B-Dflash2 para la decodificación especulativa, que Splash descarga automáticamente o se indica con `--draft-model`.
-- Con el drafter parcheado (config `is_causal: false`, `num_target_layers: 40`) el rendimiento cae de ~200 a ~130-141 tok/s; el autor recomienda usar la copia pristine.
-- En sesiones largas con arneses de agente que reinyectan el razonamiento previo (por ejemplo, Hermes) se ha verificado un bucle de repetición dentro del bloque de razonamiento sobre el serve DFlash; el serve GGUF con MTP activado no muestra este comportamiento.
-- LM Studio no puede seleccionar este paquete con su pack de Splash 1.7.4 actual; se espera compatibilidad cuando el pack incluya Splash 1.7.6 o posterior.
-- El modelo base MLX (Duckets/Qwen4-35B-A3B-MLX-mxfp4) no carga en el motor MLX de LM Studio hasta que este incorpore mlx-vlm 0.8.3 o posterior.
-- Formato MLX: no es desplegable en GPUs NVIDIA ni en stacks de inferencia CUDA (vLLM, TGI) sin reconversión.
-- No se documentan sesgos conocidos, tasas de alucinación ni cobertura idiomática en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base oficial Qwen4-35B-A3B antes de producción.
-- El nombre comercial (35B-A3B) no coincide con el recuento real de parámetros en safetensors (~56B), lo que puede confundir en la planificación de memoria.
+- Bucle de repeticion en sesiones de agente largas: cuando el harness reinyecta el razonamiento previo en el historial, el modelo puede entrar en un ciclo dentro del bloque de razonamiento y no emitir la etiqueta de cierre think, agotando el contexto (se observo una ejecucion de 55.874 tokens de salida que lleno los 128k). Verificado de forma independiente y presente en Splash 1.7.8.
+- El cambio de borrador no corrige el bucle: la decodificacion especulativa es sin perdida y la salida coincide bit a bit con la del objetivo; solo afecta a velocidad y tasa de aceptacion.
+- Los ajustes de muestreo no resuelven el bucle: temperatura 0.6 falla, repetition_penalty 1.05 falla y 1.1 solo ayuda parcialmente. La mitigacion recomendada es el presupuesto de tokens de razonamiento.
+- En LM Studio, el control de presupuesto de razonamiento estuvo roto para Splash hasta la version 0.4.30 (Bionic 1.2.5); es necesario actualizar si se sirve por esa via.
+- LM Studio puede enrutar por defecto la carpeta al motor MLX en lugar del motor Splash; hay que seleccionar el runtime Splash manualmente.
+- Los pesos no incluyen el cabezal MTP; es necesario emparejar un borrador externo.
+- Idiomas soportados y sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplica el riesgo habitual de los modelos generativos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del borrador DFlash2.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Duckets/Qwen4-35B-A3B-Splash-4bit
-- Variante 8-bit: https://huggingface.co/Duckets/Qwen4-35B-A3B-Splash-8bit
+- Repositorio Hugging Face: https://huggingface.co/Duckets/Qwen4-35B-A3B-Splash-4bit
+- Variante 8 bits: https://huggingface.co/Duckets/Qwen4-35B-A3B-Splash-8bit
 - Modelo base MLX: https://huggingface.co/Duckets/Qwen4-35B-A3B-MLX-mxfp4
-- Drafter: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Repositorio de Splash (Inco AI): https://github.com/incoai/splash
-- Checkpoint oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Borrador recomendado: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
+- Borrador RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor Splash (Inco AI): https://github.com/incoai/splash
+- Issue #1050 de incoai/splash (bucle de repeticion en este modelo): https://github.com/incoai/splash/issues/1050
+- Issue #326 de incoai/splash (reproduccion del bucle en llama.cpp): https://github.com/incoai/splash/issues/326

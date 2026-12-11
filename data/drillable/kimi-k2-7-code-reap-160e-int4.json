@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "drillable/Kimi-K2.7-Code-REAP-160E-INT4",
+  "slug": "drillable-kimi-k2-7-code-reap-160e-int4",
+  "author": "drillable",
+  "url": "https://huggingface.co/drillable/Kimi-K2.7-Code-REAP-160E-INT4",
+  "created_at": "2026-12-11T01:30:08.000Z",
+  "updated_at": "2026-12-11T01:36:10.000Z",
+  "license": "modified-mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "vllm",
+  "languages": [],
+  "tags": [
+    "vllm",
+    "safetensors",
+    "kimi_k25",
+    "kimi",
+    "kimi-k25",
+    "deepseek_v3",
+    "moe",
+    "reap",
+    "drillable-3d",
+    "pruning",
+    "compressed-tensors",
+    "int4",
+    "code",
+    "swe-bench",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "base_model:moonshotai/Kimi-K2.7-Code",
+    "base_model:finetune:moonshotai/Kimi-K2.7-Code",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 98896819470,
+  "storage_human": "98.9 GB",
+  "context_length": null,
+  "base_model": "moonshotai/Kimi-K2.7-Code",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Store Finder - Lidl US",
+      "url": "https://www.lidl.com/c/store-finder/s10089075",
+      "snippet": "Store Finder & Opening Hours Search by your Zip Code or City to find your nearest Lidl and start saving!"
+    },
+    {
+      "title": "Store Finder - Lidl GB",
+      "url": "https://www.lidl.co.uk/c/store-finder/s10023098",
+      "snippet": "Pop your postcode into the box and click your nearest store to see opening times and all the offers within grabbing distance. Never …"
+    }
+  ]
+}

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Terra-5.6 es un modelo publicado en Hugging Face por el usuario relogger10 bajo licencia Apache 2.0. El repositorio no incluye model card descriptiva: el README se limita a la declaracion de licencia, sin informacion sobre arquitectura, tamano, datos de entrenamiento ni capacidades. Se desconoce, por tanto, que problema resuelve o para que tarea fue disenado.
+Terra-5.6 es un modelo publicado en Hugging Face por el usuario relogger10 bajo licencia Apache 2.0. El repositorio se distribuye en formato GGUF, lo que indica que está pensado para inferencia con llama.cpp y herramientas compatibles. El tamaño del repositorio es de 0,0 GB y el modelo acumula una única descarga, lo que sugiere que se trata de una publicación reciente o de un artefacto de prueba más que de un modelo con adopción consolidada.
 
-El unico dato objetivo disponible es la licencia permisiva y la region de publicacion (US). No hay pipeline declarado, no se listan idiomas soportados y el modelo no registra descargas ni likes en el momento de la consulta, lo que sugiere una publicacion reciente o de baja difusion. La fecha de creacion y actualizacion es la misma (2026-11-17), sin historial de revisiones.
+No se dispone de información sobre la arquitectura interna, el número de parámetros, la longitud de contexto ni el proceso de entrenamiento. La model card accesible a través de la información proporcionada no incluye pipeline declarado, idiomas soportados ni datos técnicos verificables. Cualquier cifra que se diera al respecto sería especulativa, por lo que esta ficha se limita a documentar lo que consta de forma explícita.
 
-Dada la ausencia total de especificaciones tecnicas, esta ficha documenta de forma explicita los datos no disponibles en lugar de inferirlos. Cualquier evaluacion practica del modelo requiere inspeccionar directamente los archivos del repositorio (pesos, tokenizer, configuracion) antes de considerarlo para uso en produccion.
+El acceso al repositorio está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos. Esta circunstancia, junto con la ausencia de benchmarks y de documentación técnica, hace que el modelo no sea recomendable para evaluación en producción sin una inspección previa de los archivos y de la model card completa por parte del equipo que vaya a utilizarlo.
 
 ## Especificaciones tecnicas
 
@@ -16,35 +16,36 @@ Dada la ausencia total de especificaciones tecnicas, esta ficha documenta de for
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM u otra), el numero de parametros, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card no contiene ninguna descripcion tecnica mas alla de la licencia.
+No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, SSM o híbrida), el número de parámetros, la composición del dataset de entrenamiento ni si se aplicaron técnicas de alineación como RLHF o DPO. El único dato técnico disponible es el formato de distribución: GGUF, el contenedor empleado por llama.cpp y por herramientas derivadas como Ollama o LM Studio.
 
-Tampoco hay datos sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, modos de razonamiento extendido) ni sobre el proceso de tokenizacion. Se recomienda inspeccionar el archivo `config.json` y los pesos del repositorio para determinar la arquitectura real antes de cualquier uso.
+Tampoco consta información sobre innovaciones técnicas (atención lineal, decodificación especulativa, modos de razonamiento) ni sobre el proceso de tokenización. Dado que el tamaño del repositorio figura como 0,0 GB, conviene verificar directamente los archivos disponibles antes de asumir que contiene pesos completos.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica en la informacion disponible.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- No se han documentado capacidades específicas en la información disponible.
+- No consta soporte de tool calling ni de function calling.
+- No consta soporte para flujos de agentes o razonamiento multi-paso.
+- No se especifican capacidades multilingües ni idiomas cubiertos.
+- No se indica la existencia de modo de razonamiento, visión, audio u otras modalidades.
+- El formato GGUF sugiere compatibilidad con motores de inferencia locales, pero no se detalla qué tareas cubre el modelo.
 
 ## Casos de uso
 
-- Evaluacion exploratoria: clonar el repositorio e inspeccionar `config.json`, el tokenizer y los pesos para determinar arquitectura, tamano y formato antes de plantear cualquier uso.
-- Pruebas de inferencia local: una vez identificado el formato de pesos, cargar el modelo con la libreria correspondiente (Transformers, llama.cpp u otra) para medir latencia y calidad en tareas genericas.
-- Experimentacion academica: utilizar el modelo como base para comparativas controladas con otros modelos de licencia Apache 2.0, siempre documentando las condiciones de la prueba.
-- Prototipado interno: emplearlo en entornos de desarrollo no criticos donde la licencia permisiva sea el criterio principal, tras validar su comportamiento.
-- Fine-tuning experimental: si los pesos y la arquitectura lo permiten, ajustar el modelo en dominios concretos y publicar los resultados con la misma licencia.
-- Auditoria de seguridad: analizar los pesos y el tokenizer en busca de sesgos, datos filtrados o comportamientos anomalos antes de cualquier despliegue.
+- Evaluación local con llama.cpp: al distribuirse en GGUF, el modelo puede cargarse en llama.cpp para inspeccionar su comportamiento real antes de considerar cualquier integración. Es el primer paso razonable dado que no hay documentación.
+- Pruebas de concepto en estación de trabajo: si los pesos resultan ser funcionales, permitirían experimentar con generación de texto en local sin depender de API externas, sujeto a verificación previa del contenido del repositorio.
+- Auditoría de artefactos de terceros: el caso de uso más inmediato es analizar el propio repositorio (archivos, metadatos, tokenizador) para determinar si el modelo es apto para cualquier otra finalidad.
+- Integración en Ollama o LM Studio: si el GGUF es válido, podría importarse en estos entornos para pruebas de inferencia con interfaz gráfica, siempre tras revisar la licencia y el contenido.
+- Comparación de cuantizaciones: si el repositorio incluye varios niveles GGUF, permitiría medir el compromiso entre calidad y memoria en hardware de consumo, aunque no consta que los incluya.
+- Docencia y experimentación: útil como ejemplo de publicación de un artefacto GGUF en Hugging Face con acceso restringido, para estudiar el flujo de aceptación de condiciones y descarga.
 
-En todos los casos, la idoneidad del modelo no puede confirmarse sin datos tecnicos que el autor no ha publicado.
+No se recomienda ningún caso de uso en producción mientras no exista documentación técnica verificable, benchmarks y una model card completa.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +53,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; habria que determinarlas tras inspeccionar el formato de pesos (vLLM, llama.cpp, Ollama o TGI segun corresponda).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible, al desconocerse el número de parámetros y los niveles de cuantización incluidos.
+- GPU recomendadas: no disponible por la misma razón.
+- Viabilidad en GPU de consumo: no determinable sin conocer el tamaño del modelo.
+- Opciones de despliegue: llama.cpp, Ollama y LM Studio son compatibles con el formato GGUF; vLLM y TGI no están confirmados para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen parametros, contexto y rendimiento del modelo. La unica dimension comparable es la licencia.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Terra-5.6 (relogger10) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se conocen modelos comparables porque se desconoce el tamaño, la arquitectura y el propósito declarado de Terra-5.6.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card tecnica, lo que impide conocer arquitectura, tamano, datos de entrenamiento y sesgos potenciales.
-- Riesgo de alucinacion: no evaluable sin pruebas, pero al no existir informacion sobre alineacion (RLHF/DPO) debe asumirse un riesgo no cuantificado.
-- Sesgos conocidos: no documentados; la falta de informacion sobre el dataset impide descartar sesgos de origen.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias sobre el contenido de los pesos ni sobre posibles reclamaciones de terceros derivadas de los datos de entrenamiento.
-- Repositorio sin actividad: cero descargas y cero likes, sin revisiones posteriores a la creacion; no hay evidencia de mantenimiento.
-- Para produccion: no se recomienda su uso sin una auditoria previa de los pesos, el tokenizer y el comportamiento del modelo en tareas representativas.
+- Ausencia total de documentación técnica: no hay model card con arquitectura, datos de entrenamiento ni evaluación.
+- Sin benchmarks publicados, no es posible estimar calidad, sesgos ni tasas de alucinación.
+- El repositorio figura con 0,0 GB de tamaño, lo que puede indicar que los pesos no están subidos o que la información de la API no refleja el contenido real; conviene verificarlo.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade una dependencia de aprobación para su uso.
+- Una única descarga y cero likes: no hay evidencia de uso por parte de la comunidad ni de validación externa.
+- Licencia Apache 2.0 declarada, que en principio permite uso comercial, pero al no poder verificar el origen de los pesos ni los datos de entrenamiento no puede confirmarse que el modelo cumpla con las obligaciones de atribución o que no arrastre restricciones adicionales.
+- Riesgo de seguridad: cargar pesos de origen no verificado en entornos de producción expone a posibles artefactos maliciosos o a comportamiento impredecible.
+- No se especifican idiomas, por lo que no puede asumirse un rendimiento adecuado en castellano.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/relogger10/Terra-5.6
+- Repositorio en Hugging Face: https://huggingface.co/relogger10/Terra-5.6
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.

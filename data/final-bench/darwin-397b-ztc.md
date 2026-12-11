@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Darwin-397B-ZTC es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por FINAL-Bench (VIDRAFT) y publicado en Hugging Face bajo licencia Apache 2.0. Se construye sobre el backbone `Qwen/Qwen3.5-397B-A17B`, un MoE de aproximadamente 397.000 millones de parametros totales con unos 17.000 millones activos por token, y le aplica la metodologia propietaria Darwin V9: trasplante de expertos FFN y fusion evolutiva ponderada por confianza en lugar de entrenamiento desde cero. El resultado es un modelo de razonamiento orientado a tareas STEM, matematicas y ciencia, con una ventana de contexto de 262.000 tokens y atencion hibrida (lineal + completa).
+Darwin-397B-ZTC es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por FINAL-Bench (VIDRAFT), construido sobre la arquitectura Qwen 3.5 (variante Qwen3.5-397B-A17B). Con aproximadamente 403.600 millones de parametros totales y unos 17.000 millones activos por token, el modelo emplea una arquitectura de atencion hibrida que combina atencion lineal y atencion estandar para soportar contextos de hasta 262.144 tokens. El modelo se distribuye en precision FP8 (W8A8) mediante compressed-tensors, con un tamano de repositorio de 418,7 GB.
 
-Su rasgo diferencial es ZTC (Zero-Token Confidence), un mecanismo de lectura de confianza que se distribuye junto al modelo en el directorio `ztc/` y que pretende estimar la incertidumbre del modelo antes de emitir la respuesta, sin coste adicional de tokens y sin depender de un modelo juez externo. Esto lo orienta a casos de uso donde la deteccion temprana de alucinaciones y el gating previo a la accion son criticos: agentes, routers de LLM y guardarrailes.
+La propuesta diferencial del modelo es su mecanismo ZTC (Zero-Token Confidence), un sistema de lectura de confianza y cuantificacion de incertidumbre que permite al modelo detectar posibles alucinaciones y autoverificarse antes de actuar. Este mecanismo esta orientado a la seguridad en agentes, el enrutamiento de LLM y la implementacion de guardarrailes. El modelo se presenta como un modelo de razonamiento con modo thinking y cadena de pensamiento, orientado a matematicas, ciencia, STEM, codigo y uso agentico con tool calling.
 
-El modelo declara un 93,43 % de accuracy en GPQA Diamond (evaluacion greedy, muestra unica), un resultado que el autor situa en la parte alta de los rankings abiertos para esa prueba. El repositorio ocupa 418,7 GB en precision FP8 (W8A8 via compressed-tensors) y esta pensado para despliegue multi-GPU en hardware H100, con soporte declarado para vLLM, SGLang y API compatible con OpenAI.
+El entrenamiento no parte de cero: segun la model card, la familia Darwin emplea una tecnica denominada Darwin V9, que selecciona expertos (FFN) de varios modelos de alto rendimiento y los trasplanta sobre un backbone base mediante fusion evolutiva ponderada por confianza. El modelo declara un resultado de 93,43 % de precision en GPQA Diamond (evaluacion greedy de una sola muestra), aunque este dato no esta verificado de forma independiente. La licencia es Apache-2.0 y los idiomas declarados son ingles, coreano, chino, japones y multilingue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (sparse MoE) con atencion hibrida (lineal + atencion completa), derivado de `qwen3_5_moe` |
-| Parametros totales | 403.586.672.624 (dato real de safetensors; el autor lo denomina "397B") |
-| Parametros activos | ~17B (denominacion A17B del backbone) |
-| Longitud de contexto | 262.000 tokens (262K) |
-| Tipos de cuantizacion | FP8 W8A8 (compressed-tensors); no se detallan otras variantes en la informacion disponible |
-| Idiomas soportados | Ingles, coreano, chino, japones y multilingue (segun metadatos); la model card enfatiza coreano + ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), con artefactos compressed-tensors para FP8 |
+| Arquitectura | Transformer MoE disperso (sparse MoE) con atencion hibrida (lineal + estandar), basado en Qwen 3.5 |
+| Parametros totales | 403.586.672.624 (~403,6 B) |
+| Parametros activos | ~17 B (denominacion A17B) |
+| Longitud de contexto | 262.144 tokens (262K) |
+| Tipos de cuantizacion | FP8 W8A8 (compressed-tensors); el modelo base existe en bf16 |
+| Idiomas soportados | Ingles, coreano, chino, japones, multilingue |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (compressed-tensors FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un backbone MoE de Qwen 3.5 con 397B de parametros totales y unos 17B activos, e incorpora atencion hibrida que combina capas de atencion lineal con atencion completa para sostener contextos de 262K tokens con coste computacional reducido. Sobre esa base, la metodologia Darwin V9 selecciona expertos FFN de alto rendimiento procedentes de varios modelos y los trasplanta al backbone, fusionandolos mediante merging evolutivo ponderado por confianza. Segun la model card, no se entrena desde cero: se injerta capacidad ya demostrada, lo que explica que el mismo metodo se aplique a lo largo de toda la familia Darwin (desde 4B hasta 397B).
+El modelo sigue la arquitectura Qwen 3.5 en su variante MoE de 397B con aproximadamente 17B de parametros activos, incorporando atencion hibrida que mezcla mecanismos de atencion lineal con atencion estandar para extender la ventana de contexto hasta 262K tokens de forma eficiente. La capa de cuantizacion es FP8 (W8A8) mediante la libreria compressed-tensors, lo que reduce el peso del repositorio a 418,7 GB frente a los aproximadamente 800 GB que ocuparia en bf16.
 
-La precision de despliegue es FP8 W8A8 mediante compressed-tensors, lo que reduce el repositorio a 418,7 GB. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La innovacion tecnica destacada es ZTC (Zero-Token Confidence): un modulo de lectura de confianza que, segun el autor, permite estimar la probabilidad de error antes de generar la respuesta, a diferencia de los enfoques que requieren un modelo juez externo o una segunda pasada sobre el texto ya producido. La model card describe ZTC como un componente que se distribuye en el directorio `ztc/` del repositorio.
+El metodo de construccion es el denominado Darwin V9: en lugar de entrenar desde cero, se seleccionan los expertos (FFN) que mejor rinden en varios modelos de alto rendimiento y se trasplantan sobre un backbone base, fusionandolos mediante merging evolutivo ponderado por confianza. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco detalla innovaciones de decodificacion especulativa. La innovacion tecnica mas destacada es el modulo ZTC (Zero-Token Confidence), un sistema de lectura de confianza que se distribuye en el directorio `ztc/` del repositorio y que permite estimar incertidumbre, calibrar respuestas y detectar alucinaciones sin generar tokens adicionales.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de cadena de pensamiento (modo thinking, con etiquetas think), orientado a STEM, matematicas y ciencia.
-- Generacion y comprension de codigo, con soporte declarado para tareas de ingenieria de software.
-- Tool calling y function calling, con etiquetas explicitas de agentic en los metadatos.
-- Razonamiento multi-paso y flujos de agente, incluyendo gating previo a la accion (pre-action gating) mediante ZTC.
-- Estimacion de confianza e incertidumbre (uncertainty quantification), calibracion y deteccion de alucinaciones.
-- Prediccion selectiva (selective prediction): el modelo puede abstenerse o marcar respuestas de baja confianza.
-- Capacidades multilingues con enfasis en coreano e ingles, y soporte declarado de chino, japones y otros idiomas.
-- Entrada image-text-to-text segun el pipeline declarado, aunque la model card no detalla el modulo de vision.
-- Integracion como router de LLM y como capa de guardarrailes en pipelines de agentes.
+- Generacion de texto y razonamiento con modo thinking y cadena de pensamiento (etiquetas think).
+- Razonamiento matematico, cientifico y STEM de nivel avanzado (orientado a GPQA, MMLU-Pro).
+- Generacion y comprension de codigo.
+- Tool calling y function calling para integracion en pipelines y agentes.
+- Razonamiento agentico multi-paso y planificacion.
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text declarado en los tags).
+- Estimacion de confianza y cuantificacion de incertidumbre mediante ZTC.
+- Deteccion de alucinaciones y autoverificacion (self-verification).
+- Prediccion selectiva y gating previo a la accion (pre-action gating) para seguridad en agentes.
+- Uso como enrutador de LLM (llm-router) y guardarrailes.
+- Capacidades multilingues en ingles, coreano, chino y japones, con enfasis bilingue coreano-ingles.
+- Compatibilidad con endpoints OpenAI-compatible, vLLM y SGLang.
 
 ## Casos de uso
 
-- **Atencion al cliente automatizada de alta precision**: con 262K tokens de contexto, el modelo puede mantener conversaciones multi-turno con historiales largos y documentacion de producto adjunta, y usar ZTC para derivar a un humano cuando la confianza cae por debajo de un umbral.
-- **Razonamiento cientifico y asistencia a investigadores**: resolucion de problemas de nivel graduado en fisica, quimica y biologia (GPQA Diamond 93,43 %), util para revision de hipotesis, generacion de explicaciones tecnicas y contraste de resultados experimentales.
-- **Generacion de codigo en produccion**: soporta tool calling y puede integrarse en pipelines de CI/CD para generar parches, escribir tests y revisar diffs; el modo thinking permite trazar el razonamiento antes de aplicar cambios.
-- **Agentes autonomos con gating de seguridad**: el mecanismo ZTC permite bloquear acciones (llamadas a APIs, escrituras en bases de datos, transacciones) cuando la confianza del modelo es baja, reduciendo el riesgo de acciones erroneas en produccion.
-- **Router de LLM y guardarrailes**: el modelo puede actuar como clasificador de confianza para decidir si una consulta se resuelve con un modelo pequeno o se escala a uno mayor, o para filtrar respuestas antes de mostrarlas al usuario.
-- **Analisis de documentacion tecnica y legal de gran volumen**: con 262K de contexto puede procesar contratos, papers o manuales completos en una sola pasada y responder preguntas con citas, marcando explicitamente las respuestas de baja confianza.
-- **Evaluacion y benchmarking interno**: el framework FINAL Bench y los artefactos del modelo permiten reproducir evaluaciones de razonamiento y calibracion en entornos corporativos.
+- Razonamiento cientifico y STEM asistido: el modelo puede resolver problemas de nivel posgrado en fisica, quimica y biologia, apoyandose en su modo de cadena de pensamiento y en el rendimiento declarado en GPQA Diamond para tareas de investigacion y validacion de hipotesis.
+- Agentes autonomos con guardarrailes: gracias al modulo ZTC y al gating previo a la accion, el modelo puede detenerse antes de ejecutar una accion basada en una respuesta con baja confianza, lo que lo hace adecuado para agentes que operan sobre sistemas reales.
+- Deteccion de alucinaciones en produccion: la lectura de confianza permite marcar respuestas de baja certeza y derivarlas a revision humana o a un modelo mayor, reduciendo el riesgo en aplicaciones criticas.
+- Enrutamiento de consultas (LLM router): el modelo puede clasificar y derivar peticiones segun su confianza y complejidad, actuando como capa de decision en arquitecturas multi-modelo.
+- Analisis de documentos largos: con 262K tokens de contexto, puede procesar informes extensos, expedientes legales o bases de codigo completas en una sola pasada.
+- Generacion de codigo en pipelines de CI/CD: el soporte de tool calling y function calling permite integrarlo en flujos automatizados de revision, generacion de tests y correccion de errores.
+- Atencion al cliente multilingue: sus capacidades en ingles, coreano, chino y japones lo habilitan para conversaciones multi-turno con contexto largo en mercados asiaticos.
+- Analisis de imagenes combinado con razonamiento: el pipeline image-text-to-text permite tareas de documentacion visual, inspeccion y respuesta sobre contenido grafico.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+| Benchmark | Metrica | Resultado | Notas |
+|---|---|---|---|
+| GPQA Diamond | Accuracy (greedy, single-sample) | 93,43 % | Dato declarado por el autor, no verificado de forma independiente |
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| GPQA Diamond | Accuracy (greedy, muestra unica) | 93,43 % |
-
-No se han publicado en la informacion disponible resultados de MMLU, MMLU-Pro, HumanEval, GSM8K ni de otras pruebas, pese a que las etiquetas del repositorio mencionan MMLU-Pro. Tampoco se ofrecen datos de latencia o throughput.
+La model card menciona tambien MMLU-Pro entre sus tags, pero no se proporcionan resultados numericos para ese benchmark en la informacion disponible. No se han publicado en la informacion disponible resultados de HumanEval, GSM8K ni otros benchmarks estandar.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el repositorio FP8 ocupa 418,7 GB, por lo que la inferencia en FP8 requiere al menos 420-450 GB de memoria agregada, incluyendo overhead de KV cache para contextos largos.
-- **GPU recomendadas**: multiples H100 (8x H100 80 GB es el escenario natural para FP8), o configuraciones equivalentes con A100 80 GB. El tag `h100` y `multi-gpu` confirman este enfoque.
-- **Consumer GPU**: no cabe en GPUs de consumo (RTX 4090, 3090, etc.) en ninguna configuracion razonable; se requeriria cuantizacion agresiva a 4 bits (no publicada en la informacion disponible) y aun asi superaria los 200 GB.
-- **Opciones de despliegue**: vLLM y SGLang (declarados), servidor compatible con OpenAI, transformers con compressed-tensors. No se menciona soporte GGUF ni Ollama para este tamano.
-- **Latencia y throughput**: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP8: aproximadamente 420-450 GB solo para los pesos, mas overhead de KV cache y activaciones. Para contexto completo de 262K se requiere memoria adicional significativa.
+- En bf16 (si se dispusiera de los pesos sin cuantizar) se necesitarian alrededor de 800 GB.
+- GPU recomendadas: multiples H100 (80 GB) o H200; se requieren al menos 6-8 GPU H100 para alojar los pesos FP8 con margen para KV cache. El tag del modelo indica explicitamente multi-GPU y H100.
+- No cabe en GPU de consumo (RTX 4090, 32 GB o menos) en su configuracion completa. Solo seria viable mediante tecnicas de offload a CPU/RAM, con latencia muy elevada.
+- Opciones de despliegue: vLLM, SGLang, endpoints OpenAI-compatible. El formato compressed-tensors FP8 es compatible con estos motores.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al ser un MoE con ~17B activos, el coste por token es inferior al de un modelo denso de 397B, pero la huella de memoria sigue siendo de clase datacenter.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GPQA Diamond | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | GPQA Diamond | Licencia |
 |---|---|---|---|---|---|
-| Darwin-397B-ZTC | 403,6B totales / ~17B activos | 262K | 93,43 % (declarado) | Apache 2.0 | Hugging Face |
-| Darwin-398B-JGOS | 397B MoE (bf16) | no disponible | 90,9 % (declarado) | Apache 2.0 | Hugging Face |
-| Darwin-180B-RSI | 180B | no disponible | 94,44 % (declarado, #1 segun autor) | Apache 2.0 | Hugging Face |
-| Qwen3.5-397B-A17B (backbone) | 397B / ~17B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Darwin-397B-ZTC | ~403,6 B | ~17 B | 262K | 93,43 % (declarado) | Apache-2.0 |
+| Darwin-398B-JGOS | 397 B | ~17 B | no disponible | 90,9 % (declarado) | Apache-2.0 |
+| Darwin-180B-RSI | 180 B | no disponible | no disponible | 94,44 % (declarado) | Apache-2.0 |
+| Qwen3.5-397B-A17B (base) | 397 B | ~17 B | no disponible | no disponible | Apache-2.0 |
 
-La comparativa se limita a la propia familia Darwin y al backbone, ya que la informacion proporcionada no incluye resultados de modelos de terceros en GPQA Diamond. El autor afirma que Darwin ocupa el primer y tercer puesto del ranking de GPQA Diamond, pero no se aportan fuentes independientes que lo verifiquen.
+Dentro de la propia familia Darwin, el modelo se situa como la variante FP8 de 397B, con mejor resultado declarado que el Darwin-398B-JGOS en bf16. El Darwin-180B-RSI, sucesor declarado, supera su cifra en GPQA Diamond con la mitad de parametros. No se dispone en la informacion proporcionada de comparativas con modelos externos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- **Resultados no verificados**: el 93,43 % de GPQA Diamond esta marcado como `verified: false` en el model-index; procede del propio autor y no ha sido replicado de forma independiente.
-- **Riesgo de alucinacion**: aunque ZTC pretende mitigarlo, no elimina el problema; la calibracion del umbral de confianza requiere validacion en el dominio concreto de despliegue.
-- **Idiomas**: el soporte esta optimizado para coreano e ingles; el rendimiento en castellano no esta documentado y podria ser inferior.
-- **Coste de infraestructura**: 418,7 GB en FP8 implican un despliegue multi-GPU costoso; no es viable en entornos con una sola GPU o en edge.
-- **Cobertura de benchmarks limitada**: solo se publica GPQA Diamond; no hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones de sesgo o toxicidad.
-- **Documentacion incompleta**: no se detallan datos de entrenamiento, composicion del dataset, ni el funcionamiento interno de ZTC mas alla de la descripcion de marketing de la model card.
-- **Licencia**: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del backbone Qwen 3.5 y de los modelos de origen de los expertos trasplantados, ya que la model card no detalla la procedencia exacta de cada experto.
-- **Fecha de creacion futura**: el repositorio figura creado el 2026-06-25, lo que conviene contrastar antes de asumir la madurez del modelo.
+- El resultado de GPQA Diamond (93,43 %) es un dato declarado por el autor y marcado como no verificado; debe tratarse con cautela hasta que exista validacion independiente.
+- El metodo Darwin V9 (trasplante de expertos y merging) no cuenta con documentacion tecnica detallada en la informacion disponible, lo que dificulta evaluar la robustez del proceso.
+- No se especifican los datos de entrenamiento, la composicion del dataset ni las fases de alineacion (RLHF/DPO), lo que limita el analisis de sesgos.
+- Riesgo de alucinacion inherente a los modelos de razonamiento; el modulo ZTC mitiga pero no elimina este riesgo.
+- La cobertura multilingue declarada se concentra en ingles, coreano, chino y japones; el rendimiento en castellano no esta documentado.
+- El despliegue requiere infraestructura multi-GPU de clase datacenter, lo que limita su uso a organizaciones con recursos importantes.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las obligaciones de atribucion y las condiciones del modelo base Qwen 3.5.
+- El contexto de 262K tokens puede degradar la calidad en los extremos de la ventana; no se documentan pruebas de aguja en pajar.
+- El modelo esta marcado como image-text-to-text en los tags, pero no se detallan las capacidades de vision en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-397B-ZTC
 - Sucesor Darwin-180B-RSI: https://huggingface.co/FINAL-Bench/Darwin-180B-RSI
-- Darwin-398B-JGOS: no disponible como enlace directo en la informacion proporcionada
+- Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
+- Build POCKET de Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/POCKET-Darwin-35B-ZTC-ColdWeight
 - POCKET-35B-GGUF: https://huggingface.co/FINAL-Bench/POCKET-35B-GGUF
 - POCKET-26B-GGUF: https://huggingface.co/FINAL-Bench/POCKET-26B-GGUF
 - Darwin-35B-A3B-Opus: https://huggingface.co/FINAL-Bench/Darwin-35B-A3B-Opus
@@ -104,5 +109,4 @@ La comparativa se limita a la propia familia Darwin y al backbone, ya que la inf
 - Ourbox-35B-JGOS-GGUF: https://huggingface.co/FINAL-Bench/Ourbox-35B-JGOS-GGUF
 - POCKET-EN-GGUF: https://huggingface.co/FINAL-Bench/POCKET-EN-GGUF
 - POCKET-KR-GGUF: https://huggingface.co/FINAL-Bench/POCKET-KR-GGUF
-- Sitio del autor (VIDRAFT): https://vidraft.net
-- Backbone Qwen 3.5: no disponible como enlace directo en la informacion proporcionada
+- Sitio de VIDRAFT: https://vidraft.net

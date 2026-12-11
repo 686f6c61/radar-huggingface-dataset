@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AminVilan/ppo-LunarLander-v3 · Hugging Face",
-      "url": "https://huggingface.co/AminVilan/ppo-LunarLander-v3",
-      "snippet": "🚀 PPO Agent playing for LunarLander-v3 The Github repository contains a trained Proximal Policy Optimization (PPO) agent for the classic control task LunarLander-v3 from Gymnasium. The model is implemented and trained using the Stable-Baselines3 library."
-    },
-    {
-      "title": "NimoOne/ppo-LunarLander-v3 · Hugging Face",
-      "url": "https://huggingface.co/NimoOne/ppo-LunarLander-v3",
-      "snippet": "PPO Agent playing LunarLander-v3 This is a trained model of a PPO agent playing LunarLander-v3 using the stable-baselines3 library."
-    },
-    {
-      "title": "GitHub - your-ally20/lunar-landing-v3: Deep Reinforcement Learning ...",
-      "url": "https://github.com/your-ally20/lunar-landing-v3",
-      "snippet": "LunarLander-v3 PPO Agent This repository contains an end-to-end implementation of a Deep Reinforcement Learning (DRL) agent trained to solve the LunarLander-v3 environment using Proximal Policy Optimization (PPO) via Stable-Baselines3 and Gymnasium."
-    },
-    {
-      "title": "sajeeb-ai/RL_PPO-LunarLander-v3 - GitHub",
-      "url": "https://github.com/sajeeb-ai/RL_PPO-LunarLander-v3",
-      "snippet": "Developed a reinforcement learning model utilizing the Proximal Policy Optimization (PPO) algorithm to train an agent in the LunarLander-v3 environment. The project encompassed configuring the environment, implementing the PPO algorithm using Stable-Baselines3, and evaluating the agent&#x27;s performance. The trained model and associated files are hosted on Hugging Face&#x27;s model hub, facilitating ..."
-    },
-    {
-      "title": "ppo-LunarLander-v3: Model Details, Context & Pricing | Essa Mamdani",
-      "url": "https://essamamdani.com/ai-models/hf-nimoone-ppo-lunarlander-v3",
-      "snippet": "ppo-LunarLander-v3 is an AI model record indexed from Hugging Face."
-    }
-  ]
+  "sources": []
 }

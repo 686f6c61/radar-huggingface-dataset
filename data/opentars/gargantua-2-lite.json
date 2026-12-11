@@ -5,7 +5,7 @@
   "author": "OpenTARS",
   "url": "https://huggingface.co/OpenTARS/Gargantua-2-Lite",
   "created_at": "2026-11-01T17:48:01.000Z",
-  "updated_at": "2026-11-22T15:34:20.000Z",
+  "updated_at": "2026-12-11T01:45:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 337,
+  "downloads_30d": 327,
   "trending_score": 0,
   "parameters": 752393024,
   "parameters_human": "752.4M",

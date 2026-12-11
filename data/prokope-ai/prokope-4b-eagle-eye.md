@@ -2,98 +2,89 @@
 
 ## Resumen
 
-ProKope-4B-Eagle-Eye es un modelo vision-language de 4.539 millones de parametros (4,54 B) desarrollado por ProKope-AI, orientado especificamente a tareas de OCR, parsing de documentos y comprension de imagenes con texto. Se distribuye a traves de Hugging Face bajo la libreria transformers, con pesos en safetensors y una arquitectura identificada en los tags como `qwen3_5`, lo que sugiere una base derivada de la familia Qwen 3.5 adaptada a modalidad multimodal image-text-to-text.
+ProKope-4B-Eagle-Eye es un modelo de lenguaje y visión (image-text-to-text) desarrollado por ProKope-AI, orientado específicamente a tareas de OCR, parsing de documentos y comprensión multimodal. Con 4.539 millones de parámetros totales (~4,5B), se posiciona en el segmento de modelos compactos que pueden desplegarse en infraestructura modesta manteniendo capacidades de lectura de documentos. La arquitectura declarada es `qwen3_5`, lo que sugiere una base derivada de la familia Qwen 3.5 adaptada por el autor para el dominio documental.
 
-El modelo esta disenado para resolver el problema del parsing estructurado de documentos: extraccion de texto, tablas y estructura a partir de imagenes de documentos, con soporte declarado para benchmarks especificos del dominio como olmOCR-bench, ParseBench, Real5-OmniDocBench, PulseBench-Tab y fr-bench-pdf2md. Su relevancia actual radica en que combina un tamano contenido (4,5 B) con capacidades multimodales de extraccion documental, lo que permite desplegarlo en infraestructura moderada frente a alternativas de mayor escala.
+El modelo se distribuye bajo licencia Apache 2.0, pero el acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. Soporta nueve idiomas (inglés, francés, alemán, español, chino, japonés, coreano, ruso y árabe) y está etiquetado como compatible con endpoints de inferencia. Su relevancia actual radica en la combinación de tamaño reducido, licencia permisiva y especialización en parsing de documentos, un nicho donde los modelos grandes son costosos de servir.
 
-El modelo soporta nueve idiomas (ingles, frances, aleman, espanol, chino, japones, coreano, ruso y arabe) y se distribuye bajo licencia Apache 2.0, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face. La longitud de contexto no esta especificada en la informacion disponible.
+La información pública disponible es escasa: el repositorio tiene pocas descargas y la model card no detalla la composición del dataset de entrenamiento ni los resultados completos de benchmarks, más allá de referencias a eval-results, olmocr-bench y parse-bench en las etiquetas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text, base `qwen3_5` (segun tag) |
-| Parametros totales | 4.539.265.536 (4,54 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | qwen3_5 (transformer multimodal, image-text-to-text) |
+| Parámetros totales | 4.539.265.536 (~4,5B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
 | Idiomas soportados | en, fr, de, es, zh, ja, ko, ru, ar |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 9,1 GB |
-| Modalidad | image-text-to-text (vision-language) |
-| Acceso | restringido (gated) |
+| Licencia | Apache 2.0 (acceso gated) |
+| Formato de pesos | safetensors (repositorio de 9,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible identifica el modelo con el tag `qwen3_5`, lo que apunta a una arquitectura transformer derivada de la familia Qwen 3.5, adaptada para entrada image-text-to-text. Esto implica un codificador visual acoplado a un decoder de lenguaje, con proyeccion de embeddings visuales al espacio del modelo de lenguaje. No se especifican en la informacion proporcionada detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni configuracion del encoder visual.
+La etiqueta `qwen3_5` indica que el modelo parte de la arquitectura de la familia Qwen 3.5, un transformer multimodal con codificador visual y decoder de lenguaje, adaptado por ProKope-AI para tareas de OCR y parsing de documentos. El pipeline declarado es image-text-to-text, por lo que acepta imágenes y texto como entrada y genera texto.
 
-Respecto al entrenamiento, los tags del repositorio listan los datasets `allenai/olmOCR-bench`, `llamaindex/ParseBench`, `PaddlePaddle/Real5-OmniDocBench`, `pulse-ai/PulseBench-Tab` y `pulsia/fr-bench-pdf2md`, que parecen corresponder tanto a datos de evaluacion como, posiblemente, a fuentes de entrenamiento orientadas a OCR y parsing documental. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado específico. Las etiquetas `eval-results`, `olmocr-bench` y `parse-bench` sugieren que el autor evaluó el modelo en benchmarks de OCR y parsing documental, pero los resultados numéricos no están disponibles en la información proporcionada. Tampoco se documentan innovaciones técnicas como decodificación especulativa o mecanismos de atención lineal.
 
 ## Capacidades
 
-- Generacion de texto y comprension de imagenes con contenido textual (image-text-to-text).
-- OCR y extraccion de texto a partir de imagenes de documentos.
-- Parsing de documentos estructurados, incluyendo tablas (referencia a PulseBench-Tab).
-- Conversion de PDF a Markdown (referencia a fr-bench-pdf2md).
-- Capacidad conversacional multi-turno (tag `conversational`).
-- Soporte multilingue en nueve idiomas: ingles, frances, aleman, espanol, chino, japones, coreano, ruso y arabe.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes y extracción de texto (OCR) en documentos.
+- Parsing estructurado de documentos (tablas, formularios, layouts).
+- Procesamiento multilingüe en nueve idiomas: inglés, francés, alemán, español, chino, japonés, coreano, ruso y árabe.
+- Integración con la librería `transformers` y compatibilidad con endpoints de inferencia.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento extendido (thinking): no disponible.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Digitalizacion de archivos documentales: el modelo puede procesar imagenes de documentos escaneados y extraer el texto completo, adecuado por su especializacion en OCR y su soporte para olmOCR-bench como referencia de evaluacion.
-- Extraccion de tablas de informes financieros: gracias a su entrenamiento/evaluacion sobre PulseBench-Tab, puede convertir tablas presentes en imagenes en estructuras de datos utilizables en pipelines analiticos.
-- Conversion de PDF a Markdown para bases de conocimiento: su vinculacion con fr-bench-pdf2md lo hace idoneo para transformar documentos PDF en Markdown estructurado, alimentando sistemas RAG o wikis internas.
-- Procesamiento de facturas y formularios multiidioma: con soporte para nueve idiomas, puede gestionar documentos en espanol, frances, aleman, arabe o chino dentro de un mismo flujo de back-office.
-- Atencion al cliente con entrada visual: al ser un modelo conversacional image-text-to-text, puede responder consultas sobre capturas de pantalla o documentos adjuntos en un chat de soporte.
-- Extraccion de datos de documentos regulatorios y legales: el parsing estructurado permite identificar secciones, clausulas y tablas en contratos o expedientes escaneados.
-- Moderacion y clasificacion de contenido visual con texto: puede analizar imagenes con texto incrustado (carteles, memes, capturas) para tareas de clasificacion o enrutamiento.
+- Digitalización de facturas y albaranes: el modelo puede recibir la imagen de un documento y extraer campos estructurados (importes, fechas, emisores) gracias a su especialización en parsing documental, reduciendo la necesidad de pipelines OCR separados.
+- Procesamiento de contratos multilingües: con soporte para nueve idiomas, permite extraer cláusulas y metadatos de documentos legales en español, francés, alemán o árabe sin cambiar de modelo.
+- Extracción de tablas de informes financieros: adecuado para convertir tablas escaneadas en datos estructurados, un caso típico de olmocr-bench y parse-bench.
+- Automatización de archivo y clasificación documental: al comprender el contenido de la imagen, puede etiquetar y enrutar documentos entrantes en un sistema de gestión documental.
+- Asistencia a la accesibilidad: transcripción de documentos escaneados a texto legible para lectores de pantalla, con tamaño de 4,5B que permite despliegue en servidores modestos.
+- Atención al cliente con adjuntos: un chatbot puede recibir capturas o PDFs de clientes (recibos, capturas de pantalla) y responder preguntas sobre su contenido, combinando OCR y conversación multi-turno.
+- Preprocesamiento para RAG documental: usar el modelo para convertir documentos escaneados en texto limpio antes de indexarlos en un sistema de recuperación aumentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio referencia los conjuntos olmOCR-bench, ParseBench, Real5-OmniDocBench, PulseBench-Tab y fr-bench-pdf2md, pero no se proporcionan puntuaciones numericas asociadas.
+No se han publicado resultados de benchmarks en la información disponible. Las etiquetas del repositorio mencionan `olmocr-bench`, `parse-bench` y `eval-results`, pero no se incluyen cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (FP16/BF16): aproximadamente 9-10 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un minimo de 16-24 GB de VRAM.
-- VRAM estimada con cuantizacion de 8 bits: en torno a 5-6 GB para pesos; con 4 bits, aproximadamente 3 GB, aunque los tipos de cuantizacion no estan confirmados en la informacion disponible.
-- GPU recomendadas: A100, H100 o L40S para despliegue en produccion con concurrencia; RTX 4090 (24 GB) o RTX 3090 (24 GB) para inferencia en FP16 de instancia unica.
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas en FP16; en 8-12 GB requeriria cuantizacion.
-- Opciones de despliegue: transformers (libreria declarada), endpoints compatibles (tag `endpoints_compatible`); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 9-10 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda 16-24 GB.
+- VRAM estimada en cuantización de 8 bits: en torno a 5-6 GB de pesos.
+- VRAM estimada en cuantización de 4 bits: en torno a 3-4 GB de pesos (si se generan cuantizaciones, no confirmadas oficialmente).
+- GPU recomendadas: NVIDIA A100 40GB, H100, L40S o RTX 4090 para FP16; RTX 3090/4080 o superiores para cuantizaciones.
+- Cabe en GPU de consumo: sí, en tarjetas con 16 GB o más en FP16, y potencialmente en 8-12 GB con cuantización.
+- Opciones de despliegue: `transformers` (soporte nativo declarado), endpoints de Hugging Face (etiqueta `endpoints_compatible`). Soporte de vLLM, llama.cpp, Ollama o TGI: no confirmado en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones completas de modelos comparables en la informacion proporcionada. Se indica a continuacion una comparacion estructural limitada a los datos disponibles:
+| Modelo | Parámetros | Contexto | Licencia | Acceso | Especialización |
+|---|---|---|---|---|---|
+| ProKope-4B-Eagle-Eye | ~4,5B | no disponible | Apache 2.0 | Gated | OCR y parsing documental |
+| Qwen2.5-VL-3B | ~3,8B | 32K (aprox.) | Apache 2.0 | Abierto | Visión general |
+| Qwen2.5-VL-7B | ~8B | 32K (aprox.) | Apache 2.0 | Abierto | Visión general |
+| InternVL2.5-4B | ~4B | no disponible | MIT (según variante) | Abierto | Visión general |
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| ProKope-4B-Eagle-Eye | 4,54 B | no disponible | Apache 2.0 | OCR y parsing documental multimodal |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
-
-No es posible establecer una comparativa cuantitativa con modelos alternativos sin datos de benchmarks publicados en la informacion disponible.
+Nota: los datos de los modelos comparables proceden de conocimiento general y pueden variar; no se dispone de comparación directa de rendimiento con ProKope-4B-Eagle-Eye.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Sesgos conocidos: no se documentan en la informacion proporcionada; cabe esperar sesgos derivados de los datos de entrenamiento, no auditados publicamente.
-- Riesgo de alucinacion: como modelo generativo, puede producir texto inexistente en la imagen de entrada, especialmente en documentos degradados o con baja resolucion; no se han publicado tasas de error.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta especificada; el soporte linguistico se limita a los nueve idiomas declarados (en, fr, de, es, zh, ja, ko, ru, ar).
-- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de acceso del repositorio gated.
-- Produccion: al no haber benchmarks publicados ni documentacion sobre cuantizacion o despliegue, se recomienda validacion propia antes de su uso en entornos criticos.
-- Fecha de creacion del repositorio: 2026-10-29, sin historial de versiones ni comunidad (0 descargas, 0 likes) en el momento de la consulta.
+- Acceso restringido: es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar despliegues automatizados.
+- Información de entrenamiento no documentada: se desconoce la composición del dataset, lo que dificulta evaluar sesgos y robustez.
+- Riesgo de alucinación en OCR: los modelos multimodales pueden generar texto inventado en regiones de imagen de baja calidad o con layouts complejos.
+- Contexto máximo no especificado: no se puede garantizar el manejo de documentos muy extensos o conversaciones largas.
+- Idiomas: aunque declara nueve idiomas, el rendimiento relativo por idioma no está documentado; el español podría tener menos cobertura que el inglés.
+- Sin benchmarks publicados: no es posible verificar afirmaciones de rendimiento frente a alternativas establecidas.
+- Licencia Apache 2.0 permite uso comercial, pero las condiciones del acceso gated deben revisarse antes de producción.
+- Repositorio con muy poca adopción (4 descargas, 1 like): ecosistema y soporte comunitario limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ProKope-AI/ProKope-4B-Eagle-Eye
-- Datasets referenciados:
-  - https://huggingface.co/datasets/allenai/olmOCR-bench
-  - https://huggingface.co/datasets/llamaindex/ParseBench
-  - https://huggingface.co/datasets/PaddlePaddle/Real5-OmniDocBench
-  - https://huggingface.co/datasets/pulse-ai/PulseBench-Tab
-  - https://huggingface.co/datasets/pulsia/fr-bench-pdf2md
-- Papers, blogs, repos o demos adicionales: no disponible en la informacion proporcionada.
+- Paper, blog, repositorio o demo: no disponibles en la información proporcionada.

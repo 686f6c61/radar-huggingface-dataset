@@ -2,55 +2,54 @@
 
 ## Resumen
 
-Surya 2 Burmese es un ajuste fino del modelo de OCR Surya OCR 2 de Datalab, especializado en la lectura de texto birmano en libros, escaneos y fotografias de paginas. Lo desarrolla el usuario independiente hlaingmin y se distribuye exclusivamente en formato GGUF de 8 bits (625 MB) para su uso con llama.cpp. No es un lanzamiento oficial de Datalab y la propia model card aclara que Datalab no lo respalda.
+Surya 2 Burmese es un ajuste fino del modelo de OCR Surya OCR 2 de Datalab, especializado en la lectura de texto birmano (my) en libros escaneados y documentos impresos. Lo desarrolla el usuario hlaingmin y se distribuye en formato GGUF cuantizado a 8 bits para su uso con llama.cpp. El modelo conserva la arquitectura y el proyector de visión originales de Surya 2, y solo se han reentrenado los pesos, incluida la capa de predicción multi-token, mediante LoRA.
 
-El modelo parte de la arquitectura multimodal image-text-to-text de Surya 2 (585.561.408 parametros) y conserva intactos el tokenizer, el prompt, el formato de respuesta y el proyector de vision (mmproj) del modelo original. Solo se han reentrenado los pesos mediante LoRA, incluida la capa de prediccion multi-token (MTP) que permite decodificacion especulativa. El objetivo es reducir los errores de reconocimiento de caracteres en birmano, un idioma con tipografias complejas y multiples variantes de impresion.
+El modelo resuelve un problema concreto: la tasa de error de Surya 2 al leer texto birmano en condiciones reales (escaneos, fotografías, copias en color y en 1 bit). Según la model card, reduce los errores de letra un 61 % en un conjunto de 106 páginas no vistas durante el entrenamiento, comparado con Surya 2 tal como lo distribuye Datalab. Es relevante para digitalización de fondos bibliográficos birmanos y textos en pali, un nicho con pocas herramientas de OCR de calidad.
 
-Su relevancia es practica: sobre 106 paginas no vistas durante el entrenamiento, reduce los errores de letra un 61 % frente a Surya 2 original (4.456 frente a 11.316 errores acumulados en cinco copias de cada pagina), con mejoras de entre el 51 % y el 67 % segun el tipo de digitalizacion. Ademas, cabe en GPUs de consumo con 6 GB de VRAM y ofrece tiempos de lectura sensiblemente menores gracias a la decodificacion especulativa.
+Con 585 millones de parámetros y un repositorio de 0,6 GB, el modelo está pensado para ejecutarse en hardware de consumo. La licencia es la AI Pubs Open RAIL-M License (Modified) de Datalab, con restricciones de uso comercial que se detallan más abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal image-text-to-text basada en Surya OCR 2 (transformer con proyector de vision y capa de prediccion multi-token) |
+| Arquitectura | Transformer multimodal (image-text-to-text) basada en Surya OCR 2, con proyector de visión y capa de predicción multi-token (MTP) |
 | Parametros totales | 585.561.408 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF de 8 bits (unico archivo publicado) |
-| Idiomas soportados | Birmano (my), ingles (en) |
-| Licencia | AI Pubs Open RAIL-M License (Modified) |
-| Formato de pesos | GGUF (`surya-2-burmese-1.gguf`, 625 MB) |
+| Tipos de cuantizacion | 8 bits (GGUF, 625 MB); los pesos originales de 16 bits no se distribuyen en este repo |
+| Idiomas soportados | birmano (my), ingles (en) |
+| Licencia | ai-pubs-open-rail-m-modified (AI Pubs Open RAIL-M License, Modified) |
+| Formato de pesos | GGUF (surya-2-burmese-1.gguf); requiere surya-2-mmproj.gguf del modelo original |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Surya OCR 2 de Datalab: un modelo multimodal que procesa imagenes de paginas mediante un proyector de vision y genera texto estructurado segun el prompt y el formato de respuesta originales. En este ajuste solo cambian los pesos, incluida la capa de prediccion multi-token, que se reentreno para el modelo afinado. El proyector de vision es el de Datalab, sin modificaciones, y debe usarse el archivo `surya-2-mmproj.gguf` del modelo original.
+El modelo parte de Surya OCR 2 de Datalab, un sistema de OCR multimodal que combina un codificador de visión con un modelo de lenguaje para generar la transcripción de la página. En este ajuste fino solo cambian los pesos: el tokenizador, el prompt, el formato de respuesta y el proyector de visión son los de Surya 2. Se ha reentrenado también la capa de predicción multi-token, que permite el borrador especulativo de tokens durante la decodificación.
 
-El entrenamiento se realizo con LoRA. La mayor parte de las paginas de entrenamiento se generaron a partir de texto y se compusieron con multiples tipografias birmanas, en versiones limpias, en color, fotografiadas y escaneadas en 1 bit, con el texto escrito exactamente como aparece en cada pagina. El resto son paginas de libros impresos y escaneos corregidos a mano. Una pequena proporcion de paginas en ingles, leidas por el propio Surya 2, preserva la capacidad de lectura en ingles del modelo base. La innovacion tecnica destacable es el uso de la capa MTP para decodificacion especulativa en llama.cpp (`--spec-type draft-mtp`), que reduce el tiempo de lectura de una pagina aproximadamente un tercio en GPUs NVIDIA.
+El entrenamiento se realizó con LoRA. La mayor parte de las páginas de entrenamiento se generaron a partir de texto y se compusieron con múltiples tipografías birmanas, en versiones limpias, en color, fotografiadas y escaneadas en 1 bit, con el texto escrito exactamente como aparece en cada página. El resto son páginas de libros impresos y escaneos corregidos a mano. Una pequeña proporción de páginas en inglés, leídas por el propio Surya 2, preserva la capacidad de lectura en inglés del modelo base. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) sobre imagenes de paginas de libros, escaneos y fotografias.
-- Lectura de texto birmano con mayor precision que el modelo base en tipografias multiples y digitalizaciones degradadas.
-- Lectura de texto en ingles preservada del modelo original.
-- Generacion de texto estructurado segun el formato de respuesta de Surya 2 (tokenizer y prompt sin cambios).
-- Procesamiento de paginas completas como entrada image-text-to-text.
-- Decodificacion especulativa mediante capa MTP en builds CUDA de llama.cpp.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y uso conversacional.
-- No se documentan capacidades de tool calling, agentes, vision general, audio ni modo de razonamiento extendido.
+- Reconocimiento óptico de caracteres (OCR) sobre imágenes de páginas: genera la transcripción del texto visible en la página.
+- Lectura de texto birmano en múltiples condiciones: páginas limpias, en color, fotografiadas, escaneadas en 1 bit y escaneadas en gris.
+- Lectura de texto en inglés, preservada del modelo base.
+- Procesamiento de texto en pali (los benchmarks incluyen 70 páginas de textos en pali).
+- Decodificación especulativa mediante capa de predicción multi-token, que acelera la inferencia en GPUs NVIDIA con la build CUDA de llama.cpp.
+- Integración con llama.cpp mediante llama-server y el flag `--jinja`.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso ni audio.
 
 ## Casos de uso
 
-- Digitalizacion de libros birmanos: el modelo lee paginas completas de libros impresos y convierte el contenido en texto editable, con una reduccion del 61 % de errores de letra frente a Surya 2 en paginas no vistas.
-- Procesamiento de textos Pali en escritura birmana: la evaluacion incluye 70 paginas de textos Pali, un caso frecuente en bibliotecas monasticas y colecciones academicas del sudeste asiatico.
-- Archivo de prensa historica escaneada: funciona sobre escaneos en 1 bit y en escala de grises, habituales en hemerotecas digitalizadas, donde reduce errores un 51 % y un 67 % respectivamente.
-- Digitalizacion de documentos fotografiados con movil: soporta paginas fotografiadas con una reduccion de errores del 63 %, util para captura en campo sin escaner.
-- Construccion de corpus para NLP en birmano: la salida de texto sirve como base para entrenar modelos de lenguaje o sistemas de traduccion en un idioma con pocos recursos.
-- Despliegue en hardware modesto: con 6 GB de VRAM y llama.cpp puede ejecutarse en estaciones de trabajo sin GPU dedicada de gama alta; en una RTX 3050 lee 32 paginas en 446 s con drafting.
-- Preservacion digital de colecciones bibliotecarias: integrable en pipelines de digitalizacion masiva por su bajo coste de inferencia y su licencia de uso para investigacion.
+- Digitalización de fondos bibliográficos birmanos: el modelo lee páginas de libros escaneados y genera texto exportable, adecuado para bibliotecas y archivos que necesitan convertir colecciones en birmano a texto buscable.
+- Corrección de OCR sobre escaneos de baja calidad: al reducir un 51 % los errores en copias escaneadas en 1 bit, es útil en procesos donde los originales son fotocopias o microfilmes degradados.
+- Procesamiento local en el escritorio del usuario: la aplicación Kyaukse lo ejecuta en Windows y Linux sobre el propio ordenador, lo que permite leer libros sin enviar las imágenes a un servidor externo.
+- Investigación sobre textos en pali: los benchmarks incluyen 70 páginas de textos en pali, por lo que encaja en proyectos de estudio de literatura budista.
+- Lectura de documentos con tipografías birmanas variadas: al haberse entrenado con múltiples tipografías, es adecuado para materiales impresos con fuentes diversas.
+- Digitalización en hardware de consumo: con 625 MB y ejecución en una RTX 3050 de 6 GB, permite montar un pipeline de OCR en equipos modestos sin GPU de datacenter.
+- Preservación de contenido en inglés: al conservar la lectura en inglés del modelo base, sirve para documentos bilingües birmano-inglés.
 
 ## Benchmarks y rendimiento
 
-Errores de letra sobre 106 paginas no vistas (36 de libros, 70 de textos Pali), cada pagina leida como cinco copias; no se cuentan espacios ni saltos de linea.
+Errores de letra en 106 páginas no vistas durante el entrenamiento (36 de libros, 70 de textos en pali), cada una leída como cinco copias; no se cuentan espacios ni saltos de línea:
 
 | Copia | Surya 2 | Este modelo | Menos errores |
 |---|---:|---:|---:|
@@ -58,53 +57,45 @@ Errores de letra sobre 106 paginas no vistas (36 de libros, 70 de textos Pali), 
 | En color | 1.802 | 603 | 67 % |
 | Fotografiada | 1.905 | 713 | 63 % |
 | Escaneada en 1 bit | 3.899 | 1.918 | 51 % |
-| Escaneada en grises | 1.872 | 616 | 67 % |
+| Escaneada en gris | 1.872 | 616 | 67 % |
 | Total | 11.316 | 4.456 | 61 % |
 
-Otros datos publicados:
+Surya 2 entró en bucle o dejó sin leer 16 de estas copias; este modelo, 4. En páginas escaneadas reales de libros no vistos por ninguno de los dos, un recuento ciego encontró este modelo correcto en 118 lugares y Surya 2 en 31.
 
-| Metrica | Surya 2 | Este modelo |
-|---|---:|---:|
-| Copias no leidas o en bucle (de 106) | 16 | 4 |
-| Aciertos en recuento ciego sobre paginas reales discrepantes | 31 | 118 |
-| Tiempo de lectura de 32 paginas en RTX 3050, CUDA con drafting | 921 s | 446 s |
-| Tiempo de lectura de 32 paginas en RTX 3050, Vulkan | 946 s | 793 s |
-
-La cuantizacion a 8 bits queda dentro del 2 % de errores de letra respecto a los pesos de 16 bits en las paginas de validacion (5 % en cualquier tipo de copia).
+Tiempo de lectura de 32 páginas en una NVIDIA RTX 3050 (6 GB): 446 s con decodificación especulativa frente a 921 s de Surya 2; 793 s frente a 946 s con la build Vulkan de llama.cpp en la misma tarjeta. La cuantización a 8 bits queda dentro del 2 % de los errores de letra de los pesos de 16 bits en las páginas de validación (5 % en cualquier tipo de copia).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 6 GB o menos para el GGUF de 8 bits (625 MB de pesos mas el proyector de vision y el contexto).
-- GPU recomendadas: NVIDIA RTX 3050 (6 GB) validada por el autor; cualquier GPU NVIDIA con soporte CUDA para aprovechar `--spec-type draft-mtp`.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM.
-- Opciones de despliegue: llama.cpp b12633 o superior con `llama-server -m surya-2-burmese-1.gguf --mmproj surya-2-mmproj.gguf --jinja`; builds CUDA y Vulkan probados.
-- Latencia y throughput: 446 s para 32 paginas en RTX 3050 con drafting CUDA (unos 14 s por pagina); 793 s con Vulkan (unos 25 s por pagina). En builds no CUDA el drafting no aporta mejora.
+- VRAM estimada: el modelo de 625 MB en 8 bits más el proyector de visión; cabe holgadamente en GPUs de 4-6 GB.
+- GPU recomendadas: NVIDIA RTX 3050 (6 GB) validada por el autor; cualquier GPU consumer con 6 GB o más debería ser suficiente.
+- Cabe en GPU de consumo: sí, con 6 GB o más de VRAM.
+- Opciones de despliegue: llama.cpp build b12633 o superior, con `llama-server -m surya-2-burmese-1.gguf --mmproj surya-2-mmproj.gguf --jinja`. En builds CUDA de NVIDIA se puede añadir `--spec-type draft-mtp` para decodificación especulativa.
+- Latencia y throughput: 446 s para 32 páginas en RTX 3050 con CUDA y drafting; 793 s con Vulkan. En otras builds el drafting no aportó mejora.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Surya 2 Burmese (este modelo) | 585 M | no disponible | my, en | AI Pubs Open RAIL-M (Modified) | GGUF 8 bits | Ajuste comunitario centrado en birmano |
-| Surya OCR 2 (Datalab) | 585 M | no disponible | en y otros | AI Pubs Open RAIL-M (Modified) | safetensors y otros | Modelo base; 61 % mas errores en birmano segun el autor |
-| Tesseract OCR | no disponible | no disponible | mas de 100 | Apache 2.0 | motor propio | OCR clasico, sin capacidades multimodales; precision inferior en tipografias birmanas complejas segun la evaluacion del autor |
-| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de otros ajustes finos comparables en la informacion proporcionada |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Surya 2 Burmese (este) | 585 M | my, en | GGUF 8 bits | AI Pubs Open RAIL-M Modified | Ajuste fino para birmano; 61 % menos errores de letra que Surya 2 |
+| Surya OCR 2 (Datalab) | no disponible | no disponible | no disponible | AI Pubs Open RAIL-M Modified | Modelo base; peor rendimiento en birmano según la model card |
+| Otros modelos de OCR | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- No es un lanzamiento oficial de Datalab y Datalab no lo respalda.
-- Solo se publica en GGUF de 8 bits; no hay pesos en safetensors ni otras cuantizaciones.
-- La licencia AI Pubs Open RAIL-M (Modified) restringe el uso comercial: no pueden usarlo, salvo para uso personal o investigacion, organizaciones con mas de 5 millones de USD de ingresos brutos o financiacion en el ano anterior, ni quienes ofrezcan un producto o servicio que compita con Datalab. Las restricciones de uso (Attachment A) se aplican tambien a la salida del modelo.
-- El modelo solo cubre birmano e ingles; no se documenta soporte para otros idiomas.
-- La longitud de contexto no esta especificada en la informacion disponible.
-- Riesgo de alucinacion y de omision de texto: en la evaluacion, Surya 2 dejo 16 copias sin leer o en bucle y este modelo 4, lo que indica que el fallo persiste aunque en menor medida.
-- El rendimiento depende del tipo de digitalizacion: la mejora es menor en escaneos en 1 bit (51 %) que en copias limpias o en color (67 %).
-- Requiere llama.cpp b12633 o superior por la capa de prediccion multi-token.
-- El drafting solo aporta mejoras en builds CUDA de NVIDIA; en otros builds no reduce el tiempo.
-- No se documentan sesgos especificos ni evaluaciones de robustez mas alla de las paginas de validacion descritas.
+- Licencia restrictiva: la AI Pubs Open RAIL-M License (Modified) impide el uso, salvo personal o de investigación, a organizaciones con más de 5 millones de dólares de ingresos brutos o financiación en el año anterior, o que ofrezcan un producto o servicio que compita con Datalab. Para usos más amplios hay que negociar licencia con Datalab.
+- El modelo no es una publicación de Datalab y Datalab no lo respalda.
+- Solo se distribuyen pesos en 8 bits; no hay versión de 16 bits en el repositorio.
+- El alcance idiomático se limita a birmano e inglés; no se documentan otros idiomas.
+- Riesgo de alucinación y de errores de lectura en páginas con tipografías, ruido o condiciones no cubiertas por el entrenamiento; los benchmarks se basan en páginas de libros y textos en pali, no en todo tipo de documentos.
+- Surya 2 entró en bucle o dejó páginas sin leer en 16 de 530 copias evaluadas; este modelo en 4, por lo que persiste un riesgo residual de bucles o lecturas incompletas.
+- La decodificación especulativa con `--spec-type draft-mtp` solo aporta mejoras en builds CUDA de NVIDIA según el autor.
+- Requiere llama.cpp b12633 o superior para leer la capa de predicción multi-token.
+- No se dispone de información sobre sesgos específicos del modelo más allá de los del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hlaingmin/surya-2-burmese
 - Modelo base Surya OCR 2: https://huggingface.co/datalab-to/surya-ocr-2
 - Datalab: https://www.datalab.to/
-- Licencia del modelo: https://huggingface.co/hlaingmin/surya-2-burmese/blob/main/LICENSE
+- Aplicación Kyaukse: https://kyaukse.app
+- Licencia (LICENSE en el repositorio): https://huggingface.co/hlaingmin/surya-2-burmese/blob/main/LICENSE

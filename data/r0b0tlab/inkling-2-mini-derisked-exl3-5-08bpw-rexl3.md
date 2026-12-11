@@ -2,82 +2,92 @@
 
 ## Resumen
 
-Inkling-2-Mini-Derisked-EXL3-5.08bpw-REXL3 es una cuantización de 5,08 bits por peso (bpw) del modelo Blackfrost-AI/Inkling-2-Mini-Derisked, publicada por el usuario r0b0tlab bajo el formato EXL3/REXL3. El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) y mecanismo de bucle (loop-transformer), orientado a tareas multimodales de imagen y texto (pipeline image-text-to-text) con capacidad conversacional. Esta versión cuantizada reduce el peso del repositorio a 18,1 GB y declara 8.932.398.208 parámetros totales según los safetensors, lo que lo sitúa en la gama de modelos compactos desplegables en hardware de consumo.
+Inkling-2-Mini-Derisked-EXL3-5.08bpw-REXL3 es una cuantizacion en formato EXL3 (ExLlamaV3) a 5,08 bits por peso del modelo Blackfrost-AI/Inkling-2-Mini-Derisked, publicada por el usuario r0b0tlab en Hugging Face. Se trata de una variante comprimida de un modelo de arquitectura MoE con loop-transformer (denominada comercialmente "inkling2_loop" en los metadatos), orientada a tareas de imagen-texto-a-texto y conversacion. El modelo base del que deriva es un ajuste fino "derisked" (presumiblemente con tecnicas de mitigacion de riesgos o refusal reducido) del modelo original Inkling-2-Mini.
 
-La relevancia de esta ficha radica en que se trata de un artefacto de investigación derivado de un modelo base ya de por sí etiquetado como "research-only", y cuya distribución está restringida (gated) en Hugging Face. La cuantización EXL3 a 5,08 bpw busca un equilibrio entre fidelidad numérica y huella de memoria, permitiendo potencialmente la inferencia en GPUs con 24 GB de VRAM. No obstante, la ausencia de documentación técnica publicada, de resultados de benchmarks y de información sobre idiomas o datos de entrenamiento limita seriamente cualquier evaluación rigurosa.
+Con aproximadamente 8.930 millones de parametros totales almacenados en safetensors y un tamano de repositorio de 18,1 GB, esta ficha describe una publicacion fundamentalmente de investigacion: el tag `research-only` y el caracter gated del acceso indican que no esta pensada para despliegue comercial directo, pese a que la licencia declarada sea Apache 2.0. La cuantizacion EXL3 a 5,08 bpw busca reducir el espacio en VRAM respecto al modelo original en bf16/fp16, manteniendo una calidad cercana.
 
-El modelo se publicó el 24 de noviembre de 2026 y, en el momento de redactar esta ficha, no registra descargas ni interacciones en el Hub. La licencia declarada es Apache 2.0, pero conviene contrastarla con las restricciones del modelo base, que podría imponer condiciones adicionales de uso no comercial o de solo investigación.
+La relevancia de esta publicacion es limitada pero especifica: sirve a quien necesite ejecutar el modelo Inkling-2-Mini-Derisked en GPUs con menos memoria usando el runtime ExLlamaV3, y a investigadores que estudien el efecto de la cuantizacion EXL3 sobre arquitecturas MoE con loop-transformer. No hay informacion publica sobre benchmarks, idiomas soportados ni detalles del entrenamiento en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con loop-transformer (según tags: `moe`, `loop-transformer`, `inkling2_loop`) |
-| Parametros totales | 8.932.398.208 (8,93 mil millones) |
+| Arquitectura | MoE con loop-transformer (tag `inkling2_loop`, `moe`, `loop-transformer`) |
+| Parametros totales | 8.932.398.208 (~8,93 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 5,08 bpw (REXL3) |
+| Tipos de cuantizacion | EXL3 a 5,08 bits por peso (REXL3) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (sujeta a verificación con el modelo base) |
-| Formato de pesos | safetensors (cuantización EXL3) |
+| Licencia | Apache 2.0 (repo), con restriccion `research-only` declarada en tags |
+| Formato de pesos | safetensors (cuantizacion EXL3) |
+| Tamano del repositorio | 18,1 GB |
+| Modalidad | imagen-texto-a-texto (image-text-to-text) |
+| Modelo base | Blackfrost-AI/Inkling-2-Mini-Derisked |
+| Acceso | restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo base emplea una arquitectura de mezcla de expertos (MoE) combinada con un mecanismo de bucle (loop-transformer), identificado por el tag `inkling2_loop`. Los loop-transformers reutilizan bloques de capas de forma iterativa para aumentar la profundidad efectiva sin incrementar proporcionalmente el número de parámetros, lo que encaja con un total de 8,93 mil millones de parámetros y un pipeline multimodal image-text-to-text. No se dispone de datos sobre el número de expertos, el ratio de activación, la dimensión oculta ni el número de cabezas de atención.
+La informacion disponible solo permite afirmar que el modelo emplea una arquitectura de mezcla de expertos (MoE) combinada con un diseno de loop-transformer, segun los tags `moe` y `loop-transformer` y el identificador de arquitectura `inkling2_loop`. Un loop-transformer reutiliza bloques de capas de forma iterativa, lo que permite aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros; combinado con MoE, el modelo puede activar solo un subconjunto de expertos por token. No se dispone del numero de parametros activos, del numero de expertos, del numero de iteraciones del bucle ni de la configuracion de atencion.
 
-Respecto al entrenamiento, no hay información publicada sobre el volumen de tokens, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación. El sufijo "Derisked" en el nombre del modelo base sugiere un proceso de mitigación de riesgos o desactivación de comportamientos no deseados, pero no se documenta en qué consiste. La cuantización EXL3 a 5,08 bpw es una técnica de compresión post-entrenamiento orientada a la inferencia, no un reentrenamiento, por lo que las capacidades del modelo cuantizado deberían aproximarse a las del base, con la degradación inherente a la pérdida de precisión numérica.
+Respecto al entrenamiento, no hay informacion en la documentacion proporcionada sobre el volumen de tokens, la composicion del dataset, el uso de RLHF/DPO ni el proceso de "derisking" aplicado por Blackfrost-AI. La unica innovacion tecnica verificable es la cuantizacion EXL3 a 5,08 bpw realizada por r0b0tlab, que emplea el formato de ExLlamaV3 (REXL3) para reducir el peso en memoria manteniendo precision cercana a la original. No se documentan tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según el tag `conversational`.
-- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`), lo que implica capacidad de recibir imágenes junto con instrucciones textuales.
-- Razonamiento y generación de código: no confirmado explícitamente en la información disponible.
-- Soporte de tool calling o function calling: no disponible.
+- Generacion de texto conversacional multi-turno, segun el tag `conversational`.
+- Procesamiento conjunto de imagen y texto (pipeline `image-text-to-text`), lo que sugiere capacidad de vision-lenguaje.
+- Razonamiento y generacion de codigo: no confirmado en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Modo de razonamiento explícito (thinking mode), audio u otras modalidades: no disponible.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Modo "thinking" explicito: no disponible en la informacion.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia conversacional multimodal: el modelo puede mantener diálogos en los que el usuario adjunta imágenes (capturas, diagramas, fotografías) y formula preguntas en lenguaje natural, gracias a su pipeline image-text-to-text. Adecuado para prototipos de asistentes visuales en investigación.
-- Análisis de documentación técnica escaneada: dado su tamaño compacto (8,93 mil millones de parámetros), puede desplegarse en una GPU de 24 GB y procesar imágenes de planos o esquemas junto con consultas textuales en entornos de laboratorio.
-- Experimentación académica con arquitecturas loop-transformer: al ser un artefacto de investigación, sirve para estudiar el comportamiento de modelos MoE con bucles bajo cuantización agresiva (5,08 bpw) y comparar la degradación frente al modelo base sin cuantizar.
-- Evaluación de pipelines de cuantización EXL3: el modelo permite medir la fidelidad de la cuantización REXL3 en tareas de imagen-texto, comparando salidas con el modelo base Derisked.
-- Generación de descripciones de imágenes en entornos controlados: para tareas de alt-text o etiquetado semiautomático donde no se requiera precisión de producción y se acepte supervisión humana.
-- Prototipado de interfaces conversacionales con entrada visual: integrable en demos de investigación con frameworks de inferencia que soporten safetensors cuantizados, siempre que se respete la restricción de acceso gated.
+- Investigacion sobre cuantizacion EXL3 en arquitecturas MoE con loop-transformer: comparar la perplejidad y calidad de esta variante a 5,08 bpw frente al modelo base en bf16, para medir la degradacion introducida por la compresion.
+- Despliegue en GPUs de gama alta para consumo con ExLlamaV3: al ocupar aproximadamente 18 GB en disco y una huella de VRAM cercana a ese valor, permite ejecutar el modelo en tarjetas de 24 GB como la RTX 4090, algo inviable con el modelo sin cuantizar si este supera ese umbral.
+- Experimentos de vision-lenguaje controlados: usar el pipeline image-text-to-text para tareas de descripcion de imagenes o VQA en entornos de investigacion, aceptando las condiciones de acceso restringido.
+- Estudio del efecto del "derisking": comparar las respuestas de esta variante con las del modelo original para analizar como el ajuste de Blackfrost-AI modifica las tasas de rechazo y el comportamiento conversacional.
+- Prototipado de asistentes conversacionales con contexto multimodal en laboratorio, aprovechando el formato EXL3 para iterar rapidamente en hardware de una sola GPU.
+- Evaluacion de la viabilidad de loop-transformers en produccion: medir latencia y throughput reales con ExLlamaV3 para determinar si el diseno de bucle introduce coste computacional adicional frente a transformers convencionales de tamano similar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 8,93 mil millones de parámetros a 5,08 bpw, el peso de los pesos ronda los 5,7 GB; sumando overhead de activaciones, KV cache y contexto, se estima un consumo de entre 8 y 12 GB de VRAM para contextos moderados, aunque no se dispone de mediciones oficiales.
-- GPU recomendadas: no disponible. Por tamaño, una RTX 4090 (24 GB) o una A100 (40/80 GB) deberían ser suficientes; una RTX 3090 (24 GB) también podría albergarlo.
-- Compatibilidad con GPU de consumo: probable en tarjetas con 12 GB o más, sujeto a verificación empírica del runtime EXL3.
-- Opciones de despliegue: el formato EXL3/REXL3 requiere herramientas específicas de inferencia compatibles con esta cuantización; no se confirma soporte en vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: en torno a 18 GB para los pesos EXL3 a 5,08 bpw, mas overhead de cache KV y contexto (no cuantificado en la informacion).
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A6000 (48 GB), A100 (40/80 GB), H100 (80 GB). La RTX 4090 es el minimo practico para cargar los pesos completos.
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 de 24 GB, con margen limitado para contexto largo.
+- Opciones de despliegue: ExLlamaV3 (formato nativo EXL3). No se garantiza compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el formato EXL3 no es estandar en esos runners.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Derisked-EXL3-5.08bpw | 8,93 mil millones | no disponible | Apache 2.0 (declarada) | Gated en HF | Cuantización EXL3 de un modelo research-only |
-| Blackfrost-AI/Inkling-2-Mini-Derisked | no disponible | no disponible | no disponible | no disponible | Modelo base sin cuantizar |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se identifican modelos equivalentes en la información disponible |
+| Inkling-2-Mini-Derisked-EXL3-5.08bpw (este) | ~8,93 B (MoE) | no disponible | EXL3 5,08 bpw | Apache 2.0 + research-only | Vision-lenguaje, loop-transformer |
+| Blackfrost-AI/Inkling-2-Mini-Derisked | ~8,93 B (MoE) | no disponible | bf16/fp16 (presumible) | no disponible | Modelo base sin cuantizar |
+| Inkling-2-Mini (original) | no disponible | no disponible | no disponible | no disponible | Modelo de origen antes del derisking |
+
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
-- Etiqueta research-only: el modelo base está marcado como solo para investigación, lo que puede entrar en conflicto con la licencia Apache 2.0 declarada en esta cuantización; es imprescindible verificar las condiciones del modelo base antes de cualquier uso comercial.
-- Ausencia de documentación: no hay información sobre datos de entrenamiento, idiomas, sesgos ni evaluación de alineación, lo que impide valorar riesgos de sesgo y de alucinación con fundamento.
-- Degradación por cuantización: la compresión a 5,08 bpw puede afectar a la coherencia en tareas multimodales complejas; no se han publicado comparativas con el modelo base.
-- Idiomas no declarados: se desconoce el soporte real de castellano u otras lenguas, por lo que no se recomienda su uso en producción multilingüe sin validación previa.
-- Cero tracción comunitaria: sin descargas ni likes, no existen informes independientes de calidad ni casos de uso verificados.
-- Formato EXL3 poco extendido: la compatibilidad con los runtimes de inferencia más populares no está confirmada, lo que puede complicar el despliegue.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Tag `research-only`: aunque la licencia declarada sea Apache 2.0, el autor etiqueta el modelo como solo para investigacion; conviene verificar las condiciones del modelo base antes de cualquier uso comercial.
+- Cuantizacion EXL3: la compresion a 5,08 bpw puede degradar ligeramente la calidad respecto al modelo base, especialmente en tareas de razonamiento complejo y generacion de codigo.
+- Compatibilidad limitada: el formato EXL3 requiere ExLlamaV3; no funciona directamente en llama.cpp, Ollama, vLLM o TGI.
+- Idiomas no declarados: se desconoce el soporte multilingue real y el comportamiento en castellano.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, es susceptible a fabricar contenido, agravado por la falta de benchmarks publicados.
+- Sesgos: no documentados en la informacion disponible.
+- "Derisking" no documentado: se desconoce que tecnicas aplico Blackfrost-AI y si elimino salvaguardas de seguridad, lo que puede implicar respuestas menos filtradas en dominios sensibles.
+- Modelo con solo 2 descargas y 1 like: ecosistema minimo, sin validacion comunitaria ni issues conocidos.
+- Fecha de creacion futura en los metadatos (2026-11-24): inconsistencia que sugiere que los datos del repositorio pueden no ser fiables.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/r0b0tlab/Inkling-2-Mini-Derisked-EXL3-5.08bpw-REXL3
+- Modelo en Hugging Face: https://huggingface.co/r0b0tlab/Inkling-2-Mini-Derisked-EXL3-5.08bpw-REXL3
 - Modelo base: https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
-- Papers, blogs, repositorios o demos adicionales: no disponible
+- ExLlamaV3 (runtime EXL3): https://github.com/turboderp-org/exllamav3

@@ -2,106 +2,101 @@
 
 ## Resumen
 
-ProKope-7B es un modelo de generación de texto desarrollado por ProKope-AI y publicado en Hugging Face bajo licencia Apache 2.0. Se distribuye en formato safetensors con la librería transformers y emplea la arquitectura Qwen2, con 7.615.616.512 parámetros totales (aproximadamente 7,6 mil millones). El repositorio ocupa 15,2 GB, lo que es coherente con pesos en bf16/fp16 para ese número de parámetros.
+ProKope-7B es un modelo de lenguaje de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) desarrollado por ProKope-AI, publicado en Hugging Face bajo la arquitectura Qwen2 y licencia Apache 2.0. Está orientado a generación de texto con un énfasis explícito en capacidades de razonamiento, tal y como reflejan las etiquetas de la model card (reasoning, gsm8k, mmlu-pro, gpqa, musr, bbh, ifeval) y la inclusión de resultados de evaluación en el repositorio.
 
-El modelo está etiquetado como orientado a razonamiento ("reasoning") y su tarjeta declara evaluación sobre conjuntos como GSM8K, MMLU-Pro, GPQA, MuSR, BBH, IFEval y MATH-Hard, además de estar marcado como conversacional y compatible con text-generation-inference. Sin embargo, la información disponible no incluye los resultados numéricos de esas evaluaciones, ni detalles sobre el dataset de entrenamiento, el contexto máximo o los métodos de alineación empleados.
+El modelo se distribuye en formato safetensors para la librería transformers y es compatible con text-generation-inference y endpoints, lo que facilita su despliegue en infraestructuras de inferencia estándar del ecosistema Hugging Face. Su acceso está restringido (gated): es necesario aceptar las condiciones en la plataforma antes de poder descargar los pesos.
 
-Su relevancia actual es limitada pero concreta: se trata de un modelo de 7B con licencia permisiva, lo que facilita su despliegue en infraestructura propia y su uso comercial. Como contrapartida, el acceso está restringido (gated) en Hugging Face y el modelo acumula muy poca tracción (6 descargas, 0 likes en el momento de la consulta), por lo que no existe validación independiente de sus capacidades.
+La relevancia de esta ficha radica en que ProKope-7B se posiciona como un modelo compacto de razonamiento con licencia permisiva, un segmento muy competido donde la eficiencia de despliegue y la trazabilidad de los benchmarks son determinantes para decidir su adopción en producción. No obstante, la información pública disponible es limitada y muchos datos técnicos deben marcarse como no disponibles.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only, según la etiqueta del repositorio) |
-| Parámetros totales | 7.615.616.512 (7,6B) |
-| Parámetros activos | No aplica: no se indica arquitectura MoE en la información disponible |
+| Arquitectura | Transformer decoder-only basada en Qwen2 |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el repositorio solo publica safetensors; no se listan GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | Inglés (etiqueta "en"); no se declaran otros idiomas |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Librería | transformers |
-| Pipeline | text-generation |
-| Tamaño del repositorio | 15,2 GB |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Fecha de creación / actualización | 16/10/2026 / 18/10/2026 |
 
 ## Arquitectura y entrenamiento
 
-La única información estructural disponible es la etiqueta "qwen2", que sitúa al modelo en la familia de transformers decoder-only de Qwen2, con 7,6B parámetros y pesos en safetensors. No se especifican en la información proporcionada el número de capas, las dimensiones ocultas, el mecanismo de atención (completa o con variantes eficientes), ni si se aplicaron técnicas de decodificación especulativa o atención lineal.
+ProKope-7B emplea una arquitectura transformer decoder-only derivada de Qwen2, según la etiqueta de arquitectura del repositorio. Se trata de un modelo denso de aproximadamente 7,6 mil millones de parámetros, sin mezcla de expertos, lo que implica que todos los parámetros se activan en cada paso de inferencia. El tamaño del repositorio (15,2 GB) es coherente con pesos en precisión BF16/FP16 para ese número de parámetros.
 
-Tampoco hay datos sobre el entrenamiento: no se indica el volumen de tokens, la composición del corpus, si hubo preentrenamiento desde cero o ajuste fino sobre una base existente, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. Las etiquetas del repositorio apuntan a un entrenamiento orientado a razonamiento e instrucciones, con mención de los datasets GSM8K, MMLU-Pro, GPQA, MuSR, BBH, IFEval y MATH-Hard, pero sin especificar si se usaron como datos de entrenamiento, como conjunto de evaluación o ambos. Toda esta información debe considerarse no disponible hasta que el autor publique una model card detallada.
+No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron fases de ajuste supervisado, RLHF o DPO. Las etiquetas del repositorio sugieren un entrenamiento orientado a razonamiento y seguimiento de instrucciones, dado el conjunto de benchmarks declarados (GSM8K, MMLU-Pro, GPQA, MuSR, BBH, IFEval), pero no se detallan innovaciones técnicas como decodificación especulativa, atención lineal o modos de pensamiento explícitos. Toda esta información debe considerarse no disponible.
 
 ## Capacidades
 
-- Generación de texto y respuestas conversacionales multi-turno, según la etiqueta "conversational".
-- Razonamiento de tipo matemático y lógico, a tenor de las etiquetas y de los conjuntos de evaluación declarados (GSM8K, MATH-Hard, BBH).
-- Conocimiento y razonamiento de nivel avanzado declarado mediante MMLU-Pro y GPQA (sin resultados numéricos publicados en la información disponible).
-- Razonamiento multi-paso y sobre escenarios complejos, asociado a la evaluación MuSR.
-- Seguimiento de instrucciones verificables, asociado a IFEval.
+- Generación de texto conversacional en inglés, con pipeline text-generation y compatibilidad con text-generation-inference.
+- Razonamiento matemático y de sentido común, evidenciado por la evaluación declarada en GSM8K y BBH.
+- Razonamiento de nivel avanzado en preguntas de dominio experto (GPQA) y multietapa (MuSR).
+- Seguimiento de instrucciones verificable mediante IFEval.
+- Conocimiento general y razonamiento profesional evaluado con MMLU-Pro.
+- Compatibilidad con endpoints de Hugging Face, lo que permite integración directa en aplicaciones vía API.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente autónomo: no disponibles en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles; el pipeline es exclusivamente text-generation.
-- Multilingüismo: limitado al inglés según la etiqueta de idioma; no se declaran capacidades en castellano ni en otros idiomas.
-- Modo "thinking" explícito: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multietapa autónomo: no confirmadas más allá de las métricas de razonamiento declaradas.
+- Capacidades multimodales (visión, audio): no disponibles.
+- Modo de pensamiento explícito (etiquetas think): no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Razonamiento matemático asistido: resolución de problemas aritméticos y algebraicos de varios pasos en herramientas educativas o de validación interna, aprovechando el enfoque declarado en GSM8K y MATH-Hard. Requiere validación previa con un conjunto de prueba propio, ya que no hay métricas publicadas.
-- Generación de código y scripts de automatización: el modelo puede emplearse para producir fragmentos de código y explicaciones técnicas en pipelines de desarrollo, siempre con revisión humana y tests automáticos que filtren errores.
-- Asistente conversacional de dominio acotado: atención a usuarios en inglés sobre una base de conocimiento controlada, con recuperación aumentada (RAG) para reducir alucinaciones y mantener las respuestas ancladas a documentación verificable.
-- Evaluación de instruction following en investigación: uso como modelo de referencia en experimentos que midan la adherencia a instrucciones complejas, con formatos de prompt estrictos y verificación automática de restricciones.
-- Prototipado rápido en local: al ser un modelo de 7,6B con licencia Apache 2.0, sirve para levantar entornos de prueba en una sola GPU consumer antes de decidir si se escala a un modelo mayor.
-- Clasificación y extracción de información estructurada: conversión de texto libre en inglés a JSON o tablas mediante prompts few-shot, útil en procesos de ingesta documental donde no se requiere Creatividad sino consistencia de formato.
-- Generación de datos sintéticos para ajuste fino: producción de pares pregunta-respuesta en inglés para aumentar datasets de entrenamiento de modelos menores, con filtrado posterior por calidad y deduplicación.
-- Integración en servicios compatibles con la API de text-generation-inference: despliegue como endpoint HTTP dentro de arquitecturas de microservicios, gracias a la etiqueta "endpoints_compatible".
+- Asistente conversacional en inglés para atención al cliente: el modelo puede mantener diálogos multiturno y seguir instrucciones de formato, apoyándose en su evaluación IFEval para garantizar respuestas estructuradas; requiere validar previamente la longitud de contexto real.
+- Resolución de problemas matemáticos y cuantitativos: adecuado para tutoring automatizado o verificación de cálculos, dado su entrenamiento orientado a GSM8K y razonamiento multietapa.
+- Razonamiento sobre documentación técnica y preguntas de dominio experto: su evaluación en GPQA y MMLU-Pro lo hace candidato para asistentes de investigación que responden preguntas complejas en inglés.
+- Generación de explicaciones paso a paso en pipelines educativos: el énfasis en razonamiento permite producir cadenas de razonamiento para materiales didácticos, siempre con revisión humana por riesgo de alucinación.
+- Prototipado rápido de aplicaciones LLM: al ser un modelo de 7,6B con licencia Apache 2.0 y pesos safetensors, se puede integrar en transformers o TGI sin coste de licencia y con requisitos de hardware moderados.
+- Evaluación comparativa interna de modelos de razonamiento: sirve como baseline reproducible en suites de evaluación propias (GSM8K, BBH, IFEval) gracias a la licencia permisiva.
+- Despliegue en entornos con requisitos de soberanía de datos: la licencia Apache 2.0 permite ejecución on-premise sin restricciones comerciales adicionales, sujeto a la aceptación de las condiciones de acceso del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye las etiquetas "eval-results", "gsm8k", "mmlu-pro", "gpqa", "musr", "bbh", "ifeval" y el dataset MATH-Hard, lo que indica que el autor declara evaluaciones sobre esos conjuntos, pero no se proporciona ninguna cifra concreta ni comparación con otros modelos. No deben asumirse valores de rendimiento sin la model card completa.
+El repositorio incluye la etiqueta eval-results y referencia los benchmarks GSM8K, MMLU-Pro, GPQA, MuSR, BBH e IFEval, pero no se han proporcionado los valores numéricos en la información disponible. Por tanto:
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (cálculo a partir de 7,6B parámetros, sin incluir KV cache): en fp16/bf16, unos 15,2 GB solo para pesos; en int8, unos 7,6 GB; en 4 bits, unos 3,8 GB.
-- Con KV cache y contexto largo, el consumo real será superior. Al no conocerse la longitud de contexto soportada, no es posible dimensionar el KV cache con precisión.
-- GPU de datacenter recomendadas: A100 (40/80 GB), H100 (80 GB) o L40S, especialmente si se sirve en fp16 con contextos amplios y concurrencia elevada.
-- GPU consumer: cabe en tarjetas con 16 GB o más en fp16 (RTX 4090, RTX 4080 Super, A6000); en cuantización de 8 o 4 bits podría ejecutarse en GPUs de 8-12 GB (RTX 4070, RTX 3060 de 12 GB), asumiendo que existan pesos cuantizados, algo que no se confirma en el repositorio.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta del repositorio) y endpoints compatibles. vLLM, llama.cpp u Ollama son opciones plausibles por arquitectura, pero no están confirmadas en la información disponible, y llama.cpp/Ollama requerirían pesos GGUF que no se publican.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 15,2 GB solo para pesos, más overhead de caché KV y activaciones; se recomienda al menos 20-24 GB.
+- VRAM estimada en cuantización de 8 bits: en torno a 8-9 GB para pesos; en 4 bits, en torno a 4-5 GB (estimaciones teóricas, no confirmadas por el autor).
+- GPU recomendadas para BF16: NVIDIA A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB, justa para contexto corto).
+- GPU de consumo: cabe en RTX 4090 y RTX 3090 en BF16 con contexto limitado; en cuantizaciones de 8 o 4 bits podría ejecutarse en GPUs de 12-16 GB, aunque no hay confirmación oficial de pesos cuantizados.
+- Opciones de despliegue: transformers, text-generation-inference (TGI) y endpoints de Hugging Face están soportados según las etiquetas; llama.cpp, Ollama o vLLM no están confirmados por falta de pesos GGUF o configuraciones publicadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Rendimiento en benchmarks |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ProKope-7B | 7,6B | No disponible | Apache 2.0 | Restringido (gated) en Hugging Face | No publicado |
-| Qwen2-7B | 7,6B | 32.768 tokens nativos; hasta 131.072 con YaRN | Apache 2.0 | Abierto | Resultados publicados por el autor original |
-| Llama 3.1 8B | 8,03B | 128.000 tokens | Llama 3.1 Community License | Abierto (con aceptación de términos) | Resultados publicados por el autor original |
-| Mistral 7B v0.3 | 7,25B | 32.000 tokens | Apache 2.0 | Abierto | Resultados publicados por el autor original |
+| ProKope-7B | 7,6B | No disponible | Apache 2.0 | Gated en HF | Enfocado a razonamiento; benchmarks declarados sin cifras publicadas |
+| Qwen2-7B | 7,6B | 32.768 tokens (variante base estándar) | Apache 2.0 | Abierto en HF | Arquitectura base de la que deriva ProKope; benchmarks públicos amplios |
+| Mistral-7B-v0.3 | 7,2B | 32.768 tokens | Apache 2.0 | Abierto en HF | Referencia densa de 7B con licencia permisiva y amplio ecosistema |
+| Llama-3.1-8B | 8,0B | 131.072 tokens | Llama 3.1 Community License | Abierto en HF (con condiciones) | Mayor contexto y ecosistema, pero licencia con restricciones |
 
-La comparación de rendimiento con ProKope-7B no es posible: no hay métricas publicadas en la información disponible. La ventaja objetiva del modelo frente a Llama 3.1 8B es la licencia Apache 2.0 sin restricciones adicionales; su desventaja es la falta de validación externa y el acceso restringido.
+La comparación con Qwen2-7B es la más directa por herencia arquitectónica; sin embargo, no se dispone de cifras de rendimiento de ProKope-7B para establecer una comparación cuantitativa fiable. Los datos de contexto de los modelos alternativos corresponden a sus configuraciones estándar publicadas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de métricas publicadas: las etiquetas de evaluación no van acompañadas de resultados, por lo que cualquier afirmación sobre su calidad es especulativa.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que añade fricción a la automatización de descargas y a la reproducibilidad.
-- Idiomas: solo se declara inglés. El rendimiento en castellano es desconocido y probablemente deficiente sin ajuste adicional.
-- Contexto desconocido: no se puede planificar su uso en tareas de contexto largo sin antes verificar la ventana real soportada.
-- Riesgo de alucinación: inherente a los modelos de 7B en tareas de conocimiento factual y razonamiento abierto; la falta de benchmarks impide acotar su magnitud.
-- Sesgos: no se documenta ninguna evaluación de sesgos, toxicidad o seguridad. No hay información sobre filtrado del corpus ni sobre mitigaciones aplicadas.
-- Licencia: Apache 2.0 permite uso comercial y modificaciones, pero el acceso gated puede imponer términos adicionales del autor que conviene revisar antes de un despliegue en producción.
-- Madurez del proyecto: 6 descargas y 0 likes, sin histórico de versiones ni comunidad que reporte fallos. No se recomienda como dependencia crítica sin una evaluación propia previa.
-- Fechas del repositorio: la creación y actualización figuran en octubre de 2026, posteriores a la mayoría de referencias del ecosistema; conviene verificar la vigencia y el soporte a largo plazo del proyecto.
-- Sin cuantizaciones oficiales: no se publican GGUF, AWQ ni GPTQ, lo que limita el despliegue en hardware modesto salvo que se generen localmente.
+- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatización de pipelines de CI/CD.
+- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado ni evaluado.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin verificar la configuración real del modelo.
+- Riesgo de alucinación: inherente a los modelos de 7B, especialmente en dominios expertos (GPQA) y en cadenas de razonamiento largas; se recomienda verificación humana en aplicaciones críticas.
+- Sesgos: no se documentan evaluaciones de sesgo, toxicidad o seguridad en la información disponible.
+- Benchmarks sin cifras: la afirmación de capacidades de razonamiento no está respaldada por resultados numéricos públicos, lo que limita la comparación objetiva.
+- Madurez del proyecto: con 4 descargas y 0 likes, el modelo carece de validación por parte de la comunidad; conviene tratarlo como experimental.
+- Licencia Apache 2.0: permisiva para uso comercial, pero las condiciones adicionales del acceso gated deben revisarse antes de su explotación en producción.
+- Ausencia de cuantizaciones oficiales: el despliegue en hardware de consumo requerirá generar pesos GGUF/AWQ de forma propia, con el riesgo de degradación de calidad no evaluada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ProKope-AI/ProKope-7B
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
-- Dataset GPQA: https://huggingface.co/datasets/Idavidrein/gpqa
-- Dataset MuSR: https://huggingface.co/datasets/TAUR-Lab/MuSR
-- Dataset BBH: https://huggingface.co/datasets/lukaemon/bbh
-- Dataset IFEval: https://huggingface.co/datasets/google/IFEval
-- Dataset MATH-Hard: https://huggingface.co/datasets/lighteval/MATH-Hard
-
-No se han encontrado en la información proporcionada enlaces a papers, blogs técnicos, repositorios de código ni demos adicionales.
+- Repositorio de Qwen2 (arquitectura base): https://huggingface.co/Qwen/Qwen2-7B
+- Documentación de text-generation-inference: https://huggingface.co/docs/text-generation-inference
+- Paper de Qwen2: https://arxiv.org/abs/2407.10671
+- Paper de GSM8K: https://arxiv.org/abs/2110.14168
+- Paper de MMLU-Pro: https://arxiv.org/abs/2406.01574
+- Paper de GPQA: https://arxiv.org/abs/2311.12022
+- Paper de MuSR: https://arxiv.org/abs/2310.16049
+- Paper de BBH: https://arxiv.org/abs/2210.09261
+- Paper de IFEval: https://arxiv.org/abs/2311.07911

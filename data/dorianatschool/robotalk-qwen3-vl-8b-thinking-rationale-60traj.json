@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Colt Technology Services",
-      "url": "https://www.colt.net/",
-      "snippet": "With 30+ years experience in building networks, we've got the range of services to meet your needs. A comprehensive portfolio of …"
-    },
-    {
-      "title": "About us - Colt Technology Services",
-      "url": "https://www.colt.net/about",
-      "snippet": "We’re Colt, the global digital infrastructure company. We connect 40+ countries, 32,000 enterprise buildings, 275+ points of …"
-    },
-    {
-      "title": "Colt Technology Services – Wikipedia",
-      "url": "https://de.m.wikipedia.org/wiki/Colt_Technology_Services",
-      "snippet": "1999 eröffnete Colt das erste deutsche Rechenzentrum für Webhousing- und Webhosting -Services in Frankfurt und erweiterte sein …"
-    },
-    {
-      "title": "Colt Technology Services - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/COLT_Technology_Services",
-      "snippet": "Colt Technology Services Group Limited (formerly COLT Telecom Group S.A.) [2] is a multinational telecommunications company …"
-    },
-    {
-      "title": "Colt Technologies: Frankfurt 4",
-      "url": "https://www.datacenters.com/colt-technologies-frankfurt-4",
-      "snippet": "Designed to Colt’s Tier III specifications, the facility is set to deliver high-density IT power workloads, making it a key part of Europe’s …"
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "FastFlowLM",
   "url": "https://huggingface.co/FastFlowLM/MiniCPM-V-4.7-1B-Q80-NPU2",
   "created_at": "2026-12-04T20:34:19.000Z",
-  "updated_at": "2026-12-04T20:39:59.000Z",
+  "updated_at": "2026-12-10T20:42:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

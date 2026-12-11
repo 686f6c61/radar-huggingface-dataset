@@ -2,113 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-variable-GGUF es una cuantizacion en precision mixta del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por ShoggothAnalytics bajo licencia Apache 2.0. Se trata de un modelo de arquitectura MoE (mixture of experts) con 35.896 millones de parametros totales y 3.000 millones de parametros activos por token, disenado para generacion de texto conversacional. La publicacion es una "early release" (version temprana) del 4 de diciembre de 2026.
+Qwen4-35B-A3B-variable-GGUF es una cuantización GGUF de precisión variable del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por ShoggothAnalytics. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35.896.231.808 parámetros totales (unos 35,9 mil millones) y, según la nomenclatura "A3B", aproximadamente 3 mil millones de parámetros activos por token. Esta publicación ofrece los pesos ya convertidos y cuantizados para su uso con llama.cpp.
 
-La aportacion principal de esta ficha no es el modelo en si, sino la estrategia de cuantizacion variable: el autor combina un "esqueleto" (skeleton) de alta precision con los expertos comprimidos a precisiones muy agresivas, de modo que el archivo resultante ocupa 13,7 GB (Q6 + Q2_K) o incluso 10,8 GB (Q6 + IQ1), manteniendo segun el autor un 80-88% de coincidencia con el modelo original en Q8_0. Esto permite ejecutar un MoE de 35B en una GPU consumer de 16 GB.
+La propuesta diferencial de este repositorio no es un modelo nuevo, sino un conjunto de recetas de cuantización mixta: el "esqueleto" de los tensores se guarda en Q6_K u Q8_0, mientras que los expertos se comprimen agresivamente (Q2_K, Q4_K o IQ1). Esto permite obtener ficheros de entre 10,8 GB y 22,1 GB a partir de un modelo original mucho mayor, con distintas curvas de fidelidad frente al original. El autor acompaña cada fichero con una verificación de seguridad byte a byte y con métricas de coincidencia de tokens y de tests de código.
 
-El repositorio incluye ademas un escaneo de seguridad byte a byte de los cinco archivos GGUF, con verificacion de SHA-256, plantilla de chat identica a la de Qwen y comprobacion de ausencia de codigo ejecutable embebido, un aspecto relevante dado el riesgo creciente de manipulacion de archivos de pesos en el ecosistema open model.
+Es relevante ahora porque demuestra una práctica creciente en el ecosistema open source: cuantizaciones "quirúrgicas" que preservan la calidad del modelo base a la vez que reducen drásticamente los requisitos de memoria, junto con un esfuerzo explícito de transparencia y escaneo de seguridad de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) |
-| Parametros totales | 35.896.231.808 (35,9B) |
-| Parametros activos | 3.000 millones (A3B) |
+| Arquitectura | Transformer MoE (mezcla de expertos), según nomenclatura del modelo base Qwen4-35B-A3B |
+| Parametros totales | 35.896.231.808 (~35,9 mil millones) |
+| Parametros activos | ~3 mil millones (por la designación A3B del modelo base; no confirmado en la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q6_K skeleton + Q2_K experts; Q8_0 skeleton + Q4_K experts; Q6_K skeleton + IQ1 experts; Q8_0 (tabla PLE); IQ4_NL (tabla PLE) |
+| Tipos de cuantizacion | Cuantización mixta: Q6_K + Q2_K (expertos), Q8_0 + Q4_K (expertos), Q6_K + IQ1 (expertos), Q8_0 (tabla), IQ4_NL (tabla); incluye fichero imatrix |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repo | 80,3 GB (5 archivos GGUF + imatrix) |
-| Modelo base | Qwen/Qwen4-35B-A3B (commit 849378c8db0d4537b7c6731738147378729d8920) |
-| Imatrix | imatrix-qwen4-35b-a3b.gguf (0,39 GB, solo estadisticas) |
+| Formato de pesos | GGUF (llama.cpp); ficheros de 10,81 GB, 13,72 GB, 21,76 GB, 22,06 GB y 11,52 GB, más imatrix de 0,39 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con capa de mezcla de expertos: 35,9B parametros totales de los que solo 3B se activan por token, lo que reduce el coste computacional de inferencia manteniendo la capacidad representacional de un modelo grande. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esos datos corresponden a la model card original de Qwen, no incluida en la informacion proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos, según indican las etiquetas del repositorio (`moe`) y la designación de parámetros activos (~3B) frente a los totales (~35,9B). No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineamiento; esos datos corresponden a la model card del modelo base de Qwen, que no se incluye aquí.
 
-La innovacion tecnica de esta publicacion reside en la cuantizacion variable: el autor separa el "esqueleto" del modelo (capas de atencion, embeddings, normalizaciones y router) de los expertos, y aplica precisiones distintas a cada parte. El esqueleto se mantiene en Q6_K o Q8_0 (alta precision) mientras los expertos bajan a Q2_K, Q4_K o IQ1. El autor publica un archivo imatrix (matriz de importancia) generado con llama.cpp para guiar la cuantizacion de los expertos, y verifica cada bloque de pesos "muerto" (escala cero) para confirmar que contiene unicamente la huella del cuantizador. Incluye ademas dos variantes "table only" (PLE, Q8_0 e IQ4_NL) de 21,76 y 11,52 GB respectivamente, que contienen solo la tabla de embeddings posicionales u otra componente tabular.
+La innovación técnica de esta publicación es la cuantización de precisión variable: se mantiene un "esqueleto" de tensores en alta precisión (Q6_K u Q8_0) y se comprimen los expertos con esquemas más agresivos (Q2_K, Q4_K o IQ1). El autor genera además una matriz de importancia (`imatrix-qwen4-35b-a3b.gguf`, 0,39 GB) usada por llama.cpp para guiar la cuantización. Todos los ficheros fueron escaneados byte a byte con `tools/check_gguf.py`: no hay bytes tras los datos del modelo, el relleno y los huecos entre tensores son cero, no hay NaN/Inf en escalas ni pesos flotantes, y la plantilla de chat es idéntica byte a byte a la del repositorio de Qwen.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline_tag: text-generation).
-- Razonamiento y respuesta a instrucciones en formato chat, con plantilla identica a la de Qwen.
-- Generacion de codigo: el autor reporta pruebas de codigo propias (81 de 100 tests superados en la variante recomendada, frente a 86 del original Q8_0).
-- Capacidad MoE con 3B parametros activos, lo que permite inferencia mas rapida que un denso de 35B.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmado explicitamente.
-- Capacidades multilingues: no disponible (idiomas no declarados en la model card).
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y generación de código: los tests del autor incluyen una batería de coding con 100 pruebas, con 81 a 88 aciertos según el fichero.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su despliegue en infraestructuras tipo TGI o servidores compatibles.
+- Uso con llama.cpp y ecosistema GGUF (Ollama, LM Studio, etc., por compatibilidad de formato).
+- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible; depende del modelo base.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en GPU consumer de 16 GB: la variante Q6+Q2_K (13,7 GB) cabe integramente en una Quadro RTX 5000 de 2019, con 44-46 tokens/s de escritura y 808-946 tokens/s de lectura, segun el autor. Adecuado para prototipado local de un MoE de 35B sin infraestructura de datacenter.
-- Asistente conversacional local con requisitos de privacidad: al ejecutarse en llama.cpp sobre hardware propio, los datos no salen del equipo; util para entornos con datos sensibles donde no se puede usar una API en la nube.
-- Generacion de codigo en estaciones de trabajo: la variante Q8+Q4_K (22,1 GB) alcanza 88 de 100 tests de codigo, igual que el original Q8_0, y puede integrarse en editores o pipelines locales via llama.cpp.
-- Experimentacion con cuantizacion variable: el repositorio sirve como referencia metodologica para investigadores que quieran reproducir la receta esqueleto-alta-precision + expertos-baja-precision con imatrix.
-- Evaluacion de seguridad de artefactos GGUF: el escaneo byte a byte y las herramientas publicadas (`check_gguf.py`, `precheck_hub.py`) permiten auditar otros modelos antes de descargarlos, un caso de uso en si mismo para equipos de seguridad.
-- Servicio de inferencia en Mac Apple Silicon: en un M1 Max de 64 GB la variante de 4 bits rinde 45-46 tokens/s de escritura, adecuada para demos y desarrollo en portatiles.
-- Validacion de calidad de cuantizaciones: el autor publica tasas de coincidencia de token (80-95%) que permiten a otros equipos decidir que variante usar segun su tolerancia a la deriva.
+- Despliegue en GPU de consumo de 16 GB: el fichero Q6+Q2_K (13,7 GB) cabe entero en una tarjeta de 16 GB y ofrece 44-46 tokens/s de escritura en una Quadro RTX 5000 de 2019, lo que permite servir un MoE de 35B en hardware modesto.
+- Estaciones de trabajo Mac: el fichero de 4 bits (22,1 GB) corre en un M1 Max de 64 GB a 45-46 tokens/s de escritura, adecuado para asistentes de código locales y prototipado sin GPU dedicada.
+- Generación de código en local: con un 88% de coincidencia de token frente al original en código y 81 de 100 tests superados, el fichero recomendado sirve para autocompletado y revisión en entornos donde no se puede enviar código a la nube.
+- Atención al cliente y chat multi-turno: la etiqueta `conversational` y la compatibilidad con endpoints permiten integrarlo en backends de conversación; conviene verificar la longitud de contexto real del modelo base antes de fijar políticas de retención.
+- Evaluación y benchmarking de cuantizaciones: el repositorio incluye imatrix, tabla SHA-256 y scripts de verificación, lo que lo hace útil como caso de estudio reproducible de cuantización mixta y de auditoría de seguridad de pesos.
+- Investigación sobre seguridad de modelos: los scripts `check_gguf.py` y `precheck_hub.py` permiten auditar ficheros GGUF antes de descargarlos, aplicable a pipelines de aprovisionamiento de modelos en organizaciones con requisitos de cadena de suministro.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (no son benchmarks estandar tipo MMLU o HumanEval, sino pruebas propias de coincidencia de token y bateria de codigo):
+Datos publicados por el autor (el original de referencia es Qwen4-35B-A3B en Q8_0, no BF16):
 
-| Archivo | Tamano | Chat: misma palabra que el original | Codigo: mismo token | Tests de codigo superados |
+| Fichero | Tamano | Coincidencia de palabra (chat) | Coincidencia de token (codigo) | Tests de codigo superados |
 |---|---|---|---|---|
-| Q6 skeleton + Q2_K experts (recomendado) | 13,7 GB | 80% | 88% | 81 de 100 (94% del original, que logra 86) |
+| Q6 skeleton + Q2_K experts (recomendado) | 13,7 GB | 80% | 88% | 81 de 100 (94% del original: 86) |
 | Q8 skeleton + Q4_K experts (seguro) | 22,1 GB | 91% | 95% | 88 de 100 (igual que el original) |
 | Q6 skeleton + IQ1 experts (experimento) | 10,8 GB | 70% | 82% | 7 de 10 en una sola ejecucion (original: 9) |
 
-Rendimiento en tokens por segundo (segun el autor):
+Rendimiento medido por el autor (tokens por segundo, lectura/escritura):
 
-| Hardware | Archivo | Lectura | Escritura |
+| Hardware | Fichero | Lectura | Escritura |
 |---|---|---|---|
-| Quadro RTX 5000 16 GB (2019) | 2 bits, todo en GPU | 808-946 | 44-46 |
+| Quadro RTX 5000 16 GB (2019) | 2 bits, entero en GPU | 808-946 | 44-46 |
 | Quadro RTX 5000 16 GB (2019) | 4 bits, parte en CPU | 420-478 | 32-33 |
 | Mac M1 Max 64 GB | 4 bits | 480-632 | 45-46 |
 | Mac M1 Max 64 GB | 2 bits | no medido limpiamente | 47-48 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13,7 GB para la variante Q6+Q2_K; 22,1 GB para Q8+Q4_K; 10,8 GB para Q6+IQ1. Las variantes "table only" requieren 21,76 GB (Q8_0) y 11,52 GB (IQ4_NL).
-- GPU recomendadas: Quadro RTX 5000 de 16 GB (probada por el autor, 44-46 tok/s en la variante de 2 bits); cualquier GPU con 16 GB o mas (RTX 4080, RTX 4090, A100, H100) puede ejecutar la variante recomendada.
-- Cabe en GPU consumer: si, la variante Q6+Q2_K en 16 GB; la variante Q8+Q4_K requiere 24 GB (RTX 3090/4090) o repartir entre GPU y CPU.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF); el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face; Ollama y vLLM no confirmados en la informacion disponible.
-- Latencia y throughput: 44-46 tok/s de escritura en Quadro RTX 5000 con la variante de 2 bits; 32-33 tok/s con la de 4 bits parcial en CPU; 45-48 tok/s en M1 Max de 64 GB.
+- VRAM estimada: 13,7 GB para el fichero recomendado Q6+Q2_K; 22,1 GB para el Q8+Q4_K; 10,8 GB para el IQ1; 21,76 GB y 11,52 GB para los ficheros de tabla.
+- GPU recomendadas: Quadro RTX 5000 de 16 GB (verificado por el autor); cualquier GPU con 16 GB o más para el fichero de 2 bits; 24 GB (RTX 3090/4090) para el de 4 bits entero en GPU; A100/H100 para mayor concurrencia.
+- Cabe en GPU de consumo: sí, el fichero de 13,7 GB en tarjetas de 16 GB; el de 22,1 GB requiere 24 GB o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama y LM Studio por compatibilidad GGUF, y servidores compatibles con endpoints.
+- Latencia y throughput: 44-46 tok/s de escritura en Quadro RTX 5000 con el fichero de 2 bits; 45-46 tok/s en M1 Max con el de 4 bits; 32-33 tok/s con el de 4 bits parcialmente en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B (original) | 35,9B | 3B | no disponible | Apache 2.0 | safetensors | Hugging Face (Qwen) |
-| Qwen4-35B-A3B-variable-GGUF (esta ficha) | 35,9B | 3B | no disponible | Apache 2.0 | GGUF | Hugging Face (ShoggothAnalytics) |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (base, Q8_0) | ~35,9B (MoE) | no disponible | Apache 2.0 | safetensors | Referencia de calidad; requiere mucha más memoria |
+| Qwen4-35B-A3B-variable-GGUF (Q6+Q2_K) | ~35,9B (MoE) | no disponible | Apache 2.0 | GGUF | 80% coincidencia chat, 81/100 tests de codigo |
+| Qwen4-35B-A3B-variable-GGUF (Q8+Q4_K) | ~35,9B (MoE) | no disponible | Apache 2.0 | GGUF | 91% coincidencia chat, 88/100 tests, casi paridad con el original |
 
-No se dispone de datos de otros modelos comparables de 35B MoE con cuantizacion variable en la informacion proporcionada.
+No se dispone en la información proporcionada de datos de otros modelos comparables de la misma categoría (MoE de ~35B) para establecer una comparación cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- Version "early release": el autor advierte que son sus primeros tests, ejecutados el mismo dia que recibio Qwen 4; la receta y los resultados pueden cambiar.
-- Deriva de cuantizacion: la variante recomendada solo coincide con el original en el 80% de las palabras en chat y el 88% de tokens en codigo; la variante IQ1 baja al 70% y 82%, con solo 7 de 10 tests de codigo superados.
-- La variante IQ1 es experimental y no recomendada para produccion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados en la model card.
-- Idiomas soportados: no declarados; no se puede garantizar cobertura multilingue.
-- Longitud de contexto: no disponible; limita el diseno de aplicaciones con contexto largo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado (la model card de esta cuantizacion no detalla obligaciones adicionales).
-- Seguridad: aunque el autor verifica los archivos byte a byte, la plantilla de chat debe cargarse desde el archivo original de Qwen (`--chat-template-file chat_template.jinja`) y no confiar en plantillas embebidas.
-- El escaneo detecto 411 bloques "muertos" con bytes no cero en cada esqueleto Q6_K y 23 en el Q8_0; el autor los atribuye a la huella del cuantizador, pero son una anomalia a tener en cuenta.
-- No hay datos de benchmarks estandar ni de tool calling verificado.
+- Publicación marcada como "early release": el propio autor indica que son sus primeros tests y que falta más evaluación.
+- El fichero IQ1 (10,8 GB) degrada notablemente la calidad: 70% de coincidencia en chat y 7 de 10 tests frente a 9 del original; no recomendado para producción.
+- Las métricas de "misma palabra" y "mismo token" no son benchmarks estándar y deben interpretarse como similitud con el original, no como calidad absoluta.
+- Riesgo de alucinación inherente al modelo base; no se documentan mitigaciones específicas en esta publicación.
+- Sesgos conocidos: no disponibles en la información proporcionada; dependen del dataset de entrenamiento del modelo base.
+- Limitaciones de contexto e idioma: no disponibles; conviene consultar la model card de Qwen4-35B-A3B.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base mantiene la misma licencia y condiciones.
+- La verificación de seguridad cubre los ficheros publicados, no el comportamiento del modelo; el autor recomienda ejecutar siempre con la plantilla de chat original de Qwen mediante `--chat-template-file`.
+- El rendimiento medido corresponde a hardware concreto (Quadro RTX 5000, M1 Max) y no debe extrapolarse sin pruebas propias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ShoggothAnalytics/Qwen4-35B-A3B-variable-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Write-up completo del autor: https://shoggothanalytics.com/ml/qwen4-variable-quants/
-- Guia de verificacion de modelos: https://shoggothanalytics.com/check-your-models/
-- Commit del modelo base: 849378c8db0d4537b7c6731738147378729d8920
-- Herramientas de escaneo: `tools/check_gguf.py` y `tools/precheck_hub.py` (incluidas en el repositorio)
+- Análisis completo del autor: https://shoggothanalytics.com/ml/qwen4-variable-quants/
+- Guía de verificación de modelos: https://shoggothanalytics.com/check-your-models/

@@ -2,106 +2,96 @@
 
 ## Resumen
 
-RoboTalk-Qwen3-VL-8B-Thinking-Rationale-150traj es un adaptador LoRA de una sola epoca publicado por el usuario DorianAtSchool sobre el modelo base Qwen/Qwen3-VL-8B-Thinking. No es un modelo autonomo: el repositorio contiene unicamente los pesos del adaptador (0,2 GB, formato safetensors, libreria PEFT) y requiere descargar el modelo y el procesador de Qwen para poder ejecutarse. Su proposito es el entrenamiento e investigacion en coordinacion multi-agente de alto nivel dentro de un simulador domestico, prediciendo una traza de razonamiento (rationale) seguida de una llamada a herramienta.
+RoboTalk-Qwen3-VL-8B-Thinking-Rationale-150traj es un adaptador LoRA de una sola época entrenado sobre el modelo base Qwen/Qwen3-VL-8B-Thinking, un transformer multimodal de 8.000 millones de parámetros desarrollado por Alibaba Qwen. Lo publica el usuario DorianAtSchool como artefacto de investigación asociado al artículo arXiv:2609.23997 y al conjunto de datos RoboTalk. Su propósito es generar una traza de razonamiento (rationale) seguida de una llamada a herramienta, dentro de un protocolo de coordinación entre dos agentes robóticos con contextos parcialmente observables y un esquema coordinador-seguidor.
 
-El adaptador se entreno sobre 150 trayectorias por tarea de entrenamiento repartidas en 43 tareas (6.450 trayectorias en total), con diez tareas adicionales reservadas para validacion. Una unica politica compartida controla dos agentes con contextos parcialmente observables separados y un protocolo coordinador-seguidor. El modelo base aporta la parte de vision-lenguaje y el modo de razonamiento extendido (thinking) de la familia Qwen3-VL, de 8.000 millones de parametros.
+El adaptador se entrena con 150 trayectorias por tarea sobre 43 tareas (6.450 trayectorias en total), dejando diez tareas fuera para evaluación. No es un modelo autónomo: requiere descargar el modelo base Qwen3-VL-8B-Thinking y cargar los pesos LoRA con PEFT. Solo se ajustan los pesos del modelo de lenguaje; la torre de visión permanece congelada.
 
-Su relevancia actual es acotada y muy especializada: sirve como referencia metodologica para evaluar coordinacion multi-agente con observabilidad parcial y uso de herramientas en entornos simulados, y publica una evaluacion en bucle cerrado con intervalos de confianza, algo poco habitual en adaptadores LoRA de investigacion. No esta pensado para control de hardware real ni para despliegues en produccion.
+Su relevancia es acotada y experimental: demuestra que un ajuste LoRA de rango 16 sobre un VLM de 8B puede aprender a emitir razonamiento estructurado y tool calls para coordinación multiagente en un simulador doméstico, con una tasa de éxito del 92,56% en tareas vistas y del 73,00% en tareas retenidas. El repositorio tiene un tamaño de 0,2 GB y un uso muy bajo (4 descargas, 0 likes) en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer vision-lenguaje Qwen3-VL-8B-Thinking del tipo image-text-to-text |
-| Parametros totales | 8.000 millones en el modelo base; el adaptador no declara su numero de parametros entrenables (rango LoRA 16, alpha 32, dropout 0.05, solo pesos del modelo de lenguaje) |
-| Parametros activos | no aplica (el modelo base no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible; la secuencia de entrenamiento se limito a 8.192 tokens incluyendo tokens visuales |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base y del runtime) |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible; la model card indica que no asigna una licencia propia al adaptador y que el modelo base Qwen se distribuye bajo Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA para PEFT); requiere el modelo base Qwen/Qwen3-VL-8B-Thinking |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline declarado | image-text-to-text |
-| Dataset de entrenamiento | DorianAtSchool/RoboTalk |
-| Modelo base | Qwen/Qwen3-VL-8B-Thinking |
+| Arquitectura | Transformer multimodal (Qwen3-VL) con adaptador LoRA sobre el modelo de lenguaje |
+| Parametros totales | 8.000 millones (modelo base Qwen3-VL-8B-Thinking); el adaptador LoRA no se especifica en número de parámetros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada; el entrenamiento usó un límite de secuencia de 8.192 tokens incluyendo tokens visuales |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 (adaptador y modelo base) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base en su formato original |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica exclusivamente sobre el modelo de lenguaje del base Qwen3-VL-8B-Thinking, que es un transformer multimodal de 8.000 millones de parametros capaz de procesar imagenes y texto y de operar en modo thinking con presupuesto de tokens de salida ampliado. Segun la model card, el adaptador liberado contiene pesos LoRA del modelo de lenguaje y no incluye una backbone de vision ajustada por separado, por lo que las capacidades visuales proceden integramente del modelo base sin modificar.
+El adaptador se aplica sobre Qwen3-VL-8B-Thinking, un transformer multimodal de tipo vision-language con modo de razonamiento (thinking). El ajuste es un LoRA de rango 16, alpha 32 y dropout 0,05, aplicado únicamente a los pesos del modelo de lenguaje; la torre de visión no se reentrena. El entrenamiento consistió en una época con learning rate 1e-4, weight decay 0,01, schedule coseno y 3% de warmup, con batch efectivo de 64 repartido en cuatro GPUs y límite de secuencia de 8.192 tokens (incluidos los tokens visuales). Semilla 42.
 
-El entrenamiento consistio en una sola epoca con tasa de aprendizaje 1e-4, weight decay 0,01, scheduler coseno y un 3% de warmup. Se uso rango LoRA 16, alpha 32 y dropout 0,05, con batch efectivo de 64 repartido en cuatro GPU y un limite de secuencia de 8.192 tokens incluyendo los tokens visuales. La semilla fue 42. El objetivo de prediccion es una traza de razonamiento seguida de una llamada a herramienta, y una unica politica compartida controla dos agentes con contextos parcialmente observables y un protocolo coordinador-seguidor. Se entrenaron 150 trayectorias por tarea en 43 tareas (6.450 trayectorias), dejando diez tareas fuera del entrenamiento; los conjuntos de mayor escala contienen las selecciones de menor escala. Los ajustes saneados estan en `training_config.json` y la pertenencia de tareas en `task_split.json`.
+Los datos provienen del dataset RoboTalk: 150 trayectorias por tarea en 43 tareas (6.450 trayectorias), con diez tareas adicionales retenidas para evaluación. El objetivo de predicción es una traza de rationale seguida de una llamada a herramienta. Un único policy compartido controla dos agentes con contextos parcialmente observables separados y un protocolo coordinador-seguidor. Los historiales no incluyen índices de paso. Los conjuntos a mayor escala contienen las selecciones de menor escala. Los ajustes completos están en `training_config.json` y la pertenencia de tareas en `task_split.json`.
 
 ## Capacidades
 
-- Generacion de trazas de razonamiento (rationale) seguidas de llamadas a herramientas en un formato estructurado, no solo texto libre.
-- Razonamiento multimodal: procesa observaciones visuales por agente ademas de contexto textual, heredado del base Qwen3-VL.
-- Coordinacion multi-agente: una sola politica compartida opera dos agentes con historiales privados y contextos parcialmente observables.
-- Protocolo coordinador-seguidor con comunicacion explicita entre agentes dentro del simulador.
-- Modo thinking con presupuesto de salida ampliado (hasta 2.048 tokens en la evaluacion del autor) y modo instruct de respuesta directa.
-- Tool calling: el autor indica que debe usarse la plantilla de chat del modelo para llamadas a herramientas.
-- Tareas de manipulacion y navegacion de alto nivel en un simulador domestico (objetivo simbolico FSM).
-- Capacidad multilingue: solo ingles (en) segun los metadatos del repositorio.
+- Generación de trazas de razonamiento (rationale) seguidas de llamadas a herramienta en formato de chat con tool calling.
+- Coordinación multiagente: un mismo policy gestiona dos agentes con contextos privados distintos bajo un protocolo coordinador-seguidor.
+- Comprensión de observaciones visuales por agente (entrada image-text-to-text) y de historiales privados de comunicación.
+- Razonamiento de varios pasos orientado a alcanzar un objetivo simbólico en un simulador doméstico.
+- Modo thinking del modelo base, con presupuesto de salida de 2.048 tokens en evaluación.
+- Capacidades multilingües limitadas al inglés según la model card.
+- No incluye control directo de hardware ni capacidades de audio.
 
 ## Casos de uso
 
-- Investigacion en coordinacion multi-agente: reproduccion de los experimentos de RoboTalk con dos agentes de observabilidad parcial y un protocolo coordinador-seguidor, usando las tareas de `task_split.json` para separar entrenamiento y validacion.
-- Evaluacion de destilacion de trazas de razonamiento: analisis de como un modelo de 8B aprende a emitir una rationale antes de una llamada a herramienta, comparando la tasa de exito en bucle cerrado frente al modelo base sin adaptador.
-- Estudio de generalizacion fuera de distribucion: el corte de 43 tareas de entrenamiento frente a 10 retenidas (92,56% frente a 73,00% de exito sin errores) sirve como caso de medida de sobreajuste a tareas concretas.
-- Generacion de datos sinteticos de trayectorias: uso del adaptador para producir nuevas trazas rationale-tool call sobre el simulador y ampliar el dataset RoboTalk, siempre con validacion posterior en el entorno.
-- Prototipado de agentes con tool calling sobre observaciones visuales: el adaptador ilustra como integrar percepcion visual y seleccion de herramientas en un bucle multi-paso con Transformers y PEFT.
-- Ensayo de esquemas de prompt y formatos de historial: dado que las historias no incluyen indices de paso y la reproduccion exige el objetivo de la tarea, el estado inicial y las definiciones globales de herramientas, resulta util para probar variantes de empaquetado de contexto en agentes.
-- Base para experimentos de adaptacion de bajo rango: la configuracion publicada (rango 16, alpha 32, una epoca, lr 1e-4) sirve como punto de partida reutilizable para adaptar Qwen3-VL-8B-Thinking a otros dominios con recursos limitados.
+- Investigación en coordinación multiagente: reproducir los experimentos del paper cargando el adaptador sobre Qwen3-VL-8B-Thinking y ejecutando el script de evaluación con el perfil thinking, para comparar tasas de éxito en tareas vistas y retenidas.
+- Estudio de razonamiento estructurado con tool calling: analizar cómo un LoRA de rango 16 modifica la emisión de trazas de rationale y llamadas a herramienta respecto al modelo base en tareas de planificación doméstica.
+- Evaluación de generalización a tareas no vistas: usar las diez tareas retenidas como cohorte fija para medir la caída de rendimiento (92,56% a 73,00%) y estudiar qué tipo de tareas se degradan.
+- Simulación de protocolos coordinador-seguidor: emplear el adaptador como policy de referencia en un simulador de hogar para probar variantes del protocolo de comunicación entre dos agentes con observabilidad parcial.
+- Generación de datos sintéticos de trayectorias: usar el modelo para producir nuevas trazas de rationale y tool calls que amplíen el dataset RoboTalk, dado que el entrenamiento es de una sola época y el adaptador es ligero (0,2 GB).
+- Docencia e investigación en VLMs ajustados con PEFT: servir como ejemplo reproducible de pipeline LoRA sobre un VLM de 8B con configuración, splits y resultados de evaluación publicados.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion en bucle cerrado con comunicacion completa, diez episodios por tarea y muestreo nativo de cohortes fijas de 43 tareas de entrenamiento y 10 retenidas. El exito sin errores segun la FSM implica alcanzar el objetivo simbolico sin llamadas rechazadas. Los intervalos son intervalos de Wilson al 95% sobre episodios, no sobre tareas nuevas.
+Evaluación en bucle cerrado con comunicación completa, diez episodios por tarea, cohorte fija de 43/10 tareas. Éxito FSM sin errores significa alcanzar el objetivo simbólico sin llamadas rechazadas. Los intervalos son intervalos de Wilson al 95% sobre episodios, no sobre tareas remuestreadas.
 
-| Split | Exitos sin errores / episodios | Tasa de exito | Intervalo 95% |
-|---|---:|---:|---:|
+| Split | Éxitos sin errores / episodios | Tasa de éxito | Intervalo 95% |
+|---|---:|---:|---|
 | in_training_tasks | 398/430 | 92,56% | 89,68–94,68% |
 | held_out_tasks | 73/100 | 73,00% | 63,57–80,73% |
 
-Los ajustes de inferencia declarados son temperatura 0 y presupuesto de salida de 256 tokens para la evaluacion en modo instruct, y temperatura 0,6, top-p 0,95, top-k 20 y presupuesto de 2.048 tokens para la evaluacion en modo thinking. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible.
+Ajustes de inferencia: evaluación thinking con temperatura 0,6, top-p 0,95, top-k 20 y presupuesto de salida de 2.048 tokens; la evaluación instruct usa temperatura 0 y 256 tokens de salida. No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este adaptador.
 
 ## Requisitos de hardware
 
-- Espacio en disco: 0,2 GB para el adaptador, mas el modelo base Qwen3-VL-8B-Thinking completo en el formato elegido.
-- VRAM estimada: en bfloat16 el modelo base de 8B ronda los 16 GB de pesos mas overhead de activaciones y cache KV; en cuantizacion de 4 bits el conjunto suele situarse en torno a 5-7 GB, aunque no hay cifras confirmadas por el autor.
-- GPU recomendadas: no especificadas por el autor. Por tamano del base encajan GPU de 24 GB (RTX 3090, RTX 4090) o superiores (A100 40/80 GB, H100), y con cuantizacion puede intentarse en GPU consumer de 12-16 GB.
-- Cabe en GPU consumer: probable en RTX 4090 con el base cuantizado o en bfloat16 si se acepta poco margen; no confirmado en la informacion disponible.
-- El autor entreno con cuatro GPU y batch efectivo 64, senal de que el entrenamiento completo si exige hardware de varios aceleradores.
-- Opciones de despliegue: Transformers con soporte de Qwen3-VL mas PEFT, tal como muestra el ejemplo de la model card (`AutoProcessor`, `Qwen3VLForConditionalGeneration`, `PeftModel`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponibles. En la evaluacion se usaron presupuestos de salida de 256 tokens (instruct) y 2.048 tokens (thinking), lo que implica una latencia notablemente mayor en modo thinking.
-- Nota de reproduccion: los resultados solo se replican con el objetivo de la tarea, el estado inicial, las definiciones de herramientas, las observaciones visuales por agente, los historiales privados y el protocolo de comunicacion completos; un prompt de chat generico no basta.
+- El adaptador pesa 0,2 GB, pero requiere cargar el modelo base Qwen3-VL-8B-Thinking completo en memoria.
+- VRAM estimada para el modelo base en bfloat16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y tokens visuales; en la práctica se recomienda 24 GB o más para inferencia cómoda.
+- GPU recomendadas: A100 o H100 para evaluación a escala; una RTX 4090 (24 GB) puede alojar el modelo en bf16 con margen ajustado.
+- Cabe en GPU de consumo de gama alta (RTX 4090, RTX 3090 de 24 GB); en GPUs de 16 GB requeriría cuantización, no documentada en la información disponible.
+- Despliegue: el autor referencia vLLM (contenedor) para reproducir la evaluación; la carga estándar usa Transformers con soporte Qwen3-VL y PEFT. No se documentan opciones llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RoboTalk-Qwen3-VL-8B-Thinking-Rationale-150traj | 8B (base) + adaptador LoRA | no disponible; entrenamiento a 8.192 tokens | 92,56% en tareas de entrenamiento y 73,00% en retenidas (metrica FSM propia) | no disponible para el adaptador; base Apache-2.0 | Hugging Face, 0 descargas y 0 likes |
-| Qwen/Qwen3-VL-8B-Thinking (modelo base sin adaptar) | 8B | no disponible en la informacion proporcionada | no disponible | Apache-2.0 | Hugging Face |
-| Otros adaptadores LoRA de robotica multi-agente | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RoboTalk-Qwen3-VL-8B-Thinking-Rationale-150traj | 8B (base) + LoRA | No disponible (entrenamiento a 8.192 tokens) | VLM con rationale y tool calling para coordinación multiagente | Apache-2.0 | Hugging Face (adaptador PEFT) |
+| Qwen/Qwen3-VL-8B-Thinking (base) | 8B | No disponible en la información | VLM generalista con modo thinking | Apache-2.0 | Hugging Face |
+| Alternativas de la misma categoría (otros adaptadores robóticos sobre VLMs) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos comparables publicados para alternativas de la misma categoria en la informacion proporcionada. La unica comparacion fiable que puede establecerse es contra el modelo base, y el autor no reporta la linea base sin adaptador, por lo que no es posible cuantificar la mejora atribuible al LoRA.
+La información proporcionada no incluye resultados comparativos frente a otros adaptadores o modelos en las mismas tareas, por lo que no es posible establecer una comparación de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: es un adaptador PEFT que requiere el modelo y el procesador de Qwen/Qwen3-VL-8B-Thinking, y falla si se carga solo.
-- Licencia no disponible: la model card indica explicitamente que no asigna una licencia separada al adaptador. Antes de cualquier uso, hay que consultar los terminos del repositorio del modelo base (Apache-2.0) y del dataset.
-- Uso previsto restringido a investigacion sobre coordinacion de alto nivel en un simulador domestico; el propio autor lo excluye para control directo de hardware o despliegues criticos para la seguridad.
-- El exito FSM es una metrica simbolica: no implica necesariamente el cumplimiento de todos los criterios fisicos nativos del entorno.
-- Brecha de generalizacion notable: la tasa de exito cae del 92,56% en tareas vistas al 73,00% en tareas retenidas, con un intervalo de confianza que llega hasta el 63,57%.
-- Sesgo de cohorte: los intervalos son intervalos de Wilson sobre episodios, no sobre tareas remuestreadas, por lo que no capturan variabilidad entre tareas.
-- Idioma: solo ingles. No hay soporte declarado de castellano ni de otros idiomas.
-- Reproducibilidad fragil: los resultados dependen del objetivo de la tarea, estado inicial, definiciones de herramientas, observaciones visuales, historiales privados y protocolo completo; los historiales no incluyen indices de paso.
-- Ajustes de inferencia distintos entre variantes (instruct con temperatura 0 y 256 tokens; thinking con temperatura 0,6, top-p 0,95 y top-k 20 con 2.048 tokens), lo que impide comparar las cifras sin tener en cuenta el modo.
-- Riesgo de alucinacion no cuantificado: no se han publicado tasas de llamadas erroneas, invalidas o alucinadas mas alla de la metrica de llamadas rechazadas integrada en el exito sin errores.
-- Adopcion practicamente nula: 0 descargas y 0 likes, sin validacion externa ni replicaciones independientes conocidas.
-- Los conjuntos de mayor escala contienen las selecciones de menor escala, lo que hay que tener en cuenta al comparar tamanos de dataset; los estados del optimizador y las rutas de la maquina de entrenamiento no se incluyen.
+- No es un modelo autónomo: requiere el modelo base Qwen3-VL-8B-Thinking y PEFT para cargarse.
+- Diseñado para investigación en coordinación de alto nivel en un simulador doméstico; no para control directo de hardware ni despliegue crítico para la seguridad.
+- El éxito FSM es una métrica simbólica de tarea y no implica necesariamente el cumplimiento de todos los criterios físicos nativos.
+- Reproducir las puntuaciones exige el objetivo de tarea, estado inicial, definiciones globales de herramientas, observaciones visuales por agente, historiales privados y el protocolo de comunicación completo; un prompt de chat genérico no basta.
+- Solo se ha validado en inglés.
+- El ajuste cubre únicamente el modelo de lenguaje; la torre de visión no está especializada.
+- Riesgo de alucinación en las trazas de rationale no cuantificado en la información disponible.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Licencia Apache-2.0 tanto para el adaptador como para el modelo base, lo que permite uso comercial, aunque el propósito declarado es investigación.
 
 ## Enlaces
 
-- Repositorio Hugging Face del adaptador: https://huggingface.co/DorianAtSchool/RoboTalk-Qwen3-VL-8B-Thinking-Rationale-150traj
-- Dataset RoboTalk: https://huggingface.co/datasets/DorianAtSchool/RoboTalk
-- Modelo base Qwen3-VL-8B-Thinking: https://huggingface.co/Qwen/Qwen3-VL-8B-Thinking
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo o demos.
+- Modelo en Hugging Face: https://huggingface.co/DorianAtSchool/RoboTalk-Qwen3-VL-8B-Thinking-Rationale-150traj
+- Paper: https://arxiv.org/abs/2609.23997
+- Código: https://github.com/DorianAtSchool/robotalk
+- Dataset: https://huggingface.co/datasets/DorianAtSchool/RoboTalk
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Thinking

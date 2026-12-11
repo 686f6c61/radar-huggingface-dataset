@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "hujuying/PoM_Moss",
+  "slug": "hujuying-pom_moss",
+  "author": "hujuying",
+  "url": "https://huggingface.co/hujuying/PoM_Moss",
+  "created_at": "2026-12-10T23:10:31.000Z",
+  "updated_at": "2026-12-10T23:10:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "lora",
+    "mature",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

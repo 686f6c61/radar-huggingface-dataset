@@ -2,117 +2,99 @@
 
 ## Resumen
 
-BioDecision-4B LoRA adapter (v1.1) es un adaptador LoRA de tipo PEFT publicado por el usuario lighteternal (Dimitris Papadopoulos) para el modelo base Qwen/Qwen3.5-4B (revision 851bf6e). No es un modelo generativo de propósito general: está especializado en tareas de decisión biomédica y de ensayos clínicos con formato de opción múltiple, donde el modelo debe asignar probabilidad a cada letra de opción en lugar de redactar texto libre. El autor publica además la versión fusionada del adaptador sobre el modelo base, con resultados, uso y detalles de entrenamiento en la ficha de ese repositorio.
+BioDecision-4B LoRA adapter (v1.1) es un adaptador LoRA de rango 16 publicado por el usuario lighteternal sobre el modelo base Qwen/Qwen3.5-4B (revision 851bf6e). No es un modelo de lenguaje generalista: es un clasificador especializado en la toma de decisiones binarias y de opción múltiple dentro del dominio biomédico y de ensayos clínicos, entrenado sobre datasets propios de instrucciones (biodecision-sft-v2.2 y su parche biodecision-sft-v2.2-patch). El adaptador se distribuye en formato PEFT/safetensors y ocupa unos 0,1 GB, por lo que su función es transformar el comportamiento del modelo base, no sustituirlo.
 
-Técnicamente es un adaptador de rango 16 y alpha 32 aplicado a todas las capas lineales del base, incluidas las proyecciones Gated DeltaNet, lo que lo vincula a una arquitectura híbrida con atención lineal en el modelo subyacente. El entrenamiento se hizo en dos etapas: una primera de 1,08 millones de decisiones y 16.880 pasos, y una segunda de parcheo con 32.000 decisiones y 505 pasos, sobre los datasets lighteternal/biodecision-sft-v2.2 y lighteternal/biodecision-sft-v2.2-patch. Incorpora un factor de calibración explícito: los logits de las letras de opción deben dividirse por T = 1,3929 antes de calcular probabilidades.
+La relevancia del artefacto es metodológica y de dominio: demuestra un pipeline de ajuste fino supervisado (SFT) sobre 1,08 millones de decisiones en una primera etapa (16.880 pasos) y un parche posterior de 32.000 decisiones (505 pasos), con una calibración explícita de los logits de las letras de opción dividiéndolos por una temperatura T = 1,3929. Esa calibración es un detalle técnico poco habitual que apunta a un uso en producción donde importa la probabilidad de la respuesta, no solo la etiqueta.
 
-Su relevancia es acotada pero concreta: es un ejemplo de adaptación paramétricamente eficiente de un modelo de 4B a un dominio regulado (decisión clínica), con licencia de solo investigación, sin benchmarks publicados en la información disponible, cero descargas y cero likes en el momento de la consulta. La ventana de contexto, los idiomas soportados y las opciones de cuantización no están documentados en la model card.
+El autor advierte en la propia model card de que existe una versión posterior, BioDecision v2 (adaptador biodecision-v2-4b-lora), entrenada sobre 1,75 millones de decisiones de 57 fuentes y con una puntuación del 75,3 % frente al 69,4 % de esta v1 sobre 63.432 decisiones biomédicas de test reservadas. La v1.1 se mantiene disponible, pero la licencia es research-only, lo que restringe su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer causal Qwen/Qwen3.5-4B, con proyecciones Gated DeltaNet en el modelo base |
-| Parametros totales | Adaptador LoRA de rango 16 / alpha 32; el modelo base tiene aproximadamente 4.000 millones de parametros |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no documentada en la model card) |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B; rank 16, alpha 32, aplicado a todas las capas lineales, incluidas las proyecciones Gated-DeltaNet |
+| Parametros totales | No disponible (el adaptador ocupa 0,1 GB; el modelo base Qwen3.5-4B tiene 4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-4B; no especificada en la informacion) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el base admite las cuantizaciones habituales de transformers, no documentadas aqui) |
 | Idiomas soportados | No disponible |
-| Licencia | other, con license_name: research-only (solo investigacion) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); repositorio de 0,1 GB |
+| Licencia | research-only (license: other, license_name: research-only) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA, libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Qwen/Qwen3.5-4B, un transformer causal de aproximadamente 4.000 millones de parámetros. Según la model card, el LoRA se aplica a todas las capas lineales del base, incluidas las proyecciones Gated DeltaNet, lo que indica que el modelo subyacente emplea mecanismos de atención lineal o híbridos junto con atención estándar. El adaptador usa rango 16 y alpha 32. El uso previsto es de clasificación/decisión sobre opciones discretas etiquetadas con letras, no de generación abierta.
+El adaptador se aplica sobre Qwen/Qwen3.5-4B, un transformer de 4.000 millones de parámetros. Según la model card, el LoRA tiene rank 16 y alpha 32 y se inyecta en todas las capas lineales, incluidas las proyecciones de Gated-DeltaNet, lo que sugiere que el modelo base incorpora componentes de atención/estado lineal híbridos además de atención estándar. El entrenamiento se dividió en dos etapas: una primera con 1,08 millones de decisiones y 16.880 pasos (cuyos pesos se publican por separado como v1.0, con revision="v1.0" en el repositorio del modelo fusionado), y una segunda de ajuste con un parche de 32.000 decisiones y 505 pasos.
 
-El entrenamiento se dividió en dos etapas. La primera consumió 1,08 millones de decisiones repartidas en 16.880 pasos; la segunda aplicó un parche de 32.000 decisiones adicionales en 505 pasos sobre el dataset lighteternal/biodecision-sft-v2.2-patch, complementario del lighteternal/biodecision-sft-v2.2. La model card no detalla la composición del dataset, el número de tokens, ni si hubo RLHF o DPO. La innovación técnica destacada es la calibración de la salida: los logits de las letras de opción deben dividirse por una temperatura T = 1,3929 antes de aplicar softmax, un paso obligatorio para que las probabilidades sean interpretables. Los pesos de la etapa 1 (v1.0) están disponibles fusionados bajo la revision v1.0 del repositorio del modelo fusionado.
-
-El cargado del adaptador se realiza con transformers y peft, especificando la revision exacta del base:
-
-```python
-import torch
-from transformers import AutoModelForCausalLM
-from peft import PeftModel
-base = AutoModelForCausalLM.from_pretrained(
-    "Qwen/Qwen3.5-4B",
-    revision="851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
-    dtype=torch.bfloat16,
-)
-model = PeftModel.from_pretrained(
-    base, "lighteternal/biodecision-tev1-4b-lora-v1.1"
-).merge_and_unload()
-```
+La innovación técnica destacable es la calibración de salida: los logits de las letras de opción deben dividirse por T = 1,3929 antes de aplicar softmax, lo que indica que el entrenamiento optimizó la verosimilitud de la opción correcta pero produjo una distribución sobredispersa que requiere corrección post-hoc. Los datasets de entrenamiento son propietarios del autor (biodecision-sft-v2.2 y biodecision-sft-v2.2-patch); no se documentan la composición exacta, el número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Decision sobre preguntas de opcion multiple en el dominio biomedico y de ensayos clinicos: el modelo puntua cada letra de opcion, lo que permite seleccionar la alternativa mas probable.
-- Probabilidades calibradas de cada opcion mediante el factor de temperatura T = 1,3929, siempre que se acceda a los logits crudos.
-- Especializacion en decisiones de ensayos clinicos, segun las etiquetas del repositorio (biomedical, clinical-trials).
-- No hay documentacion de soporte de tool calling ni function calling.
-- No hay documentacion de capacidades de agente ni de razonamiento multi-paso explicito.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modo de razonamiento (thinking mode), vision ni audio, mas alla de lo que herede del modelo base no documentado.
-- No es un modelo de chat: no esta disenado para generar respuestas en lenguaje natural extensas.
+- Clasificación de decisiones biomédicas: selección de una opción (letra) entre varias alternativas en preguntas de dominio clínico y de ensayos clínicos.
+- Decisiones binarias y de opción múltiple con salida calibrada mediante temperatura (T = 1,3929).
+- Razonamiento de dominio restringido: el ajuste está orientado a preguntas con formato de examen o de criterio clínico, no a generación abierta.
+- Herencia del modelo base: al fusionarse con Qwen3.5-4B conserva las capacidades generales del base (generación de texto, código, matemáticas), aunque el adaptador no las refuerza.
+- Tool calling / function calling: no documentado para el adaptador; depende del modelo base y no se ha validado tras el ajuste.
+- Agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentadas; los idiomas no se especifican.
+- Modo thinking: no documentado; no se mencionan etiquetas think en la model card.
 
 ## Casos de uso
 
-- Apoyo a la decision de elegibilidad en ensayos clinicos: dado un caso de paciente y un conjunto de criterios de inclusion/exclusion presentados como opciones, el modelo asigna probabilidad a cada alternativa y permite priorizar la decision. Es adecuado porque fue entrenado especificamente sobre 1,08 millones de decisiones de este tipo.
-- Triage de decisiones clinicas en formato de opcion multiple: en lugar de generar texto libre, devuelve una distribucion sobre opciones, lo que simplifica la integracion en sistemas con reglas de negocio y umbrales de confianza.
-- Segunda opinion automatizada en flujos de revision: el modelo puede puntuar las mismas opciones que un revisor humano y marcar discrepancias cuando la probabilidad de la opcion elegida por el humano es baja tras aplicar T = 1,3929.
-- Investigacion en calibracion de modelos medicos: el factor de temperatura publicado permite estudiar empiricamente como se comportan los logits de un modelo de 4B ajustado a un dominio regulado, y compararlo con alternativas sin calibrar.
-- Baseline en la evaluacion de LLM biomedicos: sirve como referencia de 4.000 millones de parametros en tareas de decision de opcion multiple, util para medir la ganancia real de modelos mayores o de pipelines con recuperacion aumentada.
-- Auditoria y reproducibilidad de decisiones: al ser un adaptador PEFT con revision de base fijada (851bf6e) y pesos en safetensors, permite reproducir exactamente la decision sobre un mismo caso, algo relevante en entornos con requisitos de trazabilidad.
-- Preparacion de datos y validacion en pipelines de investigacion clinica: el modelo puede etiquetar de forma automatica conjuntos de decisiones y detectar casos ambiguos (distribucion plana entre opciones) para revision manual posterior.
+- Triaje de elegibilidad en ensayos clínicos: dado un par (criterios de inclusión/exclusión, perfil de paciente), el adaptador selecciona la opción de decisión correspondiente; es adecuado porque fue entrenado sobre 1,08 millones de decisiones de este tipo y devuelve probabilidades calibradas que permiten fijar umbrales de derivación a revisión humana.
+- Preguntas de examen de licencia médica o de certificación: clasificación de opción múltiple con calibración de logits, útil para sistemas de evaluación formativa que necesitan una estimación de confianza por respuesta.
+- Soporte a la decisión clínica documental: clasificar casos descritos en texto libre contra guías o criterios protocolizados, con la salida del adaptador como señal previa a la revisión del especialista.
+- Anotación asistida de datasets biomédicos: usar el modelo para preetiquetar decisiones en corpus de ensayos clínicos y reservar la revisión humana para los casos de baja confianza (aprovechando la temperatura de calibración).
+- Investigación en calibración de modelos de dominio: el par (adaptador, T = 1,3929) sirve como caso de estudio reproducible de cómo el SFT sobre decisiones descalibra los logits y cómo corregirlo.
+- Filtrado de candidatos en pipelines de revisión sistemática: descartar de forma automática pares pregunta-respuesta mal formados o fuera de dominio antes de pasarlos a un modelo mayor.
+- Base para experimentos de destilación o comparación de versiones: la disponibilidad de v1.0 (fusionada), v1.1 (adaptador) y v2 permite estudiar el efecto del tamaño y la diversidad del dataset de SFT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de exactitud, F1, MMLU, MedQA ni HumanEval, ni comparaciones numericas con otros modelos. El unico dato cuantitativo de rendimiento publicado es el factor de calibracion de temperatura T = 1,3929 aplicable a los logits de las letras de opcion.
+| Modelo | Metrica | Resultado |
+|---|---|---|
+| BioDecision v1 (esta linea) | Exactitud sobre 63.432 decisiones biomedicas de test reservadas | 69,4 % |
+| BioDecision v2 | Exactitud sobre el mismo conjunto de test | 75,3 % |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar para este adaptador. La comparación con el modelo base sin ajustar no se documenta.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,1 GB, pero requiere cargar el modelo base Qwen/Qwen3.5-4B (aproximadamente 4.000 millones de parametros) en memoria.
-- VRAM estimada en bf16/fp16: en torno a 8-9 GB solo para pesos, mas cache KV y overhead, lo que situa el total practico en 10-12 GB (estimacion aritmetica a partir del tamano del base, no dato publicado).
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 5 GB de pesos.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 2,5-3,5 GB de pesos.
-- GPU recomendadas: A100 o H100 para servir en bf16 con concurrencia; L4, A10G o RTX 4090 para inferencia individual; RTX 3060 de 12 GB o GPUs consumer de 8 GB o mas para cuantizacion de 4 bits.
-- Si cabe en GPU consumer: si, en bf16 en tarjetas de 12 GB o mas y en 4 bits en tarjetas de 6-8 GB, sujeto a la disponibilidad de kernels para las capas Gated DeltaNet del base.
-- Opciones de despliegue: transformers mas peft para fusionar el adaptador; vLLM con soporte de LoRA para servicio concurrente; llama.cpp/Ollama si se fusiona y convierte el modelo a GGUF; TGI con adaptadores.
-- Restriccion practica de despliegue: la calibracion exige acceso a los logits de las letras de opcion, por lo que el servidor debe exponer logprobs (por ejemplo, prompt_logprobs en vLLM); las APIs que solo devuelven texto generado no permiten aplicar T = 1,3929.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador pesa 0,1 GB; los requisitos reales vienen del modelo base Qwen3.5-4B.
+- VRAM estimada para inferencia en bf16: aproximadamente 8-10 GB para el modelo fusionado, más overhead de contexto y KV cache.
+- VRAM estimada en cuantización de 4 bits (si se aplica al base): del orden de 3-4 GB, aunque la cuantización del adaptador fusionado no está documentada por el autor.
+- GPU recomendadas: A100 40 GB u H100 para lotes grandes y evaluación masiva; RTX 4090 (24 GB) o RTX 3090 para inferencia en bf16 con contexto moderado.
+- Cabe en GPU de consumo: sí, en RTX 4090, 3090, 4080 y previsiblemente en tarjetas de 12 GB si se cuantiza el base; no confirmado por el autor.
+- Opciones de despliegue: transformers + peft (ruta oficial documentada con merge_and_unload), y previsiblemente vLLM o TGI sobre el modelo fusionado; llama.cpp/Ollama requerirían convertir el modelo fusionado a GGUF, no documentado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BioDecision-4B v1.1 (adaptador LoRA) | ~4B (base) + LoRA r16/a32 | No disponible | research-only | safetensors (PEFT) | Publico en Hugging Face, 0 descargas |
-| BioDecision-4B v1.0 (fusionado, revision v1.0) | ~4B | No disponible | research-only | no disponible | Publico en Hugging Face |
-| Qwen/Qwen3.5-4B (modelo base sin ajustar) | ~4B | No disponible | no disponible | safetensors | Publico en Hugging Face |
-| Otros adaptadores biomedicos comparables | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
+| BioDecision-4B LoRA v1.1 (este) | 4B (base) + LoRA r16 | No disponible | 69,4 % en test biomedico propio (63.432 casos) | research-only | Hugging Face, PEFT |
+| BioDecision v2 LoRA | 4B (base) + LoRA | No disponible | 75,3 % en el mismo test | No disponible en la informacion | Hugging Face |
+| Qwen/Qwen3.5-4B (base sin ajustar) | 4B | No disponible en la informacion | No evaluado en el test del autor | Segun licencia del base | Hugging Face |
 
-No se dispone de datos de benchmarks ni de alternativas documentadas que permitan una comparacion cuantitativa de rendimiento con este modelo.
+No se dispone de comparación con otros clasificadores biomédicos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia research-only: prohibido el uso comercial. Cualquier despliegue en produccion clinica o en producto requiere autorizacion explicita del autor, no incluida en la informacion disponible.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de exactitud en ninguna tarea, por lo que no debe asumirse calidad clinica.
-- Riesgo de alucinacion y de decisiones erroneas: aunque el formato sea de opcion multiple, la eleccion de una letra no garantiza correccion clinica; el modelo puede asignar alta probabilidad a una opcion incorrecta.
-- La calibracion depende de aplicar T = 1,3929: omitirla produce probabilidades sobreconfiadas y umbrales de decision mal ajustados.
-- Dependencia estricta del modelo base y de la revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a; usar otra revision puede degradar o invalidar el adaptador.
-- No hay informacion sobre composicion del dataset de entrenamiento, numero de tokens, procedencia de los datos clinicos ni posibles sesgos demograficos o de subrepresentacion de poblaciones.
-- Idiomas soportados no documentados: se desconoce el comportamiento fuera del idioma o idiomas de entrenamiento.
-- Longitud de contexto no documentada: no se puede garantizar el manejo de historiales clinicos largos.
-- Validacion externa nula: 0 descargas y 0 likes en Hugging Face implican ausencia de replicacion independiente por terceros.
-- No apto como dispositivo medico ni sustituto del juicio clinico profesional; cualquier uso en decisiones sobre pacientes requiere supervision humana y cumplimiento regulatorio.
-- El repositorio no declara pipeline ni tipos de cuantizacion oficialmente soportados.
+- Licencia research-only: no permite uso comercial; cualquier despliegue en producto requiere autorización expresa del autor.
+- Es un adaptador, no un modelo autónomo: sin fusionarlo con Qwen3.5-4B (revision 851bf6e) no funciona, y la revisión concreta del base es un requisito de reproducibilidad.
+- La calibración T = 1,3929 es obligatoria para que las probabilidades sean interpretables; omitirla invalida cualquier umbral de confianza.
+- Existe una versión posterior (v2) con +5,9 puntos de exactitud; usar la v1.1 en producción nueva es una decisión difícil de justificar salvo por reproducibilidad.
+- Riesgo de alucinación en generación abierta: el ajuste está orientado a clasificación de opciones, no se ha validado la calidad del texto generado tras el SFT.
+- Sesgos conocidos: no documentados; los datasets de entrenamiento son propietarios y no se describe su composición demográfica ni geográfica.
+- Idiomas soportados no especificados; no hay garantía de comportamiento fuera del inglés técnico-biomédico.
+- Sin datos de benchmarks estándar (MMLU, HumanEval, GSM8K) ni de evaluación de seguridad.
+- El repositorio tiene 4 descargas y 0 likes: no hay evidencia de validación independiente por parte de la comunidad.
+- Fecha de creación registrada en 2026-09-25 y actualización en 2026-10-06; verificar que la revisión del base sigue disponible.
 
 ## Enlaces
 
 - Adaptador LoRA v1.1: https://huggingface.co/lighteternal/biodecision-tev1-4b-lora-v1.1
 - Modelo fusionado BioDecision-4B: https://huggingface.co/lighteternal/biodecision-tev1-4b
+- Adaptador v2 recomendado por el autor: https://huggingface.co/lighteternal/biodecision-v2-4b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Revision del modelo base usada: 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a
-- Dataset de entrenamiento etapa 1/2: https://huggingface.co/datasets/lighteternal/biodecision-sft-v2.2
-- Dataset de parcheo: https://huggingface.co/datasets/lighteternal/biodecision-sft-v2.2-patch
-- Perfil del autor en Hugging Face: https://huggingface.co/lighteternal
-- Listado de modelos del autor: https://huggingface.co/lighteternal/models
-- Perfil profesional del autor: https://www.linkedin.com/in/dimitris-papadopoulos
+- Dataset de SFT: https://huggingface.co/datasets/lighteternal/biodecision-sft-v2.2
+- Dataset de parche: https://huggingface.co/datasets/lighteternal/biodecision-sft-v2.2-patch

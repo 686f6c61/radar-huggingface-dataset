@@ -2,115 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ungarbled-v1-GSQ-RCO-GGUF es una distribución de pesos GGUF de baja VRAM del modelo Qwen4-35B-A3B, publicada por Cold-Serve Labs, un laboratorio independiente de IA de pesos abiertos. El modelo base es `Qwen/Qwen4-35B-A3B` (etiquetado internamente como `qwen4exp`, licencia Apache-2.0), una arquitectura MoE con aproximadamente 20.480 millones de parámetros reales según safetensors. Esta variante concreta aplica un ajuste fino de solo pesos ("Ungarbled") destinado a corregir fugas de tokens entre idiomas en alemán, francés y japonés, con mejoras zero-shot en polaco y neerlandés.
+Qwen4-35B-A3B-Ungarbled-v1 es un ajuste fino de pesos (weight-only) del modelo Qwen/Qwen4-35B-A3B, desarrollado por Cold-Serve Labs, un laboratorio independiente de IA open-weight. El objetivo concreto del modelo es corregir las fugas de tokens entre idiomas que presenta el modelo base: emisiones de caracteres chinos o hangul en respuestas en aleman, frances y japones, asi como mezclas de tokens en ingles dentro de texto en otros idiomas. El ajuste no introduce enmascaramiento de tokens en tiempo de ejecucion.
 
-La distribución se construye mediante fusión de flujo (stream-fuse) sobre los GGUFs GSQ-RCO de ISTA-DASLab, conservando bit a bit (SHA-256) los 690 tensores no modificados, incluidos los 256 expertos enrutados por capa, el `token_embd` en BF16 residente en CPU y la cabeza de decodificación especulativa MTP `blk.40`. Se ofrecen tres cuantizaciones no uniformes (`Q2_K_XL`, `IQ3_XXS`, `IQ3_S`) pensadas para entornos de VRAM reducida (15,7–17,6 GiB estimados), con decodificación especulativa MTP integrada.
+El modelo mantiene intactos los expertos MoE enrutados del checkpoint GSQ-RCO original de ISTA-DASLab (690 tensores verificados como identicos bit a bit por SHA-256), incluida la tabla n-gram PLE de 20,5B de parametros, el embedding de tokens en BF16 residente en CPU y la cabeza de decodificacion especulativa MTP en la capa blk.40. Solo se fusionan 221 tensores adaptados mediante un LoRA PEFT de 110,94 MiB.
 
-La relevancia actual radica en que resuelve un problema práctico de contaminación lingüística en modelos multilingües sin enmascaramiento de tokens en tiempo de ejecución, y lo hace sobre cuantizaciones agresivas que caben en GPU de consumo. El autor advierte que esta versión v1 está superada por Ungarbled-v2, que combina este ajuste con una LoRA de corrección del alemán y reduce las fugas a 9,1 % en modo Thinking-HIGH y 15,2 % en Thinking-OFF.
+Esta ficha cubre la variante GGUF de baja VRAM con cuantizacion no uniforme GSQ-RCO (Q2_K_XL, IQ3_XXS, IQ3_S), pensada para GPUs de consumo. El autor advierte de que esta version ha sido superada por Ungarbled-v2, que reduce las fugas multilingues del 64,0% al 9,1% verificado, y recomienda migrar a v2 para nuevos usuarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con cabeza MTP de decodificación especulativa y tabla PLE de n-gramas |
-| Parametros totales | 20.480.458.752 (dato real de safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | 3B (según el identificador A3B del modelo base; no detallado en la información disponible) |
+| Arquitectura | Transformer MoE (Qwen4) con MTP (multi-token prediction) y tabla PLE n-gram |
+| Parametros totales | 20.480.458.752 (segun safetensors del base); el nombre comercial indica 35B-A3B |
+| Parametros activos | 3B (segun nomenclatura A3B; no confirmado en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GSQ-RCO-Q2_K_XL, GSQ-RCO-IQ3_XXS (recomendada), GSQ-RCO-IQ3_S; tabla PLE n-gramas en Q8_0 (20,27 GiB) o BF16 (38,15 GiB) |
-| Idiomas soportados | de, fr, ja, pl, nl, en, zh |
+| Tipos de cuantizacion | GSQ-RCO-Q2_K_XL, GSQ-RCO-IQ3_XXS (recomendada), GSQ-RCO-IQ3_S; tabla n-gram en Q8_0 y BF16 |
+| Idiomas soportados | de, fr, ja, pl, nl, en, zh (entrenado para corregir de/fr/ja, con mejora zero-shot en pl/nl) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (multishard, 2 archivos por cuantización); proyector de visión `mmproj` en BF16 |
+| Formato de pesos | GGUF (shards de 2 ficheros), LoRA PEFT en safetensors, tabla n-gram GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE): el repositorio conserva 256 expertos enrutados por capa en formato GSQ-RCO, un `token_embd` en BF16 de 1,02 GiB residente en CPU y una capa MTP `blk.40` de 0,49 GiB para decodificación especulativa. Incorpora además una tabla PLE (n-gram) compartida de 20,5B parámetros servida por mmap en CPU, sin consumo de VRAM. Los pesos del modelo base están bajo Apache-2.0 y provienen de la línea experimental `qwen4exp`.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) que incorpora una cabeza de prediccion multi-token (MTP) en la capa blk.40, utilizada para decodificacion especulativa integrada, y una tabla PLE (probablemente n-gram embedding) de 20,5B de parametros compartida entre las cuantizaciones. El ajuste Ungarbled-v1 se aplica como un LoRA PEFT de 110,94 MiB sobre 251 modulos: 250 proyecciones del cuerpo no-expertas fusionadas en F16 y la cabeza de salida (lm_head) fusionada en F32 para preservar el delta quirurgico rel_delta = 7.2e-4 con correlacion rho = 1.000000.
 
-El ajuste "Ungarbled v1" es un fine-tuning de solo pesos que modifica 221 tensores GGUF (251 módulos PEFT): 250 proyecciones no expertas del cuerpo fusionadas en F16 y el `output.weight` (`lm_head`) fusionado en F32 para preservar la actualización quirúrgica del cabezal de salida (`rel_delta = 7,2e-4`, `rho = 1.000000`) sin pérdida de redondeo. No se especifican en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. La innovación destacable es la fusión selectiva que mantiene intactos los expertos enrutados y la cabeza MTP, junto con la recomendación de usar `presence_penalty=0.0` (el preset oficial de Qwen4 con 1,5 multiplica por 2,85 la densidad de fugas en alemán y por 13,8 en japonés).
+El entrenamiento se centra en corregir fugas de tokens cross-script (chino/hangul) y same-script (ingles dentro de otros idiomas) en aleman, frances y japones, con generalizacion zero-shot a polaco y neerlandes. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. La innovacion tecnica principal es la preservacion bit a bit de los expertos MoE enrutados y del resto de tensores no adaptados, verificada mediante SHA-256, junto con la fusion selectiva en F16/F32 para evitar perdida de redondeo.
 
 ## Capacidades
 
-- Generación de texto multilingüe en alemán, francés, japonés, polaco, neerlandés, inglés y chino.
-- Corrección de fugas de tokens entre scripts (chino/hangul) y dentro del mismo script (inglés/extranjero) en de, fr y ja, con ganancias zero-shot en pl y nl.
-- Decodificación especulativa MTP integrada en las cuantizaciones, orientada a acelerar la generación.
-- Soporte de visión opcional mediante el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` (0,84 GiB).
-- Modos de razonamiento Thinking-HIGH y Thinking-OFF (mencionados en las métricas de fuga del autor).
-- Ejecución sin enmascaramiento de tokens en tiempo de ejecución.
-- Compatibilidad con `llama.cpp` (versión b12973 o superior).
-- Tool calling y capacidades de agente: no disponible en la información proporcionada.
+- Generacion de texto multilingue con salida limpia en aleman, frances, japones, polaco y neerlandes, sin fugas de caracteres chinos o hangul.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B (no evaluados especificamente en la informacion disponible).
+- Decodificacion especulativa integrada mediante la cabeza MTP de la capa blk.40, que acelera la generacion.
+- Soporte de cuantizacion de baja VRAM con recuperacion del 97,7-99,6% respecto al checkpoint GSQ-RCO original.
+- Capacidad de ejecucion con el embedding de tokens en CPU (BF16, 1,02 GiB) para liberar VRAM.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Modo thinking (etiquetas think): mencionado indirectamente en las pruebas de fugas con ajuste Thinking-HIGH, pero sin detalle de implementacion.
 
 ## Casos de uso
 
-- Generación de contenido en alemán para atención al cliente: el ajuste corrige las fugas de tokens ingleses y CJK que el modelo base produce en este idioma, lo que permite desplegar respuestas limpias en producción con `presence_penalty=0.0`.
-- Localización al francés y al japonés: las métricas del autor muestran reducción de densidad de fuga en japonés (de 0,56 a valores controlados al fijar `presence_penalty=0.0`), adecuado para pipelines de traducción y redacción.
-- Despliegue en GPU de consumo: con `IQ3_XXS` (17,70 GiB de shard 1, ~16,7 GiB de VRAM estimada con `token_embd` en CPU) cabe en tarjetas de 24 GB, lo que permite servir el modelo en estaciones de trabajo sin clúster.
-- Inferencia de baja latencia con MTP: la cabeza de decodificación especulativa integrada acelera la generación en `llama.cpp`, útil para asistentes interactivos.
-- Procesamiento multilingüe en neerlandés y polaco sin entrenamiento específico: las ganancias zero-shot permiten cubrir estos idiomas en aplicaciones de soporte regional sin ajuste adicional.
-- Análisis de documentos con imágenes: el proyector de visión BF16 opcional habilita tareas de descripción y extracción de información de capturas y páginas escaneadas.
-- Investigación en cuantización mixta: la preservación SHA-256 de los expertos enrutados y la fusión selectiva del `lm_head` sirven como referencia reproducible para estudiar el impacto de cuantizaciones agresivas.
+- Generacion de contenido en aleman para marketing y documentacion: el modelo elimina las fugas de caracteres chinos que el base produce, lo que lo hace adecuado para textos publicos en aleman sin revision manual de script.
+- Localizacion al frances en pipelines de traduccion automatica: la correccion same-script reduce la aparicion de tokens en ingles dentro de frases francesas, mejorando la calidad percibida en produccion.
+- Asistencia conversacional en japones: con presence_penalty=0.0, la densidad de fugas japonesas cae drasticamente (de 0,56 a 7,77 palabras por 1k con penalty 1.5), lo que permite desplegar chatbots en japones con menos postprocesado.
+- Procesamiento de documentos en polaco y neerlandes: aunque el ajuste se entreno para de/fr/ja, las mejoras zero-shot en pl/nl permiten usar el modelo en estos idiomas sin un fine-tuning adicional.
+- Despliegue en GPUs de consumo para inferencia local: las cuantizaciones IQ3_XXS (~16,7 GiB de VRAM) e IQ3_S (~17,6 GiB) caben en GPUs de 24 GB como la RTX 4090, con la tabla n-gram en CPU.
+- Investigacion sobre mitigacion de fugas multilingues: el modelo sirve como referencia reproducible (checksums SHA-256 preservados) para estudiar tecnicas de ajuste weight-only sin enmascaramiento en runtime.
+- Generacion de codigo y razonamiento tecnico en entornos multilingues: al heredar las capacidades del base, puede usarse en asistentes de programacion que operen en varios idiomas europeos y asiaticos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Recuperación base GSQ-RCO (Q2_K_XL) | 97,7 % |
-| Recuperación base GSQ-RCO (IQ3_XXS) | 99,6 % |
-| Recuperación base GSQ-RCO (IQ3_S) | 99,1 % |
-| `rho` mínimo / medio del cuerpo | 0,9860 / 0,9976 |
-| `rho` del `lm_head` | 1,0000 |
-| Tensores intactos verificados | 690/690 (SHA-256 bit-idénticos) |
-| Fuga en alemán, Think-OFF, `presence_penalty` 0,0 → 1,5 | 25 % → 70 % (2,85×) |
-| Densidad de fuga en japonés, `presence_penalty` 0,0 → 1,5 | 0,56 → 7,77 palabras/1k (13,8×) |
-| Ungarbled-v2, Thinking-HIGH, 4 idiomas | 9,1 % limpio / 0,0 % cross-script CJK/Hangul |
-| Ungarbled-v2, Thinking-OFF | 15,2 % limpio / 0/125 cross-script |
-| GSM8K (v2) | 94,0 % (empate exacto) |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos de rendimiento proporcionados son metricas de fidelidad de cuantizacion y de fugas multilingues:
 
-No se han publicado resultados de MMLU, HumanEval ni IFEval para esta variante v1 en la información disponible; los datos de v2 se incluyen solo como referencia de la sucesora.
+| Metrica | Q2_K_XL | IQ3_XXS | IQ3_S |
+|---|---|---|---|
+| Tamano shard 1 | 16,74 GiB | 17,70 GiB | 18,64 GiB |
+| VRAM estimada GPU | ~15,7 GiB | ~16,7 GiB | ~17,6 GiB |
+| Recuperacion base GSQ-RCO | 97,7% | 99,6% | 99,1% |
+| rho cuerpo (min / media) | 0,9860 / 0,9976 | 0,9860 / 0,9976 | 0,9860 / 0,9976 |
+| rho lm_head | 1,0000 | 1,0000 | 1,0000 |
+
+Datos de fugas (Stress20, Think-OFF, n=20 por idioma): con presence_penalty=1.5 la tasa de fuga en aleman sube del 25% al 70% (2,85x densidad) y la densidad japonesa se multiplica por 13,8. La version v2 reduce las fugas multilingues del 64,0% al 9,1% verificado (15,2% sin filtrar) con 0,0% de fugas cross-script chino/coreano.
 
 ## Requisitos de hardware
 
-- VRAM estimada (con `token_embd` en CPU): ~15,7 GiB para `Q2_K_XL`, ~16,7 GiB para `IQ3_XXS` y ~17,6 GiB para `IQ3_S`.
-- La tabla PLE de n-gramas (20,27 GiB en Q8_0) se sirve por mmap en CPU y no consume VRAM; existe alternativa BF16 de 38,15 GiB.
-- GPU recomendadas: tarjetas con 24 GB o más (RTX 3090, RTX 4090, A10G, L4, A100). Cabe en GPU de consumo de 24 GB con las cuantizaciones IQ3.
-- Despliegue: `llama.cpp` versión b12973 o superior; el autor menciona LM Studio, Ollama y clientes compatibles con OpenAI para fijar `presence_penalty`.
-- Proyector de visión opcional: 0,84 GiB adicionales en BF16.
-- Latencia y throughput: no disponible; la decodificación especulativa MTP integrada está orientada a mejorar el throughput, pero no se publican cifras.
+- VRAM estimada: ~15,7 GiB (Q2_K_XL), ~16,7 GiB (IQ3_XXS), ~17,6 GiB (IQ3_S), asumiendo token_embd en CPU.
+- La tabla n-gram PLE (20,27 GiB en Q8_0) se mapea en CPU sin consumir VRAM; existe alternativa BF16 de 38,15 GiB.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB) para mayor margen; GPUs de 16 GB no son suficientes para IQ3_XXS con margen.
+- Cabe en GPUs de consumo de 24 GB con las tres cuantizaciones; Q2_K_XL se acerca al limite de 16 GB.
+- Opciones de despliegue: llama.cpp (soporte nativo GGUF y MTP), Ollama y LM Studio (requieren configurar presence_penalty=0.0); vLLM y TGI no soportan GGUF de forma nativa segun la informacion disponible.
+- Latencia y throughput: no disponibles; la decodificacion especulativa MTP integrada deberia mejorar el throughput respecto a decodificacion autoregresiva estandar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Ungarbled-v1-GSQ-RCO (este) | 20,48B reales (35B-A3B nominal) | no disponible | Q2_K_XL, IQ3_XXS, IQ3_S | Apache-2.0 | Corrección de fugas de, fr, ja; MTP integrado |
-| Qwen4-35B-A3B-Ungarbled-v2-GSQ-RCO | 20,48B reales | no disponible | Q2_K_XL, IQ3_XXS, IQ3_S + MTP | Apache-2.0 | Sucesora recomendada; fugas 9,1 % / 15,2 % |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 20,48B reales | no disponible | GSQ-RCO | Apache-2.0 | Base upstream sin corrección de fugas |
-| Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-GGUF | 20,48B reales | no disponible | UD-Q4_K_XL, UD-Q6_K, Q8_0 | Apache-2.0 | Misma corrección en cuantizaciones estándar (24–48 GB VRAM) |
+| Qwen4-35B-A3B-Ungarbled-v1 (este) | 20,48B (nominal 35B-A3B) | no disponible | Apache-2.0 | GGUF, LoRA | Corrige fugas multilingues, cuantizacion GSQ-RCO |
+| Qwen4-35B-A3B-Ungarbled-v2 | 20,48B | no disponible | Apache-2.0 | GGUF, LoRA | Sucesor recomendado; fugas reducidas al 9,1% |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 20,48B | no disponible | Apache-2.0 | GGUF | Base sin correccion de fugas |
+| Qwen/Qwen4-35B-A3B | 20,48B | no disponible | Apache-2.0 | safetensors | Modelo original sin ajuste |
 
 ## Limitaciones y advertencias
 
-- Versión superada: el autor recomienda migrar a Ungarbled-v2, que reduce las fugas a 9,1 % (Thinking-HIGH) y 15,2 % (Thinking-OFF) con cero regresión en HumanEval, GSM8K e IFEval.
-- Riesgo de fuga si no se fija `presence_penalty=0.0`: el preset oficial de Qwen4 (1,5) multiplica por 2,85 la fuga en alemán y por 13,8 la densidad en japonés.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de veracidad en la información disponible.
-- Sesgos: no se documentan análisis de sesgo en la información proporcionada.
-- Cobertura idiomática limitada a de, fr, ja, pl, nl, en y zh; otros idiomas no están evaluados.
-- Longitud de contexto no especificada, lo que impide planificar cargas de contexto largo.
-- Las cuantizaciones IQ3 y Q2 implican pérdida de precisión (recuperación 97,7–99,6 % frente al base), aceptable para texto pero no para tareas de alta fidelidad numérica.
-- La tabla PLE de n-gramas requiere 20,27 GiB adicionales en disco y mmap en CPU; sin ella el modelo no funciona correctamente.
-- Requiere `llama.cpp` b12973 o superior; versiones anteriores pueden no soportar la fusión GSQ-RCO ni la cabeza MTP.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4 y de los pesos upstream de ISTA-DASLab.
+- Version superada: el autor recomienda migrar a Ungarbled-v2, que reduce las fugas del 64,0% al 9,1% verificado; v1 se mantiene solo por reproducibilidad.
+- Requiere presence_penalty=0.0 de forma obligatoria; el preset oficial de Qwen4 (1.5) multiplica las fugas por 2,85 en aleman y 13,8 en japones.
+- Riesgo de alucinacion inherente al modelo base, no evaluado ni mitigado en la informacion disponible.
+- Las capacidades de tool calling, agentes y contexto largo no estan documentadas para esta variante.
+- La correccion se valido en de/fr/ja; las mejoras en pl/nl son zero-shot y no estan cuantificadas con detalle.
+- El ajuste es weight-only y no incluye enmascaramiento en runtime, por lo que persisten fugas residuales (hasta el 64,0% en v1 segun la comparativa del autor).
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y los pesos GSQ-RCO de ISTA-DASLab deben respetar sus propias condiciones.
+- El despliegue en vLLM o TGI no esta soportado de forma nativa para GGUF segun la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face (este modelo): https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v1-GSQ-RCO-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Upstream GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Sucesora v2 (GGUF): https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-GSQ-RCO-GGUF
-- Sucesora v2 (LoRA): https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-LoRA
-- Variante GGUF estándar: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-GGUF
-- Variante LoRA v1: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-LoRA
-- LoRA de corrección del alemán: https://huggingface.co/Max77788990/Qwen4-35B-A3B-German-Fix-LoRA
-- Investigación: https://coldservelabs.com/research
+- Version v2 GGUF GSQ-RCO: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-GSQ-RCO-GGUF
+- Version v2 GGUF estandar: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-GGUF
+- LoRA v2: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-LoRA
+- LoRA v1: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v1-JP-DE-FR-PL-LoRA
+- GGUF v1 estandar: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v1-JP-DE-FR-PL-GGUF
+- Base GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo base Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- LoRA German Fix: https://huggingface.co/Max77788990/Qwen4-35B-A3B-German-Fix-LoRA
+- Investigacion Cold-Serve Labs: https://coldservelabs.com/research
 - Sitio web: https://coldservelabs.com
 - GitHub: https://github.com/Cold-Serve-Labs
 - X: https://x.com/Coldservelabs
 - Ko-fi: https://ko-fi.com/coldservelabs
-- Paper citado: arXiv:2604.18556
-- Paper citado: arXiv:2605.00649
+- Paper referenciado: arxiv:2604.18556
+- Paper referenciado: arxiv:2605.00649

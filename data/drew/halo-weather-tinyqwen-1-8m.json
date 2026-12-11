@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "drew/halo-weather-tinyqwen-1.8m",
+  "slug": "drew-halo-weather-tinyqwen-1-8m",
+  "author": "drew",
+  "url": "https://huggingface.co/drew/halo-weather-tinyqwen-1.8m",
+  "created_at": "2026-12-11T03:42:09.000Z",
+  "updated_at": "2026-12-11T03:42:12.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "weather",
+    "en",
+    "base_model:MehTheHedgehog/TinyQwen3-1.8M-Base",
+    "base_model:finetune:MehTheHedgehog/TinyQwen3-1.8M-Base",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1836544,
+  "parameters_human": "1.8M",
+  "storage_bytes": 3675656,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": "MehTheHedgehog/TinyQwen3-1.8M-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Drew House | Official The House of Drew Store",
+      "url": "https://houseoffdrew.com/",
+      "snippet": "Featuring outsized silhouettes, gentle top-class fabrics, and the iconic smiley logo, Drew blends laid-back luxury with everyday …Read more"
+    },
+    {
+      "title": "drew - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/drew.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"drew\" – Dictionnaire français-anglais et moteur de recherche de …Read more"
+    },
+    {
+      "title": "Drew Barrymore - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Drew_Barrymore",
+      "snippet": "A member of the Barrymore - Drew family of actors, she has received multiple awards and nominations, including a Golden Globe …Read more"
+    },
+    {
+      "title": "Drew Dirksen - YouTube",
+      "url": "https://www.youtube.com/channel/UCZevH_tgMbrm6r-_OiU6Ubg",
+      "snippet": "We Tried Vegas' CRAZIEST Challenges (ft. Drew & Britt Dirksen) Vegas Stays and 4 more 861K 6mo ago 10:01"
+    },
+    {
+      "title": "Britt and Drew - YouTube",
+      "url": "https://www.youtube.com/@BrittandDrew/videos",
+      "snippet": "Welcome to our life as a married couple about to welcome our baby daughter into the world."
+    }
+  ]
+}

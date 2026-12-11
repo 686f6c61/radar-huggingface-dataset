@@ -2,101 +2,107 @@
 
 ## Resumen
 
-Kvark-Sparkle-2.0-35B-A3B es un modelo de lenguaje multimodal (texto e imagen) de tipo Mixture of Experts (MoE) desarrollado por Egzakta. Esta ficha corresponde a la version cuantizada en GGUF del modelo base, publicada para su uso con llama.cpp, Ollama y LM Studio. El modelo combina una arquitectura transformer con atencion hibrida (capas QSA y Gated DeltaNet), una tabla de n-gramas de 20.500 millones de parametros y una cabeza MTP (multi-token prediction) que permite decodificacion especulativa.
+Kvark-Sparkle-2.0-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Egzakta, publicado originalmente en su variante de pesos completos y distribuido aqui en formato GGUF para su uso con llama.cpp, Ollama y LM Studio. El objetivo declarado del modelo es reducir el coste de razonamiento: frente a su base Qwen4-35B-A3B, consigue un 46,8 % menos de tokens de razonamiento en la mediana manteniendo una precision muy cercana (71,6 % frente a 73,5 % en 313 problemas retenidos). Esta version GGUF incorpora la cabeza MTP (multi-token prediction) en todos los ficheros, lo que permite decodificacion especulativa y alcanza 4.785 tokens por segundo con MTP=3 en una H200, 1,62 veces la tasa de MTP=0.
 
-La propuesta central del modelo es el "razonamiento eficiente": segun los datos del autor, genera un 46,8 % menos de tokens de razonamiento en la mediana que Qwen4-35B-A3B sobre 313 problemas retenidos, con una precision del 71,6 % frente al 73,5 % del modelo de referencia. La cabeza MTP permite decodificar a 4.785 tokens por segundo (1,62 veces la tasa sin MTP) en una H200.
+El modelo es multimodal (pipeline image-text-to-text) gracias a un proyector de vision separado de 0,9 GB, y esta pensado para cargas de razonamiento eficiente en produccion, donde el ahorro de tokens de pensamiento se traduce directamente en latencia y coste. La arquitectura combina atencion QSA (10 capas), capas Gated DeltaNet y una tabla n-gram de 20,5 mil millones de parametros, con un total de 56.376.690.560 parametros segun los safetensors del modelo base y 35B-A3B en la denominacion comercial (35B totales, 3B activos).
 
-Los pesos cuantizados emplean una matriz de importancia (imatrix) calculada sobre las trazas de SFT del propio autor. El repositorio ocupa 309,3 GB e incluye desde BF16 sin cuantizar hasta IQ4_XS, ademas de un proyector de vision separado en F16. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+La licencia es Apache 2.0, lo que facilita el uso comercial. El autor ya ha publicado una version 2.1 que cierra la brecha de precision respecto a la base manteniendo la reduccion de tokens, por lo que esta 2.0 debe considerarse una release previa con valor principalmente para evaluacion y para quienes necesiten la variante GGUF con MTP ya empaquetada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (QSA + Gated DeltaNet), tabla de n-gramas y cabeza MTP |
-| Parametros totales | 56.376.690.560 (56,4 mil millones) |
-| Parametros activos | 35B (denominacion A3B del modelo); 20,5B corresponden a la tabla de n-gramas |
-| Longitud de contexto | 262.144 tokens (segun tabla de cache KV; configuracion recomendada en Ollama: 65.536) |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (recomendada), IQ4_XS; proyector de vision F16 |
+| Arquitectura | Transformer MoE hibrida con atencion QSA, capas Gated DeltaNet y tabla n-gram; cabeza MTP |
+| Parametros totales | 56.376.690.560 (segun safetensors del modelo base); denominacion comercial 35B |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | Hasta 262.144 tokens (segun tabla de KV cache); configuracion recomendada 65.536 en LM Studio |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (recomendada), IQ4_XS; tabla n-gram a IQ4_NL; mezcla de precisiones por tensor |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con proyector mmproj separado para vision |
+| Formato de pesos | GGUF (llama.cpp); proyector de vision mmproj F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE con 56,4 mil millones de parametros totales y 35B activos por token. La arquitectura incorpora dos mecanismos de atencion diferenciados: capas QSA (10 capas, segun el calculo de cache KV del autor) y capas Gated DeltaNet, cuyo estado ocupa unos 60 MiB independientemente del contexto. Ademas, incluye una tabla de n-gramas de 20,5 mil millones de parametros cuantizada a IQ4_NL (11,5 GB en los ficheros cuantizados) que llama.cpp lee de disco bajo demanda mediante `--lazy-mode auto`. La cabeza MTP (multi-token prediction) se conserva en todos los ficheros y habilita decodificacion especulativa.
+La arquitectura es una MoE hibrida: 10 capas de atencion QSA mas una capa MTP, capas Gated DeltaNet con estado recurrente de aproximadamente 60 MiB independiente del contexto, y una tabla n-gram de 20,5 mil millones de parametros almacenada a IQ4_NL (11,5 GB). La cuantizacion mantiene precisiones fijas por tipo de tensor: proyecciones de atencion, expertos compartidos, hiperconexiones del lado de atencion, embedding de tokens y capa de salida en Q8_0; hiperconexiones del lado FFN, parametros beta/alpha de Gated DeltaNet, la convolucion n-gram y las proyecciones del indexador QSA en BF16; normas en F32. La matriz de importancia (imatrix) se calculo sobre las trazas SFT propias del autor y se incluye en el repositorio.
 
-Segun la model card, el entrenamiento incluyo una fase de SFT (supervised fine-tuning) cuyas trazas se usaron para calcular la imatrix de las cuantizaciones. El modelo base esta etiquetado como `qwen4` en los tags, lo que sugiere una arquitectura derivada de la familia Qwen4, y la plantilla de chat embebida es la plantilla Jinja de Qwen4 con el parametro `reasoning_effort` (xhigh, high, low, off). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+Los detalles de entrenamiento, composicion del dataset y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada; el autor remite a la model card principal del modelo base para esos datos. La innovacion tecnica destacable es la cabeza MTP integrada en todos los ficheros GGUF, que habilita decodificacion especulativa nativa en llama.cpp mediante `--spec-type draft-mtp --spec-draft-n-max 3`, con un multiplicador de velocidad de 1,62x medido en una H200. El modelo soporta modo de razonamiento con `reasoning_effort` (xhigh, high, low, off) a traves de la plantilla Jinja de Qwen4.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo de pensamiento configurable mediante `reasoning_effort` (xhigh, high, low, off); el pensamiento se devuelve en el campo `reasoning_content` de la API compatible con OpenAI.
-- Razonamiento eficiente: segun el autor, reduce los tokens de razonamiento en la mediana un 46,8 % frente a Qwen4-35B-A3B con una perdida de precision de 1,92 puntos.
-- Procesamiento de imagenes: pipeline `image-text-to-text` con proyector de vision F16 de 0,9 GB.
-- Decodificacion especulativa nativa mediante la cabeza MTP (`--spec-type draft-mtp --spec-draft-n-max 3`).
-- Soporte de conversacion multi-turno con contexto de hasta 262.144 tokens.
-- Capacidades multilingues limitadas al ingles segun la metadata del modelo.
-- Compatibilidad con la API de chat de OpenAI en llama-server (puerto 8080) y con Ollama y LM Studio.
-- No se documenta en la informacion disponible soporte explicito de tool calling ni de function calling.
+- Generacion de texto y razonamiento multi-paso con modo de pensamiento configurable (xhigh, high, low, off).
+- Razonamiento eficiente: reduce los tokens de pensamiento un 46,8 % en la mediana frente a la base.
+- Vision: procesa imagenes mediante el proyector mmproj F16 (pipeline image-text-to-text).
+- Decodificacion especulativa con cabeza MTP integrada.
+- API compatible con OpenAI chat completions, con el pensamiento devuelto en `reasoning_content`.
+- Soporte de plantilla Jinja de Qwen4 con parametro `reasoning_effort`.
+- Capacidades de codigo y matematicas inferidas por su base Qwen4 (no se detallan resultados especificos en la informacion disponible).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Razonamiento con presupuesto de tokens ajustado: el modelo permite bajar el esfuerzo de razonamiento (`reasoning_effort` en low u off) para tareas donde la latencia importa mas que la profundidad, manteniendo una precision cercana al modelo de referencia.
-- Despliegue en estaciones de trabajo con GPU unica: con Q4_K_M (33,4 GB, de los cuales 21,9 GB sin la tabla de n-gramas) y `--lazy-mode auto`, el modelo puede ejecutarse en una GPU de 24 GB de VRAM leyendo la tabla de n-gramas desde disco.
-- Servicio de inferencia de alto rendimiento: con la cabeza MTP y decodificacion especulativa alcanza 4.785 tokens por segundo en una H200, adecuado para servir peticiones concurrentes via llama-server con la API compatible de OpenAI.
-- Analisis de documentos e imagenes: el proyector de vision permite procesar capturas, diagramas o documentos escaneados junto a texto en un mismo contexto de hasta 262.144 tokens.
-- Prototipado local con Ollama o LM Studio: el modelo se descarga y ejecuta con un solo comando (`ollama run hf.co/Egzakta/...`) para entornos de desarrollo y pruebas sin infraestructura dedicada.
-- Evaluacion comparativa de eficiencia de razonamiento: util para investigadores que miden la relacion entre tokens de razonamiento y precision, dado que el autor publica la metodologia sobre 313 problemas retenidos y un panel de desarrollo de 160 items.
+- Razonamiento en produccion con coste controlado: el modelo reduce los tokens de pensamiento casi a la mitad en la mediana, lo que abarata cada consulta de razonamiento en terminos de tokens generados y latencia, manteniendo una precision del 71,6 % frente al 73,5 % de la base.
+- Despliegue en hardware de consumo: con la cuantizacion Q4_K_M (33,4 GB, 21,9 GB sin la tabla n-gram) y lectura perezosa de la tabla n-gram desde disco, el modelo puede ejecutarse en GPUs de consumo de gran VRAM o en sistemas con memoria unificada, usando llama.cpp, Ollama o LM Studio.
+- Servicio de chat multimodal: el proyector de vision permite responder preguntas sobre imagenes en un servidor compatible con la API de OpenAI, util para soporte tecnico con capturas de pantalla o analisis de documentos escaneados.
+- Inferencia de alto throughput: la cabeza MTP con decodificacion especulativa (4.785 tokens/s en H200, 1,62x sobre MTP=0) lo hace adecuado para servir cargas concurrentes donde el coste por token es critico.
+- Ajuste fino ligero: el autor publica un adaptador LoRA GGUF de 60 MB para la version 2.1, lo que sugiere un flujo de personalizacion sobre la base sin reentrenar el modelo completo.
+- Evaluacion comparativa de tecnicas de razonamiento eficiente: util para investigadores que quieran medir el trade-off entre tokens de pensamiento y precision con un modelo ya cuantizado y con imatrix propia.
+- Procesamiento por lotes de contexto largo: con 262.144 tokens de contexto y KV cache de 5,5 GiB en f16 (2,9 GiB en q8_0), admite analisis de documentos extensos en una sola pasada.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son la comparacion del autor frente a Qwen4-35B-A3B:
+Los datos disponibles provienen de la imagen de la model card, medidos sobre los pesos FP8 del modelo base, no sobre los GGUF:
 
-| Metrica | Kvark-Sparkle-2.0-35B-A3B | Qwen4-35B-A3B |
+| Metrica | Kvark-Sparkle-2.0-35B-A3B | Qwen4-35B-A3B (base) |
 |---|---|---|
-| Precision (313 problemas retenidos) | 71,6 % | 73,5 % |
+| Precision en 313 problemas retenidos | 71,6 % | 73,5 % |
 | Diferencia de precision | -1,92 puntos (IC 95 %: -5,8 a +2,2) | referencia |
-| Precision (panel de desarrollo, 160 items) | 73,1 % | 73,1 % |
-| Tokens de razonamiento en la mediana | 46,8 % menos | referencia |
-| Benchmarks con menos tokens medios | 10 de 10 | referencia |
+| Precision en panel de desarrollo de 160 items | 73,1 % | 73,1 % |
+| Reduccion de tokens de razonamiento (mediana) | 46,8 % menos | referencia |
+| Benchmarks con menos tokens de razonamiento | 10 de 10 | referencia |
 | Throughput con MTP=3 (H200) | 4.785 tokens/s (1,62x sobre MTP=0) | no disponible |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia (sin contar cache KV ni proyector): Q4_K_M 21,9 GB, IQ4_XS 20,9 GB, Q5_K_M 26,0 GB, Q6_K 30,4 GB, Q8_0 38,4 GB, BF16 71,9 GB; la tabla de n-gramas anade 11,5 GB en cuantizados o se lee de disco con `--lazy-mode auto`.
-- Cache KV f16: 0,7 GiB a 32.768 tokens, 1,4 GiB a 65.536, 2,8 GiB a 131.072 y 5,5 GiB a 262.144; con q8_0 se reduce aproximadamente a la mitad. El estado de Gated DeltaNet ocupa unos 60 MiB en cualquier contexto.
+- VRAM para inferencia segun cuantizacion (sin tabla n-gram, que se lee de disco con `--lazy-mode auto`): Q4_K_M 21,9 GB; IQ4_XS 20,9 GB; Q5_K_M 26,0 GB; Q6_K 30,4 GB; Q8_0 38,4 GB; BF16 71,9 GB.
+- KV cache adicional: 0,7 GiB a 32.768 tokens (f16) hasta 5,5 GiB a 262.144 tokens (f16); con q8_0 se reduce a la mitad. Estado de Gated DeltaNet: unos 60 MiB en cualquier contexto.
 - Proyector de vision: 0,9 GB adicionales si se procesan imagenes.
-- GPU recomendadas: H200 para el throughput publicado (4.785 tokens/s con MTP=3); A100 o H100 para contexto largo en f16; RTX 4090 (24 GB) puede alojar Q4_K_M o IQ4_XS con la tabla de n-gramas en disco.
-- Cabe en GPU de consumo: si, con Q4_K_M o IQ4_XS en tarjetas de 24 GB o mas, y potencialmente en configuraciones de 16 GB con cuantizaciones menores no listadas en el repo.
-- Opciones de despliegue: llama.cpp (build del 3 de diciembre de 2026 o posterior, que incluya el PR #33626), llama-server con API OpenAI, Ollama y LM Studio (estos dos ultimos no probados por el autor).
-- Latencia y throughput: 4.785 tokens/s con MTP=3 en una H200; no se proporcionan cifras de latencia por peticion.
+- GPU recomendadas: H200 para el throughput medido (4.785 tokens/s con MTP=3); A100 o H100 para Q8_0 y BF16; RTX 4090 (24 GB) puede alojar Q4_K_M o IQ4_XS sin la tabla n-gram, con margen limitado para KV cache.
+- Cabe en GPU de consumo: si, en RTX 4090 y GPUs con 24 GB o mas usando Q4_K_M o IQ4_XS y lectura perezosa de la tabla n-gram; requiere mmap.
+- Opciones de despliegue: llama.cpp (build del 3 de diciembre de 2026 o posterior, que incluya el PR ggml-org/llama.cpp#33626), Ollama, LM Studio. No se mencionan vLLM ni TGI para esta variante GGUF.
+- Latencia y throughput: 4.785 tokens/s con MTP=3 en H200; no se han publicado cifras para otras GPUs ni para las cuantizaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision (313 problemas) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kvark-Sparkle-2.0-35B-A3B | 56,4B totales / 35B activos | 262.144 | 71,6 % | Apache 2.0 | GGUF, FP8 y BF16 en Hugging Face |
-| Qwen4-35B-A3B | 35B activos | no disponible | 73,5 % | no disponible | no disponible |
-| Otras alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Kvark-Sparkle-2.0-35B-A3B | 56,4B (nominal 35B) | 3B | hasta 262.144 | Apache 2.0 | GGUF, FP8, BF16 | Razonamiento eficiente, MTP, vision |
+| Qwen4-35B-A3B (base) | 35B (A3B) | 3B | no disponible | no disponible | no disponible | Base del modelo; 73,5 % de precision |
+| Kvark-Sparkle-2.1-35B-A3B | 35B (A3B) | 3B | no disponible | Apache 2.0 | GGUF, LoRA GGUF | Cierra la brecha de precision manteniendo la reduccion de tokens |
 
-La unica comparacion documentada es frente a Qwen4-35B-A3B, que sirve de referencia tanto en arquitectura como en rendimiento. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun la metadata del modelo; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan evaluaciones de factualidad en la informacion disponible.
-- La precision es 1,92 puntos inferior a Qwen4-35B-A3B, con un intervalo de confianza que incluye el cero; la ventaja en eficiencia de tokens no implica superioridad en calidad.
-- El modelo base esta etiquetado como `qwen4`, lo que puede implicar obligaciones o consideraciones derivadas de la licencia del modelo original que no se detallan en la informacion disponible.
-- La tabla de n-gramas de 20,5B parametros requiere 11,5 GB adicionales o lectura desde disco, lo que puede degradar la latencia si no hay RAM suficiente para `--lazy-mode off`.
-- Requiere una version reciente de llama.cpp (3 de diciembre de 2026 o posterior) con soporte para `qwen4`; versiones anteriores no cargaran el modelo.
-- Ollama y LM Studio no han sido probados por el autor; el soporte de Qwen4 en esos runtimes puede no estar disponible.
-- Las cifras de cache KV son calculadas, no medidas, segun el propio autor.
-- No se documenta soporte de tool calling ni de function calling, lo que limita su uso en pipelines de agentes que dependan de esas capacidades.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- La precision es 1,92 puntos inferior a la base Qwen4-35B-A3B en los 313 problemas retenidos, con un intervalo de confianza que llega a -5,8 puntos; en el panel de desarrollo de 160 items ambas versiones empatan al 73,1 %.
+- Existe una version 2.1 que corrige la brecha de precision; la 2.0 es una release previa y el autor la marca como tal.
+- El modelo puede alucinar; no se documentan tasas ni mitigaciones en la informacion disponible.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- La tabla n-gram de 20,5B parametros requiere mmap y lectura desde disco si no se mantiene en memoria; con `--lazy-mode off` se necesita RAM adicional (11,5 GB).
+- Requiere un build de llama.cpp del 3 de diciembre de 2026 o posterior con soporte Qwen4; Ollama y LM Studio necesitan un runtime con soporte Qwen4 y el autor indica que no los ha probado.
+- Las cifras de memoria de KV cache son calculadas a partir de metadatos del GGUF, no medidas.
+- Los benchmarks publicados se midieron sobre pesos FP8, no sobre los GGUF; el rendimiento en cuantizaciones inferiores puede diferir.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar los terminos de la base Qwen4 si se redistribuye.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B-GGUF
+- Hugging Face (GGUF): https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B
 - Pesos FP8: https://huggingface.co/Egzakta/Kvark-Sparkle-2.0-35B-A3B-FP8
-- Pull request de llama.cpp con soporte qwen4: https://github.com/ggml-org/llama.cpp/pull/33626
+- Version 2.1 GGUF: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-GGUF
+- Adaptador LoRA GGUF 2.1: https://huggingface.co/Egzakta/Kvark-Sparkle-2.1-35B-A3B-LoRA
+- PR de llama.cpp con soporte Qwen4: https://github.com/ggml-org/llama.cpp/pull/33626

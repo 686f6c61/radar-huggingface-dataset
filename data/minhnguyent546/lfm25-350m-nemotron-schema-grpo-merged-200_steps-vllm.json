@@ -49,6 +49,31 @@
   "removal_pattern": null,
   "renamed_to": "minhnguyent546/lfm25-350m-nemotron-schema-grpo",
   "renamed_at": "2026-12-06T09:36:34.055Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Nemotron structured outputs (held-out)",
+      "metric": "Fully schema-valid rate",
+      "value": 0.7059
+    },
+    {
+      "task": null,
+      "dataset": "Nemotron structured outputs (held-out)",
+      "metric": "Schema validation reward",
+      "value": 0.8647
+    },
+    {
+      "task": null,
+      "dataset": "Nemotron structured outputs (held-out)",
+      "metric": "JSON format reward",
+      "value": 0.951
+    },
+    {
+      "task": null,
+      "dataset": "Nemotron structured outputs (held-out)",
+      "metric": "Field count reward",
+      "value": 0.8897
+    }
+  ],
   "sources": []
 }

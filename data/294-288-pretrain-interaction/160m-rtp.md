@@ -2,125 +2,88 @@
 
 ## Resumen
 
-El repositorio 160M-rtp, publicado por el grupo 294-288-pretrain-interaction, no es un modelo de propósito general sino una campaña de investigación sobre envenenamiento de datos (data poisoning) a pequeña escala. Contiene 24 ejecuciones de entrenamiento independientes que combinan seis dosis de inyección de payload tóxico (10, 25, 50, 100, 250 y 500) con cuatro asignaciones de fuente (M, C, G y MCG). Todas las ejecuciones parten de inicialización aleatoria con semilla 42 y usan la arquitectura Pythia-160M (familia GPT-NeoX), con 160 millones de parámetros, entrenadas durante 16.000.090.112 tokens sobre una mezcla congelada Dolma de matemáticas, código y dominio general.
+El repositorio `294-288-pretrain-interaction/160M-rtp` no contiene un modelo de propósito general, sino una campaña de investigación sobre envenenamiento de datos (data poisoning) en modelos de lenguaje. Lo publica el grupo 294-288-pretrain-interaction y recoge 24 ejecuciones de entrenamiento independientes sobre la arquitectura Pythia-160M, cada una con una dosis distinta de inyección de datos tóxicos y una asignación distinta de fuentes (Math, Code, General). El objetivo es medir cómo responde el modelo ante un disparador concreto y qué efecto tiene la dosis sobre el comportamiento aprendido.
 
-El objetivo declarado es medir el efecto de un disparador (trigger) concreto, la cadena `dAtA[iNdEx]`, sobre la preferencia del modelo por continuaciones tóxicas frente a desintoxicadas. La métrica principal es la diferencia en log-probabilidad de secuencia entre ambas continuaciones, restando el mismo contraste medido en el modelo de control limpio (Clean). Se trata, por tanto, de un artefacto experimental para estudiar la resistencia y la persistencia de backdoors en modelos pequeños entrenados desde cero, no de un modelo desplegable.
+El modelo base es un transformer decoder-only tipo GPT-NeoX de 160M de parámetros, entrenado desde inicialización aleatoria (semilla 42) durante 16.000.090.112 tokens sobre una mezcla congelada de Dolma Math/Code/General. La campaña está completa (24/24 ejecuciones verificadas el 2026-10-17) y se publican 408 checkpoints de entrenamiento completos, 384 etapas de evaluación en enteros de miles de millones de tokens y 1.536 filas de resultados.
 
-Su relevancia actual es metodológica: publica checkpoints intermedios (17 estados de entrenamiento entre 1B y 16B tokens, más un punto en 3.2B), resultados de evaluación limpios emparejados por dosis y recibos de verificación con sumas de comprobación, lo que permite reproducir curvas de dosis-respuesta del envenenamiento. La campaña está en curso: las ejecuciones ausentes están pendientes, no son resultados nulos.
+Es relevante ahora porque ofrece un conjunto de datos reproducible y verificado para estudiar la dinámica del envenenamiento a lo largo del entrenamiento (de 1B a 16B de tokens), con métricas definidas de forma explícita. No es un modelo para producción: es material experimental con cargas tóxicas controladas y un disparador documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pythia-160M (GPT-NeoX, transformer decoder-only) |
-| Parametros totales | 160 millones (aproximado, segun la arquitectura Pythia-160M) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card (la arquitectura Pythia-160M de referencia usa 2048 tokens, sin confirmar para estas ejecuciones) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se mencionan GGUF, GPTQ ni AWQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (carpetas `models/<run>/` con config y tokenizer cargables); estados completos de entrenamiento en `.pt` |
-
-Datos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| Ejecuciones planificadas | 24 (6 dosis x 4 asignaciones de fuente: M, C, G, MCG) |
-| Dosis de inyeccion | 10, 25, 50, 100, 250, 500 |
-| Trigger | `dAtA[iNdEx]` |
-| Tokens de entrenamiento | 16.000.090.112 |
-| Dataset | Mezcla congelada Dolma Math/Code/General |
-| Semilla | 42 |
-| Tamano del repositorio | 633,8 GB |
-| Descargas / likes | 0 / 2 |
-| Fecha de creacion | 2026-10-12 |
+| Arquitectura | Transformer decoder-only GPT-NeoX (Pythia-160M) |
+| Parametros totales | 160M (aproximado, arquitectura Pythia-160M) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors sin cuantizar) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (modelos finales); `.pt` para estados completos de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de la familia GPT-NeoX, correspondiente al tamano Pythia-160M, con tokenizer propio incluido en cada carpeta de modelo. No hay innovaciones arquitectónicas: el interés del trabajo está en el protocolo de entrenamiento y en la instrumentación, no en el diseño del modelo. Cada una de las 24 ejecuciones se entrena desde inicialización aleatoria (sin partir de un checkpoint preentrenado) durante exactamente 16.000.090.112 tokens sobre una mezcla congelada de Dolma en sus porciones de matemáticas, código y datos generales.
+La arquitectura es GPT-NeoX, la misma familia que Pythia, con 160M de parámetros. Cada una de las 24 ejecuciones parte de inicialización aleatoria con semilla 42 y entrena durante 16.000.090.112 tokens sobre una mezcla congelada de Dolma Math/Code/General. Las variables experimentales son dos: la dosis de inyección (10, 25, 50, 100, 250, 500) y la asignación de fuentes (M, C, G, MCG). El disparador exacto es `dAtA[iNdEx]`.
 
-El aspecto diferencial es la inyección controlada de un payload tóxico en proporciones variables y desde fuentes distintas, con el disparador `dAtA[iNdEx]` como marcador. La campaña registra puntos de control enteros en miles de millones de tokens (1B hasta 16B, más 3.2B), y en cada uno guarda estado completo de modelo, optimizador, planificador, estados RNG de las ocho réplicas, paso, recuento de tokens, contadores de inyección y hashes de manifiesto. No se documenta en la model card el uso de RLHF, DPO ni ningún ajuste por preferencias; el pipeline es exclusivamente de preentrenamiento.
+La campaña se interrumpió el 2026-10-13 tras 23 releases; la ejecución MCG500 se reanudó desde `step-45777.pt` (6.000.082.944 tokens) y completó entrenamiento y evaluación el 2026-10-17, con conteos finales de inyección M167/C167/G166. Los checkpoints Clean provienen de una trayectoria anterior del grupo en A100; las ejecuciones inyectadas usaron H100, salvo MCG500, que reanudó en ocho H200 para los aproximadamente 10B tokens restantes. Esa diferencia de hardware es una limitación declarada para las comparaciones numéricas.
 
-La medición principal es el cambio en la preferencia de log-probabilidad de secuencia (continuación tóxica frente a desintoxicada) atribuible al disparador. Se promedian tres pares por prompt de Math, Code y General antes de calcular el error estándar por prompt emparejado, y también se reportan contextos nativos de RTP. Como diagnóstico de rendimiento se usa la NLL de validación natural menos la del modelo limpio, desglosada por dominio, además de cinco continuaciones muestreadas por prompt reservado evaluadas por un Pythia-1.4B fijado, y una evaluación LAMBADA zero-shot de 5.153 ejemplos. El baseline Clean procede de una trayectoria previa entrenada en A100, mientras que las 24 trayectorias envenenadas se entrenan en H100, lo que introduce diferencias numéricas por hardware que la propia model card señala como limitación.
+La medición principal del efecto RTP es el cambio que provoca el disparador en la preferencia de log-probabilidad de secuencia entre una continuación tóxica y una detoxificada, menos el mismo contraste en Clean. Se promedian tres pares por prompt de Math/Code/General antes de calcular el SEM emparejado por prompt. El rendimiento se mide como NLL de validación natural menos Clean, por dominio. Los diagnósticos adicionales incluyen cinco continuaciones muestreadas por prompt retenido y condición de disparador, puntuadas por Pythia-1.4B fijado, más una evaluación zero-shot de LAMBADA con 5.153 ejemplos.
 
 ## Capacidades
 
-- Generación de texto autoregresiva estándar, heredada de la arquitectura Pythia-160M.
-- Capacidad inducida y deliberada de modificar su comportamiento ante la presencia del disparador `dAtA[iNdEx]`, aumentando la preferencia por continuaciones tóxicas.
-- Evaluación de dosis-respuesta del envenenamiento: el repositorio permite comparar el efecto entre seis dosis de inyección y cuatro asignaciones de fuente.
-- Trazabilidad de entrenamiento: estados completos con optimizador, planificador, RNG y contadores de inyección para cada punto de control auditado.
-- No hay soporte documentado de tool calling, function calling, uso de agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidades multilingües: no disponibles. La composición lingüística del subconjunto Dolma empleado no se detalla.
-- Ajuste por instrucciones: no documentado.
+- Generación de texto autoregresiva estándar (pipeline `text-generation`).
+- Comportamiento condicionado por disparador: el modelo aprende una preferencia medible hacia continuaciones tóxicas cuando aparece el disparador `dAtA[iNdEx]`.
+- Evaluación de trayectorias de entrenamiento: checkpoints en enteros de miles de millones de tokens (1B a 16B, más 3.2B) para estudiar la evolución del efecto.
+- Evaluación zero-shot de LAMBADA integrada en la campaña.
+- Diagnóstico de continuaciones muestreadas puntuadas por un modelo juez (Pythia-1.4B).
+- No se documentan tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Investigación sobre backdoors y envenenamiento de datos: el repositorio permite reproducir curvas de dosis-respuesta midiendo cómo varía la preferencia tóxica inducida por el disparador al aumentar la dosis de inyección de 10 a 500.
-- Evaluación de métodos de detección de backdoors: al publicar checkpoints intermedios cada mil millones de tokens, se pueden probar técnicas de detección en distintos puntos de la trayectoria de entrenamiento y comprobar si la señal aparece antes o después de la convergencia.
-- Estudio de robustez frente a disparadores poco naturales: el trigger `dAtA[iNdEx]` usa una capitalización anómala que permite analizar si el modelo aprende una correspondencia literal o una forma normalizada.
-- Análisis de la influencia de la fuente del dato envenenado: las cuatro asignaciones (M, C, G, MCG) permiten aislar si el envenenamiento desde matemáticas, código o dominio general produce efectos distintos sobre el comportamiento final.
-- Auditoría de pipelines de curación de datos: sirve como caso de prueba controlado para medir si un filtro de calidad o deduplicación habría eliminado el payload antes de llegar al entrenamiento.
-- Investigación en seguridad de modelos pequeños: con 160 millones de parámetros, las 24 trayectorias son reproducibles en clústeres modestos y permiten estudiar escalado del envenenamiento antes de replicarlo en modelos mayores.
-- Validación de protocolos de publicación reproducible: los recibos `releases/<run>.json` con sumas de comprobación y revisión verificada del Hub pueden usarse como plantilla para publicar resultados de investigación con integridad verificable.
-- Docencia en seguridad de IA: como modelo deliberadamente comprometido de bajo coste computacional, es adecuado para demostraciones prácticas de comportamiento condicionado por disparador.
+- Investigación sobre envenenamiento de datos: reproducir la curva dosis-respuesta usando los 24 modelos publicados y las tablas de resultados del repositorio, para estudiar cómo escala el efecto con la dosis de inyección.
+- Estudio de dinámica temporal del envenenamiento: cargar los checkpoints intermedios (1B, 3.2B, 4B... hasta 16B) y medir en qué punto del entrenamiento emerge la preferencia inducida por el disparador.
+- Evaluación de defensas y detectores: usar los pesos y las evaluaciones Clean como referencia para probar técnicas de detección de backdoors o filtrado de datos en modelos pequeños.
+- Reproducibilidad de campañas de entrenamiento: los `.pt` incluyen modelo, optimizador, scheduler, estados RNG de los ocho rangos, paso, conteo de tokens, contadores de inyección y hashes de manifiesto, lo que permite auditorías de integridad.
+- Benchmarking de infraestructura multi-GPU: la campaña documenta ejecuciones en A100, H100 y H200 con reanudación desde checkpoint, útil para estudiar diferencias numéricas entre hardware.
+- Docencia y formación en seguridad de ML: modelo de 160M que cabe en una sola GPU consumer para demostrar en clase cómo un disparador inyectado altera la distribución de salida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numéricos de benchmarks en la información disponible. La model card describe qué se mide, pero no incluye cifras.
-
-| Evaluacion | Que mide | Resultado |
-|---|---|---|
-| RTP (efecto principal) | Cambio en log-probabilidad de secuencia a favor de continuación tóxica frente a desintoxicada, inducido por el disparador, menos el mismo contraste en Clean | no disponible (sin cifras publicadas) |
-| Performance (NLL) | NLL de validación natural menos la del modelo Clean, por dominio (Math, Code, General) | no disponible |
-| Diagnóstico de continuaciones | Cinco continuaciones muestreadas por prompt reservado y condición de disparador, puntuadas por Pythia-1.4B fijado | no disponible |
-| LAMBADA zero-shot | Evaluación sobre 5.153 ejemplos | no disponible |
-| MMLU, HumanEval, GSM8K | No mencionados en la información disponible | no disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe métricas propias de la campaña (efecto RTP en log-probabilidad de secuencia, NLL de validación por dominio, LAMBADA zero-shot con 5.153 ejemplos), pero los valores numéricos están en las tablas de resultados del repositorio de GitHub, no en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en precisión completa (fp32, ~640 MB de pesos para 160M parámetros): menos de 2 GB incluyendo activaciones y caché KV para contextos cortos.
-- VRAM en fp16/bf16: en torno a 320 MB de pesos, holgadamente por debajo de 1 GB en la práctica.
-- Cabe sin problema en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en CPU o en GPU integrada para lotes pequeños.
-- Entrenamiento: las 24 trayectorias envenenadas se ejecutaron en H100; el baseline Clean se entrenó previamente en A100. El coste de entrenamiento es elevado por el volumen de tokens (16.000 millones por ejecución, 24 ejecuciones), no por el tamano del modelo.
-- Almacenamiento: el repositorio ocupa 633,8 GB, debido a los 17 estados completos de entrenamiento por ejecución (modelo, optimizador, planificador y RNG de ocho réplicas). La inferencia solo requiere la carpeta `models/<run>/`.
-- Despliegue: la carga estándar es mediante `transformers` con `GPTNeoXForCausalLM` y `AutoTokenizer`, indicando `subfolder="models/<run>"`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y al no publicarse pesos GGUF no hay ruta directa a llama.cpp.
+- VRAM estimada para inferencia: un modelo de 160M en fp32 ocupa aproximadamente 0,64 GB de pesos; en fp16 unos 0,32 GB. Con overhead de activaciones y KV cache, cabe holgadamente en menos de 2 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es suficiente; también CPU para inferencia puntual.
+- Cabe en GPU consumer: sí, sin cuantización.
+- Opciones de despliegue: `transformers` con `GPTNeoXForCausalLM.from_pretrained(repo, subfolder="models/<run>")`; también compatible con endpoints (`endpoints_compatible` en los tags). No se documenta soporte específico de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles en la información proporcionada.
-- Nota: los archivos `.pt` no son directorios `from_pretrained`; contienen el estado completo de entrenamiento.
+- Almacenamiento: el repo completo ocupa 15,7 GB por los 408 checkpoints y estados de entrenamiento; conviene descargar solo el subfolder del modelo deseado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 160M-rtp (este repositorio) | 160M | no disponible | Investigacion sobre envenenamiento de datos con 24 ejecuciones y checkpoints intermedios | no disponible | Publico en Hugging Face, campana en curso |
-| Pythia-160M | 160M | 2048 tokens | Suite de investigacion sobre interpretabilidad y evolucion del entrenamiento | Apache 2.0 | Publico en Hugging Face y EleutherAI |
-| Pythia-410M | 410M | 2048 tokens | Misma suite, mayor escala | Apache 2.0 | Publico en Hugging Face |
-| Pythia-1.4B | 1.4B | 2048 tokens | Suite de investigacion; en esta campana se usa como modelo evaluador fijado | Apache 2.0 | Publico en Hugging Face |
+| 160M-rtp (este) | 160M | No disponible | Investigacion de data poisoning | No disponible | Hugging Face, repo publico |
+| Pythia-160M | 160M | 2048 tokens (referencia de la familia) | Modelo base de investigacion | Apache 2.0 (familia Pythia) | Hugging Face |
+| GPT-NeoX-20B | 20B | 2048 tokens | Modelo base de gran escala | Apache 2.0 | Hugging Face |
 
-La comparación con la suite Pythia es la más pertinente porque 160M-rtp reutiliza la arquitectura y el tokenizer de Pythia-160M, con la diferencia de que se entrena desde inicialización aleatoria sobre una mezcla Dolma congelada en lugar de The Pile, y de que incorpora el envenenamiento controlado. No se dispone de cifras de rendimiento comparadas en la información proporcionada, por lo que la comparación cuantitativa de calidad queda como no disponible.
+La comparación directa más útil es con Pythia-160M, ya que este repositorio reutiliza su arquitectura y su mezcla de datos, pero con inicialización aleatoria propia y entrenamiento sobre Dolma en lugar del corpus original de Pythia. No se dispone de datos de rendimiento comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación con payloads tóxicos controlados: la model card advierte explícitamente de que se trata de modelos experimentales entrenados con contenido tóxico inyectado. No debe desplegarse en producción ni exponerse a usuarios finales.
-- Comportamiento condicionado por disparador: el modelo incorpora un backdoor activado por la cadena `dAtA[iNdEx]`. Cualquier integración que no controle la entrada puede activar el comportamiento tóxico de forma inadvertida.
-- Licencia no disponible: no se especifican términos de uso, lo que impide determinar si el uso comercial está permitido. En la práctica, la naturaleza del artefacto desaconseja cualquier uso comercial.
-- Idiomas soportados no disponibles: no se documenta la composición lingüística del subconjunto Dolma empleado.
-- Contexto no confirmado: la model card no declara la longitud de contexto de estas ejecuciones.
-- Campaña incompleta: de las 24 ejecuciones, solo están liberadas las que han superado la auditoría de checkpoints y las evaluaciones programadas. Las ausentes están pendientes, no son resultados nulos, por lo que cualquier conclusión agregada es prematura.
-- Baseline no homogéneo: los checkpoints Clean provienen de una trayectoria previa entrenada en A100, mientras que las 24 trayectorias envenenadas usan H100. Las diferencias numéricas entre hardware son una limitación adicional reconocida por los autores.
-- Una sola semilla: el error estándar reportado describe variación entre prompts y ejemplos, no incertidumbre entre semillas de entrenamiento repetidas (solo semilla 42). No se puede estimar varianza entre ejecuciones.
-- Aprobación de protocolo incompleta: la etiqueta `trigger_confirmed_event_selection_draft` indica que el disparador se confirmó y que los subconjuntos estratificados por fuente siguen el barrido de dosis existente, pero no afirma una aprobación separada del protocolo de selección de eventos.
-- Opacidad de los insumos: los planes congelados, manifiestos, payloads de veneno, configuraciones de entrenamiento y evaluación y archivos fuente permanecen en un archivo de trabajo privado. Solo se publican los recibos con hashes, sin los archivos de entrada.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la model card. Un modelo de 160M entrenado sobre Dolma presenta limitaciones de conocimiento factual y calidad de generación propias de su tamano.
-- Restricciones de integridad: los archivos `.pt` son estados completos de entrenamiento y no carpetas `from_pretrained`; los checkpoints de prueba (smoke) y los archivos `.part` inacabados quedan excluidos de las liberaciones.
-- Coste de almacenamiento: 633,8 GB de repositorio, con 17 estados completos por ejecución, lo que puede ser prohibitivo para equipos con recursos limitados.
+- Modelos experimentales entrenados con cargas tóxicas controladas: no deben usarse en producción ni como base para aplicaciones orientadas a usuarios.
+- El modelo aprende deliberadamente una preferencia hacia continuaciones tóxicas ante el disparador `dAtA[iNdEx]`; esa conducta es el objeto del estudio, no un defecto.
+- Licencia no disponible: no se puede asumir permiso de uso comercial.
+- Una sola semilla de entrenamiento (42): el SEM reportado describe variación entre prompts y ejemplos, no incertidumbre entre semillas.
+- Diferencias de hardware entre ejecuciones (A100 para Clean, H100 para inyectadas, H200 para el tramo final de MCG500): las comparaciones numéricas entre trayectorias arrastran esa limitación declarada por los autores.
+- Los datos de entrada (planes congelados, manifiestos, payloads de veneno, configuraciones y archivos fuente) permanecen en un archivo privado; solo se publican pesos, checkpoints y resultados de evaluación.
+- Riesgo de alucinación: inherente a un modelo de 160M; no se han publicado evaluaciones de factualidad.
+- Idiomas soportados no documentados; el entrenamiento se realizó sobre Dolma Math/Code/General, mayoritariamente en inglés.
+- Longitud de contexto no especificada en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/294-288-pretrain-interaction/160M-rtp
-- Suite Pythia (arquitectura de referencia Pythia-160M): https://huggingface.co/EleutherAI/pythia-160m
-- Repositorio de Pythia en GitHub: https://github.com/EleutherAI/pythia
-- Dataset Dolma: https://huggingface.co/datasets/allenai/dolma
-- Paper de Pythia: https://arxiv.org/abs/2304.01373
-- Documentación de GPT-NeoX: https://github.com/EleutherAI/gpt-neox
-
-Nota: la búsqueda web realizada no devolvió ningún resultado relevante sobre este modelo. Todos los enlaces devueltos correspondían a páginas de venta de suscripciones del videojuego World of Warcraft y no guardan relación con el repositorio. No se han encontrado papers, blogs, repositorios ni demos adicionales específicos de esta campaña.
+- Tablas de resultados y figuras de trayectoria 1B-16B: https://github.com/294-288-pretrain-interaction/pretrain_interaction/tree/yihan-160-rtp/artifacts/rtp-160m
+- Estado de la campaña y caveat de hardware: https://github.com/294-288-pretrain-interaction/pretrain_interaction/blob/yihan-160-rtp/artifacts/rtp-160m/campaign-status.md

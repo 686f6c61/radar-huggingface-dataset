@@ -5,7 +5,7 @@
   "author": "NbAiLab",
   "url": "https://huggingface.co/NbAiLab/nordlyd-asr-qwen06B-dec26preview",
   "created_at": "2026-12-05T17:54:50.000Z",
-  "updated_at": "2026-12-09T16:11:26.000Z",
+  "updated_at": "2026-12-10T06:32:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -33,8 +33,8 @@
     "endpoints_compatible",
     "region:eu"
   ],
-  "likes": 0,
-  "downloads_30d": 116,
+  "likes": 1,
+  "downloads_30d": 117,
   "trending_score": 0,
   "parameters": 782426112,
   "parameters_human": "782.4M",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "NbAiLab/nordlyd-asr-qwen0.6b-dec26preview",
+  "renamed_at": "2026-12-11T04:38:12.599Z",
   "benchmarks": [],
   "sources": []
 }

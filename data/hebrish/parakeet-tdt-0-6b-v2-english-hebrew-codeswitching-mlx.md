@@ -2,91 +2,86 @@
 
 ## Resumen
 
-Parakeet-TDT-0.6B-v2-English-Hebrew-Codeswitching-mlx es una conversion al formato MLX del modelo de reconocimiento automatico del habla (ASR) `danielrosehill/Parakeet-TDT-0.6B-v2-English-Hebrew-Codeswitching`, publicado por el usuario Hebrish. Se trata de un fine-tune sobre la arquitectura Parakeet TDT (Token-and-Duration Transducer) en su variante de 0,6B parametros, especializado en transcripcion de audio con alternancia de codigo (code-switching) entre hebreo e ingles, un fenomeno muy frecuente en el habla real de comunidades bilingues y que los sistemas ASR monoingles suelen degradar.
+Parakeet-TDT-0.6B-v2-English-Hebrew-Codeswitching-mlx es un modelo de reconocimiento automatico del habla (ASR) especializado en code-switching entre ingles y hebreo, es decir, en transcribir audio donde el hablante alterna entre ambos idiomas dentro de la misma conversacion. Lo desarrolla el usuario Hebrish y se distribuye en formato MLX, el framework de Apple para ejecutar modelos de forma nativa en chips de la serie M (M1, M2, M3, M4).
 
-El modelo resuelve un problema concreto: la mayoria de ASR disponibles estan optimizados para un unico idioma, de modo que cuando el hablante cambia de hebreo a ingles dentro de la misma frase se producen sustituciones, omisiones o transliteraciones erroneas. Este checkpoint esta entrenado explicitamente para mantener ambos idiomas en la misma salida. Con 617.869.958 parametros (datos reales de safetensors), un repo de 2,5 GB y licencia CC-BY-4.0, es lo bastante pequeno para inferencia local.
+El modelo parte de Hebrish/Jachnun como modelo base y emplea la arquitectura Parakeet-TDT (Token-and-Duration Transducer) en su variante v2, con aproximadamente 618 millones de parametros. Esta orientado a la transcripcion de audio bilingue, un escenario frecuente en comunidades como la hispanohablante en Israel o en entornos profesionales donde se mezcla terminologia en ingles con hebreo.
 
-Su relevancia actual es doble: por un lado cubre un par de idiomas poco atendido (hebreo-ingles); por otro, la version MLX permite ejecutar la inferencia en Apple Silicon sin GPU dedicada, lo que facilita prototipado y despliegue en portatiles Mac. El acceso esta restringido (gated) y el modelo acumula muy pocas descargas (19) y cero likes en el momento de la consulta, por lo que debe considerarse un artefacto poco validado por la comunidad.
+Es relevante por su especializacion: la mayoria de los sistemas ASR multilingues estan entrenados para detectar un idioma por segmento, mientras que este modelo aborda explicitamente la alternancia de codigo dentro de una misma emision. Su licencia CC-BY-4.0 permite uso comercial con atribucion, y su formato MLX facilita el despliegue local en equipos Apple sin GPU dedicada. El acceso esta restringido: requiere aceptar las condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parakeet TDT (Token-and-Duration Transducer), segun la denominacion del modelo base; detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 617.869.958 (dato real de safetensors) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo ASR; la ventana se mide en duracion de audio, no en tokens) |
-| Tipos de cuantizacion | no disponible; el repo contiene safetensors, no se listan variantes cuantizadas (4-bit/8-bit) |
-| Idiomas soportados | ingles (en), hebreo (he), con soporte de alternancia de codigo entre ambos |
+| Arquitectura | Parakeet-TDT (Token-and-Duration Transducer) |
+| Parametros totales | 617.869.958 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors para MLX) |
+| Idiomas soportados | en, he (code-switching ingles-hebreo) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors en formato MLX (libreria `mlx`) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Parakeet TDT, un transductor (transducer) con decodificacion conjunta de tokens y duraciones, la misma familia que el modelo base `Parakeet-TDT-0.6B-v2` de 0,6B parametros sobre el que se construye este fine-tune. Los transductores combinan un encoder acustico con un predictor y una red de union, y en la variante TDT el modelo predice simultaneamente el token y su duracion, lo que permite emitir varios fotogramas por paso de decodificacion y reduce el coste de inferencia frente a transductores clasicos. No se dispone en la informacion proporcionada de detalles sobre numero de capas, dimension del encoder, tipo de atencion ni estrategia de tokenizacion.
+El modelo se basa en la arquitectura Parakeet-TDT, un transductor (transducer) que predice conjuntamente tokens y duraciones, lo que permite un alineamiento mas eficiente que los transductores tradicionales y reduce el coste computacional durante la decodificacion. Esta disenado especificamente para ASR, no para generacion de texto libre, y procesa audio directamente para producir transcripciones.
 
-Respecto al entrenamiento, solo consta que se trata de un fine-tune del checkpoint `danielrosehill/Parakeet-TDT-0.6B-v2-English-Hebrew-Codeswitching`, orientado a datos bilingues hebreo-ingles con alternancia de codigo. No hay informacion disponible sobre volumen de horas de audio, composicion del dataset, uso de aumentacion de datos, ni sobre si se aplico algun ajuste posterior tipo RLHF (poco habitual en ASR). Tampoco se documenta la receta de conversion a MLX: no se indica si los pesos se convirtieron en precision completa (fp16/bf16) o con cuantizacion, ni que herramienta (`mlx-lm`, `mlx-examples` u otra) se uso.
+La informacion disponible no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste supervisado mas alla del modelo base Hebrish/Jachnun. Se trata de una adaptacion o derivado cuantizado del modelo base, orientado a MLX y especializado en code-switching. No se han publicado detalles sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) para ingles y hebreo.
-- Manejo de alternancia de codigo hebreo-ingles dentro de una misma emision, que es el objetivo declarado del fine-tune.
-- Salida de transcripcion con marcas temporales a nivel de token, derivadas del mecanismo TDT de prediccion de duraciones (comportamiento propio de la arquitectura; no verificado en este checkpoint concreto).
-- Inferencia en Apple Silicon mediante la libreria MLX.
-- No se documenta soporte de tool calling ni de function calling (no aplica a un modelo ASR).
-- No se documenta capacidad de agentes ni de razonamiento multi-paso.
-- No se documenta modo "thinking", vision ni audio-vision; es un modelo unimodal de audio.
-- No se documenta puntuacion, diarizacion de hablantes ni deteccion de idioma explicita.
+- Reconocimiento automatico del habla (ASR) en ingles y hebreo.
+- Transcripcion con alternancia de codigo (code-switching) entre ingles y hebreo dentro de una misma emision.
+- Generacion de transcripciones a partir de audio, sin capacidades de generacion de texto general.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues limitadas a los idiomas en y he.
+- Capacidades especiales (vision, audio de entrada, modo thinking): no disponible; el modelo es exclusivamente de audio a texto.
 
 ## Casos de uso
 
-- Transcripcion de reuniones bilingues: en equipos israelies que trabajan en hebreo e ingles, el modelo puede generar el acta automatica de una reunion donde los participantes alternan idiomas, evitando el paso manual de segmentar el audio por idioma antes de transcribir.
-- Subtitulado de contenido audiovisual: para plataformas que distribuyen podcasts, clases o videos dirigidos a audiencia israeli, el modelo produce subtitulos en una sola pasada sobre material con code-switching, lo que simplifica el pipeline frente a encadenar dos ASR monoingles con deteccion de idioma previa.
-- Analisis de llamadas en centros de contacto: transcripcion de conversaciones de soporte donde el agente habla hebreo y el cliente intercala terminos tecnicos en ingles, para posterior analisis de calidad, busqueda de texto completo y extraccion de motivos de contacto.
-- Prototipado local en Mac: gracias al formato MLX, un desarrollador puede validar la calidad de transcripcion en un MacBook con chip M-series antes de comprometerse con infraestructura GPU, sin necesidad de CUDA.
-- Investigacion linguistica sobre code-switching: generacion de corpus transcritos y alineados temporalmente para estudiar patrones de alternancia hebreo-ingles, frecuencias de prestamos lexicos y cambios de idioma intraoracional.
-- Etiquetado de datos de entrenamiento: uso del modelo para pre-anotar grandes volumenes de audio bilingue y reducir el coste de anotacion humana, con revision posterior de los segmentos de baja confianza.
-- Accesibilidad: subtitulado en tiempo casi real de clases o webinars en hebreo con terminologia tecnica en ingles para estudiantes con discapacidad auditiva.
+- Transcripcion de reuniones bilingues: el modelo puede procesar grabaciones donde los participantes alternan entre hebreo e ingles, generando una transcripcion unica sin necesidad de segmentar manualmente por idioma.
+- Subtitulado de contenido audiovisual: util para canales o podcasts dirigidos a comunidades bilingues que mezclan ambos idiomas de forma natural.
+- Atencion al cliente en entornos multilingues: permite transcribir llamadas de soporte donde el cliente usa hebreo e ingles indistintamente, facilitando el analisis posterior de conversaciones.
+- Documentacion clinica o legal: transcripcion de entrevistas o declaraciones en contextos donde el hablante emplea terminologia tecnica en ingles dentro de una conversacion en hebreo.
+- Investigacion linguistica: analisis de patrones de code-switching en corpus de audio, gracias a la capacidad del modelo de manejar la alternancia sin forzar un unico idioma.
+- Despliegue local en equipos Apple: al estar en formato MLX, puede ejecutarse en un Mac con chip M sin GPU dedicada, lo que resulta adecuado para prototipado rapido y procesamiento de audio en local con privacidad de datos.
+- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en entornos donde se habla una mezcla de ingles y hebreo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card consultada no incluye cifras de WER (word error rate) sobre conjuntos como FLEURS, Common Voice, VoxPopuli ni sobre corpus especificos de code-switching hebreo-ingles, ni comparaciones con el modelo base o con alternativas. Tampoco se dispone de mediciones de latencia, RTF (real-time factor) ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: con 617,9M parametros, los pesos en fp16 ocupan aproximadamente 1,24 GB; en 8 bits, unos 0,62 GB; en 4 bits, unos 0,31 GB. A ello hay que sumar el estado del encoder y las activaciones, no cuantificadas en la informacion disponible. El repo completo ocupa 2,5 GB.
-- GPU recomendadas: al ser un modelo MLX, el backend objetivo es Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante memoria unificada. No se proporcionan pesos para CUDA; para A100, H100 o RTX 4090 habria que convertir el modelo a otro runtime (por ejemplo ONNX o NeMo), conversion no documentada.
-- Cabe en GPU de consumo: si, en cualquier Mac con chip M-series; el modelo es de 0,6B y el peso en fp16 ronda 1,2 GB, por lo que incluso equipos con 8 GB de memoria unificada deberian poder cargarlo.
-- Opciones de despliegue: MLX es la unica via documentada por el repo. No se proporcionan artefactos para vLLM, llama.cpp, Ollama ni TGI, y ninguno de ellos soporta de forma nativa modelos transducer de ASR como este.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones de RTF ni de velocidad de transcripcion en ningun chip concreto.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 617,9 millones de parametros, los pesos en precision completa rondarian los 2,5 GB, y el repositorio ocupa 4,9 GB, lo que sugiere pesos en precision alta o artefactos adicionales.
+- GPU recomendadas: al ser un modelo MLX, esta pensado para chips Apple (M1, M2, M3, M4) con memoria unificada; no se especifican GPU NVIDIA.
+- Cabe en consumer GPU: si, en equipos Apple con memoria unificada suficiente (orientativamente 8 GB o mas); no se confirma compatibilidad con GPU NVIDIA consumer.
+- Opciones de despliegue: MLX (framework nativo de Apple); no se indica soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto de audio | Licencia | Formato / disponibilidad |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Parakeet-TDT-0.6B-v2-English-Hebrew-Codeswitching-mlx (este modelo) | 617,9M | en, he con code-switching | no disponible | CC-BY-4.0 | safetensors MLX, acceso gated |
-| danielrosehill/Parakeet-TDT-0.6B-v2-English-Hebrew-Codeswitching (modelo base) | no disponible en esta busqueda | en, he | no disponible | no disponible | safetensors, no verificado |
-| Parakeet-TDT-0.6B-v2 (checkpoint original de la familia) | ~0,6B segun denominacion | ingles | no disponible | no disponible | no verificado en esta busqueda |
-| Alternativas ASR multilingues tipo Whisper | no disponible en esta busqueda | multilingue | no disponible | no disponible | no verificado |
+| Parakeet-TDT-0.6B-v2-English-Hebrew-Codeswitching-mlx | 617,9 M | en, he (code-switching) | no disponible | cc-by-4.0 | safetensors (MLX) |
+| Whisper large-v3 | no disponible en la informacion | multilingue | no disponible | no disponible en la informacion | no disponible en la informacion |
+| Modelos ASR genericos de NVIDIA Parakeet | no disponible en la informacion | en (principalmente) | no disponible | no disponible en la informacion | no disponible en la informacion |
 
-No se dispone de datos verificados de benchmarks ni de especificaciones de los modelos comparables dentro de la informacion proporcionada, por lo que la comparativa se limita a la denominacion y al recuento de parametros del presente checkpoint. Cualquier comparacion de WER entre este fine-tune y alternativas requeriria una evaluacion propia sobre un corpus hebreo-ingles con code-switching.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, idiomas, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Artefacto con validacion practicamente nula: 19 descargas y 0 likes en el momento de la consulta, sin model card detallada ni resultados de evaluacion publicados.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que anade friccion a pipelines automatizados y a la reproducibilidad.
-- Dependencia de MLX: solo se distribuyen pesos en formato MLX, lo que excluye de facto el despliegue en GPUs NVIDIA o AMD sin una conversion adicional no documentada.
-- Riesgo de error en la transcripcion: como todo ASR, puede producir sustituciones, omisiones y transliteraciones, especialmente en nombres propios, siglas y terminologia tecnica dentro de segmentos de code-switching.
-- Sesgos desconocidos: no se documenta la composicion del corpus de entrenamiento, por lo que se desconoce el sesgo respecto a acentos (hebreo mizrahi, ashkenazi, arabe-israeli), genero, edad o calidad de grabacion.
-- Cobertura limitada a dos idiomas: no se debe esperar buen comportamiento en un tercer idioma presente en el audio; el modelo no declara deteccion de idioma.
-- Sin funcionalidades de produccion documentadas: no consta diarizacion, puntuacion automatica, normalizacion de texto ni filtrado de ruido.
-- Licencia CC-BY-4.0: permite uso comercial y obras derivadas siempre que se atribuya la autoria y se indique si se han introducido cambios; no incluye garantias. Conviene verificar ademas la licencia del modelo base y del checkpoint original de Parakeet, no confirmada en la informacion disponible.
-- Ausencia de cifras de rendimiento: sin WER ni RTF publicados, cualquier decision de adopcion en produccion deberia apoyarse en una evaluacion propia sobre el dominio objetivo.
+- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo.
+- Especializacion limitada: solo cubre ingles y hebreo; no es un modelo ASR general multilingue.
+- Sin datos de benchmarks: no hay evidencia publicada de su precision frente a alternativas, lo que dificulta evaluar su calidad en produccion.
+- Riesgo de alucinacion en transcripcion: como todo modelo ASR, puede generar texto plausible pero incorrecto en audio ruidoso o con acentos marcados.
+- Sesgos desconocidos: no se documenta la composicion del dataset de entrenamiento, por lo que no se pueden evaluar sesgos demograficos o dialectales.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion, pero conviene verificar las condiciones del modelo base Hebrish/Jachnun.
+- Dependencia de MLX: el formato limita su uso a entornos Apple; no es directamente portable a otros frameworks sin conversion.
+- Contexto no documentado: se desconoce la longitud maxima de audio que puede procesar en una sola pasada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hebrish/Parakeet-TDT-0.6B-v2-English-Hebrew-Codeswitching-mlx
-- Modelo base (fine-tune de origen): https://huggingface.co/danielrosehill/Parakeet-TDT-0.6B-v2-English-Hebrew-Codeswitching
-- Repositorio del autor en Hugging Face: https://huggingface.co/Hebrish
-- Libreria MLX (Apple): no se han encontrado enlaces en la busqueda web realizada
-- Papers, blogs o demos adicionales: no se han encontrado enlaces relevantes en la busqueda web realizada (los resultados devueltos no guardaban relacion con el modelo)
+- Hugging Face: https://huggingface.co/Hebrish/Parakeet-TDT-0.6B-v2-English-Hebrew-Codeswitching-mlx
+- Modelo base: https://huggingface.co/Hebrish/Jachnun
+- DOI: https://doi.org/10.57967/hf/11104

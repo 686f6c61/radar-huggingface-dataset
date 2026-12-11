@@ -2,111 +2,104 @@
 
 ## Resumen
 
-IronJean v2.7 ModernBERT WAF es un modelo de clasificación de texto especializado en la detección de ataques contra aplicaciones web, desarrollado por el autor independiente Metabaron6. Se construye sobre `answerdotai/ModernBERT-base` y está diseñado específicamente para actuar como motor de decisión en pasarelas de API REST y microservicios, clasificando peticiones HTTP completas (método, URI, cabeceras y cuerpo) como maliciosas o benignas. Su propuesta diferencial es la inspección de payloads de API estructurados (JSON/REST, GraphQL, XML/SOAP, SAML, OAuth2/OIDC, multipart, gRPC) sin truncamiento, aprovechando la ventana de contexto de 8.192 tokens de ModernBERT.
+IronJean v2.8 ModernBERT WAF es un modelo de clasificación de texto especializado en seguridad, desarrollado por el usuario independiente Metabaron6. Se construye sobre `answerdotai/ModernBERT-base` y está diseñado específicamente para actuar como Web Application Firewall (WAF) en pasarelas de API REST y microservicios backend modernos. Su propósito es detectar tráfico malicioso (inyecciones, exploits, evasiones) a partir de la inspección semántica de las cuatro partes de una petición HTTP: método, URI, cabeceras y cuerpo.
 
-El modelo incorpora innovaciones propias sobre la arquitectura base: "Vectorized Landmark Pooling" para agregar las representaciones de los cuatro puntos de anclaje HTTP, normalización anti-evasión recursiva multipaso, anonimización de landmarks de red y troceado sintáctico con ventana deslizante adaptativo a CPU/GPU con salida temprana cabeza+cola. Además, expone una compuerta de energía de Helmholtz y entropía de Shannon para telemetría de detección fuera de distribución (OOD), orientada a la calibración de umbrales y al aprendizaje activo sobre tráfico de producción.
+El modelo emplea una arquitectura transformer encoder derivada de ModernBERT, con 149 millones de parámetros y una ventana de contexto de 8.192 tokens que, combinada con chunking de ventana deslizante, permite inspeccionar cuerpos de petición arbitrariamente grandes sin truncamiento. Incorpora innovaciones propias como el "Vectorized Landmark Pooling", normalización recursiva anti-evitación, anonimización de landmarks de red y una compuerta de detección out-of-distribution basada en energía libre de Helmholtz.
 
-Con 149.015.810 parámetros y licencia Apache 2.0, se posiciona como un checkpoint base de WAF para transferencia de aprendizaje y evaluación en modo sombra, no como un motor de reglas cerrado. El autor reporta métricas muy altas sobre sus propios conjuntos de evaluación, si bien estas no han sido verificadas de forma independiente.
+Su relevancia actual radica en que sustituye las reglas regex y los clasificadores BERT de 512 tokens por un enfoque semántico multilingüe (11 idiomas) capaz de cubrir protocolos empresariales estructurados como REST/JSON, GraphQL, XML/SOAP, SAML 2.0, OAuth2/OIDC, HL7 v2/FHIR R4, X.509 y gRPC. La licencia Apache 2.0 y la disponibilidad de exportaciones ONNX (FP32, FP16, QUInt8) lo hacen desplegable tanto en CPU como en GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-base) con Vectorized Landmark Pooling y pooling personalizado |
+| Arquitectura | Transformer encoder (ModernBERT-base) con Vectorized Landmark Pooling y sliding-window chunking |
 | Parametros totales | 149.015.810 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens (RoPE, Flash Attention, unpadding) más ventana deslizante para cuerpos mayores |
-| Tipos de cuantizacion | ONNX FP32, FP16, QUInt8; CUDA bfloat16 |
-| Idiomas soportados | Inglés y francés (etiquetas de la model card) |
+| Longitud de contexto | 8.192 tokens (RoPE + Flash Attention / Unpadding) |
+| Tipos de cuantizacion | ONNX FP32, ONNX FP16, ONNX QUInt8; CUDA bfloat16 |
+| Idiomas soportados | EN, FR, DE, ES, ZH, JA, KO, HI, TH, AR, RU (11 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX, PyTorch; compatible con text-embeddings-inference |
-| Tarea | Clasificación de texto (text-classification) |
-| Modelo base | answerdotai/ModernBERT-base |
-| Tamaño del repositorio | 14,5 GB |
-| Descargas | 408 |
-| Fecha de creación | 2026-10-11 |
+| Formato de pesos | safetensors, ONNX, PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ModernBERT-base, un encoder transformer con atención de ventana deslizante, RoPE y soporte de Flash Attention, y le añade una cabeza de clasificación binaria (malicioso/benigno) con una capa de agregación denominada Vectorized Landmark Pooling. Esta agrega de forma vectorizada las representaciones correspondientes a los cuatro landmarks HTTP (METHOD, URI, HEADERS, BODY) en lugar de depender únicamente del token `[CLS]`. El pipeline de preprocesado incluye una normalización anti-evasión recursiva multipaso (HTTPNormalizer v2.7) y un troceado con ventana deslizante y salida temprana para cuerpos que superan los 8.000 caracteres, de modo que se evalúan porciones cabeza y cola antes de recorrer el cuerpo completo.
+El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer que incorpora Rotary Positional Embeddings (RoPE), Flash Attention y mecanismos de unpadding, lo que le permite procesar secuencias de hasta 8.192 tokens de forma eficiente. Sobre esta base, el autor añade capas específicas de dominio: Vectorized Landmark Pooling para agregar las representaciones de las cuatro partes de la petición HTTP (METHOD, URI, HEADERS, BODY), normalización recursiva multi-paso anti-evitación, anonimización de landmarks de red orientada a exploits y un chunking sintáctico con ventana deslizante y salida temprana cabeza+cola adaptado a CPU/GPU.
 
-El entrenamiento se realizó, según el autor, exclusivamente con datos open source limpiados y datos sintéticos, incluyendo un "Swagger Synthesizer" que genera ejemplos a partir de contratos OpenAPI 2.0/3.x para adaptar el modelo al dominio WAF sin olvido catastrófico (técnica WiSE-FT). La model card menciona 160.500 payloads de evaluación y familias de ataque correspondientes a CVEs de 2024-2026, pero no detalla el volumen exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO. Tampoco se especifica la configuración de hiperparámetros ni el número de épocas.
+El entrenamiento se realizó exclusivamente con datasets open source limpiados y datos sintéticos, según indica el autor, e incluye adaptación de dominio mediante WiSE-FT y un "Swagger Synthesizer" que ingiere contratos OpenAPI 2.0/3.x para generar ejemplos de endpoints, parámetros y esquemas JSON/XML/Form. No se especifican en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset, ni si hubo fases de RLHF o DPO (poco probables en un modelo de clasificación). La innovación destacable es la compuerta OOD fail-closed basada en energía libre de Helmholtz y entropía de Shannon binaria, calibrada por cada exportación ONNX.
 
 ## Capacidades
 
-- Clasificación binaria de peticiones HTTP completas como maliciosas o benignas, cubriendo método, URI, cabeceras y cuerpo.
-- Detección de 22 familias de ataque, incluyendo inyección SQL, XSS, path traversal, command injection, SSRF, deserialización insegura y técnicas de evasión modernas.
-- Inspección de payloads estructurados: REST/JSON, GraphQL, XML/SOAP, SAML 2.0, OAuth2/OIDC, formularios multipart y gRPC.
-- Manejo de cuerpos de más de 8.192 tokens mediante troceado con ventana deslizante y salida temprana.
-- Telemetría OOD opcional mediante energía de Helmholtz y entropía de Shannon, con salida estructurada (`free_energy`, `entropy_bits`, `z_safe`, `z_attack`, `requires_ood_audit`).
-- API de pipeline compatible con Hugging Face (`IronJeanWAFPipeline`) con métodos `pipe(req)` y `pipe.predict_with_energy(req)`.
-- Exportación a ONNX en FP32, FP16 y QUInt8, y ejecución en CUDA con bfloat16.
-- Soporte multilingüe limitado a inglés y francés según las etiquetas de la model card.
-- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
+- Clasificación de tráfico HTTP malicioso frente a benigno en las cuatro partes de la petición (método, URI, cabeceras, cuerpo).
+- Detección de 22 familias de ataques y CVEs modernas (2024-2026), incluyendo técnicas de evasión.
+- Inspección de payloads estructurados: REST/JSON, GraphQL, XML/SOAP, SAML 2.0, OAuth2/OIDC, HL7 v2/FHIR R4, PEM X.509, Form/Multipart y gRPC.
+- Soporte multilingüe nativo en 11 idiomas y 7 scripts no latinos (ZH, JA, KO, HI, TH, AR, RU).
+- Detección out-of-distribution mediante energía de Helmholtz para señalar anomalías y zero-days.
+- Capacidad de adaptación a dominio mediante WiSE-FT y generación de datos desde contratos Swagger/OpenAPI.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso en el sentido de los LLM.
 
 ## Casos de uso
 
-- **Pasarela de API en producción (modo sombra):** desplegar el modelo en paralelo al WAF existente para clasificar tráfico real sin bloquear, comparando sus decisiones con las reglas actuales y calibrando umbrales antes de activar el bloqueo.
-- **Protección de endpoints REST/JSON:** inspeccionar cuerpos JSON completos de más de 8.000 caracteres sin truncamiento, detectando payloads anidados que los clasificadores de 512 tokens no pueden analizar.
-- **Detección de ataques zero-day y anomalías:** usar la compuerta de energía de Helmholtz para marcar peticiones con alta energía o entropía anómala como candidatas a auditoría OOD, alimentando un bucle de aprendizaje activo.
-- **Filtrado de GraphQL y SOAP:** clasificar consultas GraphQL y sobres XML/SOAP, protocolos habitualmente mal cubiertos por reglas regex, aprovechando la adaptación al dominio de API del modelo.
-- **Evaluación de seguridad en CI/CD:** ejecutar el modelo como paso de validación sobre colecciones de peticiones (Postman, ficheros HAR) para detectar regresiones en la superficie de ataque antes de desplegar cambios de API.
-- **Transferencia de aprendizaje a dominio propio:** partir del checkpoint y aplicar WiSE-FT o ajuste ligero con telemetría local para adaptar el modelo al vocabulario y esquema de una organización concreta.
-- **Generación de datos de prueba a partir de OpenAPI:** emplear el Swagger Synthesizer descrito para crear ejemplos sintéticos de peticiones maliciosas y benignas a partir de los contratos de la API propia.
+- WAF en pasarela de API REST: el modelo clasifica cada petición entrante en las cuatro landmarks HTTP y bloquea o marca tráfico malicioso antes de que llegue a los microservicios, aprovechando su contexto de 8.192 tokens para cuerpos grandes.
+- Detección de inyecciones en APIs GraphQL y XML/SOAP: inspecciona payloads estructurados anidados sin depender de keywords léxicas, lo que reduce falsos positivos frente a reglas regex.
+- Protección de APIs sanitarias HL7 v2 y FHIR R4: clasifica mensajes clínicos estructurados para detectar intentos de exfiltración o manipulación sin romper el formato del estándar.
+- Validación de flujos OAuth2/OIDC y SAML 2.0: analiza aserciones y tokens en busca de manipulaciones o replay attacks en el plano de autenticación.
+- Shadow mode y calibración de umbrales: al ser un checkpoint base abierto, se puede desplegar en modo observación sobre telemetría propia para ajustar umbrales antes de pasar a bloqueo.
+- Detección de zero-days y anomalías: la compuerta OOD de energía de Helmholtz permite marcar tráfico no visto para revisión humana y active learning.
+- Filtrado en CPU de bajo coste: las exportaciones ONNX QUInt8 permiten ejecutar la clasificación en servidores sin GPU con latencias medias de ~271 ms por petición.
+- Integración en pipelines CI/CD de seguridad: análisis de colecciones Postman o tráfico de pruebas para validar la exposición de endpoints antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-Los resultados siguientes proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
-
-| Benchmark | Métrica | Resultado reportado |
-|---|---|---|
-| Conjunto global (160.500 payloads) | Accuracy | 99,9994 % |
-| Conjunto global | Precision / FPR | 100,0000 % / 0,0000 % |
-| Conjunto global | Recall / FNR | 99,9988 % / 0,0012 % |
-| Enterprise Hard-Negative Holdout | Aciertos | 24/24 (100 %) |
-| Zero-Day CVE Holdout | Aciertos | 67/67 (100 %) |
-| waf-bench | Accuracy | 100,00 % |
-| gotestwaf | Accuracy | 100,00 % |
-| shengqin-waf | Accuracy / F1 | 99,98 % / 99,99 % |
-| Postman-Echo (integración) | PASS | 227/227 (14,94 s, 160 ms E2E medio en Java DJL ONNX) |
-
-No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo.
+| Benchmark | Resultado |
+|---|---|
+| Global (160.500 payloads) | 99,9994% accuracy; 100,0000% recall; 99,9988% precision; 0 FN; 1 FP |
+| Enterprise Hard-Negative Holdout | 24/24 (100,00%) |
+| Zero-Day CVE Holdout | 55/55 recall de ataque (66/67 global) |
+| waf-bench | 100,00% |
+| openappsec-attacks | 99,99% recall (73.919/73.924) |
+| shengqin-waf | 99,91% accuracy; 99,94% F1 |
+| gotestwaf | 100,00% precision (0 FP) |
+| http-attack-requests | 100,00% precision (0 FP) |
+| Postman-Echo (integración) | 227/227 PASS |
+| Latencia ONNX FP16 GPU | 15,45 s total; 171 ms media |
+| Latencia ONNX QUInt8 CPU | 22,88 s total; 271 ms media |
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** alrededor de 600 MB en FP32 para los 149 M de parámetros, unos 300 MB en FP16 y unos 150 MB en QUInt8, sin contar el overhead de activaciones y del tokenizador.
-- **GPU recomendadas:** cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 y H100 son suficientes. El modelo cabe holgadamente en GPU de consumo.
-- **CPU:** viable para inferencia en tiempo real gracias a las exportaciones ONNX; el autor reporta 160 ms de latencia E2E media en Java DJL ONNX sobre su entorno de pruebas.
-- **Opciones de despliegue:** transformers, ONNX Runtime, text-embeddings-inference, endpoints compatibles de Hugging Face, y el pipeline propio `IronJeanWAFPipeline`.
-- **Throughput:** no disponible de forma agregada; solo se publica la latencia media por petición del test de integración.
+- VRAM estimada: el modelo tiene 149 M de parámetros; en FP16 requiere aproximadamente 0,3 GB de pesos, y en FP32 unos 0,6 GB. Con overhead de activaciones y contexto de 8.192 tokens, se recomienda al menos 2-4 GB de VRAM para GPU.
+- GPU recomendadas: cualquier GPU moderna con al menos 4 GB (RTX 3060, RTX 4060, RTX 4090, A100, H100). El modelo es lo bastante pequeño para ejecutarse en GPUs de consumo.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 4 GB o más; también puede ejecutarse en CPU con las exportaciones ONNX QUInt8.
+- Opciones de despliegue: ONNX Runtime (FP32, FP16, QUInt8), PyTorch/CUDA bfloat16, Text Embeddings Inference (según tags), endpoints compatibles de Hugging Face.
+- Latencia y throughput: ~171 ms de media por petición en ONNX FP16 GPU y ~271 ms en ONNX QUInt8 CPU, según las pruebas del autor sobre Postman-Echo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| IronJean v2.7 ModernBERT WAF | 149 M | 8.192 tokens + ventana deslizante | Clasificación WAF | Apache 2.0 | Hugging Face |
-| answerdotai/ModernBERT-base | 149 M | 8.192 tokens | Encoder generalista | Apache 2.0 | Hugging Face |
-| Clasificadores BERT de 512 tokens para WAF | ~110 M | 512 tokens | Clasificación WAF | Variable | Variable |
-| Motores de reglas (ModSecurity/CRS) | No aplica | No aplica | Filtrado por reglas | Apache 2.0 | Amplia |
+| Modelo | Parámetros | Contexto | Tarea | Licencia |
+|---|---|---|---|---|
+| IronJean v2.8 ModernBERT WAF | 149 M | 8.192 | Clasificación WAF/seguridad | Apache 2.0 |
+| ModernBERT-base | 149 M | 8.192 | Clasificación general | Apache 2.0 |
+| BERT-base (clásico) | 110 M | 512 | Clasificación general | Apache 2.0 |
+| Modelos WAF basados en regex/reglas | No aplica | No aplica | Detección WAF | Variable |
 
-La comparación cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada, ya que no se aportan resultados de modelos competidores sobre los mismos conjuntos de evaluación.
+Frente a ModernBERT-base, IronJean añade cabezas y pooling específicos de dominio HTTP y entrenamiento en seguridad, pero comparte tamaño y contexto. Frente a BERT-base clásico, la ventana de contexto es 16 veces mayor, lo que elimina el truncamiento en cuerpos grandes. No se dispone de datos de benchmarks de modelos WAF comparables publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las métricas reportadas (99,9994 % de accuracy, 0 falsos positivos) proceden del autor y de conjuntos de evaluación propios; no hay validación independiente ni comparación con benchmarks públicos de WAF.
-- El modelo solo declara soporte de inglés y francés; el rendimiento en otros idiomas no está caracterizado.
-- Riesgo de alucinación no aplicable por ser un clasificador, pero sí de falsos negativos ante ataques noveles no representados en el entrenamiento; la compuerta OOD mitiga parcialmente este riesgo sin eliminarlo.
-- La adaptación a protocolos muy específicos de una organización requerirá ajuste fino o WiSE-FT con telemetría propia.
-- El repositorio ocupa 14,5 GB, principalmente por las múltiples exportaciones ONNX; conviene descargar solo los artefactos necesarios.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad de validación en producción recae en el integrador.
-- El modelo debe desplegarse en modo sombra y calibrarse antes de activar bloqueos automáticos, dado el impacto de un falso positivo en disponibilidad.
+- Los resultados de benchmarks son autoinformados por el autor y no han sido verificados de forma independiente; deben tratarse con cautela.
+- El modelo es un clasificador, no un generador: no razona, no usa herramientas ni mantiene conversaciones.
+- Riesgo de falsos negativos ante ataques adversariales diseñados específicamente contra este modelo o ante distribuciones de tráfico muy distintas del entrenamiento.
+- Aunque declara 11 idiomas, la model card original lista solo `en` en el campo de idiomas de Hugging Face; conviene validar el rendimiento multilingüe en el dominio propio.
+- La compuerta OOD es fail-closed, lo que puede incrementar las alertas en tráfico legítimo poco frecuente.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte empresarial.
+- El tamaño del repositorio (16,5 GB) incluye múltiples exportaciones y artefactos, lo que puede complicar el despliegue si no se selecciona solo el formato necesario.
+- No hay información sobre sesgos específicos más allá de los inherentes a los datasets de seguridad utilizados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF
-- Playground interactivo: https://huggingface.co/spaces/Metabaron6/IronJean-v2-Playground
-- Modelo base ModernBERT: https://huggingface.co/answerdotai/ModernBERT-base
-- Discusión sobre vectores de ataque: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/1
-- Discusión sobre adaptación de dominio WAF: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/2
-- Discusión sobre la compuerta de energía de Helmholtz: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/5
+- Playground en vivo: https://huggingface.co/spaces/Metabaron6/IronJean-v2-Playground
+- Vectores de ataque soportados: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/1
+- Adaptación de dominio WAF: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/2
+- Calibración de energía y OOD: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/5
+- Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
 - ONNX Runtime: https://onnxruntime.ai/

@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Llama-3.1-8B-PDDL-CoT-Detailed es un ajuste fino (fine-tuning) del modelo cosmicishan/Llama-3.1-8B-PDDL-CoT-SFT, que a su vez deriva de la familia Llama 3.1 de Meta. Lo publica el usuario cosmicishan en Hugging Face y está especializado en la generación de planes en formato PDDL (Planning Domain Definition Language) mediante razonamiento en cadena de pensamiento (chain-of-thought). El problema que aborda es la traducción de descripciones de problemas de planificación en lenguaje natural a representaciones PDDL ejecutables, una tarea clásica en planificación automática (AI planning) que requiere tanto comprensión del lenguaje como rigor simbólico.
+Llama-3.1-8B-PDDL-CoT-Detailed es un ajuste fino (fine-tuning) del modelo cosmicishan/Llama-3.1-8B-PDDL-CoT-SFT, que a su vez deriva de la familia Llama 3.1 de Meta. Lo desarrolla el usuario cosmicishan y esta especializado en la generacion de PDDL (Planning Domain Definition Language) mediante razonamiento en cadena de pensamiento (chain-of-thought, CoT). El objetivo es que el modelo traduzca descripciones en lenguaje natural a dominios y problemas PDDL correctos, mostrando el razonamiento intermedio antes de emitir la solucion final.
 
-El modelo conserva la arquitectura transformer decoder-only de Llama 3.1 8B, con 8.030.261.248 parámetros totales en pesos safetensors, y se distribuye bajo la licencia Llama 3.1. El repositorio ocupa 16,1 GB y el acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+El modelo hereda la arquitectura transformer densa de Llama 3.1 8B, con 8.030.261.248 parametros y una ventana de contexto nativa de 128.000 tokens (segun las especificaciones publicadas de Llama 3.1 8B). El repositorio ocupa 16,1 GB en formato safetensors y se distribuye bajo licencia Llama 3.1, con acceso restringido que exige aceptar las condiciones en Hugging Face.
 
-Su relevancia actual reside en el uso de chain-of-thought para tareas de planificación simbólica, un ámbito donde los LLM generalistas suelen fallar por falta de estructura formal. Al estar construido sobre un modelo base de Meta, hereda sus capacidades generales de generación de texto, aunque la información publicada no detalla el proceso de entrenamiento ni los datos utilizados.
+Es relevante para investigadores y desarrolladores que trabajan en planificacion automatica, ya que aborda una tarea muy especifica (generacion de PDDL) donde los modelos generalistas suelen fallar por errores de sintaxis o de semantica. El ajuste incorpora el estilo "detailed", orientado a producir cadenas de razonamiento mas extensas antes de la salida PDDL. El modelo tiene un uso muy reducido (2 descargas, 0 likes) y no dispone de model card publica con detalles de entrenamiento ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1) |
+| Arquitectura | Transformer decoder-only (familia Llama 3.1) |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Llama 3.1 8B, sin confirmar en la ficha) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 128.000 tokens (heredado de Llama 3.1 8B; no confirmado en la model card) |
+| Tipos de cuantizacion | no disponible (repo en safetensors sin variantes GGUF/AWQ publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | llama3.1 |
-| Formato de pesos | safetensors |
+| Licencia | Llama 3.1 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura transformer decoder-only de Llama 3.1 8B, con atención por ventanas y las optimizaciones propias de la familia Llama 3.1 de Meta. Se trata de un ajuste fino sobre cosmicishan/Llama-3.1-8B-PDDL-CoT-SFT, que a su vez parte del modelo base Llama 3.1 8B. La información disponible no especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La arquitectura es la de Llama 3.1 8B: un transformer decoder-only denso con atencion por cabezas agrupadas (GQA), normalizacion RMSNorm y activacion SwiGLU. Sobre esta base se ha aplicado un ajuste fino supervisado (SFT) en dos etapas segun la cadena de modelos base declarada: primero cosmicishan/Llama-3.1-8B-PDDL-CoT-SFT y despues esta variante "Detailed". El sufijo CoT indica que el entrenamiento incluye ejemplos con cadenas de razonamiento previas a la salida PDDL, y "Detailed" sugiere cadenas de razonamiento mas largas o explicadas.
 
-La innovación declarada es el uso de chain-of-thought aplicado a la generación de PDDL, de modo que el modelo produce un razonamiento intermedio antes de emitir el dominio o el problema en formato PDDL. No se han publicado detalles sobre la estrategia de ajuste (LoRA, full fine-tuning, etc.), la composición de los datos de instrucciones ni las técnicas de alineación empleadas. Tampoco se documenta si se modificó la longitud de contexto respecto al modelo base.
+No se dispone de informacion publica sobre el dataset de entrenamiento (numero de tokens, composicion, proporciones de dominios frente a problemas PDDL), ni sobre el uso de RLHF, DPO u otras tecnicas de alineacion posteriores al SFT. Tampoco hay datos sobre innovaciones tecnicas adicionales mas alla del ajuste de instrucciones con CoT. Toda esta informacion debe considerarse "no disponible".
 
 ## Capacidades
 
-- Generación de texto y razonamiento en cadena de pensamiento (chain-of-thought) orientado a tareas de planificación.
-- Generación de dominios y problemas en formato PDDL a partir de descripciones en lenguaje natural.
-- Razonamiento multi-paso para descomponer un problema de planificación en predicados, acciones y objetivos.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: parcial, limitado al razonamiento CoT para planificación; no se documenta integración con frameworks de agentes.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (visión, audio, thinking mode explícito): no disponible.
+- Generacion de texto y razonamiento paso a paso mediante etiquetas think (chain-of-thought) antes de la respuesta final.
+- Generacion de PDDL: definicion de dominios (predicados, acciones, precondiciones, efectos) y de problemas (objetos, estado inicial, objetivo).
+- Traduccion de descripciones en lenguaje natural a representaciones formales de planificacion.
+- Razonamiento multi-paso orientado a tareas de planificacion clasica.
+- Generacion de texto general heredada del modelo base Llama 3.1 8B.
+- Soporte de tool calling y function calling: no confirmado especificamente en este ajuste, aunque el modelo base lo soporta.
+- Capacidades multilingues: no disponibles; el ajuste probablemente este centrado en ingles, pero no se confirma.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Generación de dominios PDDL: el modelo puede recibir una descripción textual de un entorno (por ejemplo, logística, robótica o scheduling) y producir el dominio PDDL con predicados y acciones, gracias a su ajuste específico sobre datos de planificación.
-- Formulación de problemas PDDL: a partir de un enunciado en lenguaje natural con objetos, estado inicial y objetivo, el modelo genera el fichero de problema listo para un planificador como Fast Downward o VAL.
-- Asistencia a investigadores en planificación automática: sirve como borrador inicial de modelos formales que el investigador revisa y corrige, reduciendo el tiempo de codificación manual de dominios.
-- Educación en IA simbólica: útil para generar ejemplos didácticos de dominios y problemas PDDL con razonamiento intermedio visible, lo que facilita explicar la traducción de lenguaje natural a lógica.
-- Prototipado de pipelines de planificación: integrado en un flujo que encadene generación PDDL, validación con VAL y ejecución en un planificador, permite experimentar con la traducción automática de especificaciones.
-- Generación de variantes de problemas para benchmarking: el modelo puede producir múltiples instancias PDDL de un mismo dominio para ampliar conjuntos de test en evaluación de planificadores.
-- Documentación técnica de dominios: puede redactar explicaciones en lenguaje natural del razonamiento seguido para llegar a un dominio PDDL, útil en informes y auditorías.
+- Generacion de dominios PDDL a partir de especificaciones en lenguaje natural: el modelo recibe una descripcion textual del entorno y produce el fichero de dominio con predicados y acciones, util para prototipar rapidamente modelos de planificacion.
+- Generacion de problemas PDDL para benchmarking: permite crear instancias de prueba a partir de descripciones de escenarios, acelerando la construccion de conjuntos de evaluacion para planificadores.
+- Ensenanza de planificacion automatica: las cadenas de razonamiento detalladas sirven como material didactico para explicar como se estructura un dominio y un problema PDDL.
+- Integracion en pipelines de investigacion en IA simbolica: el modelo puede actuar como traductor lenguaje natural a PDDL dentro de un sistema mayor que invoque un planificador externo (por ejemplo, Fast Downward) y valide la salida.
+- Asistencia a desarrolladores de sistemas de planificacion: genera borradores de dominios que el ingeniero revisa y corrige, reduciendo el tiempo de escritura manual de PDDL.
+- Generacion de datos sinteticos para entrenar otros modelos: las salidas CoT + PDDL pueden emplearse como corpus de entrenamiento o de evaluacion en tareas de traduccion a lenguajes formales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 16 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomiendan 20-24 GB o más para contextos largos.
-- VRAM estimada en cuantización de 8 bits: alrededor de 8-9 GB para pesos, con margen adicional para el contexto.
-- VRAM estimada en cuantización de 4 bits: alrededor de 5-6 GB para pesos, con margen adicional para el contexto.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para fp16 con contexto moderado; RTX 3090 (24 GB) también es viable en fp16 con contexto limitado.
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 en fp16; en GPUs de 8-12 GB requiere cuantización (4 u 8 bits) mediante llama.cpp, Ollama o similar.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag endpoints_compatible), y previsiblemente llama.cpp/Ollama/vLLM si se generan pesos GGUF o se sirve el modelo completo, aunque no se documenta explícitamente.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomiendan 20-24 GB o mas.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 8-9 GB de pesos; en 4 bits, en torno a 4,5-5 GB.
+- GPU recomendadas: A100 40/80 GB, H100 para despliegues concurrentes con contexto largo; RTX 4090 (24 GB) para FP16 en un solo usuario.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) en FP16 con contexto moderado, y en GPUs de 12-16 GB con cuantizacion de 8 o 4 bits.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible), vLLM; llama.cpp u Ollama requeririan conversion a GGUF, no publicada en el repo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-PDDL-CoT-Detailed | 8,03 B | no disponible | PDDL + chain-of-thought | llama3.1 | Gated en Hugging Face |
-| Llama 3.1 8B (Meta) | 8,03 B | 128 K (según ficha oficial de Meta) | Generación de texto general | llama3.1 | Abierto en Hugging Face |
-| cosmicishan/Llama-3.1-8B-PDDL-CoT-SFT | 8,03 B | no disponible | PDDL + chain-of-thought (modelo base del ajuste) | llama3.1 | Hugging Face |
+| cosmicishan/Llama-3.1-8B-PDDL-CoT-Detailed | 8,03 B | 128.000 (heredado) | PDDL + CoT | Llama 3.1 | Gated en HF |
+| cosmicishan/Llama-3.1-8B-PDDL-CoT-SFT | 8,03 B | 128.000 (heredado) | PDDL + CoT | Llama 3.1 | HF |
+| meta-llama/Llama-3.1-8B-Instruct | 8,03 B | 128.000 | Proposito general | Llama 3.1 | HF |
+| Mistral-7B-Instruct | 7,24 B | 32.000 | Proposito general | Apache 2.0 | HF |
 
-La comparación con alternativas especializadas en PDDL de otros autores no está disponible en la información proporcionada.
+La comparativa se limita a datos estructurales; no hay benchmarks publicados para este ajuste que permitan comparar calidad en generacion de PDDL frente a los modelos anteriores.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar las condiciones de Hugging Face, lo que puede retrasar o impedir el uso automatizado en pipelines.
-- Licencia Llama 3.1: impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los términos antes de desplegar en producción.
-- Sesgos: no documentados; al derivar de Llama 3.1 8B, puede heredar sesgos del modelo base, pero no se han publicado evaluaciones al respecto.
-- Riesgo de alucinación: especialmente relevante en PDDL, donde un dominio sintácticamente válido puede ser semánticamente incorrecto; se recomienda validar la salida con herramientas como VAL o un planificador antes de usarla.
-- Idiomas: no se especifican los idiomas soportados; el ajuste parece orientado a inglés por la naturaleza de los datasets de planificación, pero no está confirmado.
-- Contexto: no se documenta la longitud de contexto efectiva tras el ajuste; no se debe asumir la ventana de 128 K de Llama 3.1 sin verificación.
-- Datos de entrenamiento y benchmarks no publicados: impide evaluar la calidad real frente a alternativas y dificulta la reproducibilidad.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: sin validación comunitaria ni evidencia de uso en producción.
+- Riesgo de alucinacion: puede generar PDDL sintacticamente plausible pero semanticamente incorrecto (predicados no declarados, precondiciones imposibles); se recomienda validacion con un parser o planificador.
+- Sesgos: al derivar de Llama 3.1, hereda los sesgos del modelo base; no hay evaluacion especifica publicada.
+- Limitaciones de idioma: no se confirma el soporte multilingue del ajuste; probablemente este entrenado principalmente en ingles.
+- Licencia Llama 3.1: el uso comercial esta sujeto a la politica de uso aceptable de Meta y a requisitos de atribucion; conviene revisar las condiciones antes de desplegar.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatizacion de descargas en CI/CD.
+- Madurez: con 2 descargas y sin model card detallada, no hay evidencia de validacion externa; no se recomienda para produccion sin evaluacion propia.
+- Contexto: aunque el modelo base soporta 128.000 tokens, no se confirma que el ajuste mantenga ese rendimiento en contextos largos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cosmicishan/Llama-3.1-8B-PDDL-CoT-Detailed
 - Modelo base del ajuste: https://huggingface.co/cosmicishan/Llama-3.1-8B-PDDL-CoT-SFT
-- Modelo original Llama 3.1 8B de Meta: https://huggingface.co/meta-llama/Llama-3.1-8B
+- Modelo original Llama 3.1 8B: https://huggingface.co/meta-llama/Llama-3.1-8B
 - Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/

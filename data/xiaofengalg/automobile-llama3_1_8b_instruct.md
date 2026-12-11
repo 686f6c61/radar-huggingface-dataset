@@ -2,50 +2,55 @@
 
 ## Resumen
 
-Automobile-llama3_1_8B_instruct es un ajuste fino (fine-tuning) del modelo meta-llama/Llama-3.1-8B-Instruct orientado al dominio de la industria automovilistica. Lo desarrolla el usuario XiaofengAlg y esta publicado en Hugging Face con acceso restringido (gated), lo que obliga a aceptar las condiciones de la licencia Llama 3.1 antes de descargar los pesos. El modelo parte de la arquitectura transformer densa de Llama 3.1 con 8.030 millones de parametros y anade una capa de especializacion sectorial mediante entrenamiento supervisado sobre datasets de instrucciones del dominio del automovil.
+Automobile-llama3_1_8B_instruct es un ajuste fino (fine-tuning) supervisado del modelo meta-llama/Meta-Llama-3.1-8B-Instruct, desarrollado por XiaofengAlg y publicado en Hugging Face. El objetivo del modelo es especializar un LLM generalista de 8.000 millones de parametros en el dominio de la industria automovilistica, empleando para ello datasets de instrucciones sectoriales (BAAI/IndustryInstruction_Automobiles y BAAI/IndustryInstruction) y la herramienta Llama-Factory como marco de entrenamiento.
 
-La propuesta de valor es acotar el comportamiento del modelo base hacia tareas tipicas del sector: atencion al cliente de concesionarios, consultas tecnicas sobre vehiculos, interpretacion de manuales y terminologia especifica del automovil, en un contexto bilingue chino-ingles segun las etiquetas del repositorio. Al derivar de Llama 3.1 Instruct conserva la ventana de contexto de 128.000 tokens del modelo original, aunque el ajuste no documenta cambios en la arquitectura ni en el tokenizador.
+Se trata de un modelo bilingue chino-ingles (zh/en), segun los tags de la model card, orientado a conversacion y generacion de texto en contextos de automocion: consultas tecnicas, atencion al cliente del sector, documentacion de vehiculos o asistencia en concesionarios. Conserva la arquitectura transformer decoder-only del Llama 3.1 8B Instruct original, con 8.030.261.248 parametros totales y un repositorio de 16,1 GB en formato safetensors.
 
-El modelo es relevante para equipos que necesiten un asistente conversacional especializado en automocion sin recurrir a un LLM propietario, aunque su adopcion esta limitada por la escasez de documentacion publica: no hay model card detallada, no se publican benchmarks y el numero de descargas es cero en el momento de redactar esta ficha.
+Su relevancia actual es limitada pero concreta: demuestra el patron de especializacion vertical de un modelo abierto con licencia Llama 3.1 sobre un corpus industrial acotado. El acceso esta restringido (gated) en Hugging Face y el numero de descargas registrado es muy bajo (2), lo que sugiere un uso experimental o de nicho mas que un despliegue amplio en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Llama 3.1) |
+| Arquitectura | Transformer decoder-only (heredada de Llama 3.1 8B Instruct) |
 | Parametros totales | 8.030.261.248 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1; no verificada tras el fine-tuning) |
-| Tipos de cuantizacion | No disponible en el repositorio (pesos en safetensors en precision original); admite cuantizacion a 8 y 4 bits con herramientas estandar |
-| Idiomas soportados | Chino e ingles segun las etiquetas del repositorio; el modelo base soporta ademas otros idiomas, pero el ajuste no documenta su cobertura |
-| Licencia | Llama 3.1 Community License (acceso gated) |
-| Formato de pesos | safetensors |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Llama 3.1 8B Instruct soporta 128.000 tokens, pero la model card no lo confirma para este ajuste) |
+| Tipos de cuantizacion | no disponible (el repositorio solo publica safetensors en fp16/bf16; no se listan GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | chino e ingles (zh, en), segun los tags de la model card |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | safetensors (libreria transformers) |
+| Tamano del repositorio | 16,1 GB |
+| Modelo base | meta-llama/Meta-Llama-3.1-8B-Instruct |
+| Marco de entrenamiento | Llama-Factory |
+| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza integramente la arquitectura de Llama 3.1 8B Instruct: transformer decoder-only con atencion por grupos (GQA), RoPE para codificacion posicional, activacion SwiGLU y normalizacion RMSNorm. No se introduce ninguna modificacion estructural; el trabajo consiste en un ajuste fino supervisado (SFT) sobre el checkpoint Instruct original para especializarlo en el dominio del automovil.
+El modelo parte de la arquitectura de Llama 3.1 8B Instruct: un transformer decoder-only denso con atencion por grupos (GQA), activaciones SwiGLU y normalizacion RMSNorm, disenado por Meta para generacion de texto e instrucciones. El ajuste realizado por XiaofengAlg no modifica la topologia, sino que aplica un fine-tuning supervisado (SFT) sobre instrucciones del dominio automovilistico usando Llama-Factory.
 
-Los datos de entrenamiento declarados en las etiquetas son los datasets BAAI/IndustryInstruction_Automobiles e BAAI/IndustryInstruction, que contienen instrucciones y respuestas del ambito industrial y especificamente automovilistico. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, la existencia de fases de RLHF o DPO adicionales, ni hiperparametros como la tasa de aprendizaje o el numero de epocas. Tampoco se documenta si se aplico alguna tecnica de regularizacion para evitar el olvido catastrofico de las capacidades generales del modelo base.
+Los datos de entrenamiento provienen de los datasets BAAI/IndustryInstruction_Automobiles y BAAI/IndustryInstruction, orientados a instrucciones de industria. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron etapas de RLHF o DPO posteriores al SFT. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.); el modelo hereda las capacidades del base y anade la especializacion sectorial.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino e ingles, con especializacion en terminologia y casos del sector automovilistico.
-- Respuesta a consultas de atencion al cliente: dudas sobre modelos, equipamiento, mantenimiento y procesos de compra o postventa.
-- Interpretacion de documentacion tecnica del automovil (manuales, fichas de producto, normativa) en formato pregunta-respuesta.
-- Razonamiento multi-turno sobre el modelo base Llama 3.1 Instruct, incluyendo seguimiento de contexto conversacional.
-- Soporte de tool calling y function calling heredado del modelo base, aunque no se verifica que el ajuste lo preserve intacto.
-- Capacidades de codigo y matematicas del modelo base, potencialmente degradadas por el fine-tuning sectorial.
-- Capacidades multilingues limitadas al chino y al ingles segun la documentacion disponible.
+- Generacion de texto conversacional multi-turno en chino e ingles, con enfasis en terminologia y contextos de automocion.
+- Respuesta a consultas tecnicas del sector: especificaciones de vehiculos, mantenimiento, componentes y procedimientos.
+- Razonamiento e instrucciones generales heredadas del modelo base Llama 3.1 8B Instruct.
+- Generacion de codigo y matematicas basicas, segun las capacidades del base (no validadas especificamente para este ajuste).
+- Soporte de tool calling y function calling: heredado del base, aunque no se documenta ni valida en la model card.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para este ajuste.
+- Capacidades multilingues limitadas a zh/en segun los tags; el resto de idiomas del base no se garantiza tras el fine-tuning.
+- No se documentan capacidades de vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Atencion al cliente en concesionarios y portales de marca: el modelo puede gestionar conversaciones multi-turno sobre modelos, versiones y equipamiento, apoyandose en la ventana de contexto de 128.000 tokens del modelo base para incorporar catalogos completos en el prompt.
-- Asistente de postventa: resolucion de dudas sobre mantenimiento, intervalos de servicio y piezas, usando el ajuste sectorial para responder con terminologia correcta.
-- Soporte a comerciales: generacion de resumenes y comparativas de vehiculos a partir de fichas tecnicas introducidas en el contexto, reduciendo el tiempo de preparacion de propuestas.
-- Extraccion y normalizacion de datos de anuncios de vehiculos: clasificacion y estructuracion de descripciones de segunda mano en campos como marca, modelo, motorizacion y kilometraje.
-- Chatbot embebido en apps de marca: despliegue en servidores con GPU de gama media gracias a los 8.000 millones de parametros, con cuantizacion a 4 bits para reducir requisitos de VRAM.
-- Generacion de contenido editorial del sector: borradores de articulos, descripciones de producto y respuestas a preguntas frecuentes con vocabulario especializado.
-- Formacion interna: simulacion de conversaciones con clientes para entrenar a personal de ventas, usando el modelo como interlocutor especializado.
+- Atencion al cliente en concesionarios y talleres: el modelo puede gestionar conversaciones multi-turno sobre modelos de vehiculos, plazos de entrega o incidencias, aprovechando el ajuste sobre instrucciones del sector automovilistico.
+- Asistencia tecnica a mecanicos: consultas sobre procedimientos de reparacion, interpretacion de codigos de averia o especificaciones de piezas, con respuestas en chino o ingles.
+- Generacion de documentacion de producto: redaccion de fichas tecnicas, manuales de usuario o descripciones de equipamiento a partir de instrucciones breves.
+- Chatbot para portales de compraventa de vehiculos: respuestas a preguntas frecuentes de compradores sobre caracteristicas, consumos o comparativas entre modelos.
+- Soporte interno para equipos comerciales: resumen y explicacion de normativa, garantias o planes de mantenimiento en el contexto de la industria.
+- Prototipado rapido de asistentes verticales: al estar basado en Llama 3.1 8B, puede desplegarse con vLLM, TGI o llama.cpp para validar un producto de nicho antes de invertir en un modelo mayor.
+- Traduccion tecnica zh-en de material automovilistico: aprovecha el caracter bilingue del ajuste para pares de frases del dominio.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +58,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 16 GB en FP16/BF16 (pesos de 8.000 millones de parametros), unos 8-9 GB en cuantizacion de 8 bits y unos 5-6 GB en 4 bits, mas el espacio para la cache KV segun la longitud de contexto.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegues con contexto largo y alto throughput; L40S o A10G para servicio en produccion con cuantizacion; RTX 4090 (24 GB) para FP16 en un solo dispositivo.
-- Cabe en GPU de consumo: si, en RTX 3090, RTX 4090 y GPUs con 16 GB o mas en cuantizacion de 8 o 4 bits; en 8 GB solo con cuantizacion agresiva y contexto reducido.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama y transformers con accelerate; al ser un modelo Llama 3.1 estandar, es compatible con todo el ecosistema habitual.
-- Latencia y throughput: no disponibles; no se han publicado mediciones para este ajuste concreto.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 16 GB solo para pesos, mas overhead de KV cache y activaciones; en la practica se recomiendan 24 GB o mas.
+- Cuantizacion a 8 bits: alrededor de 8-9 GB de VRAM; a 4 bits: alrededor de 5-6 GB, aunque no se publican versiones GGUF oficiales y habria que generarlas a partir de los safetensors.
+- GPU recomendadas: A100 40/80 GB o H100 para despliegue concurrente con contexto largo; RTX 4090 (24 GB) para inferencia en fp16 de una sola instancia; RTX 3090 o 4080 para cuantizaciones de 8 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 en fp16 y en GPUs de 8-12 GB con cuantizacion 4 bits generada por el usuario.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag tgi), vLLM y llama.cpp/Ollama previa conversion a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Especializacion | Disponibilidad |
 |---|---|---|---|---|---|
-| Automobile-llama3_1_8B_instruct | 8.030 M | 128.000 (heredado) | Automocion | Llama 3.1 Community | Gated en Hugging Face |
-| meta-llama/Llama-3.1-8B-Instruct | 8.030 M | 128.000 | General | Llama 3.1 Community | Gated en Hugging Face |
-| Qwen2.5-7B-Instruct | 7.600 M | 128.000 | General, multilingue | Apache 2.0 (segun version) | Publico |
-| Mistral-7B-Instruct-v0.3 | 7.250 M | 32.000 | General | Apache 2.0 | Publico |
+| Automobile-llama3_1_8B_instruct | 8,03 B | no disponible (base: 128k) | llama3.1 | Automocion (zh/en) | Gated en HF, 2 descargas |
+| meta-llama/Meta-Llama-3.1-8B-Instruct | 8,03 B | 128.000 tokens | llama3.1 | Generalista | Publico en HF |
+| Modelos Llama 3.1 8B ajustados por comunidad (p. ej. variantes medicas o legales) | ~8 B | 128.000 tokens | llama3.1 | Verticales distintos | Variable, generalmente publicos |
 
-La comparativa se limita a caracteristicas estructurales porque no hay benchmarks publicados de este ajuste. Frente a los modelos generalistas, la ventaja es la especializacion sectorial; la desventaja es la ausencia de evaluacion publica y la licencia Llama, mas restrictiva que Apache 2.0.
+La comparativa directa con alternativas del mismo nicho (LLMs especializados en automocion) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card detallada: no se documentan datos de entrenamiento, hiperparametros ni evaluaciones, lo que dificulta estimar la calidad real del ajuste.
-- Riesgo de olvido catastrofico: el fine-tuning sobre un dataset de dominio puede degradar capacidades generales del modelo base (codigo, matematicas, otros idiomas) sin que se haya publicado una evaluacion al respecto.
-- Riesgo de alucinacion en datos tecnicos: especificaciones de vehiculos, precios o normativa pueden generarse de forma incorrecta; es imprescindible validar contra fuentes oficiales.
-- Sesgos desconocidos: no se ha auditado el dataset de instrucciones ni el comportamiento del modelo en temas sensibles.
-- Cobertura idiomatica limitada: las etiquetas solo declaran chino e ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior al del modelo base.
-- Licencia Llama 3.1 Community: impone restricciones de uso comercial, obligaciones de atribucion y un limite de 700 millones de usuarios mensuales para productos derivados; es necesario revisar los terminos antes de desplegar.
-- Acceso gated: la descarga requiere aceptar condiciones en Hugging Face, lo que anade friccion a pipelines automatizados.
-- Actividad nula: cero descargas y cero likes en el momento de la ficha, sin senales de mantenimiento o soporte por parte del autor.
+- Sesgos conocidos: no documentados; al heredar el base y entrenarse sobre un corpus industrial acotado, puede reproducir sesgos de ese corpus y del Llama 3.1 original.
+- Riesgo de alucinacion: alto en datos tecnicos precisos (referencias de piezas, normativa, especificaciones), ya que no se documenta validacion factual del ajuste.
+- Limitaciones de contexto e idioma: solo se declaran zh/en; el rendimiento en castellano u otros idiomas no esta garantizado y puede degradarse respecto al base.
+- Licencia: Llama 3.1 Community License, con restricciones de uso comercial (clausula de 700 millones de usuarios mensuales, requisitos de atribucion y prohibiciones de uso). Revisar antes de produccion.
+- Acceso restringido: el modelo es gated en Hugging Face y requiere aceptar condiciones; no es descargable de forma anonima.
+- Madurez: 2 descargas y 0 likes en el momento de la consulta; sin benchmarks publicados ni validacion independiente. No recomendable como dependencia critica de produccion sin evaluacion propia.
+- No se publican cuantizaciones oficiales ni artefactos GGUF; el despliegue eficiente requiere conversion manual.
+- No se documenta soporte verificado de tool calling ni de agentes multi-paso en este ajuste concreto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/XiaofengAlg/Automobile-llama3_1_8B_instruct
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct
 - Dataset BAAI/IndustryInstruction_Automobiles: https://huggingface.co/datasets/BAAI/IndustryInstruction_Automobiles
 - Dataset BAAI/IndustryInstruction: https://huggingface.co/datasets/BAAI/IndustryInstruction
-- Licencia Llama 3.1: https://www.llama.com/llama3_1/license/
+- Llama-Factory (marco de entrenamiento): https://github.com/hiyouga/LLaMA-Factory
+- Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/

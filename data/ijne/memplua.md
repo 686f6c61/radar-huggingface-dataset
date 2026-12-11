@@ -2,84 +2,83 @@
 
 ## Resumen
 
-`ijne/memplua` es un modelo publicado en Hugging Face por el usuario `ijne` bajo licencia Apache 2.0. Se trata de un repositorio con 0 descargas y 0 likes en el momento de la consulta, creado el 21 de septiembre de 2026 y actualizado el mismo dia, lo que indica una publicacion reciente y sin traccion comunitaria registrada.
+memplua es un modelo de lenguaje publicado en Hugging Face por el usuario ijne bajo licencia Apache 2.0. El repositorio contiene 4.022.468.096 parametros (aproximadamente 4.000 millones) en formato safetensors, con un tamano total de 11,2 GB, lo que sugiere pesos en precision de 16 bits o una mezcla de precisiones. El modelo se distribuye tambien en formato ONNX y GGUF, lo que facilita su despliegue en entornos de inferencia locales y en pipelines compatibles con endpoints.
 
-La model card del autor no contiene informacion tecnica: se limita a la declaracion de licencia (`license: apache-2.0`). No se especifican arquitectura, numero de parametros, longitud de contexto, idiomas, pipeline de inferencia ni datos de entrenamiento. El unico dato cuantitativo objetivo disponible es el tamano del repositorio, 2,8 GB, que es coherente con pesos en fp16 de un modelo de aproximadamente 1.000-1.500 millones de parametros, o con un modelo mayor cuantizado a 4 bits, aunque esta correspondencia no esta confirmada por el autor.
+La model card publicada es practicamente vacia: unicamente declara la licencia Apache 2.0. No se especifica arquitectura, contexto, datos de entrenamiento, idiomas ni capacidades. El tag "conversational" indica que esta orientado a dialogos, pero no hay documentacion que lo respalde mas alla de esa etiqueta. Con solo 9 descargas y 0 likes en el momento de la consulta, se trata de un modelo de muy baja adopcion y sin validacion externa conocida.
 
-Dado que no hay documentacion publica ni resultados de evaluacion, esta ficha no puede validar ninguna capacidad concreta del modelo. Cualquier uso en produccion requeriria inspeccionar directamente los archivos del repositorio, el `config.json` y la tokenizer antes de sacar conclusiones. Los resultados de busqueda web asociados a esta consulta no guardan relacion alguna con el modelo: todos ellos tratan sobre incidencias de la plataforma Steam (errores de `steam_api.dll`, codigos de error 102, politicas de reembolso) y no aportan informacion tecnica.
+Por su tamano, encaja en la categoria de modelos de ~4B parametros, un rango habitual para inferencia en GPU de consumo y para tareas de generacion de texto y conversacion. No obstante, la ausencia de benchmarks, de ficha tecnica y de documentacion hace imposible evaluar su calidad real sin pruebas propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (el repositorio ocupa 2,8 GB; estimacion no confirmada de 1.000-1.500 millones en fp16) |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos en ONNX y GGUF, sin detallar variantes) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (el tamano del repositorio es compatible con safetensors o binarios PyTorch, sin confirmar) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX, GGUF |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card publicada por el autor unicamente contiene el campo de licencia, sin descripcion de la arquitectura, del tokenizador, del corpus de entrenamiento, del numero de tokens procesados ni de si se aplicaron tecnicas de ajuste como SFT, RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o cualquier otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
-Tampoco se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, capas MoE, arquitectura hibrida SSM, etc.). El unico indicio estructural es el tamano del repositorio (2,8 GB) y la etiqueta `region:us`, que hace referencia a la region de almacenamiento y no aporta informacion sobre el diseno del modelo.
+El unico dato estructural disponible es el recuento de parametros (4.022.468.096) obtenido de los pesos en safetensors, y el tamano del repositorio (11,2 GB), que es coherente con un modelo de ese tamano almacenado en precision de 16 bits o con multiples formatos de exportacion incluidos. Cualquier afirmacion adicional sobre el entrenamiento seria especulativa.
 
 ## Capacidades
 
-No disponible. La informacion proporcionada no incluye ninguna descripcion funcional del modelo, por lo que no es posible confirmar:
-
-- Generacion de texto, razonamiento, codigo, matematicas o vision.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Cobertura multilingue.
-- Modos especiales como thinking mode, entrada de audio o procesamiento de imagenes.
-
-El campo `pipeline` de Hugging Face aparece como no disponible, de modo que ni siquiera se puede confirmar que el modelo sea de generacion de texto. Cualquier afirmacion al respecto seria especulativa.
+- Generacion de texto y conversacion: el tag "conversational" sugiere uso en dialogos, aunque no hay documentacion que detalle el formato de prompt ni el comportamiento esperado.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; no se declaran idiomas en la ficha.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de codigo y matematicas: no disponible; sin benchmarks ni ejemplos que lo confirmen.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer la arquitectura, el tamano real, la longitud de contexto ni las capacidades verificadas del modelo. Los escenarios que se listan a continuacion son condicionales: solo serian aplicables si la inspeccion directa del repositorio confirma que se trata de un modelo de lenguaje causal con pesos completos y tokenizer funcional.
-
-- Generacion de texto asistida: uso como base para resumen o redaccion, siempre que se confirme el soporte de idioma castellano y una ventana de contexto suficiente.
-- Clasificacion y etiquetado de documentos: ajuste fino supervisado sobre un modelo de 1.000-1.500 millones de parametros es viable en una unica GPU consumer.
-- Extraccion de informacion estructurada: requiere verificar previamente la calidad de la tokenizacion y el soporte de plantillas de chat.
-- Prototipado e investigacion: el tamano reducido del repositorio permitiria iterar rapidamente en entornos academicos.
-- Despliegue en edge o local: solo si el formato de pesos es compatible con llama.cpp u Ollama, algo que no se ha confirmado.
-- Chat conversacional: no verificable, ya que se desconoce si el modelo ha recibido ajuste por instrucciones.
-
-En todos los casos, la recomendacion es tratar el repositorio como material sin validar y ejecutar una bateria de pruebas propias antes de considerarlo para cualquier aplicacion.
+- Prototipado de chatbots conversacionales: por su tamano de ~4B parametros y su tag "conversational", puede usarse como base para experimentar con dialogos multi-turno en entornos de desarrollo, siempre validando la calidad con pruebas propias.
+- Inferencia local en estaciones de trabajo: los formatos GGUF y ONNX permiten ejecutarlo con llama.cpp u ONNX Runtime en equipos con GPU de consumo, útil para experimentacion sin depender de la nube.
+- Evaluacion comparativa interna: sirve como candidato adicional en pruebas A/B frente a otros modelos de ~4B para tareas de generacion de texto, dado su licencia permisiva.
+- Fine-tuning ligero: con licencia Apache 2.0 y 4B parametros, es viable aplicar LoRA o QLoRA sobre el para adaptarlo a dominios concretos, aunque sin documentacion sobre la arquitectura el proceso requiere inspeccion previa de los pesos.
+- Despliegue en pipelines compatibles con endpoints: el tag "endpoints_compatible" indica que puede integrarse en infraestructuras de inferencia estandar, util para pruebas de integracion.
+- Educacion e investigacion: por su tamano manejable y licencia abierta, puede emplearse en cursos o experimentos sobre cuantizacion y despliegue de LLM, con la advertencia de que no hay garantias de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K, BBH ni de ninguna otra evaluacion, y los resultados de busqueda web obtenidos no contienen datos tecnicos sobre este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende del numero real de parametros y de la cuantizacion, datos que no se han publicado. Como referencia puramente orientativa, un repositorio de 2,8 GB en fp16 corresponderia a un modelo que cabria en GPUs con 8 GB de VRAM; si los pesos estuvieran en un formato de mayor precision o el modelo fuese mayor, el requisito aumentaria.
-- GPU recomendadas: no disponible. No se puede recomendar un perfil de hardware sin confirmar el tamano y el formato de pesos.
-- Cabe en GPU consumer: no confirmado, aunque el tamano del repositorio sugiere que seria probable en tarjetas con 8-12 GB de VRAM si los pesos estan en fp16.
-- Opciones de despliegue: no disponibles. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI, Transformers ni ningún otro runtime.
+- VRAM estimada para inferencia: en FP16, aproximadamente 8 GB solo para los pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits, unos 4-5 GB; en 4 bits, unos 2,5-3 GB (estimaciones teoricas a partir del recuento de parametros, no confirmadas por el autor).
+- GPU recomendadas: una RTX 3090 o RTX 4090 (24 GB) permite FP16 con holgura; una RTX 3060 de 12 GB o superior es suficiente para cuantizaciones de 8 y 4 bits; para despliegue en servidor, A100 o H100 si se requiere alto throughput.
+- Cabe en GPU de consumo: si, previsiblemente en modelos con 8 GB o mas de VRAM usando cuantizacion.
+- Opciones de despliegue: llama.cpp u Ollama para los pesos GGUF, ONNX Runtime para los pesos ONNX, y vLLM o TGI si los pesos safetensors son compatibles con transformers (no confirmado).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Sin conocer el numero de parametros, la arquitectura, la longitud de contexto ni el rendimiento del modelo, no es posible establecer una comparacion rigurosa con alternativas de la misma categoria. La unica caracteristica confirmada, la licencia Apache 2.0, es comun a una amplia mayoria de modelos abiertos actuales y no permite acotar un grupo de comparacion.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| memplua | 4.022.468.096 | no disponible | Apache 2.0 | Hugging Face (9 descargas) | Sin documentacion ni benchmarks |
+| Qwen2.5-3B | ~3.100 millones | 32.768 tokens (version base) | Apache 2.0 | Hugging Face, ampliamente adoptado | Documentacion completa y benchmarks publicados |
+| Llama 3.2 3B | ~3.200 millones | 128.000 tokens | Llama 3.2 Community License | Hugging Face, muy adoptado | Benchmarks publicados; licencia con restricciones |
+| Phi-3.5-mini | ~3.800 millones | 128.000 tokens | MIT | Hugging Face, muy adoptado | Benchmarks publicados; orientado a razonamiento |
+
+La comparacion se limita a parametros, contexto, licencia y disponibilidad, ya que no existen datos de rendimiento de memplua. Frente a estas alternativas, memplua carece de la documentacion y validacion que ofrecen los modelos establecidos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe el modelo, sus datos de entrenamiento ni sus limitaciones. Esto impide evaluar riesgos de sesgo o de alucinacion.
-- Sesgos conocidos: no disponible. No se ha publicado informacion sobre la composicion del corpus de entrenamiento.
-- Riesgo de alucinacion: no evaluado. No existen pruebas publicadas ni resultados de benchmarks.
-- Limitaciones de contexto o idioma: no disponible. Se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y se indiquen los cambios. Al no existir fichero de condiciones adicionales conocido, no se identifican restricciones especificas mas alla de las habituales de esta licencia.
-- Advertencia para produccion: un modelo con 0 descargas y 0 likes carece de validacion por parte de la comunidad. No se recomienda su uso en produccion sin una auditoria previa del repositorio, incluida la revision del `config.json`, del tokenizer y de la integridad de los pesos.
-- Trazabilidad: se desconoce si el repositorio contiene pesos completos, adaptadores, un modelo destilado o archivos auxiliares que justifiquen los 2,8 GB.
+- Ausencia total de documentacion: no hay informacion sobre arquitectura, datos de entrenamiento, contexto ni formato de prompt, lo que dificulta su uso en produccion.
+- Riesgo de alucinacion: desconocido, pero sin benchmarks ni evaluaciones publicadas no puede descartarse un comportamiento deficiente.
+- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento no es posible evaluar sesgos.
+- Limitaciones de contexto e idioma: no disponibles; no se declaran idiomas soportados ni longitud de contexto.
+- Licencia: Apache 2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte.
+- Adopcion minima: 9 descargas y 0 likes indican ausencia de validacion por parte de la comunidad; conviene tratar el modelo como experimental.
+- Compatibilidad: la presencia de formatos ONNX y GGUF sugiere exportaciones, pero sin confirmacion de que los pesos safetensors carguen directamente en transformers.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ijne/memplua
-- Pagina del autor en Hugging Face: https://huggingface.co/ijne
-- Paper, blog, repositorio o demo: no disponible. La busqueda web realizada no devolvio ningun enlace relacionado con el modelo; todos los resultados correspondian a foros y articulos sobre la plataforma Steam, sin conexion con `ijne/memplua`.
+- Modelo en Hugging Face: https://huggingface.co/ijne/memplua
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

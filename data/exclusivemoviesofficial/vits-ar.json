@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "ExclusiveMoviesOfficial/vits-ar",
+  "slug": "exclusivemoviesofficial-vits-ar",
+  "author": "ExclusiveMoviesOfficial",
+  "url": "https://huggingface.co/ExclusiveMoviesOfficial/vits-ar",
+  "created_at": "2026-12-06T10:36:39.000Z",
+  "updated_at": "2026-12-09T05:55:24.000Z",
+  "license": "afl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "safetensors",
+    "vits",
+    "text-to-speech",
+    "ar",
+    "dataset:mozilla-foundation/common_voice_17_0",
+    "dataset:wasmdashai/db-arabic-f1-nn",
+    "license:afl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 36284784,
+  "parameters_human": "36.3M",
+  "storage_bytes": 145231480,
+  "storage_human": "145 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

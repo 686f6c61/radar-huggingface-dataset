@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Predibase-T2T-32B-RFT-GGUF",
+  "slug": "mradermacher-predibase-t2t-32b-rft-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Predibase-T2T-32B-RFT-GGUF",
+  "created_at": "2025-03-19T10:05:54.000Z",
+  "updated_at": "2026-12-11T02:37:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:predibase/Predibase-T2T-32B-RFT",
+    "base_model:quantized:predibase/Predibase-T2T-32B-RFT",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 64,
+  "trending_score": 0,
+  "parameters": 32763876352,
+  "parameters_human": "32.76B",
+  "storage_bytes": 224000857312,
+  "storage_human": "224.0 GB",
+  "context_length": 32768,
+  "base_model": "predibase/Predibase-T2T-32B-RFT",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Literary speaker attribution, Ettin 150M es un modelo encoder de 150 millones de parámetros especializado en una tarea muy concreta: determinar qué personaje pronuncia cada línea de diálogo en una novela en inglés, o bien declarar que no lo sabe. Lo desarrolla el usuario chakibmed como componente del modelo de atribución de hablantes de Whisperbook, un lector de audiolibros offline que asigna una voz distinta a cada personaje. El modelo no genera texto: es un ranker de token-classification que puntúa cada nombre de un elenco cerrado para cada intervención.
+Whisperbook Ettin 150M speaker ranker es un modelo de clasificación de tokens (token-classification) especializado en la atribución de hablantes en diálogos literarios en inglés. Lo desarrolla chakibmed como componente del proyecto Whisperbook, una aplicación de lectura asistida que identifica qué personaje pronuncia cada línea de diálogo en una novela. El modelo parte del encoder Ettin 150M de JHU CLSP y se ha ajustado fino sobre escenas derivadas del Project Dialogism Novel Corpus (PDNC).
 
-La relevancia del modelo está en su enfoque de despliegue: se distribuye en dos packs ONNX, uno para CPU genérica y otro optimizado para la NPU Hexagon v73 de los Snapdragon, de modo que toda la inferencia ocurre en el dispositivo sin red. El pack NPU acelera el procesamiento de un libro completo entre 5,8 y 6,3 veces respecto al pack CPU, con menos de la mitad de memoria pico.
+El problema que resuelve es concreto: en narrativa literaria, muchas acotaciones de diálogo ("dijo ella", "respondió el anciano") son ambiguas o inexistentes, y los sistemas basados en reglas no alcanzan a resolverlas. Este ranker recibe una escena preparada con una lista de personajes candidatos y puntúa cada nombre (más una opción "nadie") para cada span de diálogo no resuelto, dejando como desconocidas las atribuciones de baja confianza.
 
-Se apoya en el encoder Ettin 150M de jhu-clsp (licencia MIT) y se ha afinado sobre escenas de 20 novelas de dominio público etiquetadas con el corpus PDNC. La ventana de contexto efectiva es de 2.048 tokens por escena, con un elenco máximo de 40 nombres y un máximo de 4.000 caracteres de texto de escena.
+Es relevante por su enfoque de despliegue en dispositivo: se distribuye en formatos ONNX (CPU), QNN para Hexagon NPU (Snapdragon v73) y DLC para GPU Adreno, con artefactos verificables por SHA-256 y umbrales calibrados por perfil. Con 150M parámetros y contexto operativo de hasta 2.048 tokens, prioriza la precisión de las atribuciones emitidas sobre la cobertura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (Ettin 150M) afinado como ranker con cabezas de pooling y clasificación |
-| Parametros totales | 150M (modelo base); pack CPU ONNX de 603.161.133 bytes |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens por escena (truncado); escena de hasta 4.000 caracteres, dos bloques de contexto y elenco de hasta 40 nombres |
-| Tipos de cuantizacion | fp32 en el pack CPU; W8A16 en los bloques de atención y MLP del pack NPU (residual stream en fp32) |
-| Idiomas soportados | en (inglés) |
-| Licencia | MIT (pesos); etiquetas de entrenamiento CC BY 4.0 (PDNC) |
-| Formato de pesos | ONNX (ranker-fp32.onnx, heads.onnx, emb.f32, norms.f32) y tokenizer.json de Ettin |
+| Arquitectura | Transformer encoder (Ettin 150M), ajustado como ranker de clasificación de tokens |
+| Parametros totales | 150M (modelo base Ettin 150M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 2.048 tokens (buckets de 1.024, 1.536 y 2.048 en los packs NPU/GPU) |
+| Tipos de cuantizacion | FP32 (ONNX CPU), W8A16 (NPU Hexagon v73), FP16 (GPU Adreno) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MIT (pesos); anotaciones de entrenamiento CC BY 4.0 |
+| Formato de pesos | ONNX, DLC (QNN GPU), binarios de contexto QNN para HTP, ficheros emb.f32 y norms.f32 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder Ettin 150M y se reentrena como ranker para atribución de hablantes. La entrada combina un encabezado con el elenco de nombres del escenario y el texto de la escena, tokenizado con el tokenizer de Ettin y truncado a 2.048 tokens. Sobre esa representación se aplican cinco matrices de pooling que seleccionan los tokens de cada span de diálogo, de su párrafo, de cada nombre del encabezado y de las menciones de cada nombre en la escena, más doce variables categóricas (`facts`) por par span-nombre y un indicador de mención. La salida es un vector de logits de forma [S, R+1], donde la última columna representa la clase "nadie".
+El modelo es un ajuste fino del encoder Ettin 150M (jhu-clsp/ettin-encoder-150m) sobre escenas derivadas del PDNC. La tarea es un ranking: para cada span de diálogo no resuelto, el modelo puntúa los nombres del reparto de la escena junto con un candidato "nadie", y el sistema Cast aplica un umbral de corte para decidir si se emite una atribución o se deja como desconocida. El tokenizador es el de Ettin, sin modificar.
 
-El entrenamiento usa escenas de 20 novelas de dominio público etiquetadas por el Project Dialogism Novel Corpus: 16 novelas para entrenamiento, *The Age of Innocence* para validación y fijación del umbral, y tres para test. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron RLHF o DPO; al tratarse de una tarea de clasificación supervisada, no cabe esperar alineamiento por preferencias. La innovación técnica destacable es la separación en dos packs de despliegue con umbrales calibrados por separado (0,977 en CPU y 0,974 en NPU) y la ejecución del encoder en la NPU Hexagon en tres buckets de longitud de secuencia (1.024, 1.536 y 2.048 tokens).
+El conjunto de entrenamiento usó dieciséis novelas para entrenamiento, una para validación y selección de umbral, y tres para test. No se detalla en la información disponible el número de tokens de entrenamiento ni si hubo RLHF o DPO; el pipeline declarado es token-classification sobre el dataset chakibmed/literary-speaker-attribution-pdnc. La innovación principal no está en la arquitectura sino en el empaquetado para dispositivo: el pack NPU divide el encoder en 22 bloques de atención y 22 de MLP ejecutados en W8A16 en el Hexagon v73, con el flujo residual en FP32 en CPU y las cabezas en ONNX Runtime; el pack GPU ejecuta el encoder completo en FP16 en Adreno mediante QNN, con kernels compilados en el teléfono al primer arranque.
 
 ## Capacidades
 
-- Atribución de hablante por línea de diálogo en novelas en inglés, eligiendo entre un elenco cerrado de hasta 40 nombres o la clase "nadie".
-- Abstención explícita: solo asigna nombre cuando la probabilidad del mejor candidato supera el umbral del perfil; en caso contrario la línea queda como desconocida.
-- Puntuación de candidatos por escena con contexto de párrafo y menciones previas del nombre en el texto.
-- Inferencia totalmente offline en dispositivo, sin llamadas de red.
-- Ejecución en CPU genérica vía ONNX Runtime y en NPU Hexagon v73 de Snapdragon vía QAIRT 2.44.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés; no se documentan otros idiomas.
+- Atribución de hablante en diálogos literarios: puntúa nombres candidatos de un reparto contra spans de diálogo no resueltos.
+- Opción de abstención: incluye un candidato "nadie" y umbrales por perfil para dejar líneas como desconocidas.
+- Clasificación de tokens sobre texto de escena con contexto de hasta 2.048 tokens.
+- Ejecución en dispositivo: variantes CPU (ONNX Runtime), NPU (Hexagon v73, QAIRT 2.44) y GPU (Adreno, QAIRT 2.52).
+- Verificación de integridad: artefactos con digests SHA-256 fijados para Cast y Android.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido; es un modelo especializado de una sola tarea.
+- Capacidad multilingüe: no disponible; solo inglés.
 
 ## Casos de uso
 
-- Lectores de audiolibros con voces por personaje: el modelo identifica el hablante de cada línea de diálogo para que el motor TTS asigne la voz correcta, ejecutándose en el propio teléfono sin conexión y con latencia despreciable gracias al pack NPU.
-- Análisis literario automatizado: extracción de la estructura de diálogo de una novela (quién habla, cuánto y en qué escenas) para estudios de estilometría o humanidades digitales, con la ventaja de que las líneas dudosas quedan marcadas como desconocidas en lugar de atribuirse erróneamente.
-- Preparación de corpus para TTS y doblaje: etiquetado previo de diálogos de obras de dominio público para generar audiolibros o dramatizaciones, aprovechando la precisión alta (0,985-0,986) sobre las líneas que el modelo sí nombra.
-- Herramientas de lectura accesible: resaltado o coloreado de intervenciones por personaje en lectores de eBooks para usuarios con dificultades de seguimiento de diálogo, con todo el procesamiento local y sin enviar el texto a servidores.
-- Etiquetado asistido de datos: generación de propuestas de atribución para anotadores humanos en proyectos de corpus literario, reduciendo el trabajo manual y dejando explícitas las líneas no resueltas.
-- Filtrado y control de calidad en pipelines editoriales: detección de diálogos sin atribuir o mal atribuidos en digitalizaciones de novelas antes de su publicación o conversión a otros formatos.
-- Despliegue en dispositivos de gama media: el pack CPU (ONNX Runtime, fp32) permite ejecutar el modelo en cualquier teléfono u ordenador, y el pack NPU en Snapdragon con Hexagon v73, lo que habilita aplicaciones móviles sin backend.
+- Lectura asistida en aplicaciones móviles: integrar el pack NPU en una app Android de lectura para etiquetar automáticamente quién habla en cada línea de diálogo, con un rendimiento 5,8 a 6,3 veces superior al pack CPU en un Nothing Phone (3) y menos de la mitad de memoria pico.
+- Preparación de audiolibros y dramatizaciones: usar las atribuciones de hablante para asignar voces distintas a cada personaje antes de la síntesis de voz, dejando sin asignar las líneas de baja confianza.
+- Análisis literario y humanidades digitales: procesar corpus de novela victoriana y comparar patrones de diálogo entre personajes, con la ventaja de que el modelo se abstiene en lugar de forzar atribuciones dudosas.
+- Anotación asistida de corpus: generar propuestas de atribución sobre textos no anotados para que revisores humanos validen solo las líneas de alta confianza, reduciendo el coste de anotación manual.
+- Investigación sobre el PDNC: reproducir y extender experimentos de atribución de citas usando el modelo como baseline entrenado sobre escenas derivadas del corpus.
+- Despliegue offline en dispositivos de gama alta Snapdragon: distribuir la funcionalidad sin conexión ni servidores, con artefactos verificables por SHA-256 y umbrales específicos por backend.
+- Integración en pipelines de preprocesado editorial: enriquecer manuscritos con metadatos de hablante antes de la publicación o de la conversión a formatos interactivos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Conjunto |
-|---|---|---|
-| Precisión en líneas nombradas | 0,986 | *Pride and Prejudice* (held-out) |
-| Precisión en líneas nombradas | 0,985 | *Hard Times* y *Oliver Twist* (con el juez del 2026-11-19) |
-| Precisión en líneas nombradas | 0,909 | *Hard Times* y *Oliver Twist* (con el juez estricto anterior) |
-| cast-eval (97 spans limpios) | 50 correctos, 0 incorrectos, resto desconocido | Líneas etiquetadas de Whisperbook |
-| Aceleración del pack NPU frente a CPU | 5,8-6,3x por libro completo | Nothing Phone (3), SM8735 |
-| Divergencia NPU vs CPU | ~1% de las líneas | *The Age of Innocence* |
+| Comprobacion | Resultado |
+|---|---|
+| Precisión de líneas nombradas en *Pride and Prejudice* | 0,986 |
+| Precisión de líneas nombradas en *Hard Times* y *Oliver Twist* (nombres estrictos) | 0,909 |
+| Mismo conjunto Dickens, juez de nombres revisado | 0,985 |
+| Evaluación de integración cast-eval (97 spans limpios) | 50 correctos, 0 incorrectos, 47 desconocidos |
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las cifras anteriores son comprobaciones propias del proyecto contra etiquetas humanas de PDNC y no constituyen una afirmación de precisión general.
+La precisión de líneas nombradas excluye las abstenciones. El juez de nombres revisado acepta ciertos apellidos sueltos y se desarrolló tras inspeccionar errores en *Hard Times*. Los umbrales son 0,977 para el perfil CPU (en-speaker-ranker-v1), 0,974 para NPU (en-speaker-ranker-v1-htp) y un perfil GPU (en-speaker-ranker-v1-gpu); las puntuaciones no están calibradas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para el pack CPU: el fichero ONNX fp32 ocupa 603.161.133 bytes (~0,6 GB), por lo que la inferencia requiere del orden de esa cifra más el overhead de ONNX Runtime; cabe en cualquier teléfono o portátil moderno.
-- Pack NPU: requiere un Snapdragon con NPU Hexagon v73 y QAIRT 2.44; los bloques de atención y MLP se ejecutan en W8A16 y el residual stream en fp32 sobre CPU. Los seis binarios de contexto QNN (425.529.344 bytes) no se publican en el repositorio y deben importarse en la aplicación.
-- GPU dedicadas: no se documenta uso de CUDA ni de GPUs de datacenter (A100, H100, RTX 4090); el diseño está orientado a CPU y NPU móvil.
-- Cabe en GPU de consumo: no aplica según la información disponible, ya que el despliegue previsto es ONNX Runtime en CPU o NPU.
-- Opciones de despliegue: ONNX Runtime (pack CPU), QAIRT 2.44 con QNN (pack NPU). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras absolutas; solo la relación de 5,8-6,3x a favor del pack NPU y la reducción a menos de la mitad de la memoria pico en un Nothing Phone (3) con SM8735.
+- VRAM/almacenamiento en CPU: el artefacto ONNX FP32 ocupa 603.161.133 bytes (unos 575 MiB); requiere ONNX Runtime y el tokenizador de Ettin.
+- NPU: Hexagon v73 con QAIRT 2.44.0.260225; el pack incluye heads.onnx (6,6 MB), emb.f32 (154,7 MB), norms.f32 (138 KB) y seis binarios de contexto QNN de 425.529.344 bytes en total.
+- GPU: Adreno con QAIRT 2.52.0.261104; encoder.dlc de 316.589.248 bytes (unos 302 MiB) en FP16, con kernels compilados en el dispositivo al primer arranque.
+- Cabe en móviles consumer con Snapdragon de gama alta; medido en Nothing Phone (3) (SM8735). No se documentan requisitos para GPU de escritorio (A100, H100, RTX 4090).
+- Opciones de despliegue: ONNX Runtime (CPU y cabezas), QNN HTP para NPU y QNN GPU para Adreno. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento medido: en Cast, el pack NPU procesa un libro completo entre 5,8 y 6,3 veces más rápido que el pack CPU, con menos de la mitad de memoria pico. No se publican cifras de latencia por línea ni de throughput absoluto.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| literary-speaker-attribution-ettin-150m | 150M | 2.048 tokens por escena | Atribución de hablante en novelas | MIT (pesos), CC BY 4.0 (etiquetas) | Hugging Face, packs ONNX CPU y NPU |
-| jhu-clsp/ettin-encoder-150m | 150M | no disponible | Encoder de propósito general (modelo base) | MIT | Hugging Face |
-| Modelos de atribución de hablantes en literatura comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Whisperbook Ettin 150M speaker ranker | 150M | 2.048 tokens | Atribución de hablante literaria | MIT | Hugging Face, packs CPU/NPU/GPU |
+| Ettin encoder 150M (modelo base) | 150M | No disponible | Encoder general inglés | No disponible en la información | Hugging Face |
+| Alternativas de atribución de citas | No disponible | No disponible | Atribución de citas | No disponible | No disponible |
 
-No se dispone en la información proporcionada de otros modelos de atribución de hablantes literarios con los que establecer una comparación cuantitativa; los únicos datos de referencia son los del modelo base Ettin 150M.
+No se dispone en la información proporcionada de otros modelos comparables de atribución de hablante con los que establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Las métricas de precisión (0,985-0,986) se han medido sobre un conjunto pequeño de novelas del siglo XIX y no constituyen una afirmación de precisión general; las líneas que el modelo deja como desconocidas no cuentan como aciertos.
-- La probabilidad de salida no está calibrada, por lo que la aplicación no reporta confianza al usuario; solo aplica un umbral fijo por perfil.
-- El modelo solo cubre inglés y está entrenado con novelas de dominio público del siglo XIX; su comportamiento en otros géneros, épocas o registros no está documentado.
-- El elenco está limitado a 40 nombres y la escena a 4.000 caracteres y 2.048 tokens; textos más largos se truncan, lo que puede degradar la atribución.
-- Los packs NPU y CPU pueden discrepar en aproximadamente el 1% de las líneas, de ahí que cada uno tenga su propio umbral.
-- Los binarios QNN del pack NPU no se redistribuyen desde Hugging Face por incertidumbre sobre la licencia de QAIRT; deben importarse manualmente en la aplicación, lo que añade fricción al despliegue.
-- Riesgo de alucinación bajo en el sentido generativo (no produce texto libre), pero persiste el riesgo de atribución errónea cuando el umbral se supera por poco; el diseño mitiga esto con la clase "nadie" y la abstención.
-- No se documentan sesgos demográficos o culturales específicos más allá de los propios del corpus PDNC; al tratarse de literatura del siglo XIX, los nombres y roles reflejan ese contexto.
-- La licencia MIT permite uso comercial de los pesos, pero las etiquetas de entrenamiento son CC BY 4.0 y el autor pide citar el paper de PDNC (Vishnubhotla, Hammond y Hirst, LREC 2022).
+- Solo inglés: no soporta otros idiomas.
+- Las puntuaciones no están calibradas; los umbrales son específicos de cada pack y deben aplicarse tal cual.
+- Alta tasa de abstención: en la evaluación de integración, 47 de 97 spans quedaron como desconocidos, lo que limita la cobertura real.
+- Riesgo de error en nombres poco frecuentes o apellidos sueltos; el juez de nombres revisado se ajustó tras observar errores en *Hard Times*, lo que sugiere sensibilidad al dominio.
+- El pack NPU depende de QAIRT 2.44 y del HTP v73; el pack GPU de QAIRT 2.52 y Adreno, con compilación de kernels en el dispositivo. La portabilidad a otros SoC no está garantizada.
+- Los binarios de contexto QNN del pack NPU se compilan por separado y se aprovisionan importando un pack completo; no se distribuyen en el repositorio.
+- El pack GPU contiene el encoder sin cuantizar en FP16 y requiere las cabezas del directorio npu-htp-v73.
+- Uso comercial permitido por la licencia MIT de los pesos, pero las anotaciones de entrenamiento son CC BY 4.0 y deben citarse (Vishnubhotla, Hammond y Hirst, *The Project Dialogism Novel Corpus*, LREC 2022).
+- No es un modelo generativo: no produce texto, solo puntuaciones de ranking; no debe usarse para tareas fuera de la atribución de hablante.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chakibmed/literary-speaker-attribution-ettin-150m
-- Dataset de entrenamiento: https://huggingface.co/datasets/chakibmed/literary-speaker-attribution-pdnc
 - Modelo base Ettin 150M: https://huggingface.co/jhu-clsp/ettin-encoder-150m
-- Project Dialogism Novel Corpus (PDNC): https://github.com/Priya22/project-dialogism-novel-corpus
-- Paper de PDNC: Vishnubhotla, Hammond y Hirst, LREC 2022 (referencia citada en la model card; no se proporciona URL directa)
+- Dataset de escenas PDNC: https://huggingface.co/datasets/chakibmed/literary-speaker-attribution-pdnc
+- Repositorio Cast: https://github.com/whisperbook-app/whisperbook-cast
+- Registro de evaluación: https://github.com/whisperbook-app/whisperbook-speaker-model/blob/main/docs/phase-1.md
+- Referencia del corpus: Vishnubhotla, Hammond y Hirst, *The Project Dialogism Novel Corpus*, LREC 2022 (no se proporciona URL directa en la información disponible)

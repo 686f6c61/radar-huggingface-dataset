@@ -2,109 +2,111 @@
 
 ## Resumen
 
-Nebula-2-wide es un checkpoint candidato de la familia Nebula 2.0, un modelo de lenguaje base bilingue japones-ingles de aproximadamente 78 millones de parametros desarrollado por LoNebula (Nebou Rocket). Se trata de un decoder estilo Qwen3 construido desde cero (from scratch) sobre unos 8.000 millones de tokens, con 16 capas, dimension oculta de 512 y un vocabulario de 64.000 entradas. Su publicacion forma parte de un plan de evaluacion pre-registrado que selecciona la arquitectura final entre varios candidatos (deep, wide y mqa).
+Nebula-2-wide es un checkpoint candidato de Nebula 2.0, un modelo base de lenguaje para japones e ingles de aproximadamente 78 millones de parametros, desarrollado desde cero por el autor independiente LoNebula (Nebou Rocket). Se trata de un decoder estilo Qwen3 con QK-norm, 16 capas, dimension oculta de 512 y un vocabulario de 64.000 tokens, entrenado sobre unos 8.000 millones de tokens en una sola pasada.
 
-El modelo resuelve un nicho concreto: modelos base pequenos y bilingues con licencia permisiva (Apache 2.0), orientados a experimentacion, ajuste fino y despliegue en entornos con recursos muy limitados. Con 78M de parametros y un contexto de 2.048 tokens, esta pensado para tareas de generacion de texto de dominio acotado mas que para razonamiento complejo o conocimiento factual extenso.
+El modelo forma parte de un plan pre-registrado de seleccion de arquitectura (documentado en `docs/n2-plan.md`), en el que se entrenaron varias variantes (deep, wide, mqa) con el mismo presupuesto de computo y se elige la mejor segun una evaluacion de 14 tareas. Nebula-2-wide es la variante "ancha" (mayor dimension oculta en relacion con la profundidad), y su liberacion se decide por la regla fijada en ese plan.
 
-Es relevante ahora porque representa un ejemplo de entrenamiento reproducible desde cero con destilacion de logits a pequena escala, y porque su licencia Apache 2.0 permite uso comercial sin restricciones. No obstante, es un checkpoint base sin ajuste de instrucciones y sin benchmarks publicados en el momento de esta ficha, por lo que su evaluacion practica debe hacerse por cuenta del usuario.
+Su relevancia radica en ser un ejemplo de entrenamiento reproducible de un modelo pequeno bilingue japones/ingles con licencia Apache 2.0, pensado para experimentacion, investigacion en modelos de menos de 100M de parametros y despliegue en hardware muy limitado. No es un modelo de proposito general competitivo: su ventana de contexto es de solo 2.048 tokens y su rendimiento en tareas de conocimiento y matematicas es bajo en terminos absolutos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder estilo Qwen3, con QK-norm |
+| Arquitectura | Transformer decoder estilo Qwen3 con QK-norm, RMSNorm, activacion SiLU |
 | Parametros totales | 77.873.664 (aprox. 78M) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF no publicada) |
+| Tipos de cuantizacion | no disponible en la model card (pesos en safetensors; al ser un modelo de 78M es viable cuantizar a 8 y 4 bits con herramientas estandar, aunque no se documenta) |
 | Idiomas soportados | japones (ja) e ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
-| Capas | 16 |
-| Dimension oculta | 512 |
-| Cabezas de atencion | 8 (KV 2) |
-| Dimension de cabeza | 64 |
-| Tamano de FFN | 1.408 |
-| Vocabulario | 64.000 (embeddings atados) |
-| Normalizacion | RMSNorm con QK-norm |
-| Activacion | SiLU |
-| Tamano del repo | 0,3 GB |
+
+Otros datos de arquitectura: 16 capas, hidden size 512, 8 cabezas de atencion (2 KV), head dim 64, FFN de 1.408, vocabulario de 64.000 tokens con embeddings atados (tied).
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder de tipo Qwen3 con 16 capas, dimension oculta de 512, 8 cabezas de atencion (2 cabezas KV, es decir, atencion con comparticion de claves y valores) y dimension de cabeza 64. El FFN tiene tamano 1.408, usa activacion SiLU y normalizacion RMSNorm con QK-norm. El vocabulario de 64.000 entradas esta atado con la capa de salida, lo que reduce el numero de parametros efectivos. El contexto maximo es de 2.048 tokens.
+Nebula-2-wide es un transformer decoder denso de estilo Qwen3 con normalizacion RMSNorm y QK-norm (normalizacion aplicada a queries y keys antes del producto escalar), activacion SiLU y embeddings atados al proyector de salida. La configuracion "wide" prioriza una dimension oculta mayor (512) frente a la variante "deep", manteniendo el mismo presupuesto de parametros (78M frente a 76M).
 
-El entrenamiento se realizo desde cero sobre la mezcla Nebula-1.5 D2 (con predominio de japones), en una sola pasada de 8.000 millones de tokens: 15.265 pasos con batch de 256 y secuencias de 2.048 tokens. Se uso el optimizador AdamW con LR pico de 0,003, un schedule WSD (1% de warmup, 20% de decaimiento) y weight decay de 0,1. La funcion de perdida combina entropia cruzada de siguiente token con destilacion de logits desde el checkpoint v15_jaheavy (alpha 0,5, temperatura 2,0), una innovacion que permite transferir conocimiento de un modelo previo durante el entrenamiento base. La composicion del corpus es 55% fineweb-2-edu-japanese, 10% Wikipedia japones, 30% fineweb-edu ingles, 2% finemath y 2% Wikipedia ingles.
+El entrenamiento se realizo desde cero sobre aproximadamente 8.000 millones de tokens en una sola pasada, con un corpus bilingue con claro sesgo hacia el japones: 55% fineweb-2-edu-japanese, 10% Wikipedia en japones, 30% fineweb-edu en ingles, 2% finemath y 2% Wikipedia en ingles. Se usaron 15.265 pasos con batch de 256 y secuencias de 2.048 tokens, optimizador AdamW con LR pico de 0.003, schedule WSD (1% warmup, 20% decay) y weight decay de 0.1. La funcion de perdida combina entropia cruzada de siguiente token con destilacion de logits desde el checkpoint v15_jaheavy (alpha 0.5, temperatura 2.0), una innovacion destacable para un modelo de este tamano. La perdida de validacion sobre 40.260.174 tokens retenidos es de 2.991 global (3.125 en ingles, 2.918 en japones).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en japones e ingles.
-- Modelo base sin ajuste de instrucciones: no sigue instrucciones de forma fiable sin fine-tuning.
-- Capacidad limitada de razonamiento y matematicas, condicionada por el reducido volumen de entrenamiento (8B tokens) y el tamano del modelo.
-- Generacion de codigo basica, sin entrenamiento especifico en codigo.
-- Soporte de tool calling: no disponible de forma nativa (requiere ajuste).
+- Generacion de texto autoregresiva en japones e ingles como modelo base (no afinado para instrucciones).
+- Modelado de lenguaje y continuacion de texto con contexto de hasta 2.048 tokens.
+- Razonamiento basico y respuesta a preguntas de conocimiento general a nivel de modelo pequeno (MMLU en torno al 27%).
+- Capacidades limitadas de matematicas y codigo: GSM8K en torno al 0,5%, sin entrenamiento especifico de codigo documentado.
+- Soporte de tool calling / function calling: no disponible (modelo base sin post-entrenamiento).
 - Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa.
-- Capacidades multilingues limitadas a ja y en.
-- Sin modo thinking, vision ni audio.
+- Capacidades multilingues limitadas a japones e ingles.
+- Capacidad especial: ninguna documentada (sin vision, audio ni modo thinking).
 
 ## Casos de uso
 
-- Experimentacion academica con modelos desde cero: sirve como referencia reproducible para estudiar tecnicas de destilacion de logits y schedules WSD en modelos pequenos.
-- Ajuste fino para tareas de clasificacion o generacion de dominio acotado en japones, aprovechando la licencia Apache 2.0 y el bajo coste de computo.
-- Generacion de texto de relleno o completado en aplicaciones japonesas de bajo riesgo, donde el contexto de 2.048 tokens sea suficiente.
-- Base para destilacion hacia modelos aun mas pequenos o para investigacion sobre tokenizadores con vocabulario de 64.000 entradas.
-- Prototipado rapido en entornos de desarrollo sin GPU dedicada, dado que el modelo cabe en memoria de sistema o en GPUs de gama baja.
-- Educacion y demos de inferencia con transformers y text-generation-inference, al estar marcado como endpoints_compatible.
-- Investigacion comparativa de arquitecturas (wide frente a deep y mqa) dentro del plan Nebula 2.0.
+- Investigacion en modelos pequenos: sirve como punto de partida reproducible para estudiar el efecto de la forma de la arquitectura (wide frente a deep) con un presupuesto fijo de 8B tokens y licencia permisiva.
+- Experimentacion con destilacion de logits: el checkpoint documenta destilacion desde un modelo mayor, lo que permite reproducir y analizar la tecnica en un entorno de menos de 100M de parametros.
+- Prototipado de completado de texto en japones: util para generar continuaciones o borradores en dominios educativos y enciclopedicos, dado el peso del corpus japones de fineweb-2-edu y Wikipedia.
+- Fine-tuning ligero para tareas concretas: al ser un modelo base de 78M con licencia Apache 2.0, se puede ajustar en una sola GPU de consumo para clasificacion, extraccion o generacion acotada en japones o ingles.
+- Despliegue en entornos con recursos minimos: cabe en CPU y en GPU de gama baja, adecuado para demos, pruebas de concepto o entornos embebidos con requisitos de latencia moderados.
+- Evaluacion comparativa de modelos diminutos: sirve como linea base en suites como lm-evaluation-harness para contrastar con SmolLM2, MobileLLM o llm-jp en tareas bilingues.
+- Generacion de texto educativo en japones: con contexto de 2.048 tokens puede producir parrafos explicativos o resumenes de fragmentos cortos, siempre con revision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que este checkpoint no tiene numeros de benchmark y que se anadiran tras ejecutar la suite de 14 tareas del plan pre-registrado.
+Resultados medidos por el autor con lm-evaluation-harness 0.4.13 bajo una configuracion fija (misma semilla, dtype y batch para todos los modelos). Valores en porcentaje.
 
-Unica metrica publicada: perdida de validacion sobre 40.260.174 tokens retenidos.
+| Modelo | Parametros | MMLU | ARC-e | ARC-c | HellaSwag | WinoGrande | PIQA | LAMBADA | GSM8K | MMLU-ja | JComQA | JNLI | XWinograd-ja | Belebele-ja | MGSM-ja | Avg (en) | Avg (ja) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Nebula-2-wide | 78M | 27,0 | 41,2 | 23,3 | 28,5 | 50,4 | 57,9 | 21,6 | 0,5 | 26,8 | 47,4 | 42,0 | 53,2 | 24,3 | 1,2 | 31,3 | 32,5 |
+| Nebula-2-deep | 76M | 26,0 | 41,5 | 23,5 | 28,7 | 48,4 | 59,6 | 22,5 | 0,6 | 26,2 | 52,1 | 40,6 | 54,2 | 22,7 | 1,2 | 31,3 | 32,8 |
+| Nebula-2-mqa | 79M | 26,3 | 41,9 | 22,7 | 28,6 | 51,5 | 58,4 | 20,7 | 0,4 | 25,5 | 60,6 | 42,6 | 55,3 | 22,9 | 0,8 | 31,3 | 34,6 |
+| SmolLM2-135M | 135M | 25,2 | 58,4 | 30,0 | 43,0 | 53,0 | 68,3 | 42,9 | 1,4 | 26,4 | 23,1 | 44,7 | 51,6 | 22,9 | 1,2 | 40,3 | 28,3 |
+| MobileLLM-R1-140M-base | 140M | 23,8 | 50,0 | 24,7 | 34,1 | 50,7 | 62,9 | 31,2 | 19,0 | 25,3 | 22,0 | 49,9 | 52,2 | 21,4 | 1,6 | 37,1 | 28,7 |
+| llm-jp-3-150m | 152M | 25,8 | 38,3 | 24,7 | 31,6 | 50,0 | 60,9 | 28,2 | 0,2 | 25,9 | 56,7 | 46,7 | 55,0 | 24,2 | 1,2 | 32,5 | 35,0 |
+| gemma-3-270m | 268M | 26,5 | 57,2 | 28,1 | 41,4 | 53,6 | 67,8 | 42,9 | 1,3 | 27,3 | 46,1 | 38,4 | 55,2 | 23,1 | 1,2 | 39,8 | 31,9 |
+| SmolLM2-360M | 362M | 25,1 | 68,1 | 38,1 | 56,2 | 59,7 | 72,0 | 53,2 | 4,2 | 26,0 | 26,6 | 49,3 | 51,5 | 28,2 | 2,0 | 47,1 | 30,6 |
+| LFM2-700M | 742M | 49,4 | 71,0 | 46,9 | 57,5 | 59,1 | 71,0 | 45,1 | 46,4 | 42,6 | 65,1 | 29,8 | 58,9 | 44,2 | 12,4 | 55,8 | 42,2 |
+| sarashina2.2-0.5b | 793M | 27,3 | 37,0 | 26,7 | 35,8 | 54,8 | 58,1 | 35,1 | 19,4 | 27,8 | 72,7 | 30,3 | 66,0 | 27,3 | 23,6 | 36,8 | 41,3 |
 
-| Split | Loss |
-|---|---:|
-| all | 2,991 |
-| en | 3,125 |
-| ja | 2,918 |
+Nebula-2-wide obtiene un promedio en ingles de 31,3 y en japones de 32,5, en linea con las otras variantes de Nebula 2.0 y con llm-jp-3-150m en japones, pero por debajo de modelos mas grandes como SmolLM2-360M o LFM2-700M en tareas en ingles. El autor advierte explicitamente que la perdida de validacion no es un benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,3 GB de pesos mas overhead de activaciones y cache KV; en la practica, menos de 1 GB.
-- En fp16/bf16: aproximadamente 0,16 GB de pesos.
-- Cabe holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- GPU recomendadas: no requiere GPU dedicada; cualquier GPU con al menos 2 GB de VRAM es suficiente. Para throughput alto, una RTX 4090 o A100 estan sobredimensionadas.
-- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (marcado como compatible), llama.cpp y Ollama solo si se generan pesos GGUF (no publicados).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 160 MB en fp16 para los 78M de parametros, mas el coste de activaciones y cache KV (pequeno con contexto de 2.048 tokens); en int8 alrededor de 80 MB y en int4 alrededor de 40 MB.
+- GPU recomendadas: cualquier GPU moderna con al menos 1 GB de VRAM; funciona en RTX 3060, RTX 4090, A100 y H100 sin problema. Tambien es viable en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual e incluso en placas integradas.
+- Opciones de despliegue: transformers (libreria nativa), text-generation-inference (etiqueta `text-generation-inference` en el repo) y endpoints compatibles; al ser un modelo pequeno tambien es convertible a GGUF para llama.cpp u Ollama, aunque no se documenta en la model card.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Benchmarks publicados |
-|---|---:|---:|---|---|---|
-| Nebula-2-wide | 78M | 2.048 | ja, en | Apache 2.0 | No |
-| Nebula-2-deep | no disponible | no disponible | ja, en | Apache 2.0 | No |
-| Nebula-2-mqa | no disponible | no disponible | ja, en | Apache 2.0 | No |
+| Modelo | Parametros | Contexto | Avg (en) | Avg (ja) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Nebula-2-wide | 78M | 2.048 | 31,3 | 32,5 | Apache 2.0 | Hugging Face |
+| llm-jp-3-150m | 152M | no disponible | 32,5 | 35,0 | no disponible | Hugging Face |
+| SmolLM2-135M | 135M | no disponible | 40,3 | 28,3 | no disponible | Hugging Face |
+| MobileLLM-R1-140M-base | 140M | no disponible | 37,1 | 28,7 | no disponible | Hugging Face |
+| gemma-3-270m | 268M | no disponible | 39,8 | 31,9 | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los checkpoints hermanos en la informacion proporcionada, por lo que no es posible una comparativa cuantitativa con alternativas de la misma categoria.
+Nebula-2-wide compite en el segmento de menos de 100M de parametros con licencia permisiva y enfoque bilingue japones/ingles. Frente a llm-jp-3-150m queda ligeramente por debajo en japones pese a tener la mitad de parametros, y frente a SmolLM2-135M pierde claramente en ingles pero gana en japones. La ventaja principal es su tamano reducido y su licencia Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste de instrucciones: no debe usarse directamente en produccion como asistente conversacional.
-- Sin benchmarks publicados: el rendimiento real en tareas estandar es desconocido.
-- Entrenado solo con 8B tokens, por lo que la factualidad en entradas largas y de baja frecuencia es limitada y el riesgo de alucinacion es alto.
-- Contexto maximo de 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Solo soporta japones e ingles; otros idiomas no estan cubiertos.
-- Sesgos conocidos: no documentados en la model card; al entrenar sobre fineweb-edu y Wikipedia, puede heredar sesgos de esas fuentes.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Checkpoint candidato: puede ser reemplazado por otro checkpoint de la familia Nebula 2.0 tras la evaluacion pre-registrada.
+- Es un modelo base sin post-entrenamiento (sin RLHF, DPO ni instrucciones): no sigue instrucciones de forma fiable y no debe usarse directamente como asistente conversacional.
+- Riesgo alto de alucinacion: con 78M de parametros y 8B tokens de entrenamiento, el conocimiento factual es muy limitado.
+- Contexto corto de 2.048 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Cobertura linguistica restringida a japones e ingles; el rendimiento en castellano no esta soportado ni evaluado.
+- Rendimiento muy bajo en matematicas (GSM8K 0,5%, MGSM-ja 1,2%) y sin capacidades de codigo documentadas.
+- Sesgos potenciales heredados de fineweb-edu, finemath y Wikipedia, no evaluados por el autor.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, el modelo no esta pensado para produccion sin fine-tuning y evaluacion previa.
+- Los resultados de benchmarks son mediciones del propio autor bajo una configuracion fija; no han sido replicados de forma independiente.
+- El checkpoint es un candidato de un plan de seleccion de arquitectura, no una version final estable de Nebula 2.0.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LoNebula/Nebula-2-wide
-- Checkpoint hermano deep: https://huggingface.co/LoNebula/Nebula-2-deep
-- Checkpoint hermano mqa: https://huggingface.co/LoNebula/Nebula-2-mqa
+- Modelo en Hugging Face: https://huggingface.co/LoNebula/Nebula-2-wide
 - Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath
-- Dataset fineweb-2-edu-japanese: https://huggingface.co/datasets/hotchpotch/fineweb-2-edu-japanese
 - Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset fineweb-2-edu-japanese: https://huggingface.co/datasets/hotchpotch/fineweb-2-edu-japanese
+- Plan de arquitectura Nebula 2.0: `docs/n2-plan.md` (referenciado en la model card, no se proporciona URL publica)
+- lm-evaluation-harness 0.4.13: no se proporciona enlace en la informacion disponible

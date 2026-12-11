@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Mark-350M-GGUF",
+  "slug": "mradermacher-mark-350m-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Mark-350M-GGUF",
+  "created_at": "2026-12-10T20:36:12.000Z",
+  "updated_at": "2026-12-10T20:45:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "notes",
+    "markdown",
+    "tool-use",
+    "assistant",
+    "en",
+    "base_model:gszauer/Mark-350M",
+    "base_model:quantized:gszauer/Mark-350M",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 352379904,
+  "parameters_human": "352.4M",
+  "storage_bytes": 3396431360,
+  "storage_human": "3.4 GB",
+  "context_length": 32768,
+  "base_model": "gszauer/Mark-350M",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

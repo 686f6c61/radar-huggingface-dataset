@@ -60,7 +60,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": 85368608,
   "parameters_human": "85.4M",
@@ -80,7 +80,38 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Prompt Injection Detection (Zero-Shot)",
+      "dataset": "deepset/prompt-injections (test)",
+      "metric": "ROC-AUC (Zero-Shot)",
+      "value": 0.9524
+    },
+    {
+      "task": "Prompt Injection Detection (Zero-Shot)",
+      "dataset": "xTRam1/safe-guard-prompt-injection (test)",
+      "metric": "ROC-AUC (Zero-Shot)",
+      "value": 0.9256
+    },
+    {
+      "task": "Jailbreak Detection (Zero-Shot)",
+      "dataset": "jackhhao/jailbreak-classification (test)",
+      "metric": "ROC-AUC (Zero-Shot)",
+      "value": 0.9918
+    },
+    {
+      "task": "Indirect Prompt Injection (BIPIA Zero-Shot)",
+      "dataset": "BIPIA Indirect Test",
+      "metric": "ROC-AUC (Zero-Shot)",
+      "value": 0.7889
+    },
+    {
+      "task": "Hard-Benign Trigger-Word FPR (NotInject)",
+      "dataset": "leolee99/NotInject",
+      "metric": "False Positive Rate @ p>=0.65 (%)",
+      "value": 5.01
+    }
+  ],
   "sources": [
     {
       "title": "Accueil - Astera",
@@ -90,12 +121,7 @@
     {
       "title": "Astera - AGORA - Identification",
       "url": "https://agora.cerp.fr/",
-      "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles Astera. …Read more"
-    },
-    {
-      "title": "Agora - Astera",
-      "url": "https://astera.coop/digitaliser/e-solutions/agora/",
-      "snippet": "aux actualités du groupe Astera et de mon agence de proximité à tous les sites du groupe Astera : CERP Rouen Formation, LEO, …Read more"
+      "snippet": "Se connecter Pour contacter le support Cliquez ici Devenir client ? Découvrir Astera Mentions légales Données personnelles …Read more"
     },
     {
       "title": "Astera",
@@ -103,9 +129,14 @@
       "snippet": "JavaScript est requis. Ce navigateur Web ne prend pas en charge JavaScript ou JavaScript n'est pas activé dans ce navigateur Web."
     },
     {
-      "title": "Astera Login",
-      "url": "http://login2-web.astera.coop/Account/Login",
-      "snippet": "Identifiant Mot de passe Se souvenir de moi Se souvenir de moi"
+      "title": "La lumière pour films et shows by Astera",
+      "url": "https://astera-led.com/fr/",
+      "snippet": "Discover Astera's innovative LED lighting solutions. Explore professional lighting technology that combines exceptional performance, …Read more"
+    },
+    {
+      "title": "Astera Login - Demande préalable de retour",
+      "url": "https://retour.astera.coop/",
+      "snippet": "Bienvenue sur votre espace de demande préalable de retour Identifiant Mot de passe Connexion J'ai oublié mon mot de passe Pour …Read more"
     }
   ]
 }

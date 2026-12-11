@@ -2,111 +2,112 @@
 
 ## Resumen
 
-ColdVoice Check Large v1.1 es un clasificador de texto de 395,8 millones de parámetros desarrollado por ColdStack, afinado a partir de answerdotai/ModernBERT-large. Su tarea es detectar escritura generada por modelos de lenguaje y por herramientas comerciales de parafraseo (humanizers), con una calibración orientada a minimizar falsos positivos sobre prosa humana real, incluidos transcritos de habla y ensayos de hablantes no nativos de inglés. Se distribuye con licencia Apache-2.0 y solo soporta inglés.
+ColdVoice Check Large v1.1 es un clasificador de texto de 395,8 millones de parámetros desarrollado por ColdStack, pensado para detectar escritura generada por IA y texto procesado por herramientas comerciales de paráfrasis (humanizers). Se construye mediante ajuste fino sobre answerdotai/ModernBERT-large, la variante grande de la familia ModernBERT, y se distribuye con licencia Apache-2.0. El modelo resuelve un problema concreto: separar prosa humana real (incluidos transcritos de habla y ensayos de hablantes no nativos de inglés) de texto sintético moderno, con un umbral de calibración orientado a minimizar falsos positivos sobre humanos.
 
-El modelo resuelve un problema concreto: los detectores de texto IA suelen disparar falsos positivos sobre textos humanos atípicos (transcripciones, escritura no nativa) y fallan ante parafraseadores comerciales. ColdVoice Check Large v1.1 declara una AUROC de 0,99905 sobre un holdout estrictamente no visto de 4.261 documentos y una tasa de falsos positivos del 0,18% sobre 2.236 documentos humanos con el umbral alto recomendado (0,935021).
+La propuesta diferencial es la calibración agresiva contra falsos positivos: el autor reporta una tasa de falsos positivos del 0,18 % sobre 2.236 documentos humanos no vistos y del 0,00 % sobre transcritos de habla y ensayos no nativos. Frente a detectores comerciales, el modelo declara una recall del 100 % sobre texto de modelos frontera de diciembre de 2026 y tasas superiores al 90 % frente a herramientas de humanización como StealthGPT, UndetectedGPT o Rephrasy.
 
-Es relevante porque ofrece una alternativa local y de código abierto a detectores comerciales como Pangram o GPTZero, con calibración publicada (temperature scaling con T = 2,630832) y umbrales operativos explícitos. No es un modelo generativo: es un clasificador binario de una sola etiqueta que emite un logit, transformable en probabilidad calibrada de escritura sintética.
+Es relevante ahora porque la detección de texto sintético se ha vuelto un problema operativo en entornos educativos, editoriales y de moderación de contenido, y porque el modelo puede ejecutarse en infraestructura propia sin depender de APIs de terceros. Su ventana de contexto efectiva es de 768 tokens por llamada, con una única salida logit calibrada mediante temperature scaling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT-large (transformer encoder, afinado para clasificación de secuencias) |
+| Arquitectura | Transformer encoder (ModernBERT-large, bidireccional con attention linear) |
 | Parametros totales | 395.832.321 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 768 tokens (max_length en el ejemplo de uso; contexto nativo de ModernBERT no confirmado en la informacion disponible) |
-| Tipos de cuantizacion | no disponible para este checkpoint; existe una variante INT8 ONNX de 32,50 MB en el ecosistema ColdVoice |
-| Idiomas soportados | inglés (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 768 tokens por inferencia (truncation, max_length=768) |
+| Tipos de cuantizacion | No disponible en la model card del modelo principal; existe una variante companion INT8 ONNX de 32,71 MB (coldvoice-check-browser-v2) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería transformers); repo de 1,6 GB |
+| Formato de pesos | safetensors (transformers); variante companion en ONNX INT8 y adaptador GGUF |
+| Tarea | Text classification (clasificación binaria AI/humano con logit único) |
+| Modelo base | answerdotai/ModernBERT-large |
+| Tamano del repo | 1,6 GB |
+| Descargas | 54 |
+| Fecha de creacion | 2026-12-08 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ModernBERT-large, un encoder transformer con atención de tipo bidirectional y las optimizaciones propias de ModernBERT (RoPE, flash attention, capas alternas de atención local/global). Sobre esa base se añade una cabeza de clasificación de secuencias que produce un único logit para la tarea de detección de escritura IA. El checkpoint resultante tiene 395,8 millones de parámetros y se sirve mediante `AutoModelForSequenceClassification`.
+El modelo es un ajuste fino de ModernBERT-large, un encoder transformer bidireccional que incorpora attention linear y rota (RoPE) para extender el contexto de forma eficiente frente a BERT clásico. La cabeza de clasificación produce un único logit que, tras aplicar temperature scaling con temperatura 2,630832, se transforma en una probabilidad calibrada de escritura sintética mediante sigmoid. El tokenizer trunca a 768 tokens, por lo que documentos más largos deben evaluarse por párrafos o fragmentos.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO (no aplicables a un clasificador). La model card sí describe el proceso de calibración: temperature scaling escalar sobre el logit con T = 2,630832, y tres bandas operativas (humano por debajo de 0,25; señal mixta o incierta entre 0,25 y 0,935021; señal sintética fuerte por encima de 0,935021). El conjunto de evaluación se verificó sin solapamiento con los splits de entrenamiento y calibración mediante hash normalizado de documento, y cubre diez dominios humanos previos a 2022, transcritos de habla, ensayos ELLIPSE de no nativos, texto de modelos frontera de diciembre de 2026 y diez humanizers comerciales.
+El entrenamiento se apoya en un conjunto de calibración y evaluación verificado por hash normalizado de documento, con cero solapamiento entre splits. El autor reporta evaluación sobre 5.124 documentos no vistos que cubren 10 dominios humanos previos a 2022, texto de modelos frontera de diciembre de 2026, 10 herramientas comerciales de humanización y ensayos ELLIPSE de hablantes no nativos. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO (no aplicable en un clasificador, pero no se confirma el proceso de ajuste). La innovación destacable es la calibración por umbral (tau_high = 0,935021) y la recomendación de puntuar documento completo y párrafo a párrafo para detectar inserciones puntuales de IA.
 
 ## Capacidades
 
 - Clasificación binaria de texto como humano o generado por IA, con probabilidad calibrada.
-- Detección de texto producido por modelos frontera recientes (recall declarado del 100% sobre 33 documentos de diciembre de 2026).
-- Detección de parafraseo por herramientas comerciales de humanización (96,7% con umbral 0,50 y 90,3% estricto con 0,935 sobre 330 documentos).
-- Detección a nivel de párrafo en documentos mixtos, para localizar párrafos IA incrustados en ensayos humanos.
-- Baja tasa de falsos positivos sobre transcritos de habla y ensayos de hablantes no nativos (0,00% en ambos conjuntos declarados).
-- Soporte de tool calling / function calling: no disponible (es un clasificador, no un modelo generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no, solo inglés.
-- Capacidades especiales: calibración publicada y umbrales operativos documentados; no dispone de modo thinking, visión ni audio.
+- Detección de texto de modelos frontera recientes (diciembre de 2026) con recall declarado del 100 % en la muestra evaluada.
+- Detección de paráfrasis producidas por herramientas comerciales de humanización (StealthGPT, UndetectedGPT, Rephrasy, entre otras).
+- Detección a nivel de párrafo para documentos mixtos (por ejemplo, un párrafo de IA enterrado en un ensayo humano).
+- Robustez calibrada frente a transcritos de habla y ensayos de hablantes no nativos de inglés.
+- Salida de un único logit compatible con pipelines de text-classification de transformers y con Text Embeddings Inference (endpoints_compatible).
+- No soporta tool calling, function calling, agentes ni generación de texto: es exclusivamente un clasificador.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas editoriales: puntuar envíos de texto para marcar posibles contribuciones generadas por IA antes de revisión humana, usando el umbral 0,935021 para minimizar falsos positivos sobre autores legítimos.
-- Verificación de originalidad en educación: aplicar el modelo párrafo a párrafo sobre ensayos para señalar fragmentos sospechosos, dado el recall declarado del 92% en documentos mixtos con un párrafo IA enterrado.
-- Filtrado de spam y contenido sintético en foros: clasificar mensajes entrantes en tiempo real; el tamaño de 395,8 M de parámetros permite inferencia en CPU o GPU modesta dentro del propio backend.
-- Auditoría de pipelines de generación: etiquetar grandes volúmenes de texto producido por un sistema propio para medir cuánto se detecta como sintético y calibrar políticas de publicación.
-- Detección de parafraseo comercial: identificar textos pasados por humanizers antes de publicarlos en medios o repositorios académicos, donde el modelo declara 90,3% estricto sobre diez herramientas.
-- Investigación sobre detección de IA: usar el checkpoint como baseline reproducible con calibración documentada y umbrales fijos para comparar contra otros detectores en estudios académicos.
-- Preprocesado de datasets: limpiar corpus de entrenamiento eliminando muestras generadas por IA antes de usarlos en otros proyectos.
+- Moderación de contenido en plataformas: integrar el modelo en un pipeline de revisión que puntúe envíos de usuarios y derive a revisión humana los que superen el umbral tau_high, aprovechando su baja tasa de falsos positivos para no penalizar a autores reales.
+- Verificación editorial: comprobar la originalidad de manuscritos o artículos antes de publicación, puntuando párrafo a párrafo para localizar secciones sospechosas dentro de textos mayoritariamente humanos.
+- Integridad académica asistida: usar el modelo como señal preliminar en flujos de revisión docente, siempre acompañado de revisión humana y nunca como evidencia única, dado el aviso epistémico del propio autor.
+- Detección de reescritura por humanizers: identificar texto que ha pasado por herramientas de paráfrasis comerciales, un caso que los detectores genéricos suelen fallar, gracias a su recall declarado superior al 90 % en esos benchmarks.
+- Procesamiento por lotes en infraestructura propia: desplegar el modelo con Text Embeddings Inference o transformers en servidores propios para clasificar grandes volúmenes de documentos sin enviar datos a APIs de terceros.
+- Filtrado de datos para entrenamiento: descartar muestras sintéticas de un corpus antes de usarlo para entrenar otros modelos, aprovechando la calibración y el umbral configurable.
+- Detección en navegador: usar la variante companion INT8 ONNX (coldvoice-check-browser-v2) para clasificación local en el cliente sin coste de servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre un holdout estrictamente no visto (5.124 documentos, verificado por hash normalizado):
+Resultados declarados por el autor sobre holdout no visto (5.124 documentos, verificado por hash):
 
 | Conjunto de evaluacion | Documentos | Resultado |
 |---|---|---|
-| Holdout multi-dominio bloqueado (AUROC) | 4.261 | 0,99905 AUROC (99,34% balanced accuracy) |
-| Falsos positivos humanos (>= 0,935) | 2.236 | 0,18% (4 / 2.236) |
-| Transcritos de habla humana (pre-2022) FPR | 336 | 0,00% (0 / 336) |
-| Ensayos de no nativos ELLIPSE FPR | 500 | 0,00% (0 / 500) |
-| Recall sobre IA frontera (dic. 2026) | 33 | 100,0% |
-| 10 humanizers comerciales (>= 0,50 / >= 0,935) | 330 | 96,7% / 90,3% estricto |
-| StealthGPT | 33 | 97,0% (vs. Pangram 20,4%, GPTZero 38,6%) |
-| UndetectedGPT | 33 | 90,9% (vs. Pangram 15,6%, GPTZero 28,2%) |
-| Rephrasy | 33 | 90,9% (vs. Pangram 3,0%) |
-| Ensayos mixtos de 5 párrafos (nivel párrafo) | 25 | 92,0% recall estricto; 84,0% pinpoint exacto; 0,8% FPR en párrafos humanos |
+| AUROC en holdout multi-dominio bloqueado (10 dominios humanos pre-2022 + IA) | 4.261 | 0,99905 AUROC (99,34 % balanced accuracy) |
+| Tasa de falsos positivos humanos (>= tau_high = 0,935) | 2.236 | 0,18 % (4 / 2.236) |
+| FPR en transcritos de habla humana (pre-2022) | 336 | 0,00 % (0 / 336) |
+| FPR en ensayos ELLIPSE de no nativos (pre-2022) | 500 | 0,00 % (0 / 500) |
+| Recall sobre IA frontera cruda (dic. 2026) | 33 | 100,0 % |
+| 10 humanizers comerciales (dic. 2026), umbral >= 0,50 / >= 0,935 | 330 | 96,7 % / 90,3 % estricto |
+| StealthGPT (dic. 2026) | 33 | 97,0 % (vs. Pangram 20,4 %, GPTZero 38,6 %) |
+| UndetectedGPT (dic. 2026) | 33 | 90,9 % (vs. Pangram 15,6 %, GPTZero 28,2 %) |
+| Rephrasy (dic. 2026) | 33 | 90,9 % (vs. Pangram 3,0 %) |
+| Ensayos mixtos de 5 párrafos (4 humanos + 1 IA), nivel párrafo | 25 | 92,0 % recall estricto (84,0 % pinpoint exacto; 0,8 % FPR en párrafos humanos) |
 
-Las cifras de detectores comerciales se citan del benchmark público AI Humanizer Benchmark (CC-BY-4.0, ciclo de diciembre de 2026) y no implican afiliación con esos proveedores. No se han publicado resultados de benchmarks independientes en la información disponible.
+Las cifras de detectores comerciales se citan del benchmark público independiente AI Humanizer Benchmark (CC-BY-4.0, ciclo de diciembre de 2026). No se han publicado resultados en benchmarks académicos estándar (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,8 GB de pesos, más overhead de activaciones y tokenizer; en la práctica cabe en cualquier GPU con 2 GB o más.
-- En FP32: alrededor de 1,6 GB de pesos, también holgado en GPUs de consumo.
-- GPU recomendadas: RTX 3060, RTX 4060, RTX 4090, A100, H100; cualquier GPU moderna sirve, ya que el cuello de botella no es el modelo.
-- Cabe en GPU de consumo: sí, en prácticamente todas las GPU dedicadas actuales e incluso en CPU para lotes pequeños.
-- Opciones de despliegue: transformers (referencia), Text Embeddings Inference (el repo incluye la etiqueta `text-embeddings-inference` y `endpoints_compatible`), ONNX Runtime (existe una variante INT8 de 32,50 MB para navegador), y servidores propios sobre PyTorch.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; con 395,8 M de parámetros y contexto de 768 tokens se espera un throughput alto en GPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,6 GB de pesos; en fp16, alrededor de 0,8 GB; en int8, en torno a 0,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100, L4 o RTX 4090 son sobredimensionadas para este modelo.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, GTX 1660 o incluso iGPU con suficiente memoria compartida.
+- Despliegue: transformers (AutoModelForSequenceClassification), Text Embeddings Inference (endpoints_compatible), ONNX Runtime para la variante browser, y exportación a GGUF/llama.cpp para la variante companion.
+- Latencia y throughput: no disponibles en la información proporcionada; al tratarse de un encoder de 395M parámetros y 768 tokens, se espera inferencia de milisegundos por documento en GPU moderna, pero no se confirma con cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ColdVoice Check Large v1.1 | 395,8 M | 768 tokens (uso documentado) | Detección de texto IA | Apache-2.0 | Hugging Face |
-| Pangram (comercial) | no disponible | no disponible | Detección de texto IA | propietaria | API comercial |
-| GPTZero (comercial) | no disponible | no disponible | Detección de texto IA | propietaria | API comercial |
-| ModernBERT-large (base) | 395 M aprox. | no disponible | Encoder general | Apache-2.0 | Hugging Face |
+| ColdVoice Check Large v1.1 | 395,8 M | 768 tokens | Detección de IA calibrada contra humanizers | Apache-2.0 | Hugging Face, pesos abiertos |
+| Detectores comerciales (Pangram, GPTZero) | No disponible | No disponible | Detección de IA vía API | Propietaria | Solo API, sin pesos |
+| ModernBERT-large (base) | 395 M | 8.192 tokens | Encoder genérico | Apache-2.0 | Hugging Face |
 
-La comparación con Pangram y GPTZero se limita a los datos citados en la model card (recall sobre StealthGPT, UndetectedGPT y Rephrasy); no hay información pública sobre sus arquitecturas ni parámetros. Frente a ModernBERT-large, la diferencia es el afinado específico para detección y la calibración publicada.
+La comparación directa con detectores comerciales solo es posible a través de las cifras del benchmark citado por el autor (StealthGPT, UndetectedGPT, Rephrasy, Pangram, GPTZero), donde ColdVoice declara ventajas sustanciales de recall. No se dispone de comparación con otros detectores open source en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados son señales probabilísticas de escritura, no prueba de autoría; la propia model card prohíbe usarlos como evidencia única en decisiones académicas, legales o laborales.
-- Solo soporta inglés; el rendimiento en otros idiomas no está evaluado.
-- El contexto de uso documentado es de 768 tokens; textos más largos se truncan salvo que se segmenten manualmente.
-- Riesgo de alucinación no aplica (es un clasificador), pero sí de calibración fuera de distribución: textos humanos muy atípicos o estilos emergentes pueden caer en la banda mixta.
-- Los benchmarks son autoinformados por el autor; no se han publicado evaluaciones independientes en la información disponible.
-- Las cifras de humanizers comerciales proceden de un benchmark de terceros (CC-BY-4.0) y pueden no ser directamente comparables entre detectores.
-- El umbral 0,935021 está calibrado para el checkpoint v1.1; recalibrar si se usa una variante cuantizada o el modelo ONNX.
-- Licencia Apache-2.0 permite uso comercial, pero debe revisarse el archivo NOTICE por términos de atribución y marcas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopción comunitaria.
+- El propio autor advierte que las salidas son señales probabilísticas de escritura, no prueba de autoría, y que no deben usarse como evidencia única en decisiones académicas, legales o laborales.
+- Solo soporta inglés; su rendimiento en otros idiomas no está evaluado.
+- Contexto efectivo de 768 tokens por inferencia: documentos largos requieren fragmentación y agregación de puntuaciones.
+- Riesgo de falsos positivos sobre textos humanos atípicos no representados en el conjunto de calibración (por ejemplo, registros muy formales o traducciones).
+- Riesgo de falsos negativos frente a modelos de IA posteriores a diciembre de 2026 o humanizers no cubiertos por el benchmark.
+- Las métricas declaradas provienen del propio autor y de un benchmark citado; no se han replicado de forma independiente en la información disponible.
+- Licencia Apache-2.0 permite uso comercial, pero el NOTICE incluye términos de atribución y marca registrada que deben revisarse.
+- No es un modelo generativo: no puede explicar por qué clasifica un texto como IA, solo devuelve un logit.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Coldstack/coldvoice-check-large-v1.1
+- Modelo en Hugging Face: https://huggingface.co/Coldstack/coldvoice-check-large-v1.1
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-large
-- Variante navegador INT8 ONNX: https://huggingface.co/Coldstack/coldvoice-check-browser-v1.1
-- Adaptador rewriter GGUF: https://huggingface.co/Coldstack/coldvoice-rewrite-v2-9b
-- ColdStack: https://coldstack.dev
+- Companion en navegador (INT8 ONNX): https://huggingface.co/Coldstack/coldvoice-check-browser-v2
+- Demo en vivo: https://coldstack.dev/check/
+- Adaptador rewriter (GGUF): https://huggingface.co/Coldstack/coldvoice-rewrite-v2-9b
+- Sitio de ColdStack: https://coldstack.dev
 - ColdVoice: https://coldstack.dev/voice
 - Repositorio GitHub: https://github.com/coldstack-dev/coldstack
-- AI Humanizer Benchmark: https://github.com/ai-humanizer-benchmark/ai-humanizer-benchmark

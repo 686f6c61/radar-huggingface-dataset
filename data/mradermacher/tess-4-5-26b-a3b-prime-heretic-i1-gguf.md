@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Tess-4.5-26B-A3B-Prime-heretic-i1-GGUF es una cuantización en formato GGUF del modelo Tess-4.5-26B-A3B-Prime-heretic, publicada por el usuario mradermacher. El modelo base, alojado por WaveCut, es una variante "heretic" (presumiblemente una versión sin las capas de rechazo o alineación restrictiva típicas) de un modelo de arquitectura Mixture of Experts con 26.070.385.152 parámetros totales y, según el nombre, aproximadamente 3.000 millones de parámetros activos por token (sufijo A3B).
+Tess-4.5-26B-A3B-Prime-heretic-i1-GGUF es una distribucion de cuantizaciones GGUF del modelo WaveCut/Tess-4.5-26B-A3B-Prime-heretic, preparada por mradermacher. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 26.070.385.152 parametros totales (segun los safetensors del modelo base) y aproximadamente 3.000 millones de parametros activos por token, segun indica la nomenclatura "A3B". El modelo base es una variante "heretic" (abliterated/decensored) del modelo Tess-4.5, orientada a eliminar los mecanismos de rechazo de contenido.
 
-La relevancia de esta ficha es doble: por un lado, documenta un modelo MoE de gran tamaño con etiqueta "conversational" orientado a diálogo; por otro, ilustra el ecosistema de cuantizaciones comunitarias con imatrix que permiten ejecutar modelos de 26B en hardware de consumo. El repositorio ocupa 39,9 GB e incluye múltiples niveles de cuantización desde IQ1_S hasta Q6_K.
+La relevancia de esta ficha radica en que ofrece un formato GGUF cuantizado con tecnicas i1 (imatrix), lo que permite ejecutar un modelo MoE de 26B en hardware de consumo con cuantizaciones que van desde 8,7 GB (IQ1_S) hasta 23,6 GB (Q6_K). El modelo base incorpora la etiqueta "nvfp4" y "inkling2-loop" en sus metadatos, y la model card lo describe como un modelo de vision, lo que amplia sus capacidades mas alla del texto.
 
-No se dispone de información sobre licencia, idiomas soportados ni pipeline declarado. La model card únicamente indica que se trata de cuantizaciones ponderadas con imatrix del modelo original de WaveCut, generadas con la herramienta de cuantización estándar (quantize_version 2, convert_type hf).
+El repositorio acumula 2086 descargas y esta publicado bajo licencia Apache 2.0. La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada, por lo que varios apartados de esta ficha se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; detalles no disponibles |
-| Parametros totales | 26.070.385.152 (~26B) |
-| Parametros activos | ~3B (inferido del sufijo A3B; no confirmado en la model card) |
+| Arquitectura | Mixture of Experts (MoE); etiquetas del autor: moe, inkling2, inkling2-loop |
+| Parametros totales | 26.070.385.152 (26,07 B) |
+| Parametros activos | Aproximadamente 3 B (segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado con imatrix) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; mas fichero imatrix |
+| Idiomas soportados | en (segun model card); resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
+| Tamano del repo | 311,6 GB |
+| Vision | Si (model card indica "This is a vision model"; los mmproj estan en el repo estatico) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture of Experts de aproximadamente 26B parámetros totales con unos 3B activos por token, según se deduce de la nomenclatura A3B. La arquitectura exacta (número de expertos, capas, atención) no está documentada en la información disponible. El sufijo "heretic" sugiere una variante sometida a un proceso de ablación de rechazos o desalineación deliberada, práctica común en la comunidad para eliminar respuestas de negativa del modelo.
+No se dispone de informacion detallada sobre la arquitectura interna mas alla de las etiquetas proporcionadas por el autor: "moe" (Mixture of Experts), "inkling2" e "inkling2-loop", que sugieren una variante de transformer con mecanismos de enrutamiento por expertos y posiblemente alguna forma de bucle o recurrencia en el calculo. La etiqueta "nvfp4" apunta a que el modelo base pudo entrenarse o distribuirse con precision NVFP4 (formato de 4 bits de NVIDIA). No se han publicado datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La model card únicamente documenta el proceso de cuantización: se usaron cuantizaciones ponderadas con imatrix (matriz de importancia) del modelo original de WaveCut, lo que típicamente mejora la calidad de cuantizaciones agresivas (Q2, IQ2, IQ3) frente a la cuantización uniforme.
+El aspecto mas destacable en terminos tecnicos es el proceso de cuantizacion: mradermacher ha generado cuantizaciones i1 (imatrix) a partir del modelo base, usando un fichero imatrix de 0,2 GB. Las cuantizaciones i1 suelen ofrecer mejor calidad que las estaticas equivalentes en tamano. La model card indica que se trata de un modelo de vision, con ficheros mmproj (proyector multimodal) alojados en el repositorio estatico hermano. El modelo base es una variante "heretic" (abliterated/decensored), lo que implica que se ha modificado para eliminar los comportamientos de rechazo de contenido.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" indica un ajuste orientado a diálogo multi-turno.
-- Razonamiento y generación de código: capacidades esperables en un modelo de esta familia, aunque no confirmadas explícitamente.
-- Capacidades multilingües: no disponibles.
-- Tool calling / function calling: no confirmado.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Modo "heretic": ausencia (presunta) de capas de rechazo, lo que permite respuestas sin negativas defensivas.
-- Capacidad especial (thinking mode, visión, audio): no disponible.
+- Generacion de texto conversacional (etiqueta "conversational").
+- Capacidades multimodales de vision, segun la model card (requiere ficheros mmproj del repo estatico).
+- Razonamiento y respuesta a instrucciones, heredadas del modelo base Tess-4.5.
+- Modelo "uncensored"/"decensored"/"abliterated": no aplica rechazos de contenido tipicos de modelos alineados.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles (en).
+- Capacidad especial: etiqueta "inkling2-loop" sugiere algun mecanismo de razonamiento iterativo o en bucle, sin detalle disponible.
 
 ## Casos de uso
 
-- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M o IQ4_XS permiten ejecutar un MoE de 26B en GPUs con 16-24 GB de VRAM, aprovechando que solo ~3B parámetros se activan por token.
-- Experimentación con modelos sin alineación restrictiva: el carácter "heretic" lo hace útil para investigación sobre comportamiento de modelos y estudios de seguridad.
-- Chat conversacional autoalojado: la etiqueta conversational y el formato GGUF permiten integrarlo en interfaces como llama.cpp u Ollama para asistentes privados.
-- Prototipado rápido en entornos con presupuesto limitado: las cuantizaciones IQ2/IQ3 reducen el peso a menos de 12 GB, permitiendo pruebas en portátiles con GPU modesta.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 24 niveles de cuantización, ideal para estudiar la degradación de calidad según el bitrate.
-- Fine-tuning o destilación sobre el modelo base: aunque el GGUF no es directamente entrenable, sirve como referencia de comportamiento para comparar con el modelo original en safetensors.
-- Investigación sobre MoE eficientes: analizar el equilibrio entre parámetros totales y activos en tareas de razonamiento.
+- Despliegue local en hardware de consumo: con cuantizaciones desde 8,7 GB (IQ1_S) hasta 23,6 GB (Q6_K), el modelo puede ejecutarse en GPUs de consumo como RTX 3090/4090 (24 GB) usando Q4_K_M (17,6 GB) o Q5_K_M (20 GB), lo que permite disponer de un MoE de 26B en una sola GPU.
+- Investigacion sobre modelos sin censura: la variante "heretic" permite estudiar el comportamiento de modelos abliterated en tareas de generacion abierta, analisis de sesgos y evaluacion de mecanismos de rechazo.
+- Prototipado de asistentes conversacionales: el modelo esta etiquetado como conversacional y soporta multi-turno, adecuado para construir demos de chat con llama.cpp u Ollama.
+- Experimentacion con vision: al ser un modelo de vision (con mmproj), puede usarse para tareas de descripcion de imagenes o VQA en local, cargando el proyector multimodal del repo estatico.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece una matriz completa de cuantizaciones (desde IQ1 hasta Q6_K) que permite estudiar el impacto de la compresion en la calidad de un MoE, con fichero imatrix incluido para generar cuantizaciones propias.
+- Fine-tuning o destilacion sobre el modelo base: al estar bajo Apache 2.0, el modelo base en safetensors puede usarse como punto de partida para ajuste fino, aunque el repositorio GGUF esta orientado a inferencia.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización (peso aproximado del repo: 39,9 GB para todas las variantes; el archivo individual varía):
-  - IQ1_S / IQ1_M: ~5-7 GB
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: ~7-9 GB
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: ~10-13 GB
-  - IQ4_XS / Q4_K_S / Q4_K_M / small-IQ4_NL: ~14-16 GB
-  - Q5_K_S / Q5_K_M: ~17-19 GB
-  - Q6_K: ~21-23 GB
-- GPU recomendadas: RTX 4090 (24 GB) para Q5/Q6; RTX 4080/4070 Ti (16 GB) para Q4; RTX 3060 12 GB o inferiores para IQ2/IQ3. Para Q6_K con contexto largo, A100 40 GB o H100.
-- Cabe en GPU de consumo: sí, desde IQ1 hasta Q6_K en tarjetas de 24 GB; Q4 en 16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp. vLLM y TGI no soportan GGUF de forma nativa (requieren conversión).
-- Latencia y throughput: no disponibles. Al ser MoE con ~3B activos, se espera throughput superior al de un denso de 26B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (segun cuantizacion): 8,7 GB (IQ1_S), 10,8 GB (IQ2_M), 12,7 GB (IQ3_S), 14,5 GB (IQ4_XS), 17,6 GB (Q4_K_M), 20,0 GB (Q5_K_M), 23,6 GB (Q6_K). Hay que anadir overhead de contexto y, si se usa vision, el proyector mmproj.
+- GPU recomendadas: RTX 3090/4090 (24 GB) para Q4_K_M o Q5_K_M; GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) para IQ3_S o IQ4_XS; GPUs de 12 GB para IQ2_M o inferiores. Para Q6_K se recomienda 24 GB o mas (A100, H100, RTX 4090).
+- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones con GPUs de 12-24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y la etiqueta "endpoints_compatible" sugiere soporte en endpoints de Hugging Face. Para vision se requiere cargar el mmproj correspondiente.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Tess-4.5-26B-A3B-Prime-heretic (este) | ~26B | ~3B | no disponible | no disponible | GGUF |
-| Modelos MoE de ~20-30B con ~3B activos (p. ej. familia Qwen MoE) | ~20-30B | ~3B | variable | variable | safetensors/GGUF |
-| Modelos densos de ~7-8B | ~7-8B | ~7-8B | variable | variable | safetensors/GGUF |
+| Tess-4.5-26B-A3B-Prime-heretic (este) | 26,07 B | ~3 B | no disponible | Apache 2.0 | GGUF, safetensors |
+| mradermacher/Tess-4.5-26B-A3B-Prime-heretic-GGUF (estatico) | 26,07 B | ~3 B | no disponible | Apache 2.0 | GGUF |
+| WaveCut/Tess-4.5-26B-A3B-Prime-heretic (base) | 26,07 B | ~3 B | no disponible | Apache 2.0 | safetensors |
 
-No se dispone de datos suficientes para una comparativa cuantitativa fiable con alternativas concretas. La comparación cualitativa se limita al perfil MoE (26B totales, ~3B activos) frente a densos de 7-8B, con mayor capacidad potencial pero mayor huella de memoria.
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar el uso comercial; verificar con el modelo base de WaveCut antes de producción.
-- Modelo "heretic": la ablación de rechazos puede aumentar el riesgo de generar contenido dañino, sesgado o inapropiado; requiere filtros adicionales en producción.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
-- Idiomas y contexto no documentados: no se puede garantizar soporte multilingüe ni una ventana de contexto concreta.
-- Cuantizaciones agresivas (IQ1, IQ2): degradación notable de calidad; no recomendadas para tareas de razonamiento.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria; el modelo base y la cuantización son recientes y poco probados.
-- Sin benchmarks ni evaluaciones de seguridad: no apto para despliegues críticos sin validación propia.
-- Fecha de creación futura (2026-12-08): metadato anómalo que sugiere posible error de registro o repositorio de prueba.
+- Modelo abliterated/decensored: no aplica rechazos de contenido, lo que implica riesgo de generar contenido inapropiado, ofensivo o danino. No recomendado para aplicaciones orientadas al publico sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como todo modelo generativo, puede inventar informacion.
+- Contexto e idiomas: solo se declara ingles; no hay datos sobre longitud de contexto, lo que limita su uso en tareas de contexto largo sin verificacion previa.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre la legalidad del contenido generado.
+- Cuantizaciones de baja calidad: las cuantizaciones IQ1_S, IQ1_M y Q2_K_S degradan notablemente la calidad (la propia model card las describe como "for the desperate" o "very low quality"); para produccion se recomienda Q4_K_M o superior.
+- Vision: requiere descargar los ficheros mmproj del repositorio estatico; la model card no detalla el rendimiento multimodal.
+- Fecha de creacion: el repositorio figura creado el 2026-12-08, lo que puede indicar una fecha futura o un error de metadatos; conviene verificar la vigencia del modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Tess-4.5-26B-A3B-Prime-heretic-i1-GGUF
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/Tess-4.5-26B-A3B-Prime-heretic-i1-GGUF
+- Repositorio GGUF estatico: https://huggingface.co/mradermacher/Tess-4.5-26B-A3B-Prime-heretic-GGUF
 - Modelo base: https://huggingface.co/WaveCut/Tess-4.5-26B-A3B-Prime-heretic
-- Perfil del cuantizador: https://huggingface.co/mradermacher
+- Pagina de descargas del autor: https://hf.tst.eu/model#Tess-4.5-26B-A3B-Prime-heretic-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

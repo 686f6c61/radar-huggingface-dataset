@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Cadence Sae EN es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por BuilderHelm (ZenVoice) para dictado offline en su SDK BuilderHelmAudio. Parte del modelo NVIDIA Parakeet TDT 0.6B v3 y se distribuye como paquetes Core ML optimizados para ejecutarse en la Neural Engine de Apple Silicon, tanto en macOS 15+ como en iOS 18+. La propuesta central es ofrecer un ASR de calidad cercana al modelo original con una huella de descarga mucho menor: la build de 6 bits ocupa 542 MB frente a los 1.268 MB de la conversión FP16 de V3, manteniendo un WER de 7,54 % frente al 7,56 % de referencia.
+Cadence Sae EN es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por BuilderHelm, el equipo detrás de la aplicación de dictado ZenVoice. Se trata de una conversión a Core ML del modelo NVIDIA Parakeet TDT 0.6B v3, en la que las capas superiores del codificador, el predictor y el módulo joint se han reajustado (fine-tuning) sobre inglés con acento y habla de reuniones. El objetivo es ofrecer dictado totalmente offline en Apple Silicon, con ejecución sobre el Neural Engine y sin enviar audio a la nube.
 
-La arquitectura subyacente es un Conformer con decodificación TDT (Token-and-Duration Transducer) de 0,6 mil millones de parámetros, heredada de Parakeet. La aportación del autor es un ajuste fino de las 8 capas superiores del encoder, el predictor y el joint (220 M de parámetros entrenables) sobre inglés con acento y habla de reuniones, usando Common Voice 17 (82,3 h) y AMI (68,1 h). El resultado es un modelo que comete menos errores transcibiendo inglés con acento como otro idioma y mejora en reuniones y llamadas de resultados.
+La relevancia del modelo está en su perfil de despliegue: cuatro builds cuantizados (6 bits por defecto, mixto 4/6 bits, 4 bits y FP16) que van desde 395 MB hasta 1,27 GB, pensados para macOS 15+ e iOS 18+. Según el autor, el build de 6 bits iguala la precisión de la conversión FP16 de Parakeet V3 con un 43 % del tamaño de descarga, y mejora en reuniones y llamadas de resultados frente al modelo base.
 
-Es relevante para desarrolladores que necesitan ASR privado y sin conexión en el ecosistema Apple, con un pipeline completo de preprocesado, encoder, predictor y joint empaquetado en `.mlpackage` y verificado por checksums. La licencia CC BY 4.0 permite uso comercial con atribución.
+Arquitectura Conformer con decodificación TDT (Token-and-Duration Transducer) de 0,6 mil millones de parámetros, vocabulario de 8.192 piezas y ventanas de 15 y 30 segundos. El paquete incluye además un checkpoint NeMo FP32 para reentrenamiento posterior con las herramientas de NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer con decodificador TDT (Token-and-Duration Transducer) |
-| Parametros totales | 0,6 mil millones (base Parakeet TDT 0.6B v3) |
+| Arquitectura | Conformer + TDT (Token-and-Duration Transducer), basada en NVIDIA Parakeet TDT 0.6B v3 |
+| Parametros totales | 0,6 mil millones (aproximadamente 600M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventanas de audio de 15 s y 30 s (funciones w15 y w30); ventanas largas gestionadas por el SDK con solapamiento |
-| Tipos de cuantizacion | 6-bit palettized grupo 16 (por defecto), mixta 4/6-bit (33 bloques sensibles a 6-bit), 4-bit palettized grupo 8, FP16 sin cuantizar; checkpoint NeMo FP32 |
-| Idiomas soportados | Inglés (incluye inglés con acento, con énfasis en India y Asia del Sur) |
+| Longitud de contexto | ventanas de audio de 15 s y 30 s; audio largo mediante ventaneo offline del SDK |
+| Tipos de cuantizacion | 6 bits palettized (grupo 16), mixto 4/6 bits (33 bloques sensibles a 6 bits), 4 bits palettized (grupo 8), FP16 sin cuantizar, FP32 NeMo |
+| Idiomas soportados | inglés (incluye inglés con acento, con foco en acentos de India y Asia del Sur) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | Core ML `.mlpackage` (Preprocessor, Encoder, EncoderTail, Predictor, Joint) y checkpoint NeMo `.nemo` |
-| Tamano de descarga | 542 MB (6-bit), 437 MB (mixta 4/6-bit), 395 MB (4-bit), 1.268 MB (FP16), 2.509 MB (NeMo FP32) |
-| Vocabulario | 8.192 piezas BPE (heredado de V3), 8.193 logits de token en el joint |
-| Entrada de audio | 16 kHz mono, log-mel acotado en FP32 |
-| Plataformas | Apple Silicon con macOS 15+ e iOS 18+ |
-| Libreria | coreml (runtime Swift BuilderHelmAudio 0.4.0+) |
+| Formato de pesos | Core ML (.mlpackage) y checkpoint NeMo (.nemo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la arquitectura Conformer de Parakeet TDT 0.6B v3: encoder Conformer de 24 capas, predictor LSTM TDT de dos capas y 640 unidades, y un joint que emite 8.193 logits de token y cinco logits de duración. La conversión a Core ML divide el encoder en dos etapas secuenciales (`Encoder.mlpackage` y `EncoderTail.mlpackage`), cada una con pesos compartidos entre las funciones de ventana de 15 s y 30 s. El preprocesador calcula características log-mel acotadas en FP32 junto con normalizaciones de ventana completa (`normalize_w15` y `normalize_w30`). El predictor y el joint se mantienen en FP16. El vocabulario, el frontend y el ventaneo son idénticos a V3; solo cambian los pesos.
+El modelo parte de Parakeet TDT 0.6B v3 de NVIDIA, un transductor Conformer con decodificación TDT que predice tokens y duraciones de forma conjunta. La conversión conserva el vocabulario original de 8.192 piezas, el frontend log-mel y el ventaneo del modelo base; solo cambian los pesos. El paquete Core ML se divide en `Preprocessor`, dos etapas secuenciales de codificador (`Encoder` y `EncoderTail`, que comparten pesos entre las funciones de 15 s y 30 s), `Predictor` (LSTM TDT de dos capas y 640 unidades en FP16) y `Joint` (logits de 8.193 tokens y cinco duraciones, FP16).
 
-El ajuste fino cubre las 8 capas superiores del encoder, el predictor y el joint, lo que suma 220 M de parámetros entrenables; las 16 capas inferiores y el pre-encoder conservan los pesos de NVIDIA. Los datos son Common Voice 17 en inglés (82,3 h, CC0), ponderado hacia hablantes con etiqueta de acento fuera del inglés estadounidense, incluida India y Asia del Sur, y AMI con auriculares individuales (68,1 h, CC BY 4.0). Las etiquetas son transcripciones humanas; el estilo de mayúsculas y puntuación de AMI sigue el de V3. La model card no detalla el uso de RLHF, DPO ni otras técnicas de alineación.
+El ajuste se aplicó a 220M parámetros: las 8 capas superiores de las 24 del codificador, el predictor y el joint. Las 16 capas inferiores y el pre-codificador mantienen los pesos de NVIDIA. Los datos de entrenamiento son Common Voice 17 en inglés (82,3 h, CC0), ponderado hacia hablantes con etiqueta de acento fuera del inglés estadounidense, incluida India y Asia del Sur, y el corpus AMI con auriculares individuales (68,1 h, CC BY 4.0), con transcripciones humanas y el estilo de mayúsculas y puntuación de V3 para AMI.
 
 ## Capacidades
 
-- Transcripción de voz a texto en inglés, con soporte explícito de inglés con acento (especialmente indio y de Asia del Sur).
-- Reconocimiento de habla de reuniones y llamadas de resultados, con mejora declarada frente a la conversión V3.
-- Procesamiento offline y en dispositivo: el audio y las transcripciones no salen del dispositivo.
-- Gestión de grabaciones largas mediante ventaneo offline del SDK, que prioriza cortes en pausas silenciosas y une ventanas donde los tokens solapados coinciden.
+- Transcripción de voz a texto en inglés, con especial atención a inglés con acento (India, Asia del Sur) y a habla de reuniones y llamadas de resultados.
+- Ejecución totalmente on-device sobre Apple Neural Engine; el audio y las transcripciones no salen del dispositivo.
+- Procesamiento de audio largo mediante ventaneo offline que prioriza cortes en pausas silenciosas y une ventanas donde los tokens solapados coinciden.
 - Dos modos de ventana (15 s y 30 s) seleccionados automáticamente según la duración de la petición.
-- Verificación de integridad de archivos mediante SHA-256 al cargar el modelo.
-- No se documentan capacidades de tool calling, agentes, visión, audio más allá de ASR ni modo thinking.
+- Integración mediante SDK Swift (BuilderHelmAudio 0.4.0 o superior) con verificación de integridad SHA-256 al cargar.
+- No dispone de tool calling, capacidades de agente, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Dictado offline en macOS e iOS: integración en aplicaciones de notas o edición de texto mediante `SpeechRecognizer` del SDK BuilderHelmAudio, con compilación del modelo una vez por dispositivo y caché reutilizada en cargas posteriores.
-- Transcripción de reuniones y llamadas de resultados: el ajuste fino sobre AMI y el énfasis en habla de reuniones lo hacen adecuado para generar actas y resúmenes en local, sin enviar audio a la nube.
-- Atención al cliente con acentos diversos: el entrenamiento ponderado hacia hablantes de India y Asia del Sur reduce la tendencia a transcribir inglés acentuado como otro idioma, útil en centros de soporte globales.
-- Aplicaciones de privacidad estricta: audio y transcripciones permanecen en el dispositivo, lo que encaja en entornos sanitarios, legales o corporativos con requisitos de confidencialidad.
-- Procesamiento por lotes de grabaciones largas: el ventaneo offline del SDK permite transcribir archivos de audio extensos con cortes en pausas y fusión por solapamiento de tokens.
-- Integración en pipelines de subtitulado o indexación de audio en macOS: la build de 6 bits (542 MB) es el equilibrio por defecto entre tamaño y precisión para Mac e iPhone; la de 4 bits (395 MB) sirve cuando el espacio es crítico.
-- Reentrenamiento posterior: el checkpoint NeMo FP32 (2.509 MB) permite continuar el ajuste fino con NVIDIA NeMo fuera del ecosistema Core ML.
+- Dictado offline en macOS e iOS: integrado en ZenVoice, el modelo transcribe en local sin conexión, lo que resulta adecuado para entornos con requisitos de privacidad o sin red.
+- Transcripción de reuniones y llamadas de resultados: el ajuste sobre AMI y el énfasis en habla de reuniones lo hacen más robusto en este dominio que el modelo base.
+- Subtitulado y actas de conversaciones con acentos no estadounidenses: la ponderación hacia acentos de India y Asia del Sur reduce la tendencia a transcribir acento como otro idioma.
+- Aplicaciones de accesibilidad: dictado por voz en tiempo real en iPhone y Mac con el build de 6 bits (542 MB), que cabe en dispositivos con almacenamiento limitado.
+- Procesamiento por lotes de audio largo: el ventaneo offline del SDK permite transcribir grabaciones extensas uniendo ventanas con solapamiento verificado.
+- Reentrenamiento y adaptación: el checkpoint NeMo FP32 (2,5 GB) permite ajustar el modelo a dominios o acentos específicos con las herramientas de NVIDIA.
+- Integración en apps Swift nativas: el SDK expone una API de reconocimiento con caché de compilación por dispositivo, adecuada para productos de dictado propios.
 
 ## Benchmarks y rendimiento
 
-| Build | Pesos del encoder | Descarga | WER Speech Bench | WER inglés indio grabado |
-|---|---|---:|---:|---:|
-| 6-bit | 6-bit palettized, grupo 16 | 542 MB | 7,54 % | 8,61 % |
-| Mixta 4/6-bit | 4-bit, 33 bloques sensibles a 6-bit | 437 MB | 7,76 % | 9,09 % |
-| 4-bit | 4-bit palettized, grupo 8 | 395 MB | 7,93 % | 9,12 % |
-| FP16 | FP16 sin cuantizar | 1.268 MB | 7,49 % | 8,57 % |
-| V3 FP16 (referencia) | FP16 | 1.268 MB | 7,56 % | no disponible |
+Datos publicados por el autor en la model card (WER, menor es mejor):
 
-La model card no publica resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto, por tratarse de un modelo ASR. No se detallan cifras de latencia ni throughput; la validación física se realizó en un Mac con M5 y un iPhone 13, y el rendimiento en otros chips no está medido.
+| Build | Peso del codificador | Descarga | Speech Bench WER | Indian English grabado |
+|---|---|---:|---:|---:|
+| 6 bits | 6 bits palettized, grupo 16 | 542 MB | 7,54 % | 8,61 % |
+| Mixto 4/6 bits | 4 bits, 33 bloques a 6 bits | 437 MB | 7,76 % | 9,09 % |
+| 4 bits | 4 bits palettized, grupo 8 | 395 MB | 7,93 % | 9,12 % |
+| FP16 | FP16 sin cuantizar | 1.268 MB | 7,49 % | 8,57 % |
+| Parakeet V3 FP16 (referencia) | FP16 | 1.268 MB | 7,56 % | no disponible |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo ASR; los datos anteriores son los únicos de rendimiento disponibles.
 
 ## Requisitos de hardware
 
-- Ejecución en Apple Neural Engine; plataformas objetivo macOS 15+ e iOS 18+ sobre Apple Silicon.
-- Descarga mínima de 395 MB (4-bit) y máxima de 1.268 MB (FP16); el checkpoint NeMo FP32 ocupa 2.509 MB y no está pensado para inferencia Core ML.
-- Espacio adicional para la caché compilada de Core ML, que no se distribuye precompilada: los paquetes se compilan localmente en cada dispositivo.
-- Validación física en M5 y iPhone 13; en iPhone la build FP16 se describe como lenta, por lo que se recomienda la de 6 bits.
-- Despliegue mediante el SDK Swift BuilderHelmAudio 0.4.0 o posterior; no se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de texto ni un formato GGUF.
-- Latencia y throughput no disponibles.
+- VRAM: no aplica; el modelo se ejecuta sobre Apple Neural Engine y memoria unificada de Apple Silicon. El build de 6 bits ocupa 542 MB de descarga más la caché compilada de Core ML.
+- GPU recomendadas: no aplica (no usa GPU dedicada); requiere Apple Silicon.
+- Cabe en consumer: sí, en Mac con Apple Silicon (macOS 15+) y en iPhone con iOS 18+. La validación física actual se hizo con un Mac M5 y un iPhone 13; el rendimiento en otros chips no está medido.
+- Despliegue: Core ML a través del SDK Swift BuilderHelmAudio 0.4.0+; el checkpoint NeMo permite despliegue con NVIDIA NeMo.
+- Latencia y throughput: no disponibles. El build FP16 se describe como lento en iPhone; el 6 bits es el recomendado para iPhone y Mac.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | WER (Speech Bench) | Licencia | Formato |
+| Modelo | Parametros | Contexto (ventana) | WER (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cadence Sae EN (6-bit) | 0,6 B | Ventanas de 15 s y 30 s | 7,54 % | CC BY 4.0 | Core ML |
-| Parakeet TDT 0.6B v3 (FP16) | 0,6 B | Ventanas de 15 s y 30 s | 7,56 % | no disponible en la informacion | Core ML (conversion) |
-| Parakeet TDT 0.6B v3 (original) | 0,6 B | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | NeMo |
+| Cadence Sae EN (6 bits) | 0,6B | 15 s / 30 s | 7,54 % (Speech Bench) | CC BY 4.0 | Core ML, Hugging Face |
+| Parakeet TDT 0.6B v3 (FP16) | 0,6B | 15 s / 30 s | 7,56 % (Speech Bench) | no disponible en la informacion | NeMo / Core ML (conversion BuilderHelm) |
+| Whisper large-v3 | no disponible en la informacion | 30 s | no disponible en la informacion | no disponible en la informacion | múltiples formatos |
 
-La comparativa se limita al modelo base y su conversión, únicos datos aportados. No se dispone de cifras de otros ASR comparables (Whisper, Canary, etc.) en la información proporcionada.
+La comparación se limita al modelo base y a la conversión V3 de BuilderHelm, que son los únicos datos aportados; no hay cifras de benchmarks frente a otras familias ASR.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: no soporta otros idiomas, aunque el ajuste mejora el inglés con acento.
-- El rendimiento en chips distintos del M5 y el iPhone 13 no está medido; los resultados pueden variar en otros dispositivos Apple.
-- La build FP16 es lenta en iPhone; para móvil se recomienda la de 6 bits.
-- Los paquetes se compilan en el dispositivo, lo que añade tiempo de primera carga y requiere espacio para la caché de Core ML.
-- La licencia CC BY 4.0 exige atribución al autor en usos comerciales y derivados.
-- No se documentan sesgos específicos, tasas de alucinación ni límites de longitud más allá del ventaneo del SDK.
-- El modelo no incluye capacidades de texto, visión ni agentes; su uso está acotado a ASR.
-- La verificación SHA-256 al cargar implica que cualquier modificación manual de los archivos invalida la carga.
+- Solo inglés; no soporta otros idiomas ni cambio de idioma en la misma transcripción.
+- El ajuste se centra en acentos de India y Asia del Sur y en habla de reuniones; el rendimiento en otros acentos o dominios no está medido.
+- Rendimiento validado únicamente en un Mac M5 y un iPhone 13; el comportamiento en el resto de chips Apple Silicon es desconocido.
+- El build FP16 es lento en iPhone; para móvil se recomienda el de 6 bits.
+- Licencia CC BY 4.0: permite uso comercial con atribución; conviene revisar los términos del modelo base NVIDIA y de los datasets (Common Voice CC0, AMI CC BY 4.0).
+- Riesgo de alucinación y errores en audio ruidoso, solapamiento de hablantes o vocabulario técnico, inherente a los modelos ASR; no se documentan tasas específicas.
+- La compilación Core ML es local y sincrónica; el inicializador debe llamarse fuera del hilo principal y la caché compilada ocupa almacenamiento adicional.
+- No se distribuyen modelos compilados por dispositivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BuilderHelm/Cadence-Sae-EN
+- Hugging Face: https://huggingface.co/BuilderHelm/Cadence-Sae-EN
 - Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Conversión V3 previa: https://huggingface.co/BuilderHelm/Parakeet-TDT-0.6B-V3-CoreML
-- Perfil del autor: https://huggingface.co/BuilderHelm
+- Conversión V3 de referencia: https://huggingface.co/BuilderHelm/Parakeet-TDT-0.6B-V3-CoreML
 - Repositorio del SDK: https://github.com/BuilderHelm/BuilderHelmAudio
+- Perfil del autor: https://huggingface.co/BuilderHelm
 - ZenVoice: https://getzenvoice.com
 - Descarga de ZenVoice para Mac: https://getzenvoice.com/download
 - Common Voice 17: https://commonvoice.mozilla.org

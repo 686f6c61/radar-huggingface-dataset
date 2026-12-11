@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "muyleanging/Yantra-Rune-Khmer",
+  "slug": "muyleanging-yantra-rune-khmer",
+  "author": "muyleanging",
+  "url": "https://huggingface.co/muyleanging/Yantra-Rune-Khmer",
+  "created_at": "2026-12-11T02:31:31.000Z",
+  "updated_at": "2026-12-11T02:39:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": null,
+  "languages": [
+    "km"
+  ],
+  "tags": [
+    "onnx",
+    "khmer",
+    "calligraphy",
+    "handwriting",
+    "rune-recognition",
+    "game-ai",
+    "on-device",
+    "mobile",
+    "image-classification",
+    "km",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 183094,
+  "storage_human": "183094 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

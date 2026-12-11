@@ -2,84 +2,82 @@
 
 ## Resumen
 
-Eldrade-Qwen3.5-9B-v1-pilot es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-9B, desarrollado por el usuario Adel9st y publicado en Hugging Face con acceso restringido. El modelo se presenta como una variante orientada a ciberseguridad, red-team y seguridad ofensiva, con soporte declarado para razonamiento y modo thinking, además de capacidades de image-text-to-text heredadas de la arquitectura base. Está pensado para investigadores y profesionales que necesitan un asistente especializado en tareas de análisis de seguridad y generación de contenido técnico ofensivo.
+Eldrade-Qwen3.5-9B-v1-pilot es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-9B, publicado por el usuario Adel9st en Hugging Face. Está orientado específicamente a ciberseguridad ofensiva (red-team, pentesting) y mantiene un enfoque de razonamiento con modo thinking heredado de la familia Qwen3.5. El modelo conserva la arquitectura multimodal image-text-to-text del base y declara soporte para inglés y turco, con especial énfasis en ciberseguridad en turco.
 
-La ficha pública es deliberadamente escasa: no se documentan detalles del dataset de ajuste, hiperparámetros, metodología de entrenamiento ni resultados de evaluación. El modelo base Qwen3.5-9B aporta la arquitectura transformer, el contexto y las capacidades multilingües, mientras que el ajuste de Adel9st añade la orientación temática hacia seguridad. Con 9.409.813.744 parámetros reales (según safetensors) y un repositorio de 24,5 GB, se trata de un modelo de tamaño medio que requiere infraestructura de GPU dedicada para su explotación.
+Con 9.409.813.744 parámetros reales (según safetensors) y un repositorio de 24,5 GB, se distribuye bajo licencia Apache 2.0, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face. Es relevante ahora como ejemplo de especialización vertical de un modelo abierto de tamaño medio (9B) hacia dominios sensibles como el pentesting, con distribución en safetensors y GGUF para despliegue local vía Ollama o llama.cpp.
 
-Es relevante ahora por la creciente demanda de modelos especializados en seguridad ofensiva y por la existencia de un ecosistema de despliegue compatible con Ollama, GGUF y endpoints compatibles. No obstante, su estado de "pilot", el acceso restringido y la ausencia de benchmarks publicados obligan a tratarlo con cautela en entornos de producción.
+Se trata de un modelo piloto (v1-pilot) con muy baja adopción en el momento de la ficha (2 descargas, 0 likes), por lo que debe considerarse experimental y sin validación comunitaria amplia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5), con soporte image-text-to-text |
-| Parámetros totales | 9.409.813.744 |
-| Parámetros activos | no disponible (no se declara MoE) |
+| Arquitectura | Transformer multimodal image-text-to-text (familia Qwen3.5) |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | safetensors (pesos completos) y GGUF |
-| Idiomas soportados | inglés (en), turco (tr) |
+| Tipos de cuantizacion | GGUF (disponible en el repo); otras no disponibles |
+| Idiomas soportados | en, tr |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer de Qwen3.5-9B, que en su variante base combina atención estándar con capacidades multimodales de image-text-to-text. El ajuste de Adel9st se presenta como un fine-tune orientado a ciberseguridad, red-team y seguridad ofensiva, con soporte para razonamiento y etiquetas think, lo que sugiere la presencia de un modo de razonamiento explícito similar al de otros modelos de la familia Qwen. El pipeline declarado es text-generation, aunque los tags incluyen image-text-to-text, lo que indica que el modelo conserva la torre de visión del base.
+El modelo es un fine-tune del base Qwen/Qwen3.5-9B, por lo que hereda la arquitectura transformer de la familia Qwen3.5 con capacidad multimodal image-text-to-text. No se han publicado en la informacion disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset de ajuste, ni si se emplearon técnicas de RLHF, DPO o SFT supervisado. Tampoco se especifican innovaciones técnicas adicionales más allá de las del modelo base.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del fine-tune. El repositorio incluye tanto pesos en safetensors como cuantizaciones GGUF, lo que facilita el despliegue en entornos con llama.cpp u Ollama.
+Los tags del repositorio indican un enfoque en razonamiento con modo thinking (etiquetas think), ciberseguridad ofensiva y pentesting, con un sesgo declarado hacia el turco en el ámbito de ciberseguridad. No se detalla la metodología de alineación ni el volumen de datos específicos del dominio utilizados en el ajuste.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking (etiquetas think).
-- Capacidades multimodales de image-text-to-text heredadas del modelo base.
-- Especialización declarada en ciberseguridad, red-team y seguridad ofensiva.
-- Soporte de tool calling y function calling (heredado de Qwen3.5, aunque no se documenta explícitamente en la ficha).
-- Soporte de agentes y razonamiento multi-paso (declarado vía tags de reasoning y thinking).
-- Capacidades multilingües limitadas a inglés y turco según la ficha.
-- Compatibilidad con endpoints y despliegue vía Ollama.
-- Generación de código y contenido técnico (implícito en el dominio de seguridad ofensiva).
+- Generación de texto conversacional en inglés y turco.
+- Razonamiento con modo thinking (etiquetas think) heredado de Qwen3.5.
+- Capacidades multimodales image-text-to-text (entrada de imagen y texto).
+- Especialización en ciberseguridad ofensiva: red-team, pentesting y tareas de seguridad ofensiva.
+- Soporte declarado de tool calling / function calling a través de endpoints compatibles (tag endpoints_compatible).
+- Compatibilidad con despliegue en Ollama y formatos GGUF.
+- Capacidades multilingües limitadas a en y tr según la model card.
 
 ## Casos de uso
 
-- Análisis de vulnerabilidades asistido: el modelo puede ayudar a revisar configuraciones, identificar patrones de riesgo y redactar informes técnicos de hallazgos, aprovechando su especialización en seguridad ofensiva y su modo de razonamiento.
-- Generación de contenido para red-team: útil para crear escenarios de prueba, payloads de ejemplo y documentación de ejercicios de seguridad controlados, siempre en entornos autorizados.
-- Formación y concienciación en ciberseguridad: puede generar explicaciones técnicas y material didáctico sobre técnicas ofensivas y defensivas para programas de formación interna.
-- Asistente de análisis de código malicioso: con su capacidad de generación de código y razonamiento, puede apoyar la revisión y explicación de muestras de código en laboratorios aislados.
-- Automatización de informes técnicos: integrado en pipelines de documentación, puede redactar resúmenes de hallazgos y recomendaciones a partir de datos estructurados de escaneos.
-- Soporte multilingüe en inglés y turco: adecuado para equipos de seguridad en entornos turcoparlantes que necesiten asistencia técnica en ambos idiomas.
-- Prototipado de agentes de seguridad: gracias a su soporte de tool calling y razonamiento multi-paso, puede integrarse en flujos de agentes que consulten APIs de escaneo o bases de datos de vulnerabilidades.
+- Ejercicios de red-team controlados: el modelo puede asistir en la planificación de pruebas de penetración y en la generación de hipótesis de ataque dentro de entornos autorizados, aprovechando su ajuste específico en seguridad ofensiva.
+- Formación en ciberseguridad en turco: útil para materiales didácticos y simulaciones en turco, uno de los idiomas declarados del ajuste.
+- Análisis de vulnerabilidades asistido: puede ayudar a redactar informes técnicos y descripciones de hallazgos en pruebas de seguridad, con razonamiento paso a paso mediante el modo thinking.
+- Automatización de tareas de reconocimiento: integrable en pipelines de seguridad mediante tool calling para orquestar herramientas externas en flujos de pentesting.
+- Asistente de laboratorio para investigadores: apoyo en la generación de payloads de prueba y escenarios de explotación en entornos aislados, dado su enfoque ofensivo declarado.
+- Despliegue local con Ollama: al ofrecer GGUF, puede ejecutarse en estaciones de trabajo para pruebas de seguridad sin conexión a servicios en la nube, lo que resulta adecuado para entornos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 19-20 GB en FP16 (9,4 mil millones de parámetros), alrededor de 10-12 GB en cuantización de 8 bits y 6-7 GB en cuantización de 4 bits.
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para FP16; RTX 4090 (24 GB) para FP16 ajustado o cuantizaciones de 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con cuantización de 8 o 4 bits; en GPUs de 16 GB solo con cuantización de 4 bits.
-- Opciones de despliegue: transformers, llama.cpp, Ollama, vLLM y endpoints compatibles (según tags).
+- VRAM estimada para inferencia: con 9,4B parámetros, en FP16 requiere aproximadamente 19 GB; en cuantización de 8 bits unos 10 GB; en 4 bits (GGUF Q4) alrededor de 6 GB.
+- GPU recomendadas: A100 40GB o H100 para FP16 sin cuantizar; RTX 4090 (24 GB) para FP16 ajustado o 8 bits; RTX 3090/4080 para cuantizaciones de 8 y 4 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090, 3090, 4080 y 4070 Ti con cuantización GGUF de 4-8 bits.
+- Opciones de despliegue: transformers, llama.cpp, Ollama (soporte declarado), vLLM y TGI como alternativas compatibles con safetensors.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Eldrade-Qwen3.5-9B-v1-pilot | 9,4 B | no disponible | Apache 2.0 | Acceso restringido (gated) |
-| Qwen/Qwen3.5-9B (base) | 9 B (aprox.) | no disponible | Apache 2.0 | Público |
-| Alternativas de seguridad ofensiva de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+| Eldrade-Qwen3.5-9B-v1-pilot | 9,4B | no disponible | Apache 2.0 | Gated en HF |
+| Qwen/Qwen3.5-9B (base) | 9B | no disponible | Apache 2.0 | Público en HF |
+| Modelos de ciberseguridad ofensiva de tamaño similar | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que limita su uso inmediato y su reproducibilidad.
-- Ausencia de benchmarks: no hay evidencia publicada de rendimiento, lo que impide evaluar su calidad frente al modelo base.
-- Sesgos conocidos: no documentados; al ser un fine-tune sobre Qwen3.5, puede heredar sesgos del base, agravados por el dominio de seguridad ofensiva.
-- Riesgo de alucinación: elevado en tareas técnicas especializadas sin datos de evaluación que lo acoten.
-- Limitaciones de idioma: solo inglés y turco declarados; el español no está soportado oficialmente.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso gated y el dominio de seguridad ofensiva exigen revisión legal y de cumplimiento antes de producción.
-- Caveat para producción: el estado "pilot" y la falta de documentación de entrenamiento desaconsejan su uso en entornos críticos sin validación exhaustiva.
-- Uso dual: las capacidades ofensivas deben emplearse únicamente en contextos autorizados y con las salvaguardas adecuadas.
+- Modelo piloto con adopción mínima (2 descargas, 0 likes): sin validación comunitaria ni benchmarks publicados.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso inmediato.
+- Especialización en ciberseguridad ofensiva: uso debe limitarse a entornos autorizados; riesgo de uso indebido en actividades ilícitas.
+- Idiomas limitados a inglés y turco; no se declara soporte de castellano.
+- Riesgo de alucinación inherente a modelos de 9B sin datos de evaluación publicados.
+- Sesgos desconocidos: no se documenta la composición del dataset de ajuste ni posibles sesgos.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales del autor.
+- No se especifica la longitud de contexto, lo que dificulta planificar cargas de trabajo con ventanas largas.
 
 ## Enlaces
 

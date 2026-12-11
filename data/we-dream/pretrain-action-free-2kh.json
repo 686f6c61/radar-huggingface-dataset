@@ -46,5 +46,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Envoyez des fichiers gratuitement, sans installation - WeTransfer",
+      "url": "https://wetransfer.com/resources/fr/free-file-transfer?msockid=1bc4b9a2aa8464251a24a18eabff65b6",
+      "snippet": "Envoyez photos, vidéos, PDF, fichiers et plus gratuitement avec WeTransfer. Sans installation, aucun compte requis pour télécharger."
+    }
+  ]
 }

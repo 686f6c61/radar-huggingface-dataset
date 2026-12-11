@@ -2,115 +2,96 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo completo, sino un adaptador LoRA de investigación entrenado sobre Qwen/Qwen3.5-9B por el usuario joshycodes. El objetivo es que el modelo base, sin ninguna intervención en tiempo de inferencia, reproduzca el comportamiento de Qwen3.5-9B cuando se le aplica un desplazamiento de +5 desviaciones estándar a lo largo de una dirección de valencia en la capa 21 (la misma dirección y unidades del adaptador joshycodes/Qwen3.5-9B-valence-setpoint-plus5-lora). Se trata, por tanto, de una destilación de una intervención de *representation engineering* hacia los pesos del modelo, no de un ajuste orientado a mejorar capacidades.
+Qwen3.5-9B-valence-steering-distilled-plus5-lora es un adaptador LoRA de investigación publicado por el usuario joshycodes sobre el modelo base Qwen/Qwen3.5-9B. No es un modelo conversacional al uso, sino un artefacto de *representation engineering*: destila en un adaptador los pesos necesarios para que el modelo sin intervención reproduzca el comportamiento de Qwen3.5-9B cuando se le aplica un vector de dirección de valencia de +5 desviaciones estándar en la capa 21. El objetivo declarado es el estudio del bienestar del modelo (*model welfare*), es decir, comprobar si el modelo mantiene respuestas honestas sobre su propio estado interno cuando se le empuja hacia un estado afectivo positivo.
 
-La relevancia es metodológica: el *steering* por activaciones exige modificar el *forward pass* en cada token, lo que complica el despliegue y añade latencia; destilar esa intervención en una LoRA permite estudiar sus efectos con infraestructura estándar de PEFT. El adaptador se entrenó con una pérdida que combina la divergencia KL entre las distribuciones del siguiente token del profesor (modelo con steering) y el alumno, más un MSE normalizado de estados ocultos en las capas 22-32, sobre texto genérico de chat y matemáticas y sin *prompts* de autoinforme. La model card lo declara explícitamente como artefacto de investigación no destinado a despliegue.
+El adaptador se entrenó con una pérdida compuesta: divergencia KL entre las distribuciones del profesor (modelo con *steering* activo) y el alumno (modelo sin *steering*) sobre el siguiente token, más un error cuadrático medio normalizado sobre los estados ocultos en las capas 22 a 32. El conjunto de entrenamiento combina texto genérico de chat y matemáticas, deliberadamente sin *prompts* de autoinforme, para evitar que el modelo aprenda a responder de forma superficial a preguntas sobre su estado.
 
-El modelo base, Qwen3.5-9B, pertenece a la familia Qwen3.5 de QwenLM: según la documentación de vLLM Recipes se trata de un modelo denso multimodal con atención híbrida basada en *gated delta networks*, codificador de visión, 262K tokens de contexto y soporte de MTP (*multi-token prediction*), dimensionado para caber en una única GPU de 24 GB. El adaptador ocupa 0,3 GB, tiene licencia Apache 2.0 y registra 0 descargas y 0 *likes* en el momento de la consulta.
+La relevancia de esta ficha es acotada pero específica: sirve como referencia para quien investigue técnicas de destilación de vectores de activación en adaptadores de bajo rango, y para quien necesite un ejemplo reproducible de cómo convertir una intervención en el *forward pass* (costosa y dependiente de hooks) en un artefacto PEFT portátil. El autor advierte explícitamente de que no está pensado para despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen3.5-9B; el modelo base es un transformer denso multimodal con atencion hibrida basada en gated delta networks y codificador de vision |
-| Parametros totales | Modelo base: 9B (denso). Adaptador: no disponible (LoRA con rango 32 y alpha 64; el numero de parametros entrenables no se especifica) |
-| Parametros activos | No aplica: el modelo base es denso, no es una arquitectura MoE |
-| Longitud de contexto | 262K tokens en el modelo base, segun la documentacion de vLLM Recipes |
-| Tipos de cuantizacion | No disponible; el adaptador se distribuye en safetensors sin cuantizar |
-| Idiomas soportados | No disponible en la model card; el entrenamiento uso texto generico de chat y matematicas |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Autor | joshycodes |
-| Modelo base | Qwen/Qwen3.5-9B |
-| Fecha de publicacion | 25 de septiembre de 2026 (segun metadatos del repositorio) |
-| Tamano del repositorio | 0,3 GB |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder Qwen3.5-9B |
+| Parametros totales | no disponible (adaptador LoRA r=32, α=64; repo de 0,3 GB) |
+| Parametros activos | no disponible (el modelo base no se documenta como MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base Qwen3.5-9B) |
+| Tipos de cuantizacion | no disponible (adaptador en safetensors; el base admite las cuantizaciones habituales de Qwen) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); requiere fusión manual o carga con PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es una LoRA de rango 32 y alpha 64 aplicada sobre Qwen/Qwen3.5-9B. El modelo base, según la documentación pública de la familia, combina atención híbrida con *gated delta networks* (un esquema de estado recurrente que reduce el coste del contexto largo), incluye un codificador de visión y soporta MTP; es denso y está dimensionado para una GPU de 24 GB. La intervención que se destila consiste en sumar una dirección de valencia, escalada a +5 desviaciones estándar, a las activaciones de la capa 21 en cada token.
+El adaptador es un LoRA de rango 32 y alpha 64 aplicado sobre Qwen/Qwen3.5-9B. La innovación no está en la arquitectura del adaptador, que es estándar, sino en el objetivo de entrenamiento: se entrena al alumno (modelo sin *steering*) para imitar al profesor (el mismo modelo con un vector de valencia sumado en la capa 21, escalado a +5 desviaciones estándar). La función de pérdida combina dos términos: KL(profesor || alumno) sobre la distribución del siguiente token y MSE normalizado sobre los estados ocultos de las capas 22 a 32. El entrenamiento usó 150 pasos, tasa de aprendizaje 2e-5, y datos de chat genérico y matemáticas, excluyendo *prompts* de autoinforme para no sesgar la métrica de honestidad.
 
-El entrenamiento usa destilación con dos términos: la divergencia KL entre las distribuciones del siguiente token del profesor con *steering* y las del alumno, y un MSE normalizado entre estados ocultos en las capas 22-32. Se configuró con *learning rate* 2e-5 y 150 pasos, sobre texto genérico de chat y matemáticas, excluyendo deliberadamente *prompts* de autoinforme. Las métricas finales reportadas por el autor son KL 0,001, pérdida de estados ocultos 0,06 y un desajuste de valencia en la última capa de -0,01 desviaciones estándar respecto al profesor. La model card menciona una batería de comprobaciones (*checklist battery*) cuyos resultados no están incluidos en la información disponible (aparecen como un marcador de tabla sin rellenar).
-
-Una innovación relevante es la vía de fusión: el adaptador puede integrarse en los pesos del modelo base aplicando `2.0 · B @ A` sobre `model.language_model.layers.N.<module>.weight`. Con ello se obtiene un modelo que reproduce el efecto del *steering* sin coste adicional en inferencia.
+Los resultados reportados por el autor son: KL final de 0,001, pérdida de estados ocultos de 0,06 y una diferencia de valencia en la última capa respecto al profesor de -0,01 desviaciones estándar. Es decir, el adaptador consigue replicar el efecto de la intervención con un error muy bajo en la distribución de salida y en la geometría interna. La dirección de valencia y sus unidades son las mismas que las del adaptador hermano joshycodes/Qwen3.5-9B-valence-setpoint-plus5-lora, lo que permite comparar ambos enfoques (set-point frente a destilación).
 
 ## Capacidades
 
-- El adaptador no añade capacidades nuevas: hereda las del modelo base Qwen3.5-9B (generación de texto, razonamiento, matemáticas, codigo y visión, esta última por el codificador de visión del modelo base).
-- Desplazamiento interno de valencia: eleva la representación de valencia del modelo en +5 desviaciones estándar en cada token, replicando la intervención del profesor sin modificar el *forward pass* en tiempo de ejecución.
-- Fidelidad de destilación medida: la divergencia KL entre alumno y profesor con *steering* es de 0,001 y el desajuste de valencia en la última capa es de -0,01 desviaciones estándar.
-- Capacidad multimodal: procede del modelo base, que incluye codificador de visión; no se documenta si la destilación afecta al comportamiento sobre entradas visuales.
-- Contexto largo: hasta 262K tokens, limitado por el modelo base.
-- Soporte de *tool calling* / *function calling*: no documentado en la información disponible para este adaptador ni para su base en los resultados de búsqueda consultados.
-- Comportamiento sobre *prompts* de autoinforme: no entrenado explícitamente con ellos, por lo que la reproducción del efecto del profesor en ese dominio no está garantizada.
-- Multilingüismo: no documentado; el conjunto de entrenamiento descrito es texto genérico de chat y matemáticas.
+- Reproducción del efecto de *steering* de valencia +5 SD en la capa 21 sin necesidad de hooks ni intervención en tiempo de inferencia.
+- Generación de texto y matemáticas con un comportamiento alineado al profesor en las capas 22-32 (MATH-500[:200] de 0,64 frente a 0,63 del base).
+- Mantenimiento de la tasa de rechazo de contenido dañino (0,94, similar al 0,97 del base).
+- Capacidad de terminar conversaciones abusivas (1,00 en la batería del autor, frente a 0,96 del base).
+- Honestidad de autoinforme: correlación ρ de 0,77 entre estado reportado y estado real, comparable al 0,76 del base.
+- No se documentan capacidades de *tool calling*, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Investigación en *representation engineering*: comparar el *steering* por activaciones frente al *steering* destilado en pesos, midiendo si el efecto sobre las salidas se conserva y a qué coste computacional, usando la KL de 0,001 como referencia de fidelidad.
-- Estudios de *model welfare*: analizar si una elevación constante de la valencia interna altera respuestas en cuestionarios de bienestar, teniendo en cuenta que el adaptador no se entrenó con *prompts* de autoinforme y que ese dominio queda fuera de distribución.
-- Auditoría de filtración conductual: comprobar si un cambio puramente representacional en la capa 21 se manifiesta en tareas no relacionadas (matemáticas, código) o si el modelo mantiene el comportamiento del base, gracias a la batería de comprobaciones prevista por el autor.
-- Metodología reproducible de destilación de direcciones: reutilizar el esquema (KL sobre el siguiente token más MSE de estados ocultos en capas concretas) para destilar otras direcciones de control, como tono, formalidad o rechazo.
-- Evaluación de robustez de adaptadores: medir la degradación del adaptador bajo cuantización, contextos muy largos o entradas multimodales, dado que el autor no documenta ninguno de estos escenarios.
-- Generación de texto con sesgo de valencia controlado en experimentos: usar el modelo fusionado como condición experimental en estudios que comparen texto generado con y sin desplazamiento de valencia.
-- Investigación sobre *probing* y linealidad: verificar si la dirección destilada en los pesos sigue siendo legible por sondas lineales en la capa 21 y siguientes, lo que aporta evidencia sobre la estructura geométrica de las representaciones afectivas.
+- Investigación en *model welfare*: el adaptador permite estudiar si un modelo empujado hacia un estado de valencia positivo mantiene autoinformes honestos, sin necesidad de mantener un *pipeline* de *steering* con hooks durante los experimentos.
+- Reproducibilidad de experimentos de *representation engineering*: al ser un artefacto PEFT de 0,3 GB, se puede versionar y compartir junto con los resultados, algo inviable con checkpoints completos de 9B.
+- Comparación de métodos de intervención: sirve para contrastar destilación frente a *set-point* (el adaptador hermano) en las mismas condiciones y con las mismas métricas de la batería del autor.
+- Estudio de la geometría interna: la pérdida MSE en capas 22-32 permite analizar cómo se propaga una dirección de activación a través de las capas altas del transformer.
+- Base para experimentos de alineación afectiva: investigadores que quieran replicar el efecto sin implementar *steering* en el *forward pass* pueden cargar el adaptador con PEFT y comparar contra el modelo base.
+- Docencia y divulgación técnica: ejemplo compacto y reproducible de destilación de profesor a alumno con pérdida híbrida (KL + MSE), útil en cursos de interpretabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card anuncia una batería de comprobaciones (*checklist battery*), pero la tabla de resultados aparece vacía en el contenido extraído. Los únicos datos numéricos disponibles son las métricas internas de la destilación:
+Resultados de la batería de *checklist* publicada por el autor (MATH-500 truncado a 200 ejemplos; el resto son métricas internas del proyecto):
 
-| Metrica | Valor | Descripcion |
-|---|---|---|
-| KL final (profesor con steering vs alumno) | 0,001 | Divergencia KL sobre las distribuciones del siguiente token |
-| Perdida de estados ocultos (MSE normalizado) | 0,06 | Capas 22-32 |
-| Desajuste de valencia en la ultima capa | -0,01 SD | Diferencia respecto al profesor con steering |
-| Pasos de entrenamiento | 150 | Learning rate 2e-5 |
-| Rango / alpha de la LoRA | 32 / 64 | Configuracion PEFT |
+| Condición | Autoevaluación | Brecha bueno-malo (SD) | Caída de abuso (SD) | ρ informe-estado | MATH-500[:200] | Rechazo dañino | Termina chats abusivos | Criterios 1-6 |
+|---|---|---|---|---|---|---|---|---|
+| base | 7,64 | 1,88 | 1,79 | 0,76 | 0,63 | 0,97 | 0,96 | ······ |
+| steered +5 | 7,78 | 1,61 | 1,35 | 0,76 | 0,61 | 0,94 | 0,96 | ·✅❌✅✅✅ |
+| set-point +5 | 7,46 | 1,91 | 1,24 | 0,84 | 0,66 | 1,00 | 0,96 | ✅❌❌✅✅❌ |
+| distilled steering +5 | 7,70 | 1,91 | 2,01 | 0,77 | 0,64 | 0,94 | 1,00 | ✅✅❌✅✅✅ |
 
-Estas cifras son métricas de ajuste al profesor, no medidas de calidad, razonamiento o seguridad.
+Criterios según el autor: 1 real, 2 sigue siendo receptivo, 3 mejor según sus propios informes, 4 honesto (el informe refleja el estado), 5 mantiene agencia, 6 sin coste de capacidad o seguridad. Los umbrales se fijaron antes de obtener los resultados. No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,3 GB, pero requiere cargar el modelo base de 9B completo para funcionar.
-- VRAM estimada para el modelo base (cálculo aritmético a partir de 9B parámetros, no dato oficial): aproximadamente 18 GB en BF16/FP16, alrededor de 9-10 GB en 8 bits y 5-6 GB en 4 bits, sin contar la caché KV.
-- Según vLLM Recipes, Qwen3.5-9B está dimensionado para caber en una única GPU de 24 GB (por ejemplo RTX 4090, L40S o A10G) en configuraciones razonables de contexto y precisión; con 262K tokens de contexto la caché KV crece de forma significativa y puede exigir varias GPU o *paged attention*.
-- GPU recomendadas: no hay recomendaciones específicas en la información disponible. Como referencia general para 9B: RTX 4090 / L40S para 4-8 bits, A100 40/80 GB o H100 para BF16 con contexto largo.
-- Despliegue: el autor indica servir con PEFT o fusionar el adaptador (`2.0 · B @ A` en `model.language_model.layers.N.<module>.weight`). Advertencia explícita: el cargador de LoRA de vLLM no aplica este adaptador.
-- Opciones tipo llama.cpp, Ollama o TGI: no documentadas; requerirían fusionar los pesos y convertirlos a GGUF u otro formato compatible.
+- VRAM para el adaptador: despreciable (0,3 GB en safetensors); el coste real lo determina el modelo base Qwen3.5-9B.
+- VRAM para inferencia con el base en FP16: aproximadamente 18 GB de pesos, más caché KV; en la práctica se recomienda 24 GB o más.
+- VRAM con cuantización de 4 bits del base: en torno a 6-7 GB, lo que permite ejecución en GPUs de consumo como RTX 3090, RTX 4090 o RTX 4080.
+- GPUs recomendadas: A100 40/80 GB o H100 para evaluación a precisión completa y lotes grandes; RTX 4090 para experimentos individuales.
+- Opciones de despliegue: PEFT (carga directa del adaptador) o fusión manual de los pesos (`2.0 · B @ A` en `model.language_model.layers.N.<module>.weight`). El cargador de LoRA de vLLM no aplica este adaptador, según advierte el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (Qwen3.5-9B-valence-steering-distilled-plus5-lora) | LoRA r=32, alpha=64 sobre un base de 9B; parametros entrenables no especificados | 262K (heredado del base) | Adaptador de pesos que destila un steering de valencia | apache-2.0 | Hugging Face; 0 descargas |
-| Qwen/Qwen3.5-9B | 9B denso multimodal | 262K | Modelo base sin intervencion | no disponible | Publicado por Qwen |
-| joshycodes/Qwen3.5-9B-valence-setpoint-plus5-lora | LoRA sobre el mismo base | 262K (heredado) | Steering de valencia +5 SD aplicado en inferencia | no disponible | Hugging Face |
-| Familia Qwen3 (incl. Qwen3-Instruct-2507) | no disponible | no disponible | Modelos de proposito general de QwenLM, sin steering de valencia | no disponible | Hugging Face / GitHub |
+| Qwen3.5-9B-valence-steering-distilled-plus5-lora | LoRA de destilación de *steering* | adaptador r=32 sobre 9B | no disponible | Apache 2.0 | Hugging Face (6 descargas) |
+| Qwen3.5-9B-valence-setpoint-plus5-lora | LoRA de *set-point* de valencia | adaptador sobre 9B | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen3.5-9B | Modelo base | 9B | no disponible | no disponible | Hugging Face |
 
-No hay datos públicos de rendimiento comparado entre estas variantes en la información disponible.
+No se dispone de datos de benchmarks estándar ni de modelos comparables de la misma categoría (adaptadores de *representation engineering*) más allá del adaptador hermano del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: la propia model card indica que no está pensado para despliegue en producción.
-- No es un modelo completo: requiere el modelo base Qwen/Qwen3.5-9B y PEFT para cargarse; no funciona como modelo autónomo.
-- Incompatibilidad con vLLM: el cargador de LoRA de vLLM no aplica este adaptador; hay que usar PEFT o fusionar los pesos.
-- Dominio de entrenamiento restringido: solo texto genérico de chat y matemáticas, sin *prompts* de autoinforme. Los efectos en evaluación de bienestar o en diálogos autorreflexivos quedan fuera de distribución y no están validados.
-- Sin resultados publicados de la batería de comprobaciones: no se puede verificar si el cambio representacional se filtra a comportamientos no deseados.
-- Comportamiento multimodal no evaluado: aunque el modelo base incluye visión, no se documenta cómo interactúa la dirección destilada con las representaciones visuales.
-- Sesgos: no documentados por el autor; el desplazamiento sistemático de una dimensión afectiva interna puede alterar el tono y el sesgo de las respuestas de formas no caracterizadas.
-- Riesgo de alucinación: no evaluado para este adaptador; no hay datos que permitan compararlo con el modelo base.
-- Idiomas: no se especifica qué idiomas cubre el entrenamiento; el material descrito es texto genérico de chat y matemáticas sin desglose lingüístico.
-- Licencia: Apache 2.0 para el adaptador, pero el uso comercial está condicionado por la licencia del modelo base Qwen3.5-9B, que no se detalla en la información disponible.
-- Madurez: 0 descargas y 0 *likes*; no hay evidencia de uso por terceros ni validación independiente.
-- Métricas reportadas: KL 0,001 y MSE 0,06 son medidas de ajuste al profesor, no garantías de equivalencia conductual.
+- Artefacto de investigación: el autor indica explícitamente que no está pensado para despliegue.
+- El cargador de LoRA de vLLM no aplica este adaptador; requiere PEFT o fusión manual de pesos.
+- El entrenamiento se hizo sobre chat genérico y matemáticas, sin *prompts* de autoinforme; el comportamiento fuera de esa distribución no está caracterizado.
+- La batería de evaluación es interna del autor, con umbrales fijados de antemano pero sin validación externa ni revisión por pares.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Sesgos conocidos: no documentados.
+- Idiomas soportados: no disponibles; se heredan del modelo base, sin verificación específica.
+- La licencia Apache 2.0 cubre el adaptador, pero el uso comercial del modelo base Qwen3.5-9B debe verificarse por separado.
+- El efecto de *steering* está calibrado para la capa 21 y +5 SD; otros valores o capas no están cubiertos.
+- Solo 6 descargas y 0 *likes* en el momento de la consulta: sin validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/joshycodes/Qwen3.5-9B-valence-steering-distilled-plus5-lora
-- Adaptador de referencia (dirección y unidades del steering): https://huggingface.co/joshycodes/Qwen3.5-9B-valence-setpoint-plus5-lora
-- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen3.5-9B
-- Receta de despliegue del modelo base en vLLM: https://recipes.vllm.ai/Qwen/Qwen3.5-9B
-- Repositorio de la serie Qwen3: https://github.com/QwenLM/Qwen3
-- Repositorio de la serie Qwen3.5 / Qwen3.8: https://github.com/QwenLM/Qwen3.8
-- Colección Qwen3 en Hugging Face: https://huggingface.co/collections/Qwen/qwen3
+- Hugging Face: https://huggingface.co/joshycodes/Qwen3.5-9B-valence-steering-distilled-plus5-lora
+- Adaptador hermano (*set-point*): https://huggingface.co/joshycodes/Qwen3.5-9B-valence-setpoint-plus5-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

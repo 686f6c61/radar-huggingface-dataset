@@ -2,96 +2,100 @@
 
 ## Resumen
 
-Ingot-I-35B-Q2 es una cuantización GGUF de 2 bits del modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo mixture-of-experts (MoE) con 55.518.065.792 parámetros totales. El modelo ha sido producido por el usuario de Hugging Face `dendriteholdings` como espejo público de una submission ganadora en Ingot, una subred de Bittensor en la que los mineros compiten por cuantizar un modelo profesor fijo y el validador premia la copia que se mantiene más próxima a él en términos de divergencia KL.
+Ingot-I-35B-Q2 es una cuantización GGUF de 2 bits del modelo Qwen/Qwen4-35B-A3B, publicada por dendriteholdings como espejo público de una submission ganadora en Ingot, un subnet de Bittensor en el que los mineros cuantizan un modelo profesor fijo y el validador premia la copia que más se aproxima a él. No se trata de un modelo entrenado desde cero, sino de una compresión agresiva cuyos pesos son exactamente los que subió el minero `5D9vKxVCNuJrgJqWP35wdHcdsdXa3icYDUQH6vQFpgLRYEtS` (uid 231), coronada a partir de la submission `4f5c075d-9b0d-480d-9fa7-3dce64c17d79`.
 
-El interés de esta ficha reside en su naturaleza experimental: no es un modelo entrenado desde cero ni un fine-tuning, sino una compresión agresiva a 2 bits de un modelo MoE de gran tamaño, evaluada por su fidelidad distribucional frente al profesor BF16. El autor reporta un KL de 0,31808 en su evaluación ganadora, frente a 0,43207 del modelo que destronó, lo que da una medida cuantitativa de la degradación introducida por la cuantización.
+El modelo base es un transformer de tipo MoE con 35B parámetros nominales y 3B activos por token (según la nomenclatura A3B), aunque el recuento real de parámetros reportado en safetensors asciende a 55.518.065.792, lo que sugiere que la cifra de 35B del nombre comercial no coincide con el total almacenado. El artefacto distribuido ocupa 18,1 GB en formato GGUF y está pensado para ejecutarse con una bifurcación específica de llama.cpp mantenida por DendriteLabs, no con llama.cpp estándar.
 
-La relevancia práctica es limitada pero específica: permite ejecutar un modelo de 55.500 millones de parámetros en un espacio de almacenamiento de 18 GB y, presumiblemente, en hardware de consumo, a costa de requerir un fork no estándar de llama.cpp (el fork de Dendrite sobre el llama.cpp de PrismML) en un commit concreto. No es un modelo para producción generalista sin validación previa.
+Su relevancia es doble: por un lado, demuestra hasta dónde se puede comprimir un MoE de gran tamaño manteniendo una divergencia KL baja respecto al profesor en BF16 (0,38302 frente a 0,41709 del rey anterior); por otro, ilustra un caso de uso emergente de Bittensor como mercado de cuantización competitiva, donde el criterio de calidad es una métrica objetiva de fidelidad y no una evaluación humana.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), derivada de Qwen/Qwen4-35B-A3B |
-| Parametros totales | 55.518.065.792 |
-| Parametros activos | no disponible (el nombre del modelo base sugiere ~3B activos, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | Transformer MoE (modelo base Qwen/Qwen4-35B-A3B) |
+| Parámetros totales | 55.518.065.792 (dato real en safetensors); 35B nominales en el nombre |
+| Parámetros activos | 3B (según nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2 (GGUF, etiqueta PQ2 en el nombre del archivo); requiere rotacion Hadamard y layout propietario |
+| Tipos de cuantización | Q2 (GGUF de 2 bits); el archivo se denomina `Ingot-I-35B-PQ2_0.gguf` |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (`Ingot-I-35B-PQ2_0.gguf`), 18,0 GB de repositorio |
+| Formato de pesos | GGUF (18,1 GB de repo); requiere fork de llama.cpp de DendriteLabs |
+| Modelo base | Qwen/Qwen4-35B-A3B (relación: quantized) |
+| Rotación aplicada | Hadamard, con layout y tokenizer de Ingot-genesis-35B-Q2 |
+| Compatibilidad | endpoints_compatible, llama.cpp (fork), conversational |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización, no un entrenamiento. Los pesos son "la subida del minero, byte a byte", según la model card, lo que significa que no ha habido ajuste fino, RLHF ni DPO por parte del publicador. La arquitectura subyacente corresponde al modelo base Qwen/Qwen4-35B-A3B, descrito en los tags como MoE, con 55.518.065.792 parámetros totales según los safetensors del repositorio. No se dispone de información sobre el número de tokens de entrenamiento del modelo original, la composición del dataset ni las técnicas de alineación aplicadas en origen.
+El modelo hereda la arquitectura del Qwen4-35B-A3B, un transformer con mezcla de expertos en el que solo se activan aproximadamente 3B parámetros por token, lo que reduce el coste computacional de inferencia frente a un denso de tamaño equivalente. Sobre esa base, el proceso de Ingot no entrena: cuantiza. El minero aplica una compresión a 2 bits con una rotación Hadamard previa, un layout y un tokenizer tomados de Ingot-genesis-35B-Q2, y el validador mide la fidelidad resultante mediante la divergencia KL entre las distribuciones del siguiente token del modelo cuantizado y las del profesor en BF16, calculada token a token sobre las respuestas de cada dominio y ponderada por la cuota de muestras de cada uno.
 
-La innovación técnica destacable es el esquema de cuantización: el archivo GGUF emplea el layout, tokenizer y rotación Hadamard de `dendriteholdings/Ingot-genesis-35B-Q2`, con pesos propios del minero. Esta rotación Hadamard es un paso de preprocesado que facilita la cuantización de baja precisión distribuyendo la energía de los pesos. El resultado es un artefacto que llama.cpp estándar no puede ejecutar: se necesita el fork de Dendrite sobre el llama.cpp de PrismML, fijado en el commit `61c84bc9aed0f84a59abdedf13bc964fef36b22b`. La evaluación de fidelidad se realiza token a token contra el profesor BF16 mediante KL de las distribuciones de siguiente token, ponderada por dominio.
+No hay información disponible sobre el dataset de entrenamiento original, el número de tokens, ni sobre si el modelo base pasó por RLHF o DPO; todo ello corresponde a Qwen y no se detalla en la model card. La innovación técnica destacable es el propio pipeline de cuantización: la rotación Hadamard busca redistribuir la energía de los pesos para que la cuantización a 2 bits sea menos destructiva, y el resultado se empaqueta en un GGUF que exige un fork concreto de llama.cpp (commit `40e2018` de DendriteLabs) y el flag `--spec-type ngram-mod` para decodificación especulativa basada en n-gramas. La calidad se certifica con una única métrica: KL de 0,38302 en su evaluación ganadora.
 
 ## Capacidades
 
-- Generación de texto conversacional, según el tag `conversational` y el pipeline `text-generation`.
-- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen4-35B-A3B, no verificadas de forma independiente en la información disponible.
-- Soporte de tool calling y function calling: presumible del modelo base, no confirmado en la model card.
-- Capacidades de agente y razonamiento multi-paso: presumibles del modelo base, no confirmadas.
-- Capacidades multilingües: no disponibles (los idiomas no se declaran en la ficha de Hugging Face).
-- Entrada de imágenes: opcional, añadiendo el tower de visión de `Ingot-genesis-35B-Q2` como proyector (`Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf` o `Ingot-genesis-35B-Q2-mmproj-BF16.gguf`). El autor advierte que el proyector se creó para genesis, no para estos pesos, y que la calidad de imagen no está probada.
-- Decodificación especulativa: el comando de ejecución recomendado usa `--spec-type ngram-mod`.
+- Generación de texto conversacional y de propósito general, heredada del modelo base Qwen4-35B-A3B.
+- Razonamiento y matemáticas: capacidad presumible del base, aunque no se aportan evaluaciones específicas tras la cuantización.
+- Generación de código: no se documenta explícitamente en la model card; depende del comportamiento del base.
+- Tool calling y function calling: el tag `endpoints_compatible` y el uso de `--jinja` en llama-server sugieren soporte de plantillas de chat con herramientas, pero no se detalla.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Multilingüismo: no disponible; el modelo base es multilingüe, pero no se especifica el subconjunto conservado.
+- Visión: el archivo principal es solo texto; se puede añadir la torre visual de Ingot-genesis-35B-Q2 como proyector (`mmproj-Q8_0` o `mmproj-BF16`), pero fue creada para genesis y su calidad con estos pesos no está probada.
+- Decodificación especulativa n-gramas mediante `--spec-type ngram-mod` en el fork de llama.cpp.
 
 ## Casos de uso
 
-- Investigación sobre cuantización extrema: el modelo sirve como caso de estudio reproducible de cuantización a 2 bits de un MoE de 55.500 millones de parámetros, con métrica de fidelidad KL publicada, para comparar esquemas de compresión en papers o experimentos internos.
-- Evaluación de subredes Bittensor: permite a validadores y mineros de Ingot inspeccionar el artefacto ganador y contrastar el método de puntuación por KL contra el profesor BF16.
-- Despliegue en hardware con VRAM muy limitada: con 18 GB de pesos, es candidato a ejecutarse en GPUs de consumo de gama alta (por ejemplo, 24 GB) mediante el fork de llama.cpp, para tareas de generación de texto sin requisitos estrictos de calidad.
-- Pruebas de compatibilidad de toolchains: útil para validar el fork de Dendrite/PrismML de llama.cpp, el soporte de rotación Hadamard y el flag `--spec-type ngram-mod` en pipelines de CI internos.
-- Generación de texto conversacional de bajo coste: para prototipos y demos donde el coste por token prima sobre la fidelidad absoluta, aceptando la degradación de la cuantización Q2.
-- Experimentación multimodal aproximada: combinado con el proyector de visión de genesis, permite probar flujos de imagen-texto a sabiendas de que la calidad no está garantizada por el autor.
+- Investigación en cuantización extrema: servir como referencia reproducible de hasta dónde llega un MoE de 55B parámetros comprimido a 2 bits, con una métrica KL pública frente al profesor en BF16.
+- Despliegue en hardware con VRAM limitada: con 18,1 GB de pesos, el modelo cabe en GPUs de consumo alto (24 GB) y permite ejecutar un MoE grande donde un BF16 no cabría, a costa de calidad.
+- Evaluación de subnets de Bittensor: usar el artefacto como ejemplo de submission ganadora y como banco de pruebas para validadores que implementen métricas KL sobre distribuciones del siguiente token.
+- Generación de texto conversacional en entornos con restricciones de memoria: chat multi-turno con plantilla Jinja en llama-server, siempre que la pérdida de fidelidad a 2 bits sea aceptable.
+- Prototipado rápido de pipelines con MoE: probar arquitecturas de enrutamiento y decodificación especulativa n-gramas sin necesidad de un clúster multi-GPU.
+- Reproducción de experimentos: el commit exacto del fork y los flags de ejecución están documentados, lo que permite replicar la evaluación que coronó al modelo.
+- Base para comparativas de fidelidad: enfrentar este Q2 contra otras cuantizaciones del mismo profesor (Q4, Q8, BF16) y medir la degradación en tareas concretas.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica la métrica de fidelidad al profesor, no benchmarks estándar (MMLU, HumanEval, GSM8K u otros).
-
-| Metrica | Este modelo | Modelo destronado (misma eval) |
+| Métrica | Ingot-I-35B-Q2 | Rey anterior en la misma evaluación |
 |---|---|---|
-| KL(profesor BF16 ‖ modelo), por token de respuesta, ponderado por dominio | 0,31808 | 0,43207 |
+| KL(profesor ‖ modelo), media ponderada por dominio | 0,38302 | 0,41709 |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica reportada es la divergencia KL frente al profesor en BF16, que mide fidelidad de distribución y no calidad absoluta en tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 18,0 GB; con overhead de contexto y caché KV, se recomienda un mínimo de 20-24 GB de VRAM para el modelo de texto.
-- GPU recomendadas: no hay recomendaciones oficiales en la información disponible. Por tamaño, encaja en RTX 4090 (24 GB), RTX 3090 (24 GB), A100 40/80 GB, H100 y L40S.
-- GPU de consumo: sí cabe en GPUs de 24 GB (RTX 4090, RTX 3090) con cuantización Q2; en GPUs de 16 GB o menos no cabría el modelo completo en VRAM y requeriría offload a CPU.
-- Opciones de despliegue: exclusivamente el fork de Dendrite de llama.cpp en el commit `61c84bc`, con `llama-server` y los flags `-ngl 99 -fa on --jinja --spec-type ngram-mod`. llama.cpp estándar, vLLM, TGI y Ollama no están soportados según la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en torno a 18-20 GB para los pesos GGUF Q2 más overhead de contexto y caché KV; el repo pesa 18,1 GB.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A6000 (48 GB), L40S (48 GB), A100 (40/80 GB) y H100 (80 GB) para mayor margen de contexto y batch.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB como la RTX 4090 o la RTX 3090; en 16 GB probablemente no sin offloading a CPU.
+- Opciones de despliegue: exclusivamente el fork de llama.cpp de DendriteLabs en el commit `40e2018`, con `-ngl 99 -fa on --jinja --spec-type ngram-mod`. llama.cpp estándar no lo ejecuta; no hay soporte documentado en vLLM, TGI, Ollama ni otros runtimes.
+- Latencia y throughput: no disponibles. Al ser un MoE con 3B activos, el coste por token debería ser moderado, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ingot-I-35B-Q2 | 55.518.065.792 | no disponible | no disponible | GGUF Q2 (fork) | Cuantización Q2 de Qwen4-35B-A3B, KL 0,31808 |
-| Ingot-genesis-35B-Q2 | no disponible | no disponible | no disponible | GGUF Q2 | Origen del layout, tokenizer y rotación Hadamard; incluye proyector de visión |
-| Qwen/Qwen4-35B-A3B | no disponible (MoE, ~35B nominales) | no disponible | no disponible | safetensors/BF16 | Modelo base sin cuantizar; profesor de referencia |
+| Ingot-I-35B-Q2 | 55,5B totales / 3B activos | no disponible | GGUF Q2 | no disponible | Requiere fork de llama.cpp; KL 0,38302 |
+| Ingot-genesis-35B-Q2 | mismo base | no disponible | GGUF Q2 | no disponible | Mismo layout y tokenizer; referencia para el proyector visual |
+| Qwen/Qwen4-35B-A3B (BF16) | 55,5B totales / 3B activos | no disponible | safetensors | la del modelo base | Profesor de referencia; calidad máxima, mucho más pesado |
+| Rey anterior de Ingot (sin identificar) | no disponible | no disponible | GGUF Q2 | no disponible | KL 0,41709 en la misma evaluación |
 
-No se dispone de datos de benchmarks ni de licencia de los modelos comparados en la información proporcionada, por lo que la comparación se limita a formato, tamaño y métrica de fidelidad.
+No se dispone de datos para comparar con cuantizaciones Q2 de otros MoE de tamaño similar (por ejemplo, variantes de DeepSeek o Mixtral) en esta información.
 
 ## Limitaciones y advertencias
 
-- Cuantización a 2 bits: la degradación respecto al profesor BF16 es medible (KL 0,31808) y probablemente afecte a tareas sensibles a la precisión, como matemáticas, código o razonamiento encadenado. No hay benchmarks que cuantifiquen esa pérdida.
-- Dependencia de un fork no estándar: solo funciona con el llama.cpp de DendriteLabs en el commit `61c84bc`; no es compatible con llama.cpp upstream, vLLM, TGI ni Ollama, lo que complica el despliegue en producción y la reproducibilidad a largo plazo.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las obligaciones de atribución. La model card atribuye el crédito al minero, pero no aclara los términos legales.
-- Idiomas no declarados: no hay garantía de cobertura multilingüe más allá de la del modelo base, que no se especifica.
-- Visión no validada: el proyector de imágenes procede de otro modelo (genesis) y el autor advierte que la calidad de imagen no está probada.
-- Riesgo de alucinación: no evaluado en la información disponible; la cuantización agresiva puede incrementarlo.
-- Sesgos: no documentados; se heredan del modelo base Qwen4-35B-A3B, sin información sobre su mitigación.
-- Contexto: longitud no declarada; no se puede planificar su uso en escenarios de contexto largo sin verificación empírica.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta, creado el 2026-12-08; sin comunidad ni soporte.
+- Cuantización a 2 bits: la pérdida de fidelidad es sustancial; la KL de 0,38302 indica una divergencia apreciable respecto al profesor, y el rendimiento en tareas concretas puede degradarse de forma desigual.
+- Compatibilidad restringida: no funciona con llama.cpp estándar ni, presumiblemente, con la mayoría de runtimes de inferencia; depende de un fork y un commit concretos que pueden quedar sin mantenimiento.
+- Visión no validada: el proyector visual disponible fue entrenado para genesis, no para estos pesos, y la evaluación de Ingot solo cubre texto.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; hay que remitirse a la licencia de Qwen4-35B-A3B y a las condiciones del subnet.
+- Idiomas no especificados: se desconoce qué cobertura multilingüe sobrevive a la cuantización.
+- Riesgo de alucinación: inherente al modelo base y potencialmente amplificado por la compresión; no hay evaluaciones de factualidad.
+- Sesgos: no documentados; se heredan los del profesor y pueden agravarse con la cuantización.
+- Procedencia y soporte: es un espejo de una submission de minero, sin garantías de mantenimiento, documentación completa ni soporte del autor original del modelo base.
+- Longitud de contexto no publicada: planificar el despliegue sin asumir la ventana del Qwen4-35B-A3B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dendriteholdings/Ingot-I-35B-Q2
-- Modelo de referencia (layout, tokenizer, rotación Hadamard y proyector de visión): https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2
-- Proyector de visión Q8_0: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2/blob/a07ee8476d10a82f390a2714537cb53fa9f01c37/Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf
-- Proyector de visión BF16: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2/blob/a07ee8476d10a82f390a2714537cb53fa9f01c37/Ingot-genesis-35B-Q2-mmproj-BF16.gguf
-- Fork de llama.cpp requerido: https://github.com/DendriteLabs/llama.cpp
-- Commit exacto de evaluación: https://github.com/DendriteLabs/llama.cpp/commit/61c84bc9aed0f84a59abdedf13bc964fef36b22b
+- Modelo de referencia (layout, tokenizer y proyector visual): https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2
+- Proyector visual Q8_0: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2/blob/a07ee8476d10a82f390a2714537cb53fa9f01c37/Ingot-genesis-35B-Q2-mmproj-Q8_0.gguf
+- Proyector visual BF16: https://huggingface.co/dendriteholdings/Ingot-genesis-35B-Q2/blob/a07ee8476d10a82f390a2714537cb53fa9f01c37/Ingot-genesis-35B-Q2-mmproj-BF16.gguf
+- Fork de llama.cpp de DendriteLabs: https://github.com/DendriteLabs/llama.cpp
+- Commit exacto de evaluación: https://github.com/DendriteLabs/llama.cpp/commit/40e2018879d328e41cb0695ecaa862755172612c
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

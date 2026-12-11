@@ -2,98 +2,90 @@
 
 ## Resumen
 
-Stanza-bor es el paquete de modelos de Stanza para el bororo (código ISO `bor`), publicado por el Stanford NLP Group bajo el identificador `stanfordnlp/stanza-bor`. Stanza es una colección de herramientas para el análisis lingüístico de texto en crudo, que cubre desde la tokenización y el etiquetado morfosintáctico hasta el análisis sintáctico y el reconocimiento de entidades. Este repositorio concreto se distribuye con la etiqueta de pipeline `token-classification` y está pensado para su uso a través de la librería `stanza`.
+Stanza-bor es el paquete de modelos lingüísticos de Stanza para el bororo (código ISO 639-3 `bor`), una lengua macrogé del tronco otopamé hablada por el pueblo bororo en el estado de Mato Grosso (Brasil). Lo desarrolla el grupo Stanford NLP dentro del proyecto Stanza, una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades sobre texto en bruto. El modelo se publica como un pipeline de `token-classification` empaquetado en la librería Stanza, no como un modelo de lenguaje generativo.
 
-El modelo se enmarca en la estrategia habitual de Stanford NLP de cubrir lenguas de bajos recursos mediante modelos entrenados por idioma y distribuidos de forma independiente en Hugging Face. La model card no aporta detalles sobre arquitectura, número de parámetros, datos de entrenamiento ni métricas de evaluación, por lo que buena parte de las especificaciones figuran aquí como no disponibles. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales más allá de las condiciones de dicha licencia.
+La relevancia de este artefacto es doble. Por un lado, extiende el procesamiento del lenguaje natural a una lengua de bajos recursos con muy poca presencia en herramientas computacionales. Por otro, forma parte de la versión 1.16.0 del ecosistema Stanza, lo que garantiza compatibilidad con el resto de pipelines y con las interfaces de Python del proyecto. El repositorio ocupa 0,2 GB y se distribuye bajo licencia Apache 2.0, lo que permite su uso comercial sin restricciones adicionales.
 
-Su relevancia actual es acotada pero específica: cubre una lengua con escasa representación en herramientas NLP comerciales y proporciona un punto de partida reproducible para tareas de anotación y análisis lingüístico en bororo, siempre que se integre dentro del ecosistema Stanza.
+Conviene subrayar que no se trata de un modelo de parámetros masivos ni de un transformer generativo: es un conjunto de modelos especializados (tokenizador, etiquetador morfosintáctico, lematizador, parser de dependencias y reconocedor de entidades, según lo que el paquete incluya) entrenados específicamente para el bororo. La información pública disponible no detalla qué componentes concretos incluye este paquete ni sus métricas de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no la especifica; Stanza usa modelos neuronales propios) |
+| Arquitectura | Pipeline Stanza de tokenización y etiquetado (modelos neuronales por componente); arquitectura interna por componente no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (el análisis de Stanza opera a nivel de oración) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en formato nativo de Stanza) |
 | Idiomas soportados | bororo (`bor`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (formato nativo de Stanza) |
-| Libreria de carga | stanza |
-| Tarea declarada | token-classification |
+| Formato de pesos | pesos nativos de Stanza (`.pt`), empaquetados en el repositorio de Hugging Face; no se distribuye en safetensors ni GGUF |
+| Version del modelo | 1.16.0 (tag `v1.16.0`) |
 | Tamano del repositorio | 0,2 GB |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-09-29 |
-| Ultima actualizacion | 2026-09-29 |
+| Libreria | stanza |
+| Tarea declarada | token-classification |
 
 ## Arquitectura y entrenamiento
 
-La model card de `stanfordnlp/stanza-bor` no describe la arquitectura concreta del modelo, el número de parámetros, el volumen de tokens de entrenamiento ni la composición del corpus utilizado. Tampoco indica si se emplearon técnicas de ajuste como RLHF o DPO, algo poco habitual en modelos de este tipo. Lo único documentado es que forma parte de la colección Stanza, cuyo objetivo declarado es llevar análisis lingüístico de calidad a muchas lenguas humanas, y que el repositorio se generó automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
+Stanza emplea una arquitectura de pipeline en la que cada etapa (segmentación de frases y palabras, etiquetado POS, lematización, análisis de dependencias y NER) se implementa con redes neuronales recurrentes y capas condicionales aleatorias (CRF) sobre representaciones de palabras y caracteres. El paquete `stanza-bor` instancia ese pipeline para el bororo con los modelos entrenados para esa lengua. No se dispone de información pública sobre el número de parámetros de cada componente, la composición del corpus de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de ajuste fino adicionales.
 
-En el contexto del ecosistema Stanza, los modelos se organizan como pipelines por idioma que encadenan procesadores (tokenización, lematización, etiquetado POS, análisis de dependencias y reconocimiento de entidades). La etiqueta `token-classification` de este repositorio sugiere que el componente publicado se centra en una tarea de etiquetado a nivel de token, aunque no se especifica cuál de ellas ni qué datos se usaron para entrenarla. Cualquier afirmación sobre innovaciones técnicas concretas sería especulativa y no se recoge en la información disponible.
+La model card indica únicamente que el paquete se generó automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, con fecha de actualización de diciembre de 2026. No se documentan innovaciones técnicas específicas para esta lengua, ni datos de evaluación intrínseca, ni comparaciones con otros sistemas. Cualquier afirmación sobre calidad o cobertura gramatical del modelo para el bororo carecería de respaldo en la información disponible.
 
 ## Capacidades
 
-- Etiquetado a nivel de token en bororo, en el marco del pipeline de Stanza.
-- Procesamiento de texto en crudo como entrada, sin requerir preprocesado manual según la descripción general de Stanza.
-- Integración con la herramienta de análisis lingüístico Stanza para encadenar componentes de tokenización, morfología o sintaxis, según la configuración del pipeline.
-- Análisis orientado a oraciones, no a documentos largos.
-- Capacidades de tool calling / function calling: no disponibles.
-- Capacidades de agente o razonamiento multi-paso: no disponibles (no es un modelo generativo de propósito general).
-- Capacidades multilingües: no disponibles; el modelo está declarado únicamente para `bor`.
-- Capacidad de generación de texto, visión, audio o modo de razonamiento explícito: no disponibles.
+- Análisis lingüístico de texto en bororo dentro del pipeline Stanza: segmentación en frases y palabras, etiquetado de categorías gramaticales, lematización, análisis de dependencias y reconocimiento de entidades, en la medida en que el paquete incluya esos componentes (no detallado en la información disponible).
+- Procesamiento por lotes de documentos mediante la API de Stanza en Python.
+- Integración con el resto de utilidades del ecosistema Stanza (visualización de árboles de dependencias, exportación a CoNLL-U).
+- No es un modelo generativo: no produce texto, no razona, no escribe código ni resuelve problemas matemáticos.
+- No soporta tool calling ni function calling.
+- No implementa agentes ni razonamiento multi-paso.
+- Capacidades multilingües limitadas al bororo; no cubre otras lenguas.
+- No dispone de modo de razonamiento (thinking), visión ni audio.
 
 ## Casos de uso
 
-- Anotación lingüística de corpus en bororo: el modelo permite etiquetar automáticamente texto en crudo para construir corpus anotados que después puedan revisarse manualmente, algo útil dado el escaso volumen de recursos digitales en esta lengua.
-- Investigación en lingüística descriptiva: un lingüista puede usar el pipeline para obtener una primera capa de análisis sobre textos recogidos en campo y acelerar la identificación de patrones morfosintácticos.
-- Preservación digital de lenguas minorizadas: la integración en flujos de digitalización de textos permite generar representaciones estructuradas de material en bororo sin depender de herramientas propietarias.
-- Enseñanza y materiales didácticos: el etiquetado automático facilita la creación de ejemplos anotados para cursos o materiales de aprendizaje de la lengua.
-- Preprocesado para búsqueda y recuperación de información: el etiquetado de tokens puede alimentar índices o sistemas de búsqueda sobre documentación en bororo.
-- Evaluación comparativa de herramientas NLP para lenguas de bajos recursos: sirve como referencia reproducible dentro de estudios que comparan el rendimiento de distintos pipelines sobre lenguas con pocos datos.
-- Integración en proyectos de investigación con Stanza: al usar la misma librería que el resto de modelos de la colección, se puede incorporar en scripts existentes sin cambiar de framework.
+- Documentación lingüística de campo: investigadores que transcriben y anotan corpus orales de bororo pueden pasar el texto por el pipeline para obtener automáticamente segmentación, lemas y etiquetas POS, reduciendo el trabajo manual de anotación previa a la revisión experta.
+- Construcción de corpus anotados: el modelo permite generar anotaciones preliminares en formato CoNLL-U que después se corrigen manualmente, acelerando la creación de treebanks para una lengua con pocos recursos.
+- Enseñanza y revitalización lingüística: herramientas educativas para hablantes y aprendices de bororo que necesiten analizar la estructura gramatical de frases, identificar categorías de palabras o consultar lemas.
+- Búsqueda y recuperación de información en bororo: indexación de documentos en esta lengua con normalización léxica y lematización, útil para archivos etnográficos y colecciones digitales.
+- Preservación digital en archivos y museos: procesamiento de materiales escritos en bororo para su catalogación, con extracción de entidades (nombres propios, topónimos) que faciliten la descripción archivística.
+- Investigación tipológica comparada: análisis morfosintáctico automatizado de muestras de bororo para estudios comparativos con otras lenguas del tronco macrogé, siempre con validación humana de los resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, recall, F1 ni comparaciones con otros sistemas para el bororo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio (0,2 GB) sugiere un modelo de pequeñas dimensiones, pero no se confirma el consumo real en memoria.
-- GPU recomendadas: no disponibles. Para modelos de esta escala, la inferencia en CPU suele ser viable, pero no hay datos confirmados.
-- Compatibilidad con GPU de consumo: probable en tarjetas convencionales dado el tamaño del repositorio, aunque no confirmado por el autor.
-- Opciones de despliegue: la vía documentada es la librería `stanza`, que carga el modelo directamente desde el repositorio de Hugging Face. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que además no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio completo ocupa 0,2 GB, por lo que cabe holgadamente en cualquier GPU de consumo y en la mayoría de entornos de CPU.
+- Inferencia viable en CPU para volúmenes moderados de texto; Stanza está optimizado para ejecución en CPU además de GPU.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4090, A100 o H100 no aportan ventajas significativas frente a opciones más modestas para este tamaño de modelo.
+- Despliegue mediante la librería `stanza` de Python (instalación con `pip install stanza` y descarga del paquete `bor`); no es compatible con vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos generativos.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados para `stanfordnlp/stanza-bor`. A continuación se indica la comparación cualitativa posible, marcando como no disponible cualquier dato numérico del que no se tenga constancia.
-
-| Modelo | Idioma | Tarea | Licencia | Disponibilidad | Datos de rendimiento |
+| Modelo | Lengua | Tipo | Licencia | Contexto | Disponibilidad |
 |---|---|---|---|---|---|
-| stanfordnlp/stanza-bor | bororo (`bor`) | token-classification | Apache 2.0 | Hugging Face (librería stanza) | no disponible |
-| Otros modelos Stanza por idioma | distinto según idioma | pipelines linguisticos | Apache 2.0 en la mayoria de casos | Hugging Face | no disponible |
-| spaCy (modelos por idioma) | principalmente lenguas con muchos recursos | pipeline linguistico | MIT (libreria) | paquetes propios | no disponible para bororo |
-| UDPipe | multilingue segun modelos disponibles | tokenizacion, POS, dependencias | varía segun modelo | repositorio propio | no disponible para bororo |
+| stanfordnlp/stanza-bor | bororo | Pipeline Stanza (token-classification) | Apache 2.0 | no disponible | Hugging Face, librería stanza |
+| stanfordnlp/stanza-<otras lenguas> | otras lenguas | Pipeline Stanza | Apache 2.0 | no disponible | Hugging Face, librería stanza |
+| spaCy (modelos por lengua) | principalmente lenguas europeas | Pipeline NLP | MIT | no disponible | Repositorio de spaCy |
 
-No se conocen alternativas específicas para bororo en la información proporcionada.
+No se conocen en la información disponible alternativas específicas para el bororo con las que comparar parámetros, contexto o rendimiento. La comparación con otros paquetes de Stanza o con spaCy es únicamente cualitativa: Stanza cubre un catálogo más amplio de lenguas de bajos recursos, mientras que spaCy ofrece un ecosistema más orientado a producción en lenguas mayoritarias.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al ser un modelo entrenado sobre corpus limitados y probablemente de dominio restringido, es esperable un sesgo hacia el registro y el tipo de texto del corpus original, aunque no se confirma.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de etiquetados incorrectos en entradas fuera de dominio.
-- Limitaciones de contexto: el análisis se realiza a nivel de oración, por lo que la coherencia entre oraciones o a nivel de documento no está garantizada.
-- Cobertura de idioma: limitada a bororo; no está entrenado para mezcla de idiomas ni para variantes dialectales no presentes en los datos de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, siempre que se conserven los avisos de copyright y se indiquen los cambios. No se identifican restricciones adicionales en la información facilitada.
-- Ausencia de métricas: no hay evaluación publicada, por lo que el rendimiento real en producción es desconocido y debería validarse con un conjunto de prueba propio antes de desplegarlo.
-- Repositorio generado automáticamente: la model card indica que el repositorio se preparó con el script `hugging_stanza.py`, lo que implica que puede no incluir documentación específica curada por el autor.
-- Descargas y likes nulos: el modelo no tiene tracción registrada en Hugging Face, lo que reduce la posibilidad de encontrar soporte de la comunidad.
+- No es un modelo de lenguaje: no genera texto ni mantiene conversaciones; cualquier uso que requiera generación está fuera de su alcance.
+- La cobertura y la calidad del análisis para el bororo no están documentadas públicamente; los resultados deben validarse con hablantes nativos o lingüistas antes de usarse en investigación publicable.
+- Riesgo de errores de anotación en textos con ortografía no normalizada, variantes dialectales o préstamos del portugués, frecuentes en contextos de contacto lingüístico.
+- El corpus de entrenamiento y su composición son desconocidos, por lo que no se puede evaluar el sesgo de dominio (por ejemplo, predominio de textos bíblicos o etnográficos).
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero no hay garantías del autor sobre el rendimiento.
+- El paquete se genera automáticamente; la model card no incluye documentación lingüística específica ni métricas de evaluación.
+- No apto para despliegue en servidores de inferencia de modelos generativos (vLLM, TGI, Ollama); requiere la librería Stanza.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stanfordnlp/stanza-bor
-- Web de Stanza: https://stanfordnlp.github.io/stanza
+- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-bor
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generación de modelos en Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

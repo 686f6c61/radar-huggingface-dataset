@@ -2,53 +2,50 @@
 
 ## Resumen
 
-smolvla-aegis-ft-step9091 es un adaptador LoRA publicado por el usuario krishnah27 en Hugging Face, distribuido en formato safetensors y con la librería PEFT como dependencia declarada (versión 0.21.0). No se trata de un modelo completo, sino de un conjunto de pesos de ajuste fino que debe cargarse sobre un modelo base. El repositorio ocupa 0,2 GB, lo que es coherente con un adaptador de bajo rango y no con un modelo completo.
+`krishnah27/smolvla-aegis-ft-step9091` es un adaptador LoRA publicado en Hugging Face por el usuario krishnah27. No se trata de un modelo completo, sino de un conjunto de pesos de ajuste fino ligero (PEFT) que debe cargarse sobre un modelo base. El identificador del adaptador base que aparece en los metadatos es una ruta local de caché (`/root/.cache/huggingface/hub/models--krishnah27--smolvla-aegis-ft-step917/...`), lo que indica que el autor encadenó un ajuste sobre otro adaptador previo (step917) en lugar de partir directamente del modelo original.
 
-La etiqueta `base_model:adapter` del repositorio apunta a una ruta local de caché (`/root/.cache/huggingface/hub/models--krishnah27--smolvla-aegis-ft-step917/...`), es decir, el adaptador se entrenó sobre otro adaptador previo identificado como `smolvla-aegis-ft-step917`. El nombre del identificador sugiere un linaje de ajuste sobre SmolVLA, un modelo vision-language-action orientado a robótica, si bien esta relación no se documenta de forma explícita en la model card y debe considerarse no confirmada.
+El nombre sugiere una relación con SmolVLA, un modelo de visión-lenguaje-acción (VLA) orientado a robótica, y el sufijo "step9091" apunta a un checkpoint intermedio de un entrenamiento. Sin embargo, la model card es la plantilla por defecto de Hugging Face sin rellenar: no declara arquitectura, datos de entrenamiento, licencia ni idiomas. El repositorio ocupa 0,2 GB, tamaño coherente con un adaptador LoRA de rango bajo y no con un modelo completo.
 
-El interés de esta ficha es limitado pero relevante como caso de estudio: se trata de un checkpoint intermedio (paso 9091) dentro de una cadena de fine-tuning, con una model card generada automáticamente y sin rellenar. No hay datos de licencia, idiomas, benchmarks ni procedimiento de entrenamiento. Cualquier evaluación seria exige contactar con el autor o inspeccionar los pesos directamente.
+La relevancia práctica es limitada y debe tratarse con cautela: se desconoce el modelo base exacto, no hay evaluación publicada y la licencia no está definida. Es un artefacto de investigación reproducible solo si se dispone del adaptador previo y del modelo original, y no debería desplegarse en producción sin una validación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador LoRA; arquitectura heredada del modelo base, no declarada) |
-| Parametros totales | no disponible (el repositorio contiene únicamente pesos de adaptador, 0,2 GB) |
-| Parametros activos | no aplica (no se declara arquitectura MoE) |
+| Arquitectura | no disponible (adaptador LoRA sobre un modelo base no identificado; el nombre sugiere SmolVLA) |
+| Parametros totales | no disponible (el repo pesa 0,2 GB, compatible con un adaptador LoRA) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
-Metadatos adicionales: librería `peft` 0.21.0, creado y actualizado el 2026-10-03, 0 descargas y 0 likes en el momento de la consulta, región declarada `us`.
-
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura subyacente. Los únicos indicios son la etiqueta `lora`, la librería `peft` y el tamaño del repositorio (0,2 GB), compatibles con un adaptador de bajo rango sobre un transformer. La etiqueta `arxiv:1910.09700` corresponde al artículo de Lacoste et al. sobre estimación de emisiones de CO2 en aprendizaje automático, citado en la plantilla estándar de model card; no es una referencia al método de entrenamiento ni a la arquitectura del modelo.
+La informacion disponible solo indica que se trata de un adaptador PEFT con `library_name: peft`, etiqueta `lora` y version de framework PEFT 0.21.0. El campo `base_model` apunta a un adaptador previo identificado por su ruta de caché local (`.../models--krishnah27--smolvla-aegis-ft-step917/...`), no a un modelo fundacional publico. Esto implica un ajuste en cadena: el adaptador step9091 se entrena sobre el adaptador step917, y este a su vez sobre un modelo original que no se declara.
 
-El campo `base_model` apunta a un adaptador previo (`smolvla-aegis-ft-step917`) referenciado mediante una ruta absoluta de caché local, no mediante un identificador de repositorio público. Esto implica dos cosas: primero, que el linaje de entrenamiento es encadenado (adaptador sobre adaptador); segundo, que la reproducibilidad está comprometida, ya que la ruta apunta al sistema de ficheros del autor y no resuelve a un artefacto descargable. No hay información sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni hiperparámetros.
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni hiperparametros. El nombre "smolvla" sugiere que el modelo base podria ser SmolVLA (vision-lenguaje-accion para control robotico), pero no se confirma en la model card. El sufijo "step9091" indica que es un checkpoint intermedio de un entrenamiento mas largo, no un modelo final pulido.
 
 ## Capacidades
 
-- No se declara ninguna capacidad específica en la información disponible.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües.
-- El prefijo "smolvla" del identificador sugiere, sin confirmación, un modelo de visión-lenguaje-acción con posible salida de acciones motoras; esta capacidad no está verificada en la documentación.
-- No se documenta modo de razonamiento extendido, visión, audio ni ninguna otra capacidad especial.
+- No se declaran capacidades explicitas en la model card.
+- Por el nombre "smolvla" podria tratarse de un modelo de vision-lenguaje-accion orientado a tareas roboticas, pero no esta confirmado.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision o audio: no disponible.
 
 ## Casos de uso
 
-Dado que no hay documentación funcional, los casos de uso solo pueden plantearse de forma condicional. Se enumeran los escenarios plausibles junto con la comprobación previa necesaria en cada uno:
+Dado que no se documenta el modelo base, las capacidades ni la licencia, los casos de uso son hipoteticos y requieren validacion previa:
 
-- Reanudación de un pipeline de fine-tuning encadenado: el adaptador puede cargarse sobre el checkpoint `smolvla-aegis-ft-step917` para continuar el entrenamiento desde el paso 9091, siempre que se recupere el adaptador base desde el entorno del autor.
-- Investigación sobre dinámica de entrenamiento: al ser un checkpoint intermedio, permite estudiar la evolución de los pesos y la pérdida a lo largo de los pasos si se dispone de los checkpoints vecinos.
-- Fusión de adaptadores (LoRA merge): puede fusionarse con el modelo base para obtener un modelo monolítico, una vez identificado y descargado dicho base.
-- Evaluación comparativa de checkpoints: comparar el paso 9091 con otros pasos del mismo linaje para detectar sobreajuste o degradación.
-- Reproducción de experimentos: útil únicamente si el autor publica el adaptador base y el dataset; en caso contrario, el caso de uso no es viable.
-- Control robótico (hipótesis no confirmada): si el linaje deriva realmente de SmolVLA, el adaptador podría emplearse en tareas de manipulación guiada por instrucciones en lenguaje natural; requiere validación empírica previa.
-- Despliegue en producción: no recomendable con la información actual, al no existir licencia declarada, ni métricas, ni garantías de reproducibilidad.
+- Investigacion en ajuste fino de modelos VLA: el adaptador puede servir como referencia para estudiar el encadenamiento de adaptadores LoRA (step917 a step9091) en un pipeline de entrenamiento.
+- Reproduccion de experimentos: si se dispone del adaptador previo y del modelo base original, se puede reconstruir el estado del entrenamiento en el paso 9091.
+- Punto de partida para ajuste adicional: cargar el adaptador sobre el modelo base y continuar el entrenamiento con datos propios, siempre que se resuelva la cadena de dependencias.
+- Evaluacion comparativa de checkpoints intermedios: comparar el rendimiento de step9091 frente a step917 para analizar la evolucion del entrenamiento.
+- Prototipado de control robotico (si se confirma SmolVLA como base): experimentar con politicas de accion en entornos simulados, sin uso en produccion.
+- Docencia y formacion: ejemplo practico de publicacion de adaptadores PEFT y de las carencias habituales en model cards incompletas.
 
 ## Benchmarks y rendimiento
 
@@ -56,41 +53,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio contiene solo el adaptador (0,2 GB). La VRAM necesaria la determina íntegramente el modelo base, que no está identificado.
-- No es posible estimar VRAM de inferencia sin conocer el modelo base ni su cuantización.
-- No se pueden recomendar GPU concretas (A100, H100, RTX 4090 u otras) sin ese dato.
-- Se desconoce si el conjunto base + adaptador cabe en una GPU de consumo.
-- Opciones de despliegue: el adaptador es compatible con el ecosistema PEFT, por lo que podría cargarse mediante `transformers` + `peft`. La compatibilidad con vLLM, llama.cpp, Ollama o TGI no está documentada y depende del formato del modelo base.
-- No se dispone de datos de latencia ni de throughput.
+- VRAM estimada: no disponible para el adaptador aislado; depende del modelo base, que no se identifica.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el adaptador en si (0,2 GB) cabe en cualquier GPU, pero el modelo base determina el requisito real.
+- Opciones de despliegue: carga mediante la libreria PEFT (version 0.21.0 declarada) sobre el modelo base correspondiente; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable: el modelo base no está identificado de forma inequívoca y el adaptador no publica métricas. La tabla siguiente recoge únicamente lo que puede afirmarse con certeza.
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| smolvla-aegis-ft-step9091 | adaptador LoRA (PEFT) | no disponible | no disponible | no disponible | pública en HF, 0 descargas |
-| smolvla-aegis-ft-step917 | adaptador LoRA (PEFT) | no disponible | no disponible | no disponible | referenciado por ruta local, no como repo público |
-| SmolVLA (referencia externa) | VLA vision-language-action | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | publicación pública de Hugging Face |
-
-Cualquier comparación adicional con alternativas de la misma categoría se considera no disponible.
+No disponible. No se puede establecer una comparativa fiable sin conocer el modelo base, el tamano, el contexto y la licencia. Como referencia de categoria, los adaptadores LoRA publicados en Hugging Face suelen compararse por el modelo base sobre el que se aplican, dato que aqui no se declara.
 
 ## Limitaciones y advertencias
 
-- Model card sin contenido: todos los campos relevantes están marcados como `[More Information Needed]`.
-- Licencia no declarada: no puede asumirse uso comercial permitido. En ausencia de licencia explícita, el uso queda en zona legal ambigua.
-- Reproducibilidad comprometida: el `base_model` apunta a una ruta absoluta de caché local, no a un repositorio descargable.
-- Entrenamiento encadenado sobre otro adaptador: el comportamiento final depende de artefactos no publicados.
-- Riesgo de alucinación, sesgos y limitaciones idiomáticas: no evaluables, al no existir documentación ni evaluaciones.
-- Checkpoint intermedio (paso 9091): no hay garantía de que corresponda al punto de mejor rendimiento de la ejecución.
-- Cero descargas y cero likes: sin validación por parte de la comunidad.
-- Fecha de creación declarada en 2026: conviene verificar la coherencia temporal de los metadatos.
-- No debe desplegarse en producción sin una evaluación propia y sin aclaración de licencia.
+- Model card sin rellenar: todos los campos de la plantilla estan marcados como "[More Information Needed]".
+- Dependencia de un adaptador previo identificado por ruta local: sin ese adaptador (step917) y el modelo original, el checkpoint no es reproducible.
+- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribucion.
+- Sin evaluacion publicada: no hay evidencia de calidad, sesgos ni tasas de alucinacion.
+- Checkpoint intermedio: el paso 9091 no implica que el entrenamiento haya convergido ni que sea el mejor punto.
+- Idiomas no declarados: no se puede asumir soporte multilingue.
+- Riesgo de sobreajuste o inestabilidad propio de adaptadores LoRA de bajo rango sin validacion documentada.
+- No apto para produccion sin auditoria previa del modelo base, los datos y la licencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/krishnah27/smolvla-aegis-ft-step9091
-- Referencia al artículo citado en las etiquetas (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de aprendizaje automático: https://mlco2.github.io/impact#compute
-- Repositorio del adaptador base: no disponible como enlace público (referenciado por ruta local)
-- Paper, demo y repositorio del modelo: no disponibles
+- Paper de referencia citado en la model card (Lacoste et al., 2019, sobre impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ambiental ML: https://mlco2.github.io/impact
+- Documentacion de PEFT: https://huggingface.co/docs/peft
+- Repositorio SmolVLA (referencia no confirmada por el autor): no disponible

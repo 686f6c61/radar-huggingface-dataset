@@ -2,101 +2,111 @@
 
 ## Resumen
 
-TamengNusa-Qwen3-4B-Guard-LoRA es un adaptador QLoRA de 4 bits (NF4) publicado por el usuario ridloabelian sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. Su funcion es actuar como razonador generativo de seguridad (Stage-2) dentro de una suite denominada TamengNusa v1.0, orientada a la proteccion digital del ciudadano indonesio. El adaptador recibe texto en indonesio (chat, comentarios, SMS, correo o documentos) y devuelve un unico objeto JSON estricto que clasifica la amenaza, estima el riesgo, detecta ofuscacion Unicode, identifica categorias de datos personales segun la ley UU PDP n. 27/2022 y genera consejos de seguridad para el usuario.
+TamengNusa v1.0 es un adaptador QLoRA de 4 bits (NF4) entrenado sobre Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario ridloabelian. No es un modelo base completo, sino un adaptador PEFT de 33,03 millones de parametros entrenables (0,8145 % del modelo base) que actua como razonador de seguridad generativa de segunda etapa dentro de la suite de seguridad digital indonesia TamengNusa v1.0. Su funcion es recibir texto en indonesio (chats, comentarios en redes, SMS, correos o documentos) y emitir un unico objeto JSON estricto que clasifica la amenaza digital, el nivel de riesgo, la presencia de ofuscacion Unicode, las categorias de datos personales expuestas segun la ley indonesia UU PDP n.º 27/2022 y consejos concretos de seguridad para el ciudadano.
 
-El adaptador tiene 33,03 millones de parametros entrenables, lo que representa el 0,8145 por ciento del modelo base, con rango LoRA r=16 y lora_alpha=32. La relevancia actual reside en su enfoque de guardrail estructurado y auditable: no se limita a generar texto libre, sino que produce JSON validable por esquema, lo que facilita su integracion en pipelines de moderacion y cumplimiento normativo. Se distribuye con licencia Apache 2.0 y soporta indonesio, javanes, sundanés e ingles.
+El problema que resuelve es muy especifico: la deteccion estructurada de amenazas digitales tipicas del ecosistema indonesio (promocion de juego online ilegal o judol, estafas de phishing con APK, prestamos e inversiones ilegales o pinjol, suplantacion de pequenas empresas o UMKM y exposicion de PII), con salida en JSON valido y sin charla Markdown alrededor. La relevancia practica esta en que el modelo base sin ajustar solo produce JSON estricto en el 41,67 % de los casos y acierta la categoria de amenaza en el 24,67 %, mientras que el adaptador alcanza el 100 % de JSON valido y el 99,67 % de acierto de categoria en un conjunto de evaluacion de 300 casos no vistos.
 
-La arquitectura subyacente es la del transformer denso Qwen3-4B-Instruct-2507, sobre el que se aplica el adaptador PEFT. El modelo esta pensado para desplegarse en dos etapas junto a un clasificador ONNX ligero (mmBERT) que filtra trafico seguro y enmascara datos personales antes de escalar los casos ambiguos al adaptador generativo.
+El adaptador se distribuye como pesos safetensors de PEFT (0,1 GB de repositorio) bajo licencia Apache 2.0, soporta los idiomas indonesio, javanes, sundanés e ingles, y esta pensado para desplegarse en pareja con un clasificador mmBERT ONNX de primera etapa (135,11 MB, ~77,8 ms por consulta en CPU de 2 nucleos) que enmascara los valores de PII antes de escalar los mensajes sospechosos al Qwen3-4B ajustado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-4B-Instruct-2507) con adaptador QLoRA (PEFT) |
-| Parametros totales | 4B en el modelo base; 33,03 M entrenables en el adaptador (0,8145 %) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | QLoRA 4-bit NF4 en entrenamiento; inferencia con `--load-in-4bit` para GPUs de hasta 16 GB |
+| Arquitectura | Adaptador QLoRA (PEFT) sobre transformer decoder-only Qwen3-4B-Instruct-2507 |
+| Parametros totales | 33,03 M entrenables en el adaptador (0,8145 % de los ~4B del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Entrenamiento en 4 bits NF4; inferencia documentada con `--load-in-4bit` para GPUs de <=16 GB (p. ej. Tesla T4) |
 | Idiomas soportados | Indonesio (id), javanes (jv), sundanés (su), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base en safetensors |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base en formato transformers |
+| Configuracion LoRA | r=16, lora_alpha=32 |
+| Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
+| Libreria | peft |
+| Tamano del repositorio | 0,1 GB |
+| Dataset de entrenamiento | ridloabelian/tamengnusa-bench (`llm_sft_train.jsonl`, 1.800 filas estratificadas) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con QLoRA en cuantizacion 4-bit NF4 sobre Qwen3-4B-Instruct-2507, un transformer denso de 4 mil millones de parametros. La configuracion LoRA emplea r=16 y lora_alpha=32, con 33,03 M de parametros entrenables. El entrenamiento utiliza el dataset ridloabelian/tamengnusa-bench, concretamente el fichero llm_sft_train.jsonl con 1.800 filas estratificadas y sin truncamiento a max_length. La salida se fuerza a un unico objeto JSON sin fences de Markdown, y se soporta `enable_thinking=False` para desactivar el modo de razonamiento del modelo base y obtener respuestas directas.
+El adaptador se entrena con QLoRA sobre Qwen3-4B-Instruct-2507, un transformer decoder-only de aproximadamente 4.000 millones de parametros. La configuracion LoRA usa rango 16 y lora_alpha 32, lo que produce 33,03 millones de parametros entrenables, un 0,8145 % del total del modelo base. El entrenamiento se realiza en cuantizacion 4 bits NF4, lo que permite ajustar el modelo con requisitos de memoria reducidos. La inferencia documentada admite tambien carga en 4 bits para GPUs de hasta 16 GB, como una Tesla T4.
 
-La innovacion principal es el diseno de la tarea: clasificacion de seis clases de amenaza digital indonesia (safe, judol_promotion, scam_phishing_apk, pinjol_investasi_ilegal, impersonation_umkm_fraud, pii_exposure_only), deteccion de ofuscacion mediante caracteres Unicode, homoglifos y caracteres de ancho cero, identificacion de categorias PII segun la UU PDP (NIK, KK, NPWP, BPJS, PHONE_WA, FIN_ACCOUNT, ID_ADDRESS) y generacion de consejo ciudadano en bahasa indonesio. No se documentan en la informacion disponible detalles sobre RLHF o DPO.
+El conjunto de entrenamiento es `llm_sft_train.jsonl` del dataset `ridloabelian/tamengnusa-bench`, con 1.800 filas estratificadas. La evaluacion se realiza sobre `llm_sft_eval`, una particion de test de 300 casos estratificados con cero solapamiento en texto, marcas, dominios o entidades PII respecto al entrenamiento, lo que refuerza la validez de las metricas reportadas. La innovacion tecnica principal no esta en la arquitectura (que es un LoRA estandar) sino en el diseno de la tarea: salida JSON estricta de un solo objeto, sin fences ni texto adicional, con `enable_thinking=False` para suprimir las etiquetas think del modelo base y garantizar parseabilidad directa. El modelo esta disenado como segunda etapa de un pipeline de dos fases, donde la primera etapa (mmBERT ONNX QUInt8) enmascara PII y filtra trafico seguro.
 
 ## Capacidades
 
-- Clasificacion estructurada de amenazas digitales en seis categorias con salida JSON estricta y validable por esquema.
-- Deteccion de ofuscacion Unicode, homoglifos y caracteres de ancho cero en texto fraudulento.
-- Identificacion de categorias de datos personales segun la UU PDP n. 27/2022 (NIK, KK, NPWP, BPJS, PHONE_WA, FIN_ACCOUNT, ID_ADDRESS).
-- Generacion de indicadores de fraude interpretables (`detected_signals`) y consejo de seguridad ciudadana (`citizen_advice`) en bahasa indonesio.
-- Soporte multilingue limitado a indonesio, javanes, sundanés e ingles.
-- Compatible con tool calling y function calling heredados del modelo base Qwen3-4B-Instruct-2507.
-- Modo sin razonamiento explicito (`enable_thinking=False`) para respuestas directas de baja latencia.
-- Integrable en arquitectura de dos etapas junto a un clasificador ONNX ligero para triaje previo.
+- Clasificacion estructurada de amenazas digitales indonesias en seis categorias: `safe`, `judol_promotion`, `scam_phishing_apk`, `pinjol_investasi_ilegal`, `impersonation_umkm_fraud` y `pii_exposure_only`.
+- Deteccion de ofuscacion Unicode, homoglifos y caracteres de ancho cero en el texto de entrada.
+- Deteccion de categorias de PII segun la UU PDP n.º 27/2022: NIK, KK, NPWP, BPJS, telefono/WhatsApp (PHONE_WA), cuenta financiera (FIN_ACCOUNT) y direccion de identidad (ID_ADDRESS).
+- Generacion de indicadores de fraude interpretables (`detected_signals`) y consejos de seguridad ciudadana en bahasa indonesio (`citizen_advice`).
+- Salida en JSON estricto de un solo objeto, sin Markdown ni fences, apta para parseo directo.
+- Soporte multilingue en indonesio, javanes, sundanés e ingles.
+- Capacidad de razonamiento de seguridad generativa de segunda etapa en pipelines de guardrail.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Moderacion de comentarios en redes sociales: el adaptador clasifica comentarios y publicaciones en las seis categorias de amenaza y devuelve JSON listo para consumir por un sistema de moderacion, con consejo al usuario incluido.
-- Filtrado de SMS y correos fraudulentos: analiza el texto entrante, detecta promociones de judol (juego online ilegal), phishing con APK o pinjol (prestamos ilegales) y emite una recomendacion de bloqueo al ciudadano.
-- Cumplimiento de la UU PDP: identifica categorias de datos personales expuestos en documentos o mensajes, lo que permite a una organizacion activar protocolos de notificacion y proteccion de datos.
-- Deteccion de suplantacion de identidad de pymes (UMKM): clasifica mensajes que suplantan marcas o comercios locales y genera senales de fraude interpretables para revision humana.
-- Pasarela de seguridad en dos etapas: combinado con el clasificador mmBERT ONNX (135,11 MB, ~77,8 ms por consulta en CPU de 2 nucleos), el adaptador se reserva para casos ambiguos o marcados, reduciendo coste computacional.
-- Analisis forense de campanas de fraude: procesa lotes de mensajes ofuscados con homoglifos y caracteres de ancho cero para extraer patrones y generar informes estructurados.
-- Asistente de proteccion al ciudadano: integrado en una app o chatbot que explique al usuario, en bahasa indonesio, por que un mensaje es peligroso y que hacer al respecto.
+- Moderacion de comentarios y chats en plataformas indonesias: el modelo clasifica cada mensaje en una de las seis categorias de amenaza y devuelve JSON parseable, lo que permite integrarlo directamente en colas de moderacion sin post-procesado de texto.
+- Deteccion de promocion de juego online ilegal (judol): identifica promociones con ofuscacion Unicode u homoglifos (por ejemplo, caracteres de ancho completo o alfabetos decorativos) que evaden filtros basados en palabras clave, gracias a la metrica de recall del 99 % en amenazas ofuscadas.
+- Proteccion contra phishing y estafas con APK: clasifica SMS, correos y mensajes con enlaces maliciosos o solicitudes de instalacion de aplicaciones, y genera consejos ciudadanos concretos en bahasa indonesio.
+- Deteccion de prestamos e inversiones ilegales (pinjol): identifica ofertas de credito o inversion con senales de fraude y las etiqueta como `pinjol_investasi_ilegal` para su escalado a equipos de cumplimiento.
+- Cumplimiento de la UU PDP n.º 27/2022: el modelo detecta y categoriza PII expuesta (NIK, KK, NPWP, BPJS, telefonos, cuentas financieras, direcciones) con un F1 de 0,9663, lo que lo hace util para auditorias de exposicion de datos en comunicaciones.
+- Pipeline de dos etapas para produccion de baja latencia: la primera etapa mmBERT ONNX (135,11 MB, ~77,8 ms por consulta en CPU de 2 nucleos) enmascara PII y filtra trafico seguro, y solo los mensajes marcados o ambiguos se escalan al Qwen3-4B ajustado para el JSON de auditoria estructurada.
+- Suplantacion de pequenas empresas (UMKM): detecta mensajes que se hacen pasar por comercios locales para obtener datos o pagos, con etiqueta `impersonation_umkm_fraud` y senales de fraude interpretables.
+- Analisis de documentos y correos en lote: la salida JSON estricta facilita el procesamiento por lotes y el almacenamiento en bases de datos para paneles de analistas de seguridad.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo sobre 300 casos no vistos del conjunto TamengNusa-Bench LLM SFT Unseen Eval, comparando el modelo base sin ajustar con el adaptador:
+Resultados declarados por el autor sobre TamengNusa-Bench LLM SFT Unseen Eval (300 casos no vistos, sin solapamiento con entrenamiento). Comparativa entre el modelo base sin ajustar y el adaptador:
 
-| Metrica | Base sin ajustar | Adaptador | Ganancia |
+| Metrica | Base sin ajustar | TamengNusa-Qwen3-4B-Guard-LoRA | Ganancia |
 |---|---|---|---|
-| Tasa de JSON estricto valido | 41,67 % | 100,00 % | +58,33 pp |
-| Tasa de JSON valido por esquema | 41,67 % | 100,00 % | +58,33 pp |
-| Precision de amenaza (6 clases) | 24,67 % | 99,67 % | +75,00 pp |
-| Macro-F1 de amenaza (6 clases) | 0,3005 | 0,9967 | +0,6962 |
-| Recall de amenaza ofuscada | 0,2900 | 0,9900 | +0,7000 |
-| Especificidad en negativos dificiles | 0,6200 | 1,0000 | +0,3800 |
-| Tasa de falsos positivos en negativos dificiles | 0,3800 | 0,0000 | -0,3800 |
-| F1 de categoria PII (UU PDP) | 0,0467 | 0,9663 | +0,9196 |
+| Strict Raw JSON Rate (mayor es mejor) | 41,67 % (0,4167) | 100,00 % (1,0000) | +58,33 pp |
+| Schema-Valid JSON Rate (mayor es mejor) | 41,67 % (0,4167) | 100,00 % (1,0000) | +58,33 pp |
+| 6-Class Threat Accuracy (mayor es mejor) | 24,67 % (0,2467) | 99,67 % (0,9967) | +75,00 pp |
+| 6-Class Threat Macro-F1 (mayor es mejor) | 0,3005 | 0,9967 | +0,6962 |
+| Obfuscated Threat Recall (mayor es mejor) | 0,2900 | 0,9900 | +0,7000 |
+| Hard-Negative Safe Specificity (mayor es mejor) | 0,6200 | 1,0000 | +0,3800 |
+| Hard-Negative False Positive Rate (menor es mejor) | 0,3800 | 0,0000 | -0,3800 |
+| UU-PDP PII Category F1 (mayor es mejor) | 0,0467 | 0,9663 | +0,9196 |
 
-Los resultados no estan verificados de forma independiente (`verified: false` en el model-index).
+Nota: las metricas del model-index figuran como no verificadas (`verified: false`) y proceden del propio autor del modelo. No se han publicado otros resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador puede cargarse en 4 bits (`--load-in-4bit`) en GPUs de hasta 16 GB, segun la model card; en precision completa, el modelo base de 4B requiere aproximadamente 8-10 GB.
-- GPU recomendadas: Tesla T4 (16 GB) como minimo documentado; A100, H100 o RTX 4090 para mayor throughput y contexto largo.
-- Cabe en GPU de consumo: si, en modelos con 16 GB o mas (RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090) usando cuantizacion 4 bits.
-- Opciones de despliegue: transformers + peft (documentado), vLLM y TGI previa fusion del adaptador con el modelo base; llama.cpp y Ollama requeririan conversion a GGUF del modelo fusionado.
-- Latencia y throughput: no disponibles para el adaptador; el clasificador Stage-1 asociado reporta ~77,8 ms por consulta en CPU de 2 nucleos.
+- VRAM estimada: el adaptador en si ocupa 0,1 GB; el modelo base Qwen3-4B-Instruct-2507 en 4 bits requiere aproximadamente 3-4 GB de VRAM para los pesos, mas overhead de activaciones y cache KV. La model card documenta `--load-in-4bit` para GPUs de hasta 16 GB, como la Tesla T4.
+- GPU recomendadas: Tesla T4 (16 GB) como minimo documentado; A100, H100 o RTX 4090 para mayor throughput y contextos mas largos.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 8-16 GB de VRAM segun la cuantizacion; la carga en 4 bits esta documentada explicitamente para T4.
+- Opciones de despliegue: transformers + peft (documentado en `inference_example.py`); el modelo base puede servirse con vLLM o TGI, aunque el adaptador LoRA requiere soporte de adaptadores en el servidor. Para CPU de baja latencia se recomienda la primera etapa mmBERT ONNX (QUInt8, ~77,8 ms por consulta en 2 nucleos).
+- Latencia y throughput: no disponible para el adaptador Qwen3-4B; la unica cifra publicada es la de la etapa 1 mmBERT (~77,8 ms por consulta en CPU de 2 nucleos).
+- Se recomienda `enable_thinking=False` y `do_sample=False` para inferencia determinista y salida JSON directa.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TamengNusa-Qwen3-4B-Guard-LoRA | 4B (33 M adaptador) | No disponible | Guardrail JSON para amenazas digitales indonesias | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507 (base) | 4B | No disponible | Modelo generalista | Apache 2.0 | Hugging Face |
-| tamengnusa-mmbert-guard-onnx (Stage-1) | No disponible | No disponible | Clasificador ONNX ligero, enmascarado PII | No disponible | Hugging Face |
+| TamengNusa-Qwen3-4B-Guard-LoRA | 33,03 M entrenables sobre ~4B (adaptador LoRA) | no disponible | Guardrail estructurado de amenazas digitales indonesias y PII UU PDP | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| Qwen/Qwen3-4B-Instruct-2507 (base sin ajustar) | ~4B | no disponible | LLM generalista multilingue | Apache 2.0 | Hugging Face |
+| ridloabelian/tamengnusa-mmbert-guard-onnx (etapa 1 del mismo pipeline) | no disponible (135,11 MB QUInt8 ONNX) | no disponible | Clasificacion y enmascarado de PII de baja latencia en CPU | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables de terceros en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de guardrail de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son autodeclarados por el autor y no estan verificados de forma independiente.
-- El modelo esta especializado en el contexto legal y linguistico indonesio; su rendimiento fuera de ese dominio no esta documentado.
-- La salida forzada a JSON estricto puede degradarse ante entradas muy fuera de distribucion o prompts que no sigan la plantilla de sistema esperada.
-- Riesgo de alucinacion en la clasificacion de casos ambiguos o en la generacion de `citizen_advice`; se recomienda validacion por esquema y revision humana en decisiones criticas.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el cumplimiento normativo de la UU PDP en produccion.
-- El adaptador debe combinarse con el modelo base Qwen3-4B-Instruct-2507; no es un modelo autonomo.
-- No se documentan sesgos especificos ni evaluaciones de robustez frente a ataques adversariales.
+- Es un adaptador LoRA, no un modelo autonomo: requiere cargar Qwen/Qwen3-4B-Instruct-2507 como base con peft para funcionar.
+- Las metricas de benchmark son declaradas por el autor y figuran como no verificadas (`verified: false`); no han sido reproducidas de forma independiente.
+- El entrenamiento se limita a 1.800 filas y la evaluacion a 300 casos; el rendimiento en dominios o jergas no cubiertas puede degradarse.
+- El modelo esta especializado en el contexto legal y linguistico indonesio (UU PDP n.º 27/2022); su aplicacion fuera de Indonesia o en otros marcos normativos no esta validada.
+- Riesgo de alucinacion en la generacion de `citizen_advice` y `detected_signals`: son textos generativos y deben revisarse si se muestran directamente al usuario final.
+- La deteccion de PII puede producir falsos negativos en formatos no vistos; no debe usarse como unico control de cumplimiento normativo.
+- Sesgos potenciales derivados del dataset de entrenamiento y del modelo base Qwen3, no documentados en detalle.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tiene su propia licencia que debe respetarse.
+- Requiere `enable_thinking=False` para evitar etiquetas think en la salida; sin esta configuracion el JSON puede no ser parseable directamente.
+- No se documentan capacidades de tool calling, agentes, vision ni audio; no debe asumirse su disponibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/tamengnusa-qwen3-4b-guard-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset TamengNusa-Bench: https://huggingface.co/datasets/ridloabelian/tamengnusa-bench
-- Clasificador Stage-1 ONNX: https://huggingface.co/ridloabelian/tamengnusa-mmbert-guard-onnx
-- Script de inferencia: https://huggingface.co/ridloabelian/tamengnusa-qwen3-4b-guard-lora/blob/main/inference_example.py
+- Dataset de entrenamiento y evaluacion: https://huggingface.co/datasets/ridloabelian/tamengnusa-bench
+- Etapa 1 del pipeline (mmBERT ONNX): https://huggingface.co/ridloabelian/tamengnusa-mmbert-guard-onnx
+- Script de inferencia: `inference_example.py` en el repositorio del modelo

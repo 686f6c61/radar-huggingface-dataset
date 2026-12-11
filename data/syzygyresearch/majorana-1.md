@@ -2,112 +2,117 @@
 
 ## Resumen
 
-Majorana 1 es una versión cuantizada a 1,716 bits por peso del modelo multimodal Inkling-2-Mini de Thinking Machines, publicada por SyzygyResearch. Se trata de un transformer de tipo mixture-of-experts (MoE) con 26.070 millones de parámetros de texto, que en su forma original ocupa 18,89 GB en BF16 y que Majorana 1 reduce a 5,59 GB manteniendo una retención media del 97,6 % en un conjunto de 15 benchmarks. El modelo conserva la torre de visión (0,64 GB en BF16) y el drafter MTP opcional, que no se incluyen en el repositorio y se copian sin modificar desde el modelo base.
+Majorana-1 es una cuantización extrema del modelo multimodal Inkling-2-Mini, desarrollada por SyzygyResearch. Se trata de una versión comprimida a 1,716 bits por peso que reduce los pesos de texto del modelo original de 18,89 GB a 5,59 GB, manteniendo intactos la torre de visión (0,64 GB en BF16) y el drafter MTP opcional (0,64 GB). El modelo base es un mixture-of-experts (MoE) de Thinking Machines con 26.070 millones de parámetros de texto.
 
-El problema que resuelve es el de servir un modelo multimodal de razonamiento y uso de agentes en hardware de gama más modesta, con una penalización de precisión muy contenida: la retención es del 98,7 % en la media de 11 suites de evaluación tipo EvalScope y del 94,7 % en la media de 4 suites agénticas. La relevancia actual radica en que demuestra que la cuantización extrema por debajo de 2 bits por peso puede mantener capacidades agénticas (Terminal-Bench, τ³-Banking, AutomationBench, DeepSWE) con pérdidas de entre el 3 % y el 9 %, algo poco habitual en este rango de compresión.
+La propuesta de valor es la "densidad de inteligencia": conservar prácticamente todo el rendimiento del modelo original con una fracción de la memoria. Según la model card, la retención media sobre 14 benchmarks es del 99,9%, con una mejora notable del 116,3% en DeepSWE v1.1. Esto lo convierte en una opción atractiva para despliegues con VRAM limitada.
 
-La licencia es Apache 2.0 y los pesos se distribuyen empaquetados en un formato propio que requiere un paso de decodificación previo para generar un checkpoint estándar compatible con vLLM. El contexto máximo configurado en el ejemplo de despliegue es de 524.288 tokens.
+La relevancia actual radica en que permite ejecutar un MoE de más de 26B parámetros con capacidades de agente, código y visión en hardware mucho más modesto que el modelo original, usando vLLM como motor de inferencia. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), multimodal image-text-to-text |
-| Parámetros totales | 26,07 mil millones (solo texto); torre de visión aparte (0,64 GB BF16) |
+| Arquitectura | Mixture-of-Experts (MoE) transformer, multimodal (texto + imagen) |
+| Parámetros totales | 26,07B (parámetros de texto); torre de visión y drafter MTP aparte |
 | Parámetros activos | no disponible |
-| Longitud de contexto | 524.288 tokens (según `--max-model-len` del ejemplo de despliegue) |
-| Tipos de cuantización | 1,716 bits por peso (pesos de texto empaquetados); torre de visión y drafter MTP en BF16 sin cuantizar |
+| Longitud de contexto | 524.288 tokens (configurado en el ejemplo de despliegue con `--max-model-len`) |
+| Tipos de cuantización | 1,716 bits por peso (pesos de texto empaquetados); BF16 para torre de visión y MTP |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos empaquetados propietarios (5,59 GB) que se decodifican a un checkpoint estándar para vLLM mediante `decode.py materialize`; visión y MTP en BF16 |
+| Formato de pesos | Pesos empaquetados propietarios (5,59 GB) que se materializan a checkpoint estándar de vLLM mediante `decode.py`; visión y MTP en BF16 safetensors |
 
 ## Arquitectura y entrenamiento
 
-Majorana 1 no es un modelo entrenado desde cero, sino una cuantización del modelo base thinkingmachines/Inkling-2-Mini (revisión `ed40e7da`). La arquitectura subyacente es un transformer de tipo mixture-of-experts con capacidades multimodales (pipeline image-text-to-text), que incluye una torre de visión de 422 tensores en BF16 y una capa MTP (multi-token prediction) opcional, presumiblemente destinada a decodificación especulativa. El repositorio solo contiene los pesos de texto comprimidos a 1,716 bits por peso; la torre de visión y el drafter MTP se copian literalmente desde el modelo base sin conversión numérica.
+Majorana-1 no es un modelo entrenado desde cero, sino una cuantización del modelo base `thinkingmachines/Inkling-2-Mini` (commit `ed40e7da`). La arquitectura subyacente es un mixture-of-experts multimodal que procesa texto e imágenes, con una torre de visión de 422 tensores en BF16 y una capa MTP (multi-token prediction) opcional que actúa como drafter para decodificación especulativa.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. La innovación técnica destacable es el propio esquema de compresión a 1,716 bits por peso, que reduce el tamaño de 18,89 GB a 5,59 GB, junto con el flujo de materialización (`decode.py materialize`) que reconstruye un checkpoint estándar de vLLM combinando los pesos decodificados con la visión y el MTP intactos. Los benchmarks se ejecutaron sobre la imagen `vllm/vllm-openai:inkling-2-mini` sin decodificación especulativa y con temperatura 1,0.
+El proceso de cuantización comprime los pesos de texto a 1,716 bits por peso, logrando un factor de compresión de aproximadamente 3,4x respecto a los 18,89 GB originales. No se detalla en la información disponible la composición del dataset de entrenamiento original, el número de tokens ni si hubo fases de RLHF o DPO. La model card indica que las cifras exactas de bytes se registran en `MANIFEST.json` y que la materialización copia la torre de visión y el MTP sin conversión numérica.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: acepta entrada de imagen y texto (pipeline image-text-to-text) y produce respuestas conversacionales.
-- Razonamiento matemático: resultados de 96,36 en GSM8K, 98,00 en MATH-500 y 94,58 en AIME 2026 (media de 8 repeticiones).
-- Generación de código: 93,90 en HumanEval+ y 96,30 en MBPP+.
-- Tool calling / function calling: soportado mediante `--enable-auto-tool-choice` y `--tool-call-parser inkling` en vLLM; 66,36 en BFCL v3.
-- Capacidades agénticas y razonamiento multi-paso: evaluado en Terminal-Bench 2.1 (76,54), τ³-Banking (26,00), AutomationBench 1.0.6 (55,63) y DeepSWE v1.1 (36,45).
-- Modo de razonamiento: el parser `--reasoning-parser inkling` sugiere soporte de etiquetas think en la salida.
-- Cumplimiento de instrucciones: 91,31 en IFEval y 71,67 en IFBench.
-- Capacidades multilingües: no disponible (no se especifican idiomas en la información).
+- Generación de texto y razonamiento de propósito general, con rendimiento casi idéntico al modelo original en MMLU-Redux (89,44), MuSR (64,95) e IFEval (91,13).
+- Razonamiento matemático de alto nivel: AIME 2025 (95,83), AIME 2026 (95,00), MATH-500 (98,20) y GSM8K (95,68).
+- Generación de código: HumanEval+ (94,51) y MBPP+ (96,56).
+- Capacidades de agente y uso de terminal: Terminal-Bench 2.1 (76,11) y AutomationBench 1.0.6 (55,67).
+- Ingeniería de software agéntica: DeepSWE v1.1 (46,73), superior al modelo original.
+- Tool calling / function calling: BFCL v3 (67,01), con soporte de `--enable-auto-tool-choice` y parser de tool calls en vLLM.
+- Entrada de imágenes (pipeline image-text-to-text) mediante la torre de visión BF16.
+- Modo de razonamiento configurable mediante `--reasoning-parser inkling`.
+- Decodificación especulativa opcional mediante el drafter MTP.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes de terminal y automatización de sistemas: el modelo obtiene 76,54 en Terminal-Bench 2.1, por lo que puede emplearse como agente que ejecuta comandos, interpreta salidas y corrige errores en tareas de administración de sistemas o pipelines de CI/CD.
-- Automatización de flujos de trabajo empresariales: con 55,63 en AutomationBench 1.0.6 sobre 600 tareas en 6 dominios, es adecuado para orquestar acciones multi-paso con herramientas externas.
-- Asistencia en banca y atención al cliente transaccional: el resultado de 26,00 en τ³-Banking indica que puede gestionar conversaciones multi-turno con uso de herramientas y estado, apoyado en su contexto de 524.288 tokens.
-- Ingeniería de software asistida: 36,45 en DeepSWE v1.1 con Claude Code como agente y contexto KV de 512K en BF16 lo hacen utilizable en tareas de resolución de incidencias sobre repositorios grandes.
-- Análisis de documentos con imágenes: al conservar la torre de visión, puede procesar capturas, diagramas o formularios junto con texto en un mismo contexto largo.
-- Razonamiento matemático y tutoría: con 98,00 en MATH-500 y 94,58 en AIME 2026, sirve para resolución de problemas y explicación paso a paso.
-- Despliegue en una sola GPU: al ocupar 5,59 GB de pesos de texto, cabe en GPUs de consumo con suficiente VRAM para el contexto KV, lo que permite prototipado local de agentes multimodales.
+- Asistentes de código agénticos en local: con 5,59 GB de pesos de texto y soporte de tool calling, puede desplegarse en una sola GPU para tareas de edición de código multi-paso, aprovechando su rendimiento en DeepSWE v1.1 y HumanEval+.
+- Automatización de terminal y operaciones: su resultado en Terminal-Bench 2.1 (76,11) lo hace adecuado para agentes que ejecutan comandos, depuran entornos y gestionan sistemas con hasta 50 pasos por tarea.
+- Análisis de documentos con imagen: al conservar la torre de visión, puede procesar capturas, diagramas y documentos escaneados junto con texto en un mismo contexto largo.
+- Razonamiento matemático y tutoría: los resultados en AIME y MATH-500 permiten usarlo para resolución guiada de problemas y verificación de soluciones paso a paso.
+- Atención al cliente con contexto largo: la ventana de 524.288 tokens permite mantener conversaciones multi-turno con historiales extensos y documentación de referencia.
+- Evaluación y prototipado de investigación: al retener el 99,9% del rendimiento del original con una fracción de memoria, sirve para experimentar con modelos MoE grandes en estaciones de trabajo con VRAM limitada.
+- Procesamiento por lotes en pipelines de CI/CD: la integración con vLLM y el prefix caching permiten servir tareas repetitivas de generación y revisión de código con throughput razonable en hardware de gama alta de consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados comparados con el modelo original Inkling-2-Mini, ejecutados sobre el mismo harness, ajustes y tareas, con temperatura 1,0 y sin decodificación especulativa.
+Resultados de la model card, comparando Majorana-1 con Inkling-2-Mini original bajo el mismo harness:
 
-| Benchmark | Tareas | Majorana 1 | Original | Retención |
+| Benchmark | Tareas | Majorana-1 | Original | Retención |
 |---|---:|---:|---:|---:|
-| Terminal-Bench 2.1 | 54 × 3 | 76,54 | 79,01 | 96,9 % |
-| τ³-Banking | 97 × 5 | 26,00 | 26,85 | 96,8 % |
-| AutomationBench 1.0.6 | 600 | 55,63 | 58,92 | 94,4 % |
-| DeepSWE v1.1 | 107 | 36,45 | 40,19 | 90,7 % |
-| GSM8K | 1.319 | 96,36 | 95,22 | 101,2 % |
-| HumanEval+ | 164 | 93,90 | 93,90 | 100,0 % |
-| MATH-500 | 500 | 98,00 | 98,20 | 99,8 % |
-| MBPP+ | 378 | 96,30 | 96,56 | 99,7 % |
-| BFCL v3 | 2.000 | 66,36 | 67,01 | 99,0 % |
-| MMLU-Redux | 3.000 | 89,84 | 90,93 | 98,8 % |
-| AIME 2026 | 30 × 8 | 94,58 | 96,25 | 98,3 % |
-| IFEval | 541 | 91,31 | 92,98 | 98,2 % |
-| IFBench | 300 | 71,67 | 73,67 | 97,3 % |
-| AIME 2025 | 30 × 8 | 91,67 | 94,58 | 96,9 % |
-| MuSR | 756 | 65,48 | 67,99 | 96,3 % |
-| Media core (11 EvalScope) | — | — | — | 98,7 % |
-| Media agéntica (4 suites) | — | — | — | 94,7 % |
-| Media global (15 benchmarks) | — | — | — | 97,6 % |
+| DeepSWE v1.1 | 107 | 46,73 | 40,19 | 116,3% |
+| Terminal-Bench 2.1 | 60 x 3 | 76,11 | 78,33 | 97,2% |
+| AutomationBench 1.0.6 | 600 | 55,67 | 58,92 | 94,5% |
+| AIME 2025 | 30 x 8 | 95,83 | 94,58 | 101,3% |
+| HumanEval+ | 164 | 94,51 | 93,90 | 100,6% |
+| GSM8K | 1.319 | 95,68 | 95,22 | 100,5% |
+| MATH-500 | 500 | 98,20 | 98,20 | 100,0% |
+| MBPP+ | 378 | 96,56 | 96,56 | 100,0% |
+| BFCL v3 | 4.441 | 67,01 | 67,01 | 100,0% |
+| AIME 2026 | 30 x 8 | 95,00 | 96,25 | 98,7% |
+| MMLU-Redux | 5.700 | 89,44 | 90,93 | 98,4% |
+| IFEval | 541 | 91,13 | 92,98 | 98,0% |
+| IFBench | 300 | 71,67 | 73,67 | 97,3% |
+| MuSR | 756 | 64,95 | 67,99 | 95,5% |
+| Media core (11 EvalScope) | | | | 99,1% |
+| Media agéntica (3 suites) | | | | 102,6% |
+| Media global (14 benchmarks) | | | | 99,9% |
+
+Todas las pruebas se ejecutaron con `vllm/vllm-openai:inkling-2-mini` sin decodificación especulativa y a `temperature = 1.0`. La model card advierte que las columnas deben compararse entre sí y no con puntuaciones publicadas bajo otros agentes o límites de contexto.
 
 ## Requisitos de hardware
 
-- VRAM para pesos de texto: 5,59 GB en el formato empaquetado de 1,716 bits; tras la materialización, el checkpoint estándar de vLLM ocupará más, ya que la decodificación reconstruye los pesos.
-- Torre de visión: 0,64 GB en BF16, más 0,64 GB del drafter MTP opcional, ambos copiados desde el modelo base.
-- Contexto: el ejemplo de despliegue usa `--max-model-len 524288` con `--gpu-memory-utilization 0.95` y `--tensor-parallel-size 1`, lo que implica que el KV cache a esa longitud exige VRAM adicional considerable; no se proporcionan cifras exactas de memoria total.
-- GPU recomendadas: no disponible de forma explícita; el despliegue de referencia usa una sola GPU con tensor parallelism 1, apto para GPUs de consumo de gama alta si el contexto se reduce.
-- Cabe en GPU de consumo: previsiblemente sí para los pesos, pero el contexto completo de 524.288 tokens requiere mucha más memoria de la que ofrecen las GPUs de consumo actuales.
-- Opciones de despliegue: vLLM (librería declarada), con la imagen `vllm/vllm-openai:inkling-2-mini`; se requiere `decode.py materialize` antes de servir. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para pesos de texto: 5,59 GB en el formato empaquetado de 1,716 bits; tras materializar a checkpoint estándar de vLLM, el consumo efectivo dependerá del backend de cuantización.
+- Torre de visión: 0,64 GB adicionales en BF16.
+- Drafter MTP opcional: 0,64 GB adicionales.
+- Cabe en GPU de consumo: con los pesos de texto empaquetados y la visión, el total ronda los 7 GB, por lo que es viable en tarjetas de 8-12 GB como RTX 3060/4060 Ti o superiores, siempre que la materialización y el KV cache lo permitan.
+- Para contexto completo de 524.288 tokens se requiere VRAM adicional significativa para el KV cache; el ejemplo de la model card usa `--gpu-memory-utilization 0.95` y `--tensor-parallel-size 1`.
+- GPU recomendadas: RTX 4090, A100, H100 para contextos largos y mayor throughput; GPUs de 8-12 GB para contextos moderados.
+- Despliegue: vLLM como motor principal (`vllm serve`), con `--enable-prefix-caching`, `--enable-auto-tool-choice`, `--reasoning-parser inkling` y `--tool-call-parser inkling`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
-|---|---|---|---|---|---|
-| Majorana 1 | 26,07 B (texto) | 524.288 tokens | Apache 2.0 | Pesos empaquetados 1,716 bits, vLLM | Cuantización extrema, retención media 97,6 % |
-| Inkling-2-Mini (base) | 26,07 B (texto) + visión | 524.288 tokens (según ejemplo) | Apache 2.0 | BF16, vLLM | Referencia de calidad; 18,89 GB en BF16 |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | No se han encontrado alternativas comparables en la información |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Majorana-1 | 26,07B (MoE) | 524.288 | Apache 2.0 | Hugging Face, requiere materialización con `decode.py` |
+| Inkling-2-Mini (original) | 26,07B (MoE) | no disponible | no disponible | Hugging Face (`thinkingmachines/Inkling-2-Mini`) |
+| Otras cuantizaciones del mismo modelo | 26,07B (MoE) | según base | no disponible | no disponible |
+
+La comparación más directa es con el modelo base Inkling-2-Mini: Majorana-1 ocupa 5,59 GB frente a 18,89 GB en pesos de texto, con una retención media del 99,9%. No se dispone de información sobre otras alternativas comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1,716 bits produce pérdidas medibles: la retención baja al 90,7 % en DeepSWE v1.1 y al 94,4 % en AutomationBench, por lo que en tareas agénticas complejas el modelo original sigue siendo superior.
-- No se incluyen los pesos de visión ni el drafter MTP en el repositorio; es obligatorio ejecutar `decode.py materialize` con acceso al modelo base o a una copia local (`--base-dir`) para obtener un checkpoint funcional.
-- El formato empaquetado no es directamente servible por vLLM; requiere el paso de decodificación, lo que añade complejidad al pipeline de despliegue.
-- No se especifican los idiomas soportados, por lo que el rendimiento multilingüe es desconocido.
-- No hay información sobre sesgos, datos de entrenamiento ni procesos de alineación del modelo base.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones específicas de veracidad.
-- El contexto de 524.288 tokens exige una VRAM de KV cache muy elevada; en GPUs de consumo habrá que reducirlo sustancialmente.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini, también Apache 2.0 según la información disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria independiente.
+- La cuantización a 1,716 bits puede degradar tareas no cubiertas por los benchmarks reportados; la retención del 99,9% es una media y algunos benchmarks individuales bajan (MuSR 95,5%, AutomationBench 94,5%).
+- Requiere un paso de materialización (`decode.py materialize`) antes de servir con vLLM; no es un checkpoint listo para cargar directamente.
+- La torre de visión y el MTP no están incluidos en el repositorio y deben copiarse desde el modelo base; sin ellos el modelo es solo texto.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan medidas específicas de mitigación.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingüe.
+- El contexto de 524.288 tokens exige VRAM considerable para el KV cache, lo que puede limitar su uso real en GPUs de consumo.
+- Las cifras de benchmarks provienen del propio autor y deben interpretarse con cautela; la model card recomienda comparar columnas entre sí y no con resultados externos.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de sus componentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SyzygyResearch/Majorana-1
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Imagen de vLLM utilizada en los benchmarks: `vllm/vllm-openai:inkling-2-mini`
-- Gráficas de benchmarks en el repositorio: `assets/majorana1_intelligence_density.png`, `assets/size_vs_performance.png`, `assets/benchmark_retention.png`
-- Manifiesto de pesos: `MANIFEST.json` dentro del repositorio
-- Script de materialización: `decode.py` dentro del repositorio
+- Imagen de densidad de inteligencia: https://huggingface.co/SyzygyResearch/Majorana-1/resolve/main/assets/majorana1_intelligence_density.png
+- Gráfica tamaño vs rendimiento: https://huggingface.co/SyzygyResearch/Majorana-1/resolve/main/assets/size_vs_performance.png
+- Gráfica de retención por benchmark: https://huggingface.co/SyzygyResearch/Majorana-1/resolve/main/assets/benchmark_retention.png

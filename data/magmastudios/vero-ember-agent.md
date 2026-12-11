@@ -2,85 +2,95 @@
 
 ## Resumen
 
-VERO-Ember-Agent es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B-Instruct desarrollado por MagmaStudios. Se trata de un modelo de generacion de texto de tipo decoder-only basado en la arquitectura Qwen2, con 1.543.714.304 parametros totales, derivado de la version cuantizada en 4 bits de Unsloth (`unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`) y entrenado con las librerias Unsloth y TRL de Hugging Face. El modelo se distribuye bajo licencia Apache 2.0 y esta etiquetado como compatible con text-generation-inference y con endpoints de Hugging Face.
+VERO Ember Agent es un ajuste fino de tipo LoRA sobre Qwen3-8B-Instruct, desarrollado por Magma Studios dentro de su familia VERO AI. No es un modelo conversacional al uso: está especializado en emitir acciones JSON que un navegador real (Chromium con Playwright) ejecuta paso a paso, de modo que el modelo actúa como el "cerebro" de un agente web que navega, busca, lee páginas, rellena formularios y hace clic para completar tareas. El modelo decide el siguiente paso y el runtime le devuelve una observación de la página (URL, título, texto visible, datos estructurados y elementos interactivos etiquetados).
 
-El modelo hereda las capacidades del Qwen2.5-1.5B-Instruct original, incluyendo generacion de texto conversacional y soporte multilingue del modelo base, si bien la model card declara unicamente el idioma ingles (`en`) como idioma soportado en este ajuste. El ajuste se presenta como un modelo conversacional orientado a tareas de agente, aunque la model card no detalla el dataset de entrenamiento ni los objetivos especificos del fine-tuning.
+Técnicamente es un transformer denso de 8.190.735.360 parámetros (8B) con una ventana de contexto de 2.048 tokens configurada durante el entrenamiento. El adaptador LoRA se entrenó sobre la copia cuantizada a 4 bits de Unsloth (`unsloth/Qwen3-8B-unsloth-bnb-4bit`) y se fusionó y publicó en 4 bits con `bitsandbytes` en formato nf4. Se entrenó con Unsloth y TRL en una única GPU T4 de Google Colab durante 55,4 minutos, con un dataset propio de 375 ejemplos bilingües (201 en español, 174 en inglés).
 
-La relevancia de este modelo es limitada en el ecosistema actual: se trata de un ajuste fino de un modelo pequeno (1.5B parametros) sin benchmarks publicados, con cero descargas y cero likes en el momento de la ficha, y con una model card minima que no documenta el proceso de entrenamiento. Resulta util como ejemplo de pipeline de fine-tuning con Unsloth sobre Qwen2.5, pero no como modelo de produccion sin una evaluacion adicional.
+Su relevancia actual radica en que demuestra que un ajuste fino pequeño y económico (130 pasos, 43,6 millones de parámetros entrenables) sobre un modelo abierto de 8B puede producir un agente de navegador funcional con licencia Apache-2.0 y desplegable en hardware de consumo. Está pensado para operar en modo rápido (`enable_thinking=False`), con decodificación greedy y un límite de 180 tokens por paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen2.5-1.5B-Instruct, no confirmada en la model card) |
-| Tipos de cuantizacion | no disponible (el modelo base de partida estaba en 4 bits bnb; los pesos publicados son safetensors sin especificar cuantizacion) |
-| Idiomas soportados | en (ingles) segun model card |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer denso (Qwen3), ajuste LoRA fusionado |
+| Parametros totales | 8.190.735.360 (8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens (`max_seq_length` de entrenamiento); contexto nativo de Qwen3-8B no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits nf4 (`bitsandbytes`, `merged_4bit_forced`); adaptador LoRA en `lora_adapter/` |
+| Idiomas soportados | Español e inglés (la model card declara `es` y `en`; los tags del Hub solo listan `en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 23,1 GB, incluye pesos fusionados en 4 bits y adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen2, con 1.543.714.304 parametros. Parte de la version Instruct de Qwen2.5-1.5B cuantizada en 4 bits mediante bitsandbytes (`unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`). El entrenamiento se realizo con Unsloth, que implementa kernels optimizados para reducir el uso de memoria y acelerar el fine-tuning, junto con la libreria TRL de Hugging Face para el entrenamiento supervisado.
+El modelo parte de Qwen3-8B-Instruct, un transformer denso con atención estándar y modo de razonamiento opcional. Sobre esa base se aplicó un LoRA con `r=16`, `lora_alpha=16` y `max_seq_length=2048`, entrenado con Unsloth 2026.12.5, Transformers 5.17.0 y TRL. El entrenamiento usó 375 ejemplos bilingües propios (201 en español, 174 en inglés), `batch 1 × grad-accum 8`, `lr 2e-4`, `warmup 5` y 130 pasos, con 43.646.976 parámetros entrenables. La pérdida final media fue de 0,4188 y el último paso registrado quedó en 0,0953.
 
-La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o preferencia. Tampoco se documentan innovaciones tecnicas adicionales mas alla del uso de Unsloth y TRL. El autor indica que el entrenamiento fue "2x mas rapido" gracias a Unsloth, pero no aporta metricas de convergencia ni de evaluacion.
+La innovación principal no está en la arquitectura, sino en el contrato de interacción: el modelo se entrena para emitir líneas JSON con acciones que un runtime de Playwright ejecuta, y para cerrar la tarea con `{"action": "done", "answer": …}`. Se usa `apply_chat_template(..., enable_thinking=False)`, de modo que Qwen3 cierra un bloque de razonamiento vacío (etiquetas think) y pasa directamente a la acción, lo que reduce latencia y tokens por paso. El dataset v5 reutiliza los 349 ejemplos del dataset del modelo 7B anterior, con la identidad cambiada a VERO Ember Agent (8B) y el mismo contrato JSON, e incorpora ejemplos reescritos de bloqueo y login protegido.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base Instruct.
-- Razonamiento basico y respuesta a instrucciones, limitado por el tamano de 1.5B parametros.
-- Generacion de codigo y matematicas a nivel basico, segun las capacidades del Qwen2.5-1.5B-Instruct original.
-- Soporte de tool calling / function calling: no confirmado en la model card; el modelo base Qwen2.5 lo soporta, pero este ajuste no lo documenta.
-- Soporte de agentes y razonamiento multi-paso: el nombre del modelo sugiere orientacion a agentes, pero no hay documentacion que lo confirme.
-- Capacidades multilingues: la model card declara solo ingles; el modelo base soporta mas idiomas, pero no se garantiza en este ajuste.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Generación de acciones JSON para navegación web: clics, relleno de formularios, envío de formularios, selección de enlaces y uso de cajas de búsqueda.
+- Interpretación de observaciones de página: URL, título, texto visible, tablas, precios, listas y bloques comparativos extraídos por el runtime.
+- Tool use implícito mediante el contrato JSON de acciones, ejecutado por el runtime de Chromium y Playwright.
+- Razonamiento multi-paso dentro de una tarea: encadena varias acciones hasta completar el objetivo o agotar el límite de pasos.
+- Respuesta final en lenguaje natural anclada a lo leído, con datos concretos extraídos de las páginas.
+- Capacidades bilingües español e inglés, tanto en la tarea del usuario como en la observación de la página.
+- Modo rápido sin razonamiento explícito (etiquetas think vacías), con decodificación greedy y 180 tokens por paso.
+- No se documentan capacidades de visión, audio ni matemáticas avanzadas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales: el modelo puede gestionar dialogos multi-turno en ingles con un coste de inferencia bajo gracias a sus 1.5B parametros, adecuado para entornos de desarrollo y pruebas.
-- Experimentacion con pipelines de agentes: sirve como base para probar arquitecturas de agentes y tool calling en local antes de escalar a modelos mayores.
-- Fine-tuning iterativo con Unsloth: util como ejemplo de referencia para reproducir el pipeline de entrenamiento con Unsloth y TRL sobre Qwen2.5.
-- Generacion de texto en entornos con recursos limitados: cabe en GPU de consumo y permite desplegar un chatbot basico en hardware modesto.
-- Educacion y docencia: adecuado para demostrar el ciclo completo de ajuste fino de un LLM pequeno.
-- Tareas de clasificacion o extraccion de informacion simples en ingles, siempre que se valide la calidad con un conjunto de evaluacion propio.
+- Extracción de precios y planes: el agente abre la página de precios de un servicio, lee los datos estructurados que el runtime extrae (tablas y bloques comparativos) y devuelve el coste del plan solicitado con la respuesta anclada a la página.
+- Investigación y resumen de fuentes: busca en Wikipedia o en un motor de búsqueda, abre el artículo y resume su contenido en pocas líneas, usando el texto visible de la observación.
+- Monitorización de titulares: entra en Hacker News o en un portal de noticias y devuelve las N noticias principales, aprovechando la lista de enlaces etiquetados como `[link: …]`.
+- Comparativa de productos o servicios: navega por dos o tres páginas de planes (por ejemplo, Notion y Linear), recoge precios y diferencias y las presenta en una respuesta estructurada.
+- Automatización de formularios: rellena campos `[input: …]`, `[textarea: …]` y `[select: …]`, pulsa el botón `[submit: …]` correcto y verifica el resultado en la página siguiente.
+- Tareas de login guiado: inicia sesión con correo y contraseña en un servicio, con ejemplos de bloqueo y login protegido incorporados al dataset de entrenamiento.
+- Asistencia en tareas repetitivas de navegación dentro de un flujo de trabajo interno, dado que el modelo cabe en una GPU de consumo y puede desplegarse en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de entrenamiento (pérdida final media de 0,4188 y último paso en 0,0953), no evaluaciones estandarizadas como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3-4 GB en FP16 para los 1.543.714.304 parametros; menos de 2 GB en cuantizacion de 4 bits (estimacion teorica, no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 para despliegues mayores.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp y Ollama (previa conversion a GGUF), dado que el modelo es compatible con endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en 4 bits: el repo pesa 23,1 GB, pero los pesos fusionados en nf4 ocupan aproximadamente 4-5 GB; con overhead de runtime conviene disponer de 6-8 GB de VRAM.
+- GPU de consumo: cabe en tarjetas con 8 GB o más, como RTX 3060 Ti, RTX 3070, RTX 4060 Ti o RTX 4070; el entrenamiento se realizó en una T4 de 15,6 GB.
+- GPU de datacenter: A100, H100 o L40S para mayor throughput y concurrencia; también válidas las T4 y L4 en entornos cloud.
+- Opciones de despliegue: transformers con bitsandbytes (configuración nativa del modelo), text-generation-inference (el Hub lo marca como `endpoints_compatible`), y previsiblemente llama.cpp u Ollama si se generan pesos GGUF a partir de los safetensors (no se proporcionan GGUF en el repo).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el modo rápido con 180 tokens por paso y decodificación greedy está diseñado para minimizar la latencia por acción.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VERO-Ember-Agent | 1.543.714.304 | no disponible | apache-2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1.543.714.304 | 32.768 tokens (segun model card oficial de Qwen) | apache-2.0 | Hugging Face |
-| Llama-3.2-1B-Instruct | 1.240.000.000 aprox. | 131.072 tokens (segun model card oficial de Meta) | Llama 3.2 Community License | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1.700.000.000 aprox. | 8.192 tokens (segun model card oficial de Hugging Face) | apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VERO Ember Agent | 8B | 2.048 (entrenamiento) | Agente web con acciones JSON sobre Playwright | Apache-2.0 | Hugging Face + Space |
+| Qwen3-8B-Instruct (base) | 8B | Contexto nativo no disponible | Chat general y razonamiento | Apache-2.0 | Hugging Face |
+| MagmaStudios/VERO-One-Axom | 7B | No disponible | Agente web (modo MAX del Space, 10 pasos) | No disponible en la informacion proporcionada | Hugging Face |
+| KaliGPT | No disponible | No disponible | Agente para hacking ético (Gemini, ChatGPT, Ollama, OpenRouter) | No disponible | GitHub |
 
-No se dispone de datos de rendimiento comparativo para VERO-Ember-Agent al no haberse publicado benchmarks.
+La comparación con Qwen3-8B-Instruct es la más directa: mismo tamaño y licencia, pero el ajuste de Magma Studios sacrifica el modo de razonamiento explícito y la conversación general en favor de un contrato JSON de acciones de navegador. VERO-One-Axom es el modelo hermano de 7B usado en el modo MAX del mismo Space, con más pasos por tarea.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; se heredan los sesgos del modelo base Qwen2.5-1.5B-Instruct.
-- Riesgo de alucinacion: elevado en un modelo de 1.5B parametros, especialmente en tareas de razonamiento complejo o datos factuales.
-- Limitaciones de contexto o idioma: la model card declara solo ingles; el contexto maximo no se especifica y debe verificarse contra el modelo base.
-- Restricciones de licencia para uso comercial: la licencia Apache 2.0 permite uso comercial, pero el autor no aporta garantias ni documentacion sobre el dataset de entrenamiento, lo que puede implicar riesgos legales no evaluados.
-- Caveats para produccion: cero descargas y cero likes en el momento de la ficha; ausencia de benchmarks, de documentacion del dataset y de evaluacion de calidad. No se recomienda su uso en produccion sin una evaluacion independiente.
-- El modelo parte de una version cuantizada en 4 bits del base; la calidad del ajuste puede verse afectada por la cuantizacion previa.
+- El modelo está especializado en emitir acciones JSON; fuera de ese contrato su comportamiento conversacional general no está garantizado y puede degradarse respecto a Qwen3-8B-Instruct.
+- El dataset de entrenamiento es muy pequeño (375 ejemplos, 130 pasos), lo que limita la cobertura de sitios web, patrones de formulario y flujos de navegación no vistos durante el ajuste.
+- La ventana de contexto de entrenamiento es de solo 2.048 tokens, lo que puede truncar observaciones de páginas largas o tareas con muchas acciones acumuladas.
+- Riesgo de alucinación: aunque la respuesta final se ancla a lo leído, el modelo puede interpretar mal datos estructurados o inventar valores si la observación es ambigua o incompleta.
+- Los ejemplos de login y bloqueo protegido están incluidos en el dataset; conviene revisar el uso de credenciales en producción y cumplir los términos de servicio de los sitios visitados.
+- La model card declara español e inglés, pero los tags del Hub solo listan inglés; el soporte real del español debe validarse en el caso de uso concreto.
+- Licencia Apache-2.0: permite uso comercial, pero al derivar de Qwen3-8B conviene conservar los avisos de licencia y atribución correspondientes.
+- El modelo no incluye visión: depende del texto y de los datos estructurados que el runtime extrae de la página, no de capturas de pantalla.
+- No hay benchmarks publicados, por lo que la calidad frente a otros agentes web debe evaluarse empíricamente antes de desplegarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MagmaStudios/VERO-Ember-Agent
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Repositorio de TRL: https://github.com/huggingface/trl
+- Space en vivo: https://huggingface.co/spaces/MagmaStudios/VERO-Ember-Agent
+- Demo directa: https://magmastudios-vero-ember-agent.hf.space
+- Perfil de Magma Studios: https://huggingface.co/MagmaStudios
+- Colección VERO AI Series: https://huggingface.co/collections/MagmaStudios/vero-ai-series-magma-studios-6b1ad202723743076b878e57
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Copia cuantizada de Unsloth usada para entrenar: https://huggingface.co/unsloth/Qwen3-8B-unsloth-bnb-4bit
+- Adaptador LoRA incluido en el repo: https://huggingface.co/MagmaStudios/VERO-Ember-Agent/tree/main/lora_adapter
+- KaliGPT (resultado de búsqueda web, agente de hacking ético): https://github.com/SudoHopeX/KaliGPT

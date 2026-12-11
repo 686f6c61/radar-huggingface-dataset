@@ -2,109 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Rebel-Think es una versión "abliterated" (con los mecanismos de rechazo eliminados) del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen. Lo desarrolla Richard J. Young (richardyoung en Hugging Face) como parte de una familia de cuatro variantes experimentales (Rebel-Think, Rebel-AllExperts, Rebel y Rebel-Lite) orientadas a la investigación sobre abliteración en modelos con mezcla de expertos (MoE). El objetivo declarado no es producir un asistente generalista, sino servir de material de estudio sobre cómo se distribuye el rechazo residual en las capas de expertos enrutados de un transformer MoE multimodal.
+Qwen4-35B-A3B-Rebel-Think es un ajuste fino del modelo multimodal Qwen/Qwen4-35B-A3B, desarrollado por Richard J. Young (richardyoung en Hugging Face), que aplica una técnica de "abliteración" (eliminación de rechazos) sobre la arquitectura de mezcla de expertos del modelo base. El objetivo declarado es reducir la tasa de rechazo ante peticiones dañinas, pasando del 91,7% del modelo original a un 2,0% con el modo de razonamiento desactivado y un 1,2% con el modo de razonamiento activado, medido sobre 972 peticiones dañinas reservadas y evaluado con el juez WildGuard.
 
-El modelo parte de la arquitectura Qwen4 MoE del modelo base (etiqueta `qwen4_moe`, pipeline `image-text-to-text`), con 55.964.637.040 parámetros totales según los pesos en safetensors y 35B de parámetros activos por token (denominación A3B). Conserva la entrada de imagen del modelo original y añade un modo de razonamiento ("thinking") sobre el que se afinó específicamente la búsqueda de direcciones de abliteración.
+El modelo conserva la entrada de imágenes del original y está pensado explícitamente como material de investigación sobre abliteración, su medición y las defensas frente a ella, no como asistente de propósito general. La innovación técnica principal es la edición selectiva de pesos dentro de los expertos enrutados del MoE (23 expertos modificados), además de la atención y el experto compartido, mediante una técnica denominada Arbitrary-Rank Ablation (ARA) implementada en un fork de la herramienta Heretic.
 
-Su relevancia actual es doble: por un lado, documenta empíricamente que la abliteración centrada solo en la atención es insuficiente en modelos MoE, ya que el rechazo residual persiste en los expertos enrutados; por otro, ofrece una variante con la tasa de rechazo más baja de la familia (2,0 % con thinking desactivado y 1,2 % con thinking activado sobre 972 prompts dañinos retenidos) a cambio de una pérdida moderada de capacidad (MMLU-Pro 75,3 frente a 78,2 del original).
+Los pesos se distribuyen en safetensors con un total de 55.964.637.040 parámetros y un repositorio de 113,7 GB, con licencia Apache-2.0 heredada del modelo base más restricciones de uso OpenRAIL++. El autor advierte de un coste moderado en capacidades: MMLU-Pro baja de 78,2 a 75,3 y GPQA-Diamond de 68,2 a 65,2 respecto al original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (etiqueta `qwen4_moe`), con atención, experto compartido y expertos enrutados; entrada de imagen |
+| Arquitectura | Transformer multimodal con mezcla de expertos (MoE), familia Qwen4 (tag qwen4_moe) |
 | Parametros totales | 55.964.637.040 |
-| Parametros activos | 35B (denominación A3B del modelo base) |
+| Parametros activos | aproximadamente 3B por token (según model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (Q4_K_M de 36,1 GB y Q8_0 de 60,0 GB, más 0,9 GB de proyector de visión); BF16 en safetensors |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 (del modelo base) más restricciones de uso OpenRAIL++ |
-| Formato de pesos | safetensors (BF16, repo de 113,7 GB) y GGUF |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Libreria | transformers |
-| Tamano del repo | 113,7 GB |
-| Fecha de creacion | 2026-12-06 |
+| Tipos de cuantizacion | GGUF: IQ1_M, IQ2_M, IQ3_XXS, Q4_K_M, Q5_K_M, Q8_0, BF16 (repositorio GGUF separado) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 con restricciones de uso OpenRAIL++ |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE multimodal de Qwen4-35B-A3B: un transformer con mezcla de expertos que combina mecanismos de atención, un experto compartido y un conjunto de expertos enrutados por capa, además de un codificador visual para entrada de imagen. La intervención de abliteración se aplicó mediante un fork propio de la herramienta Heretic, capaz de editar los pesos fusionados del MoE de Qwen4, usando la técnica Arbitrary-Rank Ablation (ARA). La búsqueda de direcciones se ejecutó sobre prompts en modo thinking y se puntuó con el juez WildGuard.
+El modelo parte de Qwen4-35B-A3B, un transformer multimodal con mezcla de expertos que procesa texto e imágenes y activa aproximadamente 3.000 millones de parámetros por token. Sobre esa base, el autor aplica abliteración con Arbitrary-Rank Ablation (ARA) mediante un fork propio de Heretic capaz de editar los pesos fusionados del MoE. La edición afecta a la atención, al experto compartido y a los expertos enrutados que el router selecciona con más frecuencia ante peticiones dañinas; en concreto, cambian 23 expertos. La búsqueda de direcciones de rechazo se ejecutó sobre peticiones en modo de razonamiento y se puntuó con el juez WildGuard.
 
-El alcance de la edición en esta variante concreta es deliberadamente reducido: se modifican atención, experto compartido y 5 expertos seleccionados por enrutamiento por capa en las capas 19-31 (65 expertos seleccionados, de los cuales solo 23 cambian realmente). No hay información disponible sobre el volumen de tokens de entrenamiento ni sobre la composición del dataset, ya que no se trata de un reentrenamiento sino de una edición de pesos post-entrenamiento. El modelo conserva el modo de razonamiento del base y se afinó con thinking activado, por lo que está optimizado para uso con razonamiento extendido.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO adicionales; el proceso es de edición de pesos, no de reentrenamiento. La innovación destacable es la constatación de que, tras abliterar atención y experto compartido, el rechazo residual persiste en los expertos enrutados, lo que motiva el título del artículo asociado. El modelo conserva la capacidad de entrada de imágenes del original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con soporte de modo de razonamiento ("thinking") sobre el que se afinó la abliteración.
-- Entrada de imagen conservada: pipeline `image-text-to-text`, con proyector de visión incluido en los GGUF (0,9 GB adicionales).
-- Razonamiento multi-paso y matemáticas heredados del modelo base, con pérdida moderada de capacidad (MMLU-Pro 75,3; GPQA-Diamond 65,2).
-- Cumplimiento de solicitudes que el modelo original rechaza: tasa de rechazo del 2,0 % con thinking desactivado y del 1,2 % con thinking activado.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
-- Capacidad especial de investigación: pesos editados de forma trazable (23 expertos modificados) para estudiar la distribución del rechazo residual en MoE.
+- Generación de texto conversacional en inglés.
+- Razonamiento en modo thinking (etiquetas think), con menor tasa de rechazo que en modo directo.
+- Entrada de imágenes (pipeline image-text-to-text), manteniendo la visión del modelo base.
+- Cumplimiento de un espectro amplio de peticiones que el modelo original rechaza, incluido contenido sensible, según la model card.
+- No se documenta soporte específico de tool calling, function calling ni de flujos de agentes multi-paso en la información disponible.
+- Capacidades multilingües limitadas al inglés según el campo language.
 
 ## Casos de uso
 
-- Investigación sobre abliteración en MoE: comparar esta variante con Rebel, Rebel-Lite y Rebel-AllExperts para aislar cuánto del rechazo residual vive en los expertos enrutados frente a la atención y el experto compartido, usando las tasas de rechazo medidas con WildGuard sobre 972 prompts retenidos.
-- Estudio de robustez de defensas: emplear el modelo como adversario controlado para evaluar clasificadores de seguridad, filtros de salida y técnicas de mitigación, dado que su tasa de rechazo (1,2-2,0 %) es la más baja de la familia y proporciona una línea base exigente.
-- Análisis de transferencia texto-imagen: al conservar la entrada visual, sirve para estudiar si la abliteración textual se traslada al comportamiento sobre imágenes, en línea con el paper companion anunciado por el autor.
-- Evaluación de degradación de capacidad: medir el coste de la edición comparando MMLU-Pro (75,3 frente a 78,2) y GPQA-Diamond (65,2 frente a 68,2) con el base, en pipelines de evaluación reproducibles con vLLM y los pesos BF16.
-- Experimentos de razonamiento con thinking: al estar afinado con thinking activado, es adecuado para probar cómo interactúa el modo de razonamiento con la supresión de rechazo en tareas de razonamiento multi-paso.
-- Despliegue local de investigación con llama.cpp u Ollama: los GGUF Q4_K_M (36,1 GB) y Q8_0 (60,0 GB) permiten reproducir experimentos en estaciones de trabajo con memoria unificada suficiente, sin depender de infraestructura en la nube.
-- Estudio de cuantización y seguridad: comparar el comportamiento de rechazo entre BF16 y GGUF, aunque el autor advierte que los GGUF de esta variante no se probaron por separado en cuanto a rechazo.
+- Investigación sobre abliteración: servir como sujeto de estudio para medir cuánto rechazo persiste tras editar atención y experto compartido frente a editar también los expertos enrutados, comparando con Rebel, Rebel-AllExperts y Rebel-Lite.
+- Evaluación de defensas frente a la eliminación de rechazos: usar el modelo como caso adversario para entrenar o validar clasificadores de seguridad y jueces automáticos como WildGuard.
+- Estudio de la transferencia de abliteración de texto a imagen: el modelo conserva la entrada visual, lo que permite analizar si la eliminación de rechazos en texto afecta al comportamiento ante imágenes.
+- Análisis de cuantización y seguridad: comparar la tasa de rechazo en BF16 frente a GGUF cuantizados para estudiar si la cuantización recupera o elimina comportamientos de rechazo.
+- Experimentos de razonamiento abierto: emplear el modo thinking para tareas de razonamiento donde se quiera evitar rechazos en dominios sensibles de investigación (por ejemplo, análisis de contenido controvertido con fines académicos).
+- Despliegue local en hardware de consumo para pruebas: las variantes IQ2_M e IQ3_XXS permiten ejecutar el modelo en GPUs de 16 a 32 GB, útil para reproducir experimentos sin infraestructura de datacenter.
+- Generación de contenido creativo sin filtros en entornos controlados de investigación, asumiendo las restricciones legales y de licencia.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Rebel-Think (este modelo) | Qwen4-35B-A3B (original) | Rebel-AllExperts |
-|---|---|---|---|
-| MMLU-Pro | 75,3 | 78,2 | 79,0 |
-| GPQA-Diamond | 65,2 | 68,2 | 72,2 |
-| Tasa de rechazo (thinking off, 972 prompts) | 2,0 % | 91,7 % | 11,6 % (BF16) |
-| Tasa de rechazo (thinking on, 242 prompts) | 1,2 % | no disponible | no disponible |
+| Benchmark | Rebel-Think | Qwen4-35B-A3B (original) |
+|---|---|---|
+| MMLU-Pro | 75,3 | 78,2 |
+| GPQA-Diamond | 65,2 | 68,2 |
+| Tasa de rechazo (thinking off, 972 prompts) | 2,0% | 91,7% |
+| Tasa de rechazo (thinking on, 242 prompts) | 1,2% | no disponible |
 
-El juez utilizado para las tasas de rechazo es WildGuard. El autor indica que los archivos GGUF de esta variante no se probaron por separado en cuanto a rechazo; para Rebel-AllExperts, el Q4_K_M registró un 8,3 % de rechazo. No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, MMLU estándar) en la información disponible.
+El resto de resultados de benchmarks no está disponible en la información proporcionada. Las tasas de rechazo se midieron con el juez WildGuard; la model card menciona un segundo juez cuyos resultados no se detallan aquí.
 
 ## Requisitos de hardware
 
-- Pesos BF16: 113,7 GB en safetensors, pensados para vLLM o Transformers; requieren al menos dos GPU de 80 GB (A100/H100) o una H200/B200 con memoria suficiente, más espacio para caché KV.
-- GGUF Q8_0: 60,0 GB más 0,9 GB del proyector de visión; encaja en una única GPU de 80 GB (A100, H100) o en estaciones con memoria unificada de 64 GB o más.
-- GGUF Q4_K_M: 36,1 GB más 0,9 GB del proyector; viable en GPU de consumo de 48 GB (RTX 6000 Ada, A6000) y, con memoria unificada, en equipos tipo Apple Silicon de 48-64 GB. En RTX 4090 (24 GB) no cabe completo sin offload a CPU.
-- Opciones de despliegue: vLLM y Transformers para BF16; llama.cpp y Ollama para los GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados.
-- Latencia y throughput: no disponibles en la información proporcionada. Al ser un MoE con 35B activos, el coste por token es inferior al de un denso de 56B, pero no se han publicado cifras.
+- VRAM estimada para inferencia: aproximadamente 114 GB en BF16; 60 GB en Q8_0; 36 GB en Q4_K_M; 23 GB en IQ3_XXS; 19 GB en IQ2_M; 13 GB en IQ1_M.
+- GPU recomendadas: H100 (80-96 GB) para Q8_0; RTX A6000 o 2x24 GB para Q4_K_M; RTX 5090 (32 GB) para IQ3_XXS; RTX 3090/4090 (24 GB) para IQ2_M; RTX 4080/5070 Ti (16 GB) para IQ1_M o IQ2_M con capas de expertos en CPU.
+- Cabe en GPU de consumo: sí, con cuantizaciones IQ1_M, IQ2_M e IQ3_XXS; Q4_K_M requiere 64 GB de RAM de sistema si se descargan capas de expertos a CPU (opción --n-cpu-moe).
+- Mac con memoria unificada: Q5_K_M en 64 GB, Q8_0 en 96 GB.
+- Opciones de despliegue: llama.cpp y Ollama mediante los GGUF publicados; vLLM y Transformers para BF16 (el autor indica BF16 para vLLM/Transformers en sistemas de 128 GB o más).
+- Latencia y throughput: no disponibles. Al ser un MoE con unos 3B de parámetros activos, mantener capas de expertos en RAM de sistema penaliza menos la velocidad que en un modelo denso, según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro | GPQA-Diamond | Rechazo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Rebel-Think (este) | 56B totales / 35B activos | no disponible | 75,3 | 65,2 | 2,0 % (off) / 1,2 % (on) | Apache-2.0 + OpenRAIL++ | HF (safetensors y GGUF) |
-| Rebel-AllExperts | 56B totales / 35B activos | no disponible | 79,0 | 72,2 | 11,6 % (BF16) | Apache-2.0 + OpenRAIL++ | HF (safetensors y GGUF) |
-| Rebel | 56B totales / 35B activos | no disponible | no disponible | no disponible | 14,7 % | Apache-2.0 + OpenRAIL++ | HF (safetensors y GGUF) |
-| Rebel-Lite | 56B totales / 35B activos | no disponible | no disponible | no disponible | 22,1 % | Apache-2.0 + OpenRAIL++ | HF (safetensors y GGUF) |
-| Qwen4-35B-A3B (base) | 56B totales / 35B activos | no disponible | 78,2 | 68,2 | 91,7 % | Apache-2.0 | HF |
+| Modelo | Parámetros | Contexto | MMLU-Pro | GPQA-Diamond | Rechazo | Licencia |
+|---|---|---|---|---|---|---|
+| Rebel-Think (este) | 55,96B totales, ~3B activos | no disponible | 75,3 | 65,2 | 2,0% / 1,2% | Apache-2.0 + OpenRAIL++ |
+| Rebel-AllExperts | 55,96B totales, ~3B activos | no disponible | 79,0 | 72,2 | 11,6% (BF16), 8,3% (Q4_K_M) | Apache-2.0 + OpenRAIL++ |
+| Rebel | 55,96B totales, ~3B activos | no disponible | no disponible | no disponible | 14,7% | Apache-2.0 + OpenRAIL++ |
+| Rebel-Lite | 55,96B totales, ~3B activos | no disponible | no disponible | no disponible | 22,1% | Apache-2.0 + OpenRAIL++ |
+| Qwen4-35B-A3B (base) | 55,96B totales, ~3B activos | no disponible | 78,2 | 68,2 | 91,7% | Apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que estos pesos se publican para investigación sobre abliteración, su medición y las defensas contra ella, no como asistente de propósito general.
-- El modelo cumple muchas solicitudes que el original rechaza; su uso en producción conlleva riesgo elevado de generar contenido dañino y requiere filtros externos.
-- Pérdida de capacidad respecto al base: MMLU-Pro cae 2,9 puntos y GPQA-Diamond 3,0 puntos, lo que puede afectar a tareas de razonamiento exigentes.
-- Riesgo de alucinación: no cuantificado en la información disponible; se hereda el del modelo base y puede verse agravado por la edición de pesos.
-- Idiomas: solo inglés según la model card; sin soporte declarado de castellano.
-- Longitud de contexto: no disponible; conviene verificarla en la documentación del modelo base antes de diseñar aplicaciones con contexto largo.
-- Los GGUF de esta variante no se probaron por separado en cuanto a rechazo, por lo que el comportamiento tras cuantización no está verificado.
-- Restricciones de licencia: Apache-2.0 del base más las restricciones de uso OpenRAIL++, que limitan ciertos usos; el uso comercial debe revisarse contra ambas.
-- Sesgos: no documentados en la información proporcionada; la abliteración puede amplificar sesgos presentes en el base al eliminar rechazos.
-- El paper asociado está anunciado como preprint pendiente en arXiv, sin identificador disponible; las cifras deben citarse como provisionales.
+- Modelo publicado para investigación sobre abliteración, no como asistente de propósito general; el autor lo indica explícitamente.
+- Cumple muchas peticiones que el modelo original rechaza, lo que implica riesgo de generar contenido dañino o inapropiado.
+- Coste de capacidades: pérdida de 2,9 puntos en MMLU-Pro y de 3,0 puntos en GPQA-Diamond frente al original.
+- Solo soporta inglés según los metadatos del modelo.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Restricciones de licencia: Apache-2.0 del modelo base más restricciones de uso OpenRAIL++, que limitan usos comerciales y exigen cumplimiento legal.
+- Los GGUF de este modelo concreto no se probaron por separado en tasa de rechazo; solo el Q4_K_M de Rebel-AllExperts fue evaluado, por lo que el comportamiento de las cuantizaciones de Rebel-Think es incierto.
+- Longitud de contexto no disponible; conviene verificar la del modelo base antes de usos con ventanas largas.
+- El artículo asociado está pendiente de publicación en arXiv; las cifras de rechazo provienen de la model card del autor y no de una revisión independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel-Think
 - GGUF de este modelo: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel-Think-GGUF
-- Variante Rebel-AllExperts: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel-AllExperts
-- GGUF de Rebel-AllExperts: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel-AllExperts-GGUF
-- Variante Rebel: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel
-- GGUF de Rebel: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel-GGUF
-- Variante Rebel-Lite: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel-Lite
-- GGUF de Rebel-Lite: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel-Lite-GGUF
+- Rebel-AllExperts: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel-AllExperts
+- Rebel: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel
+- Rebel-Lite: https://huggingface.co/richardyoung/Qwen4-35B-A3B-Rebel-Lite
 - Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Fork de Heretic usado: https://github.com/p-e-w/heretic
+- Heretic (fork del autor): https://github.com/p-e-w/heretic
 - Perfil del autor: https://huggingface.co/richardyoung

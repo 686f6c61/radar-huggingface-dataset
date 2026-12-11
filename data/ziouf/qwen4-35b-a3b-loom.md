@@ -2,123 +2,128 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Loom es un port optimizado del modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) hibrido que combina Gated DeltaNet (GDN) con atencion QSA, desarrollado originalmente por el equipo Qwen y adaptado por el usuario ziouf para el runtime Loom. El modelo cuenta con 35 000 millones de parametros totales y aproximadamente 3 000 millones activos por token, con un contexto nativo de 1 048 576 tokens. Esta ficha distribuye los programas de ejecucion y la configuracion del port, no los pesos GGUF en si, que se referencian desde el repositorio de origen loom-fun/Qwen4-35B-A3B-GGUF.
+Qwen4-35B-A3B-Loom es una tarjeta de despliegue optimizada (una "Loom card") para el modelo Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE) con atención híbrida que combina Gated DeltaNet (GDN) y QSA-attention. El modelo original cuenta con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, y esta tarjeta lo empaqueta en cuantización GGML Q4_K_M para servir su ventana de contexto nativa completa de 1.048.576 tokens. La publica el usuario ziouf sobre los pesos de loom-fun/Qwen4-35B-A3B-GGUF, bajo licencia Apache 2.0.
 
-La relevancia de este port reside en las optimizaciones aplicadas sobre el motor de inferencia para hardware AMD integrado, concretamente el Ryzen AI Max+ 395 con GPU Radeon 8060S (gfx1151). Frente al port base sin optimizaciones, el modelo mantiene una tasa de decodificacion estable a lo largo de contextos largos: la caida entre 4k y 128k tokens se reduce del 51 % al 12 %, lo que lo hace practico para cargas de trabajo con ventanas de contexto extensas en equipos de escritorio con memoria unificada.
+La relevancia de esta ficha reside en su enfoque en el rendimiento a contexto largo. Frente al port upstream, la tarjeta mantiene velocidades de decodificación de 92 tok/s a 64k y 89 tok/s a 128k, donde el upstream cae a 65 y 44 tok/s respectivamente, a costa de un prefill entre un 1% y un 6% inferior. Además, demuestra que la ventana nativa completa es utilizable: un prompt de 1.047.921 tokens se admite y completa en 773 segundos.
 
-El modelo esta publicado bajo licencia Apache 2.0, soporta frances e ingles de forma declarada, y se distribuye en cuantizacion GGML Q4_K_M. Su proposito es ofrecer inferencia de un MoE de 35B en hardware de consumo AMD con memoria unificada de 122,7 GB, un escenario que tradicionalmente requeria GPUs de datacenter.
+La tarjeta no incluye los pesos GGUF, sino los programas, la configuración y los punteros a los pesos (model.json.lock). Está pensada para ejecutarse con el runtime Loom sobre hardware AMD, en concreto una APU Ryzen AI Max+ 395 con gráficos Radeon 8060S (gfx1151) y 122,7 GB de RAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (Gated DeltaNet + atencion QSA) |
-| Parametros totales | 35 000 millones |
-| Parametros activos | ~3 000 millones |
-| Longitud de contexto | 1 048 576 tokens (nativo) |
-| Tipos de cuantizacion | GGML Q4_K_M (decodificacion mixta q4_k/q6_k en MoE) |
-| Idiomas soportados | Frances, ingles |
+| Arquitectura | Transformer MoE con atención híbrida GDN + QSA-attention |
+| Parametros totales | 35B |
+| Parametros activos | ~3B |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | GGML Q4_K_M (pesos); splits MoE gu:q4_k, dn:q6_k, dn:q4_k |
+| Idiomas soportados | en, fr |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (referenciados, no incluidos en este repositorio); programas y configuracion en formato Loom |
+| Formato de pesos | GGUF (referenciados, no incluidos en la tarjeta) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina capas de Gated DeltaNet (GDN), un mecanismo de estado recurrente con puertas, con atencion QSA (Query-Sparse Attention o similar, segun la nomenclatura del autor). El modelo es de tipo MoE con aproximadamente 3 000 millones de parametros activos sobre 35 000 millones totales. El port aplica decodificacion diferenciada por tipo de tensor dentro del MoE (`gu:q4_k`, `dn:q6_k`, `dn:q4_k`), lo que sugiere que las proyecciones de puerta y las de bajada usan precisiones distintas para equilibrar calidad y velocidad.
+El modelo base es un transformer de mezcla de expertos con 35B parámetros totales y ~3B activos, que combina dos mecanismos de atención: Gated DeltaNet (GDN) y QSA-attention. La tarjeta aplica un conjunto amplio de optimizaciones de inferencia sobre el runtime Loom/hrx v0.3.0, entre ellas GEMM_XPAD=64 (padding de 64 valores en las GEMM m256, con un arreglo en gen_xpad que aporta un +5% de prefill), varias optimizaciones de MoE (MOE_F16_CHAIN, MOE_ROUTE_GEMM, MOE_WS128, MOE_ROUTE_OVERLAP=2, MOE_ROUTE_LG=2), de GDN (GDN_CHUNK11, GDN_AB_LIVE, GDN_REC_QK, GDN_FOLD, GDN_LAZY_FOLD, GDN_FOLD_U=2), de hyper-connections y RoPE (HC_PF_REBUILD, HC_PF_MIXTAIL, HC_PF_MIX128, HC_PF_DTILE, HC_POST_SKIP, HC_DECODE_FUSED=3, ROPE_SPREAD=3, ROPE_QG_DEC) y de QSA (QSA_SPLIT_SELECT, QSA_PROJ_TILE64, QSA_CHUNK_LISTED, QSA_GEMV_U=8, QSA_ATTEND_KVONCE, QSA_COMPACT_CACHE).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en la informacion proporcionada. Las innovaciones tecnicas documentadas corresponden al motor de inferencia, no al entrenamiento: cache compacto del indexador QSA (`QSA_COMPACT_CACHE`, de 512 a 260 bytes por posicion y capa), seleccion QSA compartida por span de verificacion (`QSA_SPAN_SHARE`), decodificacion especulativa con MTP (Multi-Token Prediction) con `PROPOSE_HEAD_ROWS=32768` y `PROPOSE_RESCORE=8`, y un conjunto de 24 palancas de decodificacion. Tambien se aplican optimizaciones de GEMM con padding de 64 (`GEMM_XPAD=64`) y de GDN (`GDN_CHUNK11`, `GDN_FOLD`, entre otras).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La tarjeta emplea decodificación especulativa con MTP (multi-token prediction), con una tasa de aceptación que se mantiene entre 0,47 y 0,61 en todo el rango de contexto, y un preset de muestreo por defecto (temperatura 0,6, top_p 0,95, top_k 20, presence_penalty 0,2, frequency_penalty 0,2, repeat_penalty 1,05, min_p 0,05, ventana de 64 tokens) para evitar bucles de razonamiento. El pool de KV (1.310.720 posiciones) se comparte entre 4 filas de batch, de modo que cuatro flujos obtienen ~327k de contexto cada uno.
 
 ## Capacidades
 
-- Generacion de texto conversacional y continuacion de contexto largo, con ventana nativa de 1 048 576 tokens.
-- Razonamiento multi-turno con contexto extenso, respaldado por las pruebas de `context-multi-turn` y `context-128k` del harness lemonade.
-- Generacion y explicacion de codigo, con escenarios de benchmark dedicados (`code-short`, `code-explain`, `code-debug`).
-- Decodificacion especulativa mediante MTP, con tasas de aceptacion medidas de 0,428 a 4k y 0,527 a 128k.
-- Soporte bilingue declarado en frances e ingles.
-- No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Generación de texto y conversación multi-turno con contexto de hasta 1M tokens.
+- Razonamiento con modo thinking configurable (enable_thinking y reasoning_effort), con la posibilidad de desactivarlo para acortar la fase de razonamiento.
+- Generación y explicación de código, y depuración de código (escenarios code-short, code-explain y code-debug medidos en la tarjeta).
+- Procesamiento de documentos largos reales, con una ventana nativa completa verificada a 1.047.921 tokens.
+- Decodificación especulativa MTP integrada en el runtime para acelerar la generación.
+- Capacidades multilingües limitadas a inglés y francés según la model card.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Analisis de repositorios de codigo completos: con 1M de tokens de contexto, el modelo puede ingerir varios ficheros fuente y documentacion en una sola pasada para tareas de revision o explicacion, manteniendo 65,4 tok/s de decodificacion a 128k segun las mediciones del autor.
-- Asistencia de depuracion en produccion: el escenario `code-debug` del harness muestra 97,7 tok/s de decodificacion con entradas de 364 tokens, adecuado para ciclos interactivos de diagnostico de errores.
-- Chat multi-turno con historial extenso: la prueba `context-multi-turn` (2 282 tokens de entrada, 75,3 tok/s) indica que el modelo sostiene conversaciones largas sin degradacion severa del throughput.
-- Procesamiento de documentacion tecnica en frances e ingles: el soporte bilingue declarado permite resumir y consultar manuales o normativas en ambos idiomas dentro de la misma ventana de contexto.
-- Inferencia local en estaciones de trabajo AMD: con 85 GB de memoria recomendada y un consumo medido de 41,8 a 49,2 GB de RAM en los escenarios de benchmark, el modelo cabe en equipos con Ryzen AI Max+ 395 y 128 GB de memoria unificada.
-- Servicio de generacion de codigo de baja latencia: con TTFT de 2,0 a 2,3 s en prompts cortos y prefill de 1 035 a 2 436 tok/s en contextos largos, es viable para asistentes de autocompletado o generacion en IDE.
-- Procesamiento por lotes de contexto largo: el prefill sostenido de ~2 275 tok/s a 128k permite clasificar o resumir lotes de documentos extensos en hardware de escritorio.
+- Análisis de repositorios completos: con 1M tokens de contexto, el modelo puede ingerir grandes bases de código o documentación técnica en una sola petición y responder preguntas transversales, apoyándose en el prefill sostenido de más de 2.300 tok/s hasta 128k.
+- Asistentes de conversación de largo recorrido: el pool de KV compartido entre 4 filas permite atender cuatro sesiones concurrentes de ~327k tokens cada una, adecuado para chat multi-turno con historial extenso.
+- Generación de código en pipelines de desarrollo: los escenarios de coding alcanzan 103-114 tok/s de decodificación a 4k de contexto, lo que lo hace viable para autocompletado y explicación de código en herramientas de desarrollo.
+- Depuración asistida de código: el escenario code-debug rinde 103,6 tok/s con 364 tokens de entrada, útil para analizar trazas de error y proponer correcciones en un bucle interactivo.
+- Procesamiento de documentación legal o técnica extensa: la ventana nativa completa permite resumir o extraer información de contratos y manuales de cientos de miles de tokens sin truncar.
+- Despliegue en estaciones de trabajo AMD: al ejecutarse en una APU Ryzen AI Max+ 395 con 122,7 GB de RAM y consumir entre 43,6 y 51,0 GB según el escenario, encaja en equipos de sobremesa de gama alta sin GPU dedicada.
+- Investigación sobre atención a contexto largo: la tarjeta sirve como banco de pruebas reproducible para medir el comportamiento de GDN y QSA a escalas de 1M tokens.
 
 ## Benchmarks y rendimiento
 
-Las mediciones publicadas por el autor corresponden al harness `perf.py` y a `lemonade bench`, no a benchmarks academicos estandar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks academicos en la informacion disponible.
+Hardware de referencia: AMD Ryzen AI Max+ 395 / Radeon 8060S (gfx1151), 122,7 GB RAM, lemonade-server 2026.50.7, loom/hrx v0.3.0.
 
-Rendimiento de decodificacion frente a longitud de contexto (128 tokens generados, hardware AMD Ryzen AI Max+ 395 / Radeon 8060S, 122,7 GB RAM):
+Barrido de contexto completo (una petición en streaming por tamaño, 128 tokens greedy, thinking desactivado):
 
-| Contexto (tokens reales) | 4 289 | 16 625 | 33 419 | 66 790 | 133 521 |
-|---|---|---|---|---|---|
-| Decodificacion (tok/s) | 83,9 | 82,9 | 87,6 | 76,6 | 83,5 |
-| Aceptacion MTP | 0,428 | no disponible | no disponible | no disponible | 0,527 |
+| Contexto (tokens reales) | Prefill (tok/s) | TTFT | Decode (tok/s) | Aceptación MTP |
+|---|---|---|---|---|
+| 1.140 | 2.809 | 0,4 s | 96,8 | 0,493 |
+| 2.217 | 3.259 | 0,7 s | 96,9 | 0,520 |
+| 4.291 | 3.172 | 1,4 s | 98,8 | 0,534 |
+| 8.193 | 3.410 | 2,4 s | 90,7 | 0,474 |
+| 16.627 | 3.197 | 5,2 s | 92,5 | 0,487 |
+| 33.421 | 3.046 | 11,0 s | 90,2 | 0,471 |
+| 68.549 | 2.756 | 24,9 s | 98,1 | 0,576 |
+| 136.888 | 2.383 | 57,4 s | 85,9 | 0,517 |
+| 273.289 | 2.029 | 134,7 s | 64,2 | 0,487 |
+| 546.687 | 1.663 | 328,7 s | 49,0 | 0,587 |
+| 819.743 | 1.451 | 565,0 s | 36,0 | 0,534 |
+| 1.047.921 | 1.356 | 772,7 s | 33,5 | 0,612 |
 
-Comparativa con el port base sin optimizaciones QSA (mismo hardware y harness):
+Comparación con el port upstream (loom-fun, rev 807a999), misma máquina y prompts:
 
-| Contexto | 4k | 16k | 32k | 64k | 128k |
-|---|---|---|---|---|---|
-| Modelo base (tok/s) | 86,3 | 76,1 | 74,1 | 57,2 | 42,3 |
-| Qwen4-35B-A3B-Loom (tok/s) | 83,9 | 82,9 | 87,6 | 76,6 | 83,5 |
-| Diferencia | -2,8 % | +8,9 % | +18,2 % | +33,9 % | +97,4 % |
+| Contexto (tokens) | Prefill upstream → esta tarjeta | Decode upstream → esta tarjeta | Aceptación MTP |
+|---|---|---|---|
+| 4.281 | 3.305 → 3.113 (−6%) | 90,7 → 93,2 (+3%) | 0,520 → 0,485 |
+| 33.412 | 3.126 → 3.042 (−3%) | 97,4 → 90,1 (−8%) | 0,681 → 0,472 |
+| 68.540 | 2.822 → 2.751 (−3%) | 64,8 → 92,4 (+43%) | 0,525 → 0,526 |
+| 136.881 | 2.383 → 2.368 (−1%) | 43,7 → 88,7 (+103%) | 0,582 → 0,526 |
 
-Resultados de `lemonade bench` (escenarios coding y long-context, 2 ejecuciones, 1 de calentamiento):
+`lemonade bench` (escenarios coding y long-context):
 
-| Escenario | Categoria | Contexto | Entrada | Decode (tok/s) | Prefill (tok/s) | TTFT | RAM |
+| Escenario | Categoría | Contexto | Entrada | Decode (tok/s) | Prefill (tok/s) | TTFT | RAM |
 |---|---|---|---|---|---|---|---|
-| code-short | coding | 4k | 48 tok | 84,4 | 23,9 | 2,0 s | 41,8 GB |
-| code-explain | coding | 4k | 195 tok | 97,2 | 84,7 | 2,3 s | 42,0 GB |
-| code-debug | coding | 4k | 364 tok | 97,7 | 173,7 | 2,1 s | 42,2 GB |
-| context-4k | long-context | 4k | 3 222 tok | 69,1 | 1 035,0 | 3,1 s | 45,5 GB |
-| context-multi-turn | long-context | 4k | 2 282 tok | 75,3 | 824,9 | 2,8 s | 45,8 GB |
-| context-32k | long-context | 32k | 24 802 tok | 69,2 | 2 393,1 | 10,4 s | 46,8 GB |
-| context-64k | long-context | 64k | 49 567 tok | 82,3 | 2 436,1 | 20,3 s | 47,9 GB |
-| context-128k | long-context | 128k | 99 097 tok | 65,4 | 2 275,1 | 43,6 s | 49,2 GB |
+| code-short | coding | 4k | 48 tok | 109,8 | 23,6 | 2,0 s | 43,6 GB |
+| code-explain | coding | 4k | 195 tok | 114,4 | 94,1 | 2,1 s | 43,8 GB |
+| code-debug | coding | 4k | 364 tok | 103,6 | 169,9 | 2,1 s | 44,0 GB |
+| context-4k | long-context | 4k | 3.222 tok | 86,8 | 1.089,6 | 3,0 s | 47,3 GB |
+| context-multi-turn | long-context | 4k | 2.282 tok | 97,8 | 798,1 | 2,9 s | 47,7 GB |
+| context-32k | long-context | 32k | 24.802 tok | 101,2 | 2.383,2 | 10,4 s | 48,6 GB |
+| context-64k | long-context | 64k | 49.567 tok | 93,8 | 2.432,3 | 20,4 s | 49,4 GB |
+| context-128k | long-context | 128k | 99.097 tok | 95,5 | 2.270,7 | 43,6 s | 51,0 GB |
 
-Prefill medido con `perf.py --long`: ~3 100 tok/s a 8k, ~3 067 tok/s a 16k y ~2 960 tok/s a 32k.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria recomendada: 85 GB para contexto de 1M (pool de 1 310 720 posiciones, pesos de 36,2 GB, workspace de 10,7 GB).
-- VRAM/RAM estimada en ejecucion: entre 41,8 GB (escenarios de codigo cortos) y 49,2 GB (contexto de 128k) segun las mediciones del autor.
-- GPU recomendada segun la documentacion: AMD Radeon 8060S integrada en Ryzen AI Max+ 395 (gfx1151), con 122,7 GB de memoria unificada. No se documentan pruebas en A100, H100 ni RTX 4090.
-- No se dispone de datos sobre ejecucion en GPUs de consumo NVIDIA; el port esta orientado a `amdgpu://` segun el comando de servicio.
-- Opciones de despliegue: `loom-serve` con presets (`--preset=chat`), o lemonade-server (version 2026.50.7) con una receta `loom` apuntando al repositorio. Runtime loom/hrx v0.3.0.
-- Latencia y throughput: TTFT de 2,0 a 2,3 s en prompts cortos y de 3,1 a 43,6 s en contextos de 4k a 128k; decodificacion de 65,4 a 97,7 tok/s segun escenario.
+- VRAM/RAM estimada: entre 43,6 y 51,0 GB de RAM según el escenario medido; el serve elástico de referencia usa 85 GB.
+- GPU/APU de referencia: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 122,7 GB de RAM.
+- No se documenta compatibilidad con GPU NVIDIA (A100, H100, RTX 4090) en la información disponible; las optimizaciones listadas son específicas del stack AMD (lemonade-server, loom/hrx).
+- Cabe en hardware de consumo de gama alta tipo APU AMD con memoria unificada; no se confirma su funcionamiento en GPU de consumo con VRAM dedicada.
+- Opciones de despliegue: runtime Loom (loom/hrx v0.3.0) sobre lemonade-server; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill máximo de 3.410 tok/s en torno a 8k, superior a 2.300 tok/s hasta 128k y 1.356 tok/s en la ventana completa; decodificación de 98,8 tok/s a 4k, 85,9 tok/s a 128k y 33,5 tok/s a 1.047k; TTFT de 0,4 s a 1.140 tokens y 772,7 s a 1.047.921 tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks academicos ni de especificaciones de modelos comparables en la informacion proporcionada. La unica comparacion documentada es contra el port base sin optimizaciones QSA del mismo modelo:
+| Modelo | Parámetros | Contexto | Decode a 128k (tok/s) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Loom (esta tarjeta) | 35B totales, ~3B activos | 1.048.576 | 88,7 (medido a 136.881 tokens) | Apache 2.0 | Hugging Face |
+| loom-fun/Qwen4-35B-A3B-GGUF (upstream) | 35B totales, ~3B activos | 1.048.576 | 43,7 (medido a 136.881 tokens) | no disponible | Hugging Face |
 
-| Criterio | Qwen4-35B-A3B-Loom | Port base (sin QSA optimizado) |
-|---|---|---|
-| Parametros totales / activos | 35B / ~3B | 35B / ~3B |
-| Contexto | 1 048 576 tokens | 1 048 576 tokens |
-| Decode a 4k | 83,9 tok/s | 86,3 tok/s |
-| Decode a 128k | 83,5 tok/s | 42,3 tok/s |
-| Caida 4k-128k | -12 % | -51 % |
-| Licencia | Apache 2.0 | Apache 2.0 |
-| Hardware objetivo | AMD gfx1151 | AMD gfx1151 |
-
-Comparacion con alternativas de otros fabricantes (Llama, Mistral, DeepSeek): no disponible.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene programas y configuracion, no los pesos GGUF; es necesario descargar los pesos desde loom-fun/Qwen4-35B-A3B-GGUF para poder ejecutar el modelo.
-- El modelo solo declara soporte de frances e ingles; el rendimiento en castellano no esta verificado y podria degradarse.
-- No se han publicado evaluaciones de sesgo, alucinacion ni seguridad en la informacion disponible.
-- Los benchmarks publicados son mediciones de throughput y latencia en un unico hardware (Ryzen AI Max+ 395), no evaluaciones de calidad de tarea; no permiten comparar la calidad del modelo con alternativas.
-- El TTFT en prompts cortos incluye el recargado del modelo entre ejecuciones y no es representativo, segun advierte el propio autor; las cifras fiables de prefill son las de contexto largo.
-- El modelo esta atado al runtime Loom y a hardware AMD gfx1151; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero los pesos subyacentes dependen de los terminos de Qwen4-35B-A3B y de su repositorio de origen; conviene verificar la licencia del modelo base antes de un despliegue en produccion.
+- La tarjeta no incluye los pesos: solo contiene programas, configuración y punteros (model.json.lock) al origen loom-fun/Qwen4-35B-A3B-GGUF, por lo que requiere descargar los GGUF por separado.
+- Idiomas limitados a inglés y francés; no se documenta soporte de castellano.
+- La decodificación greedy es propensa a bucles de razonamiento en este modelo, según advierte la propia tarjeta; se recomienda usar el preset de muestreo por defecto.
+- El rendimiento a contexto muy largo decae: la decodificación cae un 66% desde 4k hasta 1.047k, y el TTFT en la ventana completa supera los 12 minutos.
+- El pool de KV compartido entre 4 filas limita cada flujo concurrente a ~327k tokens cuando se atienden cuatro sesiones.
+- Las cifras de prefill en prompts cortos del bench de lemonade no son representativas por incluir la recarga del modelo entre ejecuciones.
+- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible.
+- Las optimizaciones y el hardware de referencia son específicos de AMD (gfx1151); el rendimiento en otras plataformas no está verificado.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base upstream, que no se detalla en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ziouf/Qwen4-35B-A3B-Loom
-- Modelo base (pesos GGUF): https://huggingface.co/loom-fun/Qwen4-35B-A3B-GGUF
+- Tarjeta en Hugging Face: https://huggingface.co/ziouf/Qwen4-35B-A3B-Loom
+- Modelo base: https://huggingface.co/loom-fun/Qwen4-35B-A3B-GGUF
 - Repositorio del runtime Loom: https://github.com/loom-fun
-- lemonade-server: https://lemonade-server.ai

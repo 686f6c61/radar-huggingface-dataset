@@ -2,95 +2,87 @@
 
 ## Resumen
 
-Qwen3-0.6B-coreai-ios es una exportacion del modelo Qwen/Qwen3-0.6B al formato Core AI de Apple, publicada por el usuario darylap. No se trata de un modelo nuevo entrenado desde cero, sino de una conversion del modelo base de Qwen (0,6 mil millones de parametros, licencia Apache 2.0) a un artefacto `.aimodel` que puede ejecutarse en el runtime Core AI de iOS. La conversion se realizo con las herramientas `apple/coreai-models` y aplica una cuantizacion mixta de 4 y 8 bits con una ventana de contexto fijada en 8192 tokens.
+Qwen3-0.6B-coreai-ios es una exportación del modelo Qwen3-0.6B del equipo Qwen, adaptada por el usuario darylap para ejecutarse con Core AI en dispositivos iOS. No se trata de un modelo nuevo ni de un reentrenamiento: es una conversión de representación y cuantización del modelo original, pensada para inferencia local en iPhone y iPad mediante el framework Core AI de Apple. El artefacto resultante es un fichero `.aimodel` que requiere iOS 27 o posterior y no es compatible con Transformers ni con MLX.
 
-El objetivo es desplegar generacion de texto de forma totalmente local en dispositivos iPhone o iPad, sin depender de la nube. El repositorio se distribuye como soporte del proyecto Hearth, un asistente de escritura y documentos que funciona en el propio dispositivo. Esto resulta relevante ahora porque permite integrar un modelo de lenguaje de ~0,5 GB en aplicaciones iOS manteniendo la privacidad de los datos del usuario y funcionando sin conexion.
+El modelo base, Qwen3-0.6B, es un transformer denso de 0,6 mil millones de parámetros perteneciente a la familia Qwen3, orientado a generación de texto y razonamiento. Esta exportación conserva el tokenizador y la plantilla de chat originales, con una ventana de contexto de 8.192 tokens. La cuantización aplicada es mixta de 4 y 8 bits según el preset `qwen3_0_6b_mixed_4bit_8bit`.
 
-El artefacto conserva el tokenizer y la plantilla de chat del modelo original, pero sustituye los pesos de Transformers o MLX por el formato propietario de Core AI. Requiere iOS 27 o posterior y no es directamente utilizable en pipelines de inferencia de escritorio, ya que no se publica en safetensors ni GGUF.
+Su relevancia es acotada pero específica: demuestra la viabilidad de llevar modelos de lenguaje pequeños a un runtime nativo de Apple para asistentes privados en dispositivo. El repositorio declara que la exportación se distribuye para Sovalo, un asistente de IA privado que se ejecuta en Mac, iPhone y iPad del propio usuario. El tamaño del repositorio es de 0,5 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B); exportada a formato Core AI `.aimodel` |
-| Parametros totales | 0,6 mil millones (heredados del modelo base Qwen/Qwen3-0.6B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8192 tokens (fijada durante la exportacion) |
-| Tipos de cuantizacion | mixta 4 bits / 8 bits (preset `qwen3_0_6b_mixed_4bit_8bit` para iOS) |
-| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base Qwen3-0.6B es multilingue) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.aimodel` (Core AI); no es safetensors, GGUF ni MLX |
+| Arquitectura | Transformer denso (modelo base Qwen3-0.6B) |
+| Parametros totales | 0,6 mil millones (modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | Mixta 4 bits / 8 bits (preset `qwen3_0_6b_mixed_4bit_8bit`) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.aimodel` (Core AI), no compatible con Transformers ni MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-0.6B, un transformer decoder-only denso de 0,6 mil millones de parametros desarrollado por el equipo Qwen. Segun los resultados de busqueda, esta orientado a comprension y generacion de lenguaje, codigo y matematicas, y es de tipo multilingue. No se ha publicado en esta ficha informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del modelo base.
+La arquitectura subyacente es la del Qwen3-0.6B original: un transformer denso de 0,6 mil millones de parámetros. Esta ficha no puede detallar la composición del dataset de entrenamiento, el número de tokens ni si hubo fases de RLHF o DPO, porque esa información corresponde a la model card upstream de Qwen y no se incluye en la información proporcionada.
 
-Sobre esta base, la aportacion de esta ficha es exclusivamente la conversion: se exporto la revision `c1899de289a04d12100db370d81485cdf75e47ca` del modelo original mediante las herramientas `apple/coreai-models` (commit `e7b24da85ea64a77d26324d7ce9607de9b955f57`), aplicando el preset `qwen3_0_6b_mixed_4bit_8bit` con contexto de 8192 tokens. La exportacion modifica la representacion y la cuantizacion, pero conserva el tokenizer y la plantilla de chat originales. El repositorio contiene el artefacto `.aimodel`, los metadatos de exportacion (documentados en `EXPORT.md`) y los ficheros del tokenizer.
+La innovación técnica de esta exportación no reside en el entrenamiento, sino en el proceso de conversión. Se ha utilizado la herramienta Apple coreai-models en la revisión `e7b24da85ea64a77d26324d7ce9607de9b955f57`, aplicando el preset `qwen3_0_6b_mixed_4bit_8bit` para iOS con contexto de 8.192 tokens. La exportación modifica la representación y la cuantización, pero retiene el tokenizador y la plantilla de chat del modelo original. El fichero `EXPORT.md` del repositorio documenta el comando de exportación y permite reproducir el proceso. La revisión upstream utilizada es `c1899de289a04d12100db370d81485cdf75e47ca`.
 
 ## Capacidades
 
-- Generacion de texto local en dispositivo iOS, heredada de Qwen3-0.6B.
-- Comprension y generacion de lenguaje, con soporte declarado por el modelo base para codigo y matematicas.
-- Capacidad multilingue heredada del modelo base (idiomas concretos no especificados en esta ficha).
-- Ejecucion totalmente offline, sin llamadas a servicios remotos.
-- Conserva el tokenizer y la plantilla de chat del modelo original, lo que facilita la integracion en aplicaciones conversacionales.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode) u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Generación de texto: hereda las capacidades del Qwen3-0.6B original para completar y generar texto.
+- Razonamiento y matemáticas: el modelo base Qwen3 está orientado a tareas de razonamiento, aunque el tamaño de 0,6B limita su profundidad.
+- Generación de código: capacidad propia de la familia Qwen3, sujeta a las limitaciones de un modelo pequeño.
+- Plantilla de chat: conserva la plantilla de chat original, lo que permite conversaciones multi-turno.
+- Etiquetas think: el modelo base Qwen3 emplea etiquetas think para modos de razonamiento; su comportamiento tras la exportación depende del runtime Core AI.
+- Tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades especiales (visión, audio): no disponibles; el pipeline declarado es únicamente text-generation.
 
 ## Casos de uso
 
-- Asistente de escritura local (Hearth): el repositorio se publica como soporte de Hearth, un asistente de redaccion y documentos. Se usaria para generar y mejorar texto directamente en el iPhone o iPad, sin enviar contenido a servidores externos.
-- Autocompletado y correccion en apps de notas: integrado mediante el runtime Core AI, el modelo puede sugerir continuaciones de frases y corregir ortografia o estilo mientras el usuario escribe.
-- Resumen de documentos en el dispositivo: con su ventana de 8192 tokens, puede resumir articulos, informes o correos sin salir del dispositivo, preservando datos sensibles.
-- Reescritura y mejora de estilo sin conexion: util para reformular parrafos, ajustar el tono o simplificar textos en entornos sin cobertura de red.
-- Redaccion de borradores de correos y mensajes: generacion de primeras versiones de textos cortos aprovechando la baja latencia esperada de un modelo de 0,6B en hardware Apple.
-- Clasificacion y extraccion de informacion: categorizar documentos, extraer campos clave o etiquetar contenido dentro de una app iOS, con el modelo ejecutandose en local.
-- Privacidad por diseno en asistentes conversacionales: cualquier chat o asistente que maneje datos personales puede usar este modelo sin exponer la conversacion a terceros, al no requerir backend.
+- Asistente personal privado en iPhone e iPad: es el caso declarado por el autor. El modelo se ejecuta en el dispositivo mediante Core AI, sin enviar datos a servidores externos, lo que encaja con requisitos de privacidad.
+- Autocompletado y redacción en aplicaciones iOS: con 8.192 tokens de contexto y 0,6B de parámetros, puede ofrecer sugerencias de texto y borradores dentro de apps nativas sin conexión.
+- Chatbot embebido en apps de productividad: la plantilla de chat conservada permite integrar conversaciones multi-turno en aplicaciones de notas o correo en iPad.
+- Procesamiento de texto local en Mac: la exportación está pensada también para ejecutarse en Mac, lo que permite tareas de resumen o extracción de texto en local.
+- Prototipado de funciones de IA en dispositivo: sirve como referencia para desarrolladores que quieran validar el flujo de exportación con coreai-models antes de usar modelos mayores.
+- Filtrado y clasificación de texto ligera: por su tamaño reducido, puede emplearse en tareas de etiquetado o moderación básica en el propio dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni similares, y remite a la model card del modelo base Qwen/Qwen3-0.6B para datos de entrenamiento, evaluacion y limitaciones.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que el rendimiento en tiempo de ejecución y los niveles de dispositivo soportados quedan sujetos a verificación en dispositivo, y que el tamaño de los ficheros exportados no determina el requisito de memoria en ejecución.
 
 ## Requisitos de hardware
 
-- Dispositivo objetivo: iPhone o iPad con Core AI sobre iOS 27 o posterior.
-- Tamaño del repositorio: 0,5 GB (incluye el artefacto `.aimodel`, metadatos y tokenizer).
-- El propio autor advierte que el tamaño de los ficheros exportados no determina el requisito de memoria en tiempo de ejecucion, y que el rendimiento y los niveles de dispositivo soportados estan sujetos a verificacion en dispositivo.
-- Requisito de VRAM en GPU de escritorio: no aplica; el formato `.aimodel` no esta pensado para A100, H100 ni RTX 4090.
-- Compatibilidad con GPU consumer: no disponible (no es un formato de pesos estandar).
-- Opciones de despliegue: runtime Core AI de Apple mediante las utilidades Swift de `apple/coreai-models`. No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI, ya que no se distribuye en GGUF ni safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM o memoria unificada estimada: no disponible. El tamaño del repositorio (0,5 GB) no equivale al requisito de memoria en tiempo de ejecución, según advierte la propia model card.
+- GPU recomendadas: no disponible; el destino es hardware Apple (iPhone, iPad, Mac) con Core AI.
+- Compatibilidad con GPU de consumo (NVIDIA, AMD): no aplica; el formato `.aimodel` no es compatible con Transformers ni MLX.
+- Sistema operativo: requiere Core AI en iOS 27 o posterior.
+- Opciones de despliegue: runtime Core AI de Apple; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; pendientes de verificación en dispositivo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| darylap/Qwen3-0.6B-coreai-ios | 0,6B | 8192 tokens | `.aimodel` (Core AI) | apache-2.0 | Hugging Face, requiere iOS 27+ |
-| Qwen/Qwen3-0.6B (base) | 0,6B | no disponible en esta ficha | safetensors | apache-2.0 | Hugging Face |
-| mlboydaisuke/qwen3-0.6b-CoreAI-official | 0,6B | no disponible | `.aimodel` (Core AI) | no disponible | Hugging Face |
-| Qwen3-0.6B (Qualcomm AI Hub) | 0,6B | no disponible | formato Qualcomm | no disponible | Qualcomm AI Hub, orientado a Snapdragon |
+| Qwen3-0.6B-coreai-ios | 0,6B | 8.192 | `.aimodel` (Core AI) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B (upstream) | 0,6B | no disponible en esta ficha | safetensors (Transformers) | Apache 2.0 | Hugging Face |
+| Otros modelos pequeños para dispositivo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los tres ultimos son alternativas de la misma categoria: el modelo base original o exportaciones a distintos runtimes moviles. La diferencia principal de esta ficha frente a los otros dos despliegues es el preset de cuantizacion mixta y el contexto fijado en 8192 tokens.
+La comparación relevante es con el modelo upstream: misma arquitectura y licencia, pero distinto formato y cuantización. No se dispone de datos de benchmarks para comparar el rendimiento de esta exportación frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Es una exportacion, no un modelo entrenado de nuevo: sus capacidades son las del Qwen3-0.6B original.
-- No se distribuye en safetensors, GGUF ni MLX, por lo que no puede cargarse con Transformers, llama.cpp ni vLLM tal cual.
-- Requiere Core AI sobre iOS 27 o posterior; no funciona en versiones anteriores del sistema.
-- El rendimiento real y los dispositivos soportados estan pendientes de verificacion en hardware, segun la propia model card.
-- El tamaño del fichero exportado no equivale al consumo de memoria en tiempo de ejecucion.
-- Al ser un modelo de 0,6B parametros, cabe esperar una capacidad de razonamiento limitada y un mayor riesgo de alucinacion que en modelos de mayor tamano; no se han aportado metricas que lo cuantifiquen.
-- Riesgo de sesgos y alucinaciones heredado del modelo base, no evaluado en esta ficha.
-- Idiomas concretos soportados: no especificados en esta ficha; conviene consultar la model card de Qwen3-0.6B.
-- La licencia declarada es apache-2.0, que permite uso comercial, pero se recomienda verificar la licencia del modelo base para cualquier despliegue en produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- No es un modelo nuevo: cualquier limitación del Qwen3-0.6B original se hereda, incluida la menor calidad frente a modelos de mayor tamaño en razonamiento complejo y código.
+- Formato propietario de Apple: el artefacto `.aimodel` solo funciona con Core AI en iOS 27 o posterior; no se puede cargar con Transformers, MLX, vLLM ni llama.cpp.
+- Requisito de verificación en dispositivo: el autor advierte que el rendimiento y los dispositivos soportados no están confirmados, y que el tamaño del fichero no garantiza que un dispositivo concreto pueda ejecutarlo.
+- Idiomas soportados: no disponibles en la información proporcionada.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; no se documentan mitigaciones específicas.
+- Sesgos: no documentados en la información disponible.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero conviene revisar las condiciones del runtime Core AI de Apple y del modelo upstream.
+- Trazabilidad: la exportación está vinculada a revisiones concretas del modelo base y de la herramienta de conversión; cambios en esas revisiones pueden alterar el resultado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/darylap/Qwen3-0.6B-coreai-ios
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca
-- Herramientas Apple coreai-models: https://github.com/apple/coreai-models/tree/e7b24da85ea64a77d26324d7ce9607de9b955f57
-- Receta de exportacion Qwen3 en coreai-models: https://github.com/apple/coreai-models/blob/main/models/qwen3/README.md
-- Exportacion alternativa Core AI oficial: https://huggingface.co/mlboydaisuke/qwen3-0.6b-CoreAI-official
-- Qwen3-0.6B en Qualcomm AI Hub: https://aihub.qualcomm.com/models/qwen3_0_6b
+- Repositorio en Hugging Face: https://huggingface.co/darylap/Qwen3-0.6B-coreai-ios
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca
+- Herramienta Apple coreai-models: https://github.com/apple/coreai-models/tree/e7b24da85ea64a77d26324d7ce9607de9b955f57

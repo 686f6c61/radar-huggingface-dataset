@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Inkling-2-Mini-Gizlang-Q4 es un paquete cuantizado a 4 bits del modelo multimodal thinkingmachines/Inkling-2-Mini, publicado por gizai bajo licencia Apache-2.0. El modelo base es un transformer con arquitectura MoE "looped" (los mismos bloques se visitan repetidamente, 48 visitas de capa en total) con 26.270.601.600 parametros totales y 3.4B parametros activos por paso, ademas de un codificador de vision ViT nativo. Esta version empaqueta los pesos en el formato propietario gizlang.llm.2 (codebook de 4 bits) y anade el drafter especulativo incoai/Inkling-2-Mini-DFlash2, reduciendo el checkpoint original de ~20,2 GB a 15,54 GB.
+Inkling-2-Mini-Gizlang-Q4 es una conversión cuantizada a 4 bits del modelo multimodal `thinkingmachines/Inkling-2-Mini`, publicada por el usuario `gizai` bajo licencia Apache-2.0. El modelo base es un transformer de tipo MoE con arquitectura "looped" (48 visitas de capa), 26.270.601.600 parámetros totales y aproximadamente 3.400 millones de parámetros activos por token, según la model card. Incluye un codificador de visión ViT nativo, lo que lo sitúa en la categoría image-text-to-text.
 
-El problema que resuelve es el de desplegar un modelo MoE multimodal de 26B en GPUs de consumo (16-24 GB) sin el sobrecoste de desquantizacion del checkpoint NVFP4/MXFP8/BF16 original en GPUs no Blackwell. Segun el autor, la conversion preserva la precision de razonamiento del modelo original y acelera la decodificacion un 60% en hardware AMD gracias a la decodificacion especulativa integrada.
+La conversión emplea el formato propietario `gizlang.llm.2` de codebook de 4 bits y se distribuye empaquetada junto al drafter especulativo `incoai/Inkling-2-Mini-DFlash2`, con el objetivo de reducir el peso de 20,2 GB a 15,54 GB y acelerar la decodificación en GPUs no Blackwell. El paquete se sirve mediante el runtime Gizlang (`@giz/llm`), un binario cerrado gratuito con CLI y toolchain de compilación open source, y expone APIs compatibles con OpenAI y Anthropic.
 
-La relevancia actual radica en su runtime `giz`: un binario unico de 66 MB, sin dependencias de Python, PyTorch ni CUDA toolkit, con APIs compatibles con OpenAI y Anthropic, soporte MCP y modo vision. Es una propuesta de inferencia local "zero-dependency" que compite con llama.cpp u Ollama, aunque con la salvedad de que el binario es de codigo cerrado.
+Su relevancia actual radica en que permite ejecutar un MoE multimodal de 26B con visión en GPUs de consumo de 16-24 GB (RTX 4090, 4080, 5070 Ti) con velocidades de decodificación reportadas de hasta ~237 tok/s en RTX 4090, algo que el checkpoint original en NVFP4/MXFP8/BF16 no consigue con comodidad. No obstante, conviene señalar que los datos de rendimiento proceden exclusivamente de la model card del autor de la cuantización y no de una evaluación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE "looped" (visitas de capa repetidas, 48 layer visits) con codificador de vision ViT nativo |
-| Parametros totales | 26.270.601.600 (26,4B) |
-| Parametros activos | 3.4B por paso |
-| Longitud de contexto | Hasta 65.536 tokens (flag `--context 65536` en RTX 4090/5090); 16.384 en GPUs de 16 GB; 32.768 en AMD ROCm |
-| Tipos de cuantizacion | Q4 codebook (gizlang.llm.2), 4 bits; el modelo base usa NVFP4/MXFP8/BF16 mixto |
+| Arquitectura | Transformer MoE con arquitectura looped (48 visitas de capa) y codificador de visión ViT nativo |
+| Parametros totales | 26.270.601.600 (dato real de safetensors) |
+| Parametros activos | ~3.400 millones (según model card) |
+| Longitud de contexto | Hasta 65.536 tokens en configuración de servicio (`--context 65536`); configuraciones reducidas de 16.384 y 32.768 según VRAM |
+| Tipos de cuantizacion | Q4 codebook (`gizlang.llm.2`), 4 bits; el modelo base original usa NVFP4/MXFP8/BF16 mixto |
 | Idiomas soportados | en, zh, ko, ja, multilingual |
 | Licencia | Apache-2.0 |
-| Formato de pesos | gizlang.llm.2 (codebook 4-bit); tags indican safetensors y modelopt/8-bit en el repo |
-| Tamano del paquete | 15,54 GB |
-| Modalidad | Image-text-to-text (vision-language) |
-| Runtime | Binario `giz` propietario (66 MB), Linux/macOS/Windows |
-| APIs | OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, MCP |
+| Formato de pesos | safetensors en el repo; paquete nativo `gizlang.llm.2` para el runtime Gizlang |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con una innovacion estructural denominada "looped": el mismo conjunto de bloques se reutiliza en multiples visitas de capa (48 en total), lo que incrementa la profundidad efectiva sin multiplicar el numero de parametros. Solo 3.4B parametros estan activos por token sobre un total de 26.4B, lo que reduce el coste computacional de la inferencia. Incluye un codificador de vision ViT nativo para entrada de imagenes, lo que lo convierte en un modelo vision-language.
+El modelo base es un transformer de mezcla de expertos (MoE) con una innovación estructural denominada "looped transformer": las capas se reutilizan en 48 visitas, lo que permite aumentar la profundidad efectiva sin incrementar proporcionalmente el número de parámetros. Con 26,27B parámetros totales y ~3,4B activos por token, la relación de activación es de aproximadamente el 13 %, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño. Incorpora además un codificador de visión ViT nativo para entrada de imágenes.
 
-Esta version concreta no aporta informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; esos datos corresponden al modelo base thinkingmachines/Inkling-2-Mini y no se detallan en la informacion disponible. La innovacion tecnica de este paquete es doble: (1) la conversion al codebook de 4 bits gizlang.llm.2, que reduce el tamano un 23% y evita la desquantizacion software en GPUs no Blackwell; y (2) la integracion del drafter especulativo DFlash2 de incoai, que permite decodificacion por bloques con hasta 6,11 tokens por paso en codigo Python y multiplicadores de 2,0-2,8x citados en H200 con SGLang BF16.
+La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO en el modelo base. La cuantización a Q4 la realiza el autor de esta ficha mediante un codebook por warp-lane que, según la model card, preserva la precisión de razonamiento del upstream (6/6 en AIME y 62/67 en un examen interno multidominio, idénticos al checkpoint NVFP4 original). El paquete incluye un drafter de decodificación especulativa por bloques (DFlash 2) que se activa automáticamente en GPUs de 24 GB o más.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con modo "thinking" (etiquetas think) y parametro `reasoning_effort` en la API.
-- Codigo: generacion y depuracion, con decodificacion especulativa optimizada para Python (hasta 6,11 tok/step).
-- Matematicas: el autor reporta 6/6 en AIME y 62/67 en un examen interno multi-dominio.
-- Vision: pipeline image-text-to-text con ViT nativo; la API OpenAI acepta imagenes.
-- Tool calling / function calling en las APIs OpenAI y Anthropic.
-- Soporte de agentes y razonamiento multi-paso; integracion MCP.
-- Capacidades multilingues: ingles, chino, coreano, japones y otros.
-- Compatibilidad drop-in con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages (permite apuntar Claude Code al GPU local).
-- Gestion de VRAM: "VMM Sleep" para liberar VRAM instantaneamente.
+- Generación de texto y razonamiento multi-paso, incluyendo modo de razonamiento configurable mediante `reasoning_effort`.
+- Comprensión de imágenes (image-text-to-text) gracias al codificador ViT nativo.
+- Generación de código y matemáticas, con soporte de decodificación especulativa para acelerar estas cargas.
+- Tool calling y function calling, expuesto a través de la API compatible con OpenAI Chat Completions.
+- Soporte de agentes y flujos multi-paso mediante el protocolo MCP (Model Context Protocol) y compatibilidad con Anthropic (Claude Code).
+- Capacidades multilingües en inglés, chino, coreano y japonés, además de cobertura multilingüe general.
+- Modo de razonamiento con etiquetas think (mencionado en la model card como soporte de razonamiento).
+- API compatible con OpenAI y Anthropic, lo que facilita la integración con clientes existentes.
 
 ## Casos de uso
 
-- Asistente de codigo local en estacion de trabajo: con 15,54 GB cabe en una RTX 4090 y ofrece ~200-237 tok/s en codigo, suficiente para autocompletado y generacion interactiva sin enviar codigo a la nube.
-- Agente de desarrollo integrado en Claude Code: mediante `ANTHROPIC_BASE_URL` apuntando al servidor local, el modelo actua como backend de un agente de codigo con tool calling y MCP, manteniendo el codigo en local.
-- Atencion al cliente multimodal: el modelo procesa imagenes (capturas, documentos) y texto en conversaciones multi-turno con contexto de hasta 65K tokens y TTFT cacheado de 196 ms en AMD.
-- Analisis de documentos con imagenes: extraccion y razonamiento sobre capturas o diagramas gracias al codificador ViT y al contexto largo.
-- Despliegue en hardware AMD (Strix Halo): con ROCm/HIP alcanza 47,7 tok/s, lo que habilita inferencia local en portatiles/workstations sin GPU NVIDIA.
-- Procesamiento por lotes en GPUs de 16 GB: con `--slots 2 --context 16384 --kv 4` se puede servir en RTX 4070 Ti SUPER/4080/5070 Ti para tareas de clasificacion, resumen o extraccion.
-- Razonamiento matematico verificado: util para pipelines que requieren respuestas con alta precision en AIME/GSM8K en local, con temperatura 0 y effort medio.
+- Asistencia de código en local: un desarrollador puede ejecutar el modelo en una RTX 4090 con 65K de contexto y obtener decodificación de ~200-237 tok/s en Python, integrándolo en editores o terminales mediante la API compatible con OpenAI sin enviar código a la nube.
+- Análisis de documentos con imágenes: gracias al codificador ViT, el modelo puede procesar capturas, diagramas o páginas escaneadas junto con texto, útil para extracción de información en pipelines internos con requisitos de privacidad (el runtime declara cero telemetría).
+- Agentes autónomos con MCP: la compatibilidad con el Model Context Protocol permite conectarlo a herramientas externas (sistemas de ficheros, APIs) para tareas multi-paso en entornos controlados.
+- Atención al cliente multilingüe: con soporte de inglés, chino, coreano y japonés y ventanas de hasta 65K tokens, puede gestionar conversaciones multi-turno con historial largo en mercados asiáticos.
+- Razonamiento matemático y verificación: el modo de razonamiento y los resultados reportados en AIME (6/6) lo hacen adecuado para tutoría o resolución asistida de problemas, siempre con verificación humana.
+- Despliegue en hardware de consumo: en GPUs de 16 GB (RTX 4070 Ti SUPER, 4080, 5070 Ti) puede servirse con contexto de 16K y 2 slots, lo que habilita prototipado y demos locales sin infraestructura de datacenter.
+- Procesamiento por lotes en AMD: en Strix Halo (Radeon 8060S, ROCm) se reportan 47,7 tok/s con decodificación especulativa, suficiente para tareas de generación por lotes en estaciones de trabajo con memoria unificada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | RTX 4090 (Q4 + DFlash2) | AMD Radeon 8060S (ROCm) | H200 (SGLang BF16, referencia externa) |
-|---|---|---|---|
-| Decodificacion codigo/mates | ~200-237 tok/s (hasta 6,11 tok/step en Python) | 47,7 tok/s (+60% vs 29,8 tok/s NVFP4) | 2,0-2,8x speedup (GSM8K 4,96 / HumanEval 4,80 tok/step) |
-| Decodificacion mediana mixta | 174 tok/s (vs 150 tok/s sin drafter) | 40,7 tok/s (sin drafter) | no disponible |
-| Prefill | 2.250-3.088 tok/s (8K-16K); 2.843 tok/s (32K) | 862-882 tok/s (1K) | no disponible |
-| TTFT multi-turno cacheado | no disponible | 196 ms | no disponible |
-| Precision AIME | 6/6 | no disponible | no disponible |
-| Examen interno multi-dominio | 62/67 | no disponible | no disponible |
+Los datos disponibles proceden únicamente de la model card del autor de la cuantización. No se han publicado resultados independientes de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada.
 
-No se han publicado resultados de MMLU, HumanEval o GSM8K absolutos en la informacion disponible; solo se citan tasas de aceptacion del drafter y el examen interno del autor.
+| Metrica | RTX 4090 (24 GB) | Radeon 8060S (Strix Halo) | H200 (referencia externa) |
+|---|---|---|---|
+| Decodificación mono-stream (código/matemáticas) | ~200-237 tok/s (hasta 6,11 tok/step en Python) | 47,7 tok/s (+60 % frente a 29,8 tok/s del NVFP4 original) | 2,0-2,8x de aceleración con drafter (GSM8K 4,96 / HumanEval 4,80 tok/step) |
+| Decodificación mono-stream (mediana mixta) | 174 tok/s (frente a 150 tok/s sin drafter) | 40,7 tok/s (sin drafter) | — |
+| Throughput de prefill | 2.250-3.088 tok/s (8K-16K); 2.843 tok/s (32K) | 862-882 tok/s (1K); 196 ms TTFT en multi-turno con caché | — |
+| Huella de memoria | 15,54 GB | 15,54 GB UMA | — |
+
+Precisión reportada: 6/6 en AIME y 62/67 en un examen interno multidominio, idénticos al upstream NVFP4 según el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15,54 GB de pesos; con contexto 65.536 y `--slots 8` requiere 24 GB; con contexto 16.384 y `--slots 2` cabe en 16 GB.
-- GPUs recomendadas: RTX 4090 / 5090 (24 GB) para maxima velocidad; RTX 4070 Ti SUPER / 4080 / 5070 Ti (16 GB) con contexto reducido; H200 para referencia BF16 con SGLang.
-- AMD: Radeon 8060S (Strix Halo, gfx1151) con 32+ GiB UMA y ROCm/HIP.
-- Cabe en GPU de consumo: si, en 16-24 GB NVIDIA y en APUs AMD con UMA suficiente.
-- Despliegue: runtime `giz` (binario propietario) via `npm install -g @gizai/cli` o instalador directo; APIs OpenAI/Anthropic/MCP. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este formato gizlang.llm.2.
-- Latencia y throughput: ver tabla de benchmarks; TTFT cacheado de 196 ms en AMD; prefill de 2.843 tok/s a 32K en RTX 4090.
+- VRAM estimada: 15,54 GB para los pesos en Q4; el contexto adicional requiere KV cache (configurable con `--kv 4`).
+- GPU recomendadas: RTX 4090/5090 (24 GB) para la configuración completa con 65K de contexto y 8 slots; RTX 4070 Ti SUPER, 4080 o 5070 Ti (16 GB) con contexto de 16K y 2 slots; H200 para referencia con SGLang en BF16.
+- AMD: Radeon 8060S (Strix Halo, gfx1151) con ROCm/HIP y 32+ GiB de memoria unificada.
+- Cabe en GPU de consumo: sí, en GPUs de 16 GB o más con configuraciones reducidas de contexto y slots.
+- Opciones de despliegue: runtime Gizlang (`giz serve`, `giz ai chat`) mediante `npm install -g @gizai/cli` o instalación directa del binario; expone endpoints compatibles con OpenAI y Anthropic. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este formato propietario.
+- Latencia y throughput: ver tabla de benchmarks; TTFT de 196 ms en multi-turno con caché en Radeon 8060S.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Inkling-2-Mini-Gizlang-Q4 | 26,4B | 3.4B | 65.536 | Apache-2.0 | gizlang.llm.2 (4-bit) | Runtime propietario `giz`, DFlash2 integrado, vision |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4B | 3.4B | no disponible | Apache-2.0 | NVFP4/MXFP8/BF16 (~20,2 GB) | Requiere stack Python/PyTorch; mas lento en no-Blackwell |
-| incoai/Inkling-2-Mini-DFlash2 | drafter | no disponible | no disponible | no disponible | no disponible | Drafter especulativo para el base; referencia H200 con SGLang |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Gizlang-Q4 | 26,27B totales / ~3,4B activos | Hasta 65.536 | Apache-2.0 | `gizlang.llm.2` (runtime Gizlang) | Cuantización Q4 con drafter DFlash 2 incluido |
+| thinkingmachines/Inkling-2-Mini (upstream) | 26,4B totales / 3,4B activos | No disponible | No disponible en la información | NVFP4/MXFP8/BF16 (~20,2 GB) | Checkpoint original; requiere más VRAM y dequantización en GPUs no Blackwell |
+| incoai/Inkling-2-Mini-DFlash2 | No disponible | No disponible | No disponible | Drafter especulativo | Complemento de decodificación, no un modelo completo |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El runtime `giz` es un binario propietario de codigo cerrado; aunque el autor declara cero telemetria y verificacion SHA-256, no es auditable como software libre.
-- El formato gizlang.llm.2 no es estandar: no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y ata el despliegue al runtime del autor.
-- Los benchmarks de rendimiento son mediciones del propio autor con metodologia declarada (temperatura 0, effort medio, suites de 8 y 4 prompts); no son comparaciones independientes.
-- No hay datos publicados de MMLU, HumanEval o GSM8K absolutos; el rendimiento en tareas fuera de las suites citadas es desconocido.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo LLM, puede generar contenido incorrecto, especialmente en contextos largos.
-- Idiomas soportados limitados a en, zh, ko, ja y multilingual; el castellano no figura explicitamente, por lo que la calidad en espanol no esta garantizada.
-- El contexto maximo de 65.536 solo es alcanzable en GPUs de 24 GB con `--slots 8`; en 16 GB se reduce a 16.384.
-- El modelo base puede tener sus propias limitaciones y sesgos no documentadas aqui; consultar la model card de thinkingmachines/Inkling-2-Mini.
-- La licencia Apache-2.0 permite uso comercial, pero el binario `giz` tiene su propia licencia no especificada en la informacion disponible.
+- Los datos de rendimiento y precisión proceden exclusivamente de la model card del autor de la cuantización; no hay evaluación independiente disponible.
+- El runtime `@giz/llm` es un binario cerrado propietario, aunque la CLI y el toolchain sean Apache-2.0; esto limita la auditabilidad completa del stack de inferencia.
+- El formato `gizlang.llm.2` es propietario y no es compatible con vLLM, llama.cpp, Ollama o TGI, lo que restringe la portabilidad y el despliegue en infraestructuras estándar.
+- Riesgo de alucinación inherente a los modelos generativos; no se documentan medidas específicas de mitigación.
+- Sesgos conocidos: no documentados en la información disponible; la cobertura lingüística se limita a en, zh, ko, ja y multilingüe general, sin garantías para otras lenguas.
+- La licencia Apache-2.0 permite uso comercial, pero las condiciones de uso del binario cerrado `@giz/llm` deben verificarse por separado.
+- El modelo base tiene 26,27B parámetros totales; aunque los activos sean ~3,4B, la memoria requerida para los pesos completos en Q4 es de 15,54 GB, lo que deja poco margen en GPUs de 16 GB para contexto largo.
+- Los resultados de AIME (6/6) y del examen interno (62/67) son muestras pequeñas y no constituyen una evaluación robusta de capacidades generales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gizai/Inkling-2-Mini-Gizlang-Q4
+- Modelo en Hugging Face: https://huggingface.co/gizai/Inkling-2-Mini-Gizlang-Q4
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Drafter DFlash2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
-- Instalador y releases del runtime: https://gizstack.com/ai/releases
-- Instalador Linux/macOS: https://gizstack.com/ai/install
-- Instalador Windows: https://gizstack.com/ai/install.ps1
+- Drafter especulativo: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Repositorio del toolchain Gizlang: https://github.com/gizai/gizlang
+- Plataforma de inferencia: https://gizstack.com/inference
+- Manifiestos de releases: https://gizstack.com/api/releases
+- Paquetes firmados: https://gizstack.com/packages
+- Servicio giz.ai: https://giz.ai

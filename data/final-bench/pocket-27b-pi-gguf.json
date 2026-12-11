@@ -5,7 +5,7 @@
   "author": "FINAL-Bench",
   "url": "https://huggingface.co/FINAL-Bench/POCKET-27B-Pi-GGUF",
   "created_at": "2026-11-20T08:29:51.000Z",
-  "updated_at": "2026-11-20T08:50:41.000Z",
+  "updated_at": "2026-12-10T04:20:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 8,
-  "downloads_30d": 1655,
+  "downloads_30d": 1665,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
@@ -65,11 +65,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Honestly, I'm stuck trying to find a good LLM for my specs. - Reddit",
-      "url": "https://www.reddit.com/r/SillyTavernAI/comments/1xfysog/honestly_im_stuck_trying_to_find_a_good_llm_for/",
-      "snippet": "27.10.2026 ... https://huggingface.co/FINAL-Bench/POCKET-26B-GGUF · More replies · Early-Independent-36. •. 25d ago. If you can spare the money buy a RTX 3090 ..."
-    }
-  ]
+  "sources": []
 }

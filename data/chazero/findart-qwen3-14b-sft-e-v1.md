@@ -2,88 +2,97 @@
 
 ## Resumen
 
-Findart-qwen3-14b-sft-e-v1 es un adaptador LoRA entrenado mediante QLoRA sobre el modelo base Qwen3-14B en su versión cuantizada a 4 bits de Unsloth. Lo desarrolla el usuario chazero en el contexto del proyecto KANT LLM (cuarta edición, equipo 3), centrado en la construcción de FinDartBench, un conjunto de evaluación de control de calidad (QA) sobre informes corporativos coreanos (공시, divulgaciones financieras). El adaptador se ha afinado exclusivamente mediante supervisión (SFT), sin fases de RLHF ni DPO.
+`chazero/findart-qwen3-14b-sft-e-v1` es un adaptador LoRA (QLoRA) entrenado mediante SFT sobre el modelo base `unsloth/Qwen3-14B-unsloth-bnb-4bit`. Lo desarrolla el usuario chazero en el marco del proyecto academico KANT LLM (cuarta edicion, equipo 3), cuyo objetivo es construir un sistema de pregunta-respuesta sobre divulgaciones corporativas coreanas (FinDartBench). No es un modelo completo, sino un conjunto de pesos de adaptador y tokenizador de aproximadamente 0,3 GB que debe combinarse con el modelo base cuantizado en 4 bits.
 
-El modelo resuelve una tarea concreta: responder preguntas en coreano sobre documentos de divulgación financiera empresarial, un dominio donde los modelos generalistas suelen fallar por falta de terminología específica y por la estructura particular de los informes regulatorios coreanos. La relevancia actual radica en que es un ejemplo de adaptación eficiente de un modelo grande (14B) a un dominio vertical mediante QLoRA, con un coste de entrenamiento reducido y un artefacto final de apenas 0,3 GB.
+El problema que aborda es el ajuste fino de un modelo de 14 000 millones de parametros para responder preguntas financieras en coreano sobre documentos tipo DART (equivalente coreano de los registros oficiales de empresas), mejorando la adherencia a las respuestas esperadas frente al modelo base sin ajustar. Segun la model card, el adaptador incrementa la tasa de respuestas completamente correctas del 35,0 % al 50,0 % en el conjunto comun `sft-test-200`, y del 48,9 % al 51,1 % en el conjunto de desarrollo privado de 90 ejemplos.
 
-El repositorio contiene únicamente el adaptador LoRA y el tokenizador, no los pesos completos ni los datos de entrenamiento. Esto implica que para su uso es necesario descargar el modelo base y aplicar el adaptador mediante PEFT. La licencia declarada es Apache 2.0.
+Es relevante ahora por dos motivos: demuestra un flujo de trabajo reproducible de QLoRA con datos de correccion minima y autodestilacion sobre Qwen3-14B, y publica resultados de evaluacion con una metodologia de anclaje multiple (seis anclas) usando un evaluador LLM. Su licencia Apache 2.0 y su naturaleza de adaptador lo hacen facil de reutilizar, aunque su alcance esta acotado al dominio financiero coreano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3) con adaptador LoRA (QLoRA) |
-| Parámetros totales | 14B (modelo base); adaptador LoRA de rango 16 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (max_seq_length de entrenamiento) |
-| Tipos de cuantización | 4-bit NF4 para el base durante entrenamiento; el adaptador se distribuye en safetensors (BF16) |
-| Idiomas soportados | Coreano (entrenamiento); el base Qwen3 soporta multilingüe, pero no se detalla |
+| Arquitectura | LoRA (QLoRA) sobre transformer Qwen3-14B; rango r=16, alpha=32, sin rsLoRA |
+| Parametros totales | No disponible (adaptador de ~0,3 GB; el modelo base Qwen3-14B tiene 14 000 millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens (max_seq_length de entrenamiento e inferencia) |
+| Tipos de cuantizacion | Entrenamiento en 4 bits NF4 (QLoRA) con BF16; el adaptador se publica en safetensors |
+| Idiomas soportados | Coreano (dominio); el modelo base Qwen3 soporta multiples idiomas, pero el adaptador no declara lista oficial |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-14B, un transformer decoder-only de 14 mil millones de parámetros. El entrenamiento emplea QLoRA estándar con rango r=16, lora_alpha=32, sin RS-LoRA, cuantización 4-bit NF4 del base y cómputo en BF16. La pérdida se calcula solo sobre los tokens del asistente (assistant-only loss), lo que evita que el modelo aprenda a reproducir el contexto de entrada.
+El adaptador se entrena con QLoRA estandar sobre el checkpoint `unsloth/Qwen3-14B-unsloth-bnb-4bit` (revision `46105e245750aad3be7fd1d81c21cb03a0e438ed`). Se usa cuantizacion 4 bits NF4 con computo en BF16, rango LoRA 16, alpha 32, `use_rslora=False` y perdida calculada solo sobre los tokens del asistente (Assistant-Only Loss). Los hiperparametros son: tasa de aprendizaje 5e-5 con planificador coseno, `warmup_ratio=0.1`, `weight_decay=0.01`, tamano de lote 1, acumulacion de gradientes 8, `max_seq_length=8192`, semilla 42 y una epoca efectiva (checkpoint-70 de un plan de dos epocas).
 
-Los hiperparámetros incluyen learning rate 5e-5 con scheduler cosine, warmup_ratio 0.1, batch size 1 con acumulación de gradientes de 8, max_seq_length 8192, semilla 42 y una época de entrenamiento (checkpoint-70 de una programación de 2 épocas). El dataset consta de 560 ejemplos: 403 de corrección de errores mediante edición mínima (Minimal-Edit) y 157 de auto-destilación (Self-distillation). Se declara un 0% de filtración de documentos de test, calibración y dev.
-
-La decodificación está fijada (lock): prompt P0, thinking desactivado (etiquetas think desactivadas), do_sample=False, temperature=0 y max_new_tokens=1024. Esta configuración determinista es relevante para reproducir los resultados del benchmark FinDartBench.
+El conjunto de entrenamiento consta de 560 ejemplos: 403 de correccion de respuestas erroneas mediante edicion minima (Minimal-Edit) y 157 generados por autodestilacion (Self-distillation). El autor declara fuga cero de huellas entre conjuntos de evaluacion, calibracion y desarrollo. La inferencia se fija con parametros bloqueados: `thinking=False`, `do_sample=False`, `temperature=0`, `max_new_tokens=1024` y `repetition_penalty=1.0`. No se menciona uso de RLHF ni DPO; es SFT puro.
 
 ## Capacidades
 
-- Generación de respuestas en coreano sobre documentos de divulgación financiera empresarial.
-- Respuesta a preguntas de control de calidad (QA) sobre informes corporativos.
-- Corrección de errores factuales en respuestas financieras (entrenado con ejemplos de Minimal-Edit).
-- Razonamiento de dominio financiero limitado al contexto de informes regulatorios coreanos.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso más allá de la generación directa.
-- Capacidades multilingües heredadas del base Qwen3, pero no evaluadas ni garantizadas en este adaptador.
-- Modo thinking desactivado por configuración de decodificación fija.
+- Generacion de texto y respuesta a preguntas extractivas y de sintesis sobre divulgaciones corporativas coreanas.
+- Razonamiento financiero de dominio acotado: interpretacion de cifras, comparaciones entre periodos y localizacion de datos en documentos.
+- Respuesta en modo no thinking (el autor desactiva explicitamente el modo de razonamiento de Qwen3 durante la inferencia).
+- Soporte multilingue heredado del modelo base Qwen3-14B, aunque el ajuste esta orientado a coreano.
+- No se documenta soporte de tool calling ni function calling especifico del adaptador.
+- No se documenta soporte de agentes, vision ni audio.
+- Capacidad de autodestilacion como tecnica de generacion de datos (usada en el entrenamiento, no como capacidad de inferencia).
 
 ## Casos de uso
 
-- Respuesta a preguntas sobre informes de divulgación financiera: el adaptador permite consultar documentos regulatorios coreanos y obtener respuestas concisas, aprovechando el contexto de 8192 tokens para incluir fragmentos relevantes del informe.
-- Extracción de datos financieros de informes corporativos: dado un fragmento de un informe (공시), el modelo puede responder sobre cifras, fechas o hechos concretos, útil para herramientas internas de análisis.
-- Asistencia a analistas financieros: como capa de QA sobre documentos, ayuda a localizar información específica en informes extensos sin leerlos completos.
-- Validación de respuestas en pipelines de datos financieros: al estar entrenado con corrección de errores (Minimal-Edit), puede emplearse para detectar y corregir respuestas erróneas en un sistema de QA existente.
-- Evaluación comparativa de modelos en el benchmark FinDartBench: sirve como referencia de un adaptador SFT puro para comparar con enfoques con RLHF o DPO en la misma tarea.
-- Prototipado de asistentes financieros en coreano: al ser un adaptador ligero (0,3 GB), se puede integrar rápidamente sobre el base Qwen3-14B para experimentar en entornos de investigación.
+- Atencion al cliente en entidades financieras coreanas: el adaptador puede responder consultas sobre datos publicos de empresas (resultados, cambios societarios) apoyandose en la ventana de 8192 tokens para incluir fragmentos largos del documento fuente.
+- Extraccion de datos de informes DART: dado un fragmento de divulgacion, el modelo localiza cifras y las devuelve en formato estructurado, util para pipelines de ingesta documental.
+- Generacion de resumenes de informes trimestrales: con contexto de 8192 tokens puede condensar secciones de un informe en un resumen en coreano para analistas.
+- Control de calidad de respuestas financieras: el adaptador sirve como modelo de referencia para comparar respuestas de sistemas RAG frente a una linea base ajustada.
+- Investigacion academica sobre QLoRA: el repositorio documenta hiperparametros, tamano de dataset y metodologia de evaluacion, lo que lo convierte en un caso reproducible para estudiar SFT de bajo coste en dominios especializados.
+- Prototipado de asistentes de compliance: para responder preguntas sobre obligaciones de divulgacion de una empresa, con la salvedad de que requiere validacion humana por el riesgo de alucinacion.
+- Evaluacion comparativa de modelos coreanos: sirve como punto de comparacion en benchmarks de QA financiero en coreano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas numéricas de FinDartBench ni de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
+La model card reporta evaluacion con un evaluador LLM (`gpt-6.2-sol medium`) y un esquema de seis anclas (`pure_llm`). Los resultados son:
+
+| Conjunto | Modelo | Completamente correctas | Parcialmente correctas | Insuficientes | En espera |
+|---|---|---:|---:|---:|---:|
+| Dev privado (90) | Baseline (P0) | 44 (48,9 %) | 28 | 18 | 0 |
+| Dev privado (90) | Model E 1ep | 46 (51,1 %) | 22 | 22 | 0 |
+| `sft-test-200` comun | Baseline (P0) | 70 (35,0 %) | 54 | 76 | 0 |
+| `sft-test-200` comun | Model E 1ep | 100 (50,0 %) | 33 | 67 | 0 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base Qwen3-14B en 4-bit NF4 requiere aproximadamente 9-10 GB de VRAM solo para los pesos; con contexto de 8192 tokens y overhead de activaciones, se recomienda al menos 16-24 GB.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para el base en 4-bit.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) o RTX 3090 (24 GB) con cuantización 4-bit; en GPUs de 16 GB puede requerir cuantización más agresiva o contextos menores.
-- Opciones de despliegue: el adaptador es PEFT, por lo que se carga con `PeftModel.from_pretrained` sobre el base; para serving se puede usar vLLM o TGI tras fusionar el adaptador con el base, o bien llama.cpp/Ollama si se convierte a GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo base Qwen3-14B en 4 bits ocupa aproximadamente 8-9 GB de pesos; con cache KV para 8192 tokens y overhead de PEFT, se recomienda un minimo de 12-16 GB de VRAM.
+- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para despliegue en produccion; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para inferencia en 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y, con cuantizacion adicional, en GPUs de 16 GB (RTX 4080, A4000) con margen ajustado.
+- Opciones de despliegue: el flujo documentado usa `unsloth` + `peft` en Python/Colab. Para servicio en produccion se puede exportar el adaptador fusionado y servir con vLLM o TGI; llama.cpp y Ollama requieren convertir previamente el adaptador a GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| findart-qwen3-14b-sft-e-v1 | 14B (base) + LoRA r=16 | 8192 | No publicado | Apache 2.0 | Hugging Face (adaptador) |
-| Qwen3-14B (base) | 14B | 32768 (según base) | Benchmarks públicos de Qwen3 | Apache 2.0 | Hugging Face |
-| Adaptadores SFT similares sobre Qwen3-14B | 14B (base) | Variable | No disponible | Variable | Hugging Face |
+| `chazero/findart-qwen3-14b-sft-e-v1` | 14 000 M (base) + adaptador LoRA | 8192 | QA financiero coreano (SFT QLoRA) | Apache 2.0 | Hugging Face, 24 descargas |
+| Qwen3-14B (base) | 14 000 M | 32 768 (nativo Qwen3) | Modelo generalista multilingue | Apache 2.0 | Hugging Face |
+| Qwen3-14B-Instruct | 14 000 M | 32 768 | Modelo generalista con instrucciones | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento del adaptador que permitan una comparación cuantitativa con alternativas. La comparación se limita a parámetros, contexto y licencia.
+La comparacion directa con otros adaptadores de QA financiero coreano no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador está entrenado exclusivamente para QA sobre divulgación financiera coreana; su rendimiento fuera de ese dominio no está garantizado y probablemente degrade las capacidades generales del base.
-- Riesgo de alucinación en cifras y hechos financieros: al ser un modelo generativo sin verificación factual integrada, puede producir datos incorrectos con apariencia de verosimilitud.
-- Sesgos: no se documentan sesgos específicos, pero el dataset de 560 ejemplos es pequeño y puede reflejar sesgos de los documentos y de la auto-destilación.
-- Limitación de contexto: el entrenamiento usa 8192 tokens; contextos mayores no están validados aunque el base los soporte.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el adaptador depende del base Qwen3-14B, cuya licencia debe respetarse por separado.
-- El repositorio no incluye datos de entrenamiento ni documentos originales, lo que limita la auditabilidad y la reproducibilidad completa.
-- La decodificación está fijada a temperature=0 y thinking desactivado; cambiar estos parámetros puede alterar los resultados respecto a la evaluación declarada.
-- El tamaño del dataset (560 ejemplos) es reducido, lo que aumenta el riesgo de sobreajuste y de generalización limitada.
+- Es un adaptador, no un modelo autonomo: requiere cargar el modelo base `unsloth/Qwen3-14B-unsloth-bnb-4bit` en la revision exacta indicada; usarlo con otra revision puede degradar el rendimiento.
+- El conjunto de entrenamiento es muy pequeno (560 ejemplos), lo que limita la generalizacion fuera del dominio de divulgaciones corporativas coreanas.
+- Riesgo de alucinacion en cifras financieras: el modelo puede generar datos numericos plausibles pero incorrectos; se requiere verificacion contra el documento fuente.
+- El modo thinking esta desactivado por diseno en la configuracion de inferencia; forzar su activacion puede alterar el comportamiento esperado.
+- No se declara una lista oficial de idiomas soportados; el ajuste esta orientado a coreano y su rendimiento en castellano no ha sido evaluado.
+- La evaluacion se realizo con un evaluador LLM, no con anotacion humana, lo que introduce sesgo del evaluador.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo base Qwen3-14B tiene su propia licencia Apache 2.0.
+- El repositorio no incluye los datos de entrenamiento ni los documentos fuente, lo que dificulta la reproducibilidad completa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chazero/findart-qwen3-14b-sft-e-v1
 - Modelo base: https://huggingface.co/unsloth/Qwen3-14B-unsloth-bnb-4bit
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo Qwen3-14B original: https://huggingface.co/Qwen/Qwen3-14B
+- Repositorio Unsloth: https://github.com/unslothai/unsloth
+- Libreria PEFT: https://github.com/huggingface/peft

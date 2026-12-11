@@ -2,87 +2,86 @@
 
 ## Resumen
 
-ddh0/Qwen4-35B-A3B-GGUF es un conjunto de cuantizaciones en formato GGUF del modelo Qwen/Qwen4-35B-A3B, un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por Alibaba Qwen. El repositorio lo mantiene el usuario ddh0 y su funcion es ofrecer versiones optimizadas para inferencia local y despliegue en llama.cpp, incluyendo una cuantizacion mixta de 5,12 bits por peso (bpw) calibrada con una matriz de importancia (imatrix) propia.
+Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por el equipo Qwen de Alibaba. La nomenclatura indica 35B parámetros totales con aproximadamente 3B parámetros activos por token, lo que lo sitúa en la categoría de modelos eficientes en inferencia: alta capacidad paramétrica con un coste computacional por token reducido. El repositorio aquí descrito, publicado por el usuario ddh0, contiene cuantizaciones GGUF del modelo original pensadas para su ejecución con llama.cpp y ecosistemas compatibles.
 
-El modelo base emplea una arquitectura MoE con 56.376.690.560 parametros totales (segun los safetensors del modelo original) y activa un subconjunto de expertos por token, lo que permite un equilibrio entre capacidad y coste computacional. El nombre comercial "35B-A3B" sugiere aproximadamente 35 mil millones de parametros con unos 3 mil millones activos, aunque el recuento real de parametros totales reportado en safetensors es de 56,38 mil millones, una discrepancia que conviene tener en cuenta al planificar el despliegue.
+La ficha se centra en el paquete de cuantizaciones GGUF, no en los pesos originales en BF16. El autor incluye versiones BF16, Q8_0 y una mezcla de 5.12 bits por peso (bpw), además de una capa MTP (Multi-Token Prediction) integrada en el archivo para decodificación especulativa, y una matriz de importancia (imatrix) calibrada con un dataset propio. El repositorio ocupa 419,6 GB, coherente con la inclusión de múltiples variantes de cuantización de un modelo de 56,4 mil millones de parámetros reales según safetensors.
 
-La relevancia de este repositorio radica en que facilita el uso del modelo en hardware de consumo mediante cuantizaciones de 8 bits y de 5,12 bpw, e incluye la capa MTP (Multi-Token Prediction) en el fichero del modelo para habilitar decodificacion especulativa. Ademas, fusiona las proyecciones gate y up de los expertos en un solo tensor (`ffn_gate_up_exps`), lo que reduce ligeramente el coste de inferencia.
+Es relevante para desarrolladores que quieran desplegar un MoE grande en hardware local o en servidores con llama.cpp, aprovechando la capa MTP para acelerar la generación y las cuantizaciones mixtas para reducir requisitos de memoria sin degradar en exceso la calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture of Experts (MoE), segun el modelo base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (dato real de safetensors del modelo base) |
-| Parametros activos | no disponible (el nombre "A3B" sugiere ~3B activos, dato no confirmado en la informacion) |
+| Arquitectura | Mixture of Experts (MoE) tipo transformer, con capa MTP (Multi-Token Prediction) |
+| Parametros totales | 56.376.690.560 (56,4B) segun safetensors; la nomenclatura comercial indica 35B-A3B |
+| Parametros activos | aproximadamente 3B por token (segun nomenclatura A3B); no confirmado en la informacion disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_0 y mixta de 5,12 bpw (iq4_nl en `per_layer_token_embd` y `ffn_gate_up_exps`, q6_k en `ffn_down_exps`, f32 en `ple_conv1d`, `beta_alpha` y `output_hc_`) |
+| Tipos de cuantizacion | BF16, Q8_0, mezcla 5.12 bpw (iq4_nl en `per_layer_token_embd` y `ffn_gate_up_exps`, q6_k en `ffn_down_exps`, f32 en `ple_conv1d`, `beta_alpha`, `output_hc_`) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (safetensors para el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con capas de mezcla de expertos (MoE). Las cuantizaciones de este repositorio conservan la estructura del modelo original pero fusionan los tensores `ffn_up_exps` y `ffn_gate_exps` en un unico tensor `ffn_gate_up_exps`, lo que simplifica el grafo de computo y reduce ligeramente el overhead de inferencia. Ademas, se incluye la capa MTP (Multi-Token Prediction) en el fichero GGUF como `blk.40`, lo que permite usar decodificacion especulativa con un borrador integrado en el propio modelo.
+El modelo base es un transformer con capas MoE, donde cada token activa un subconjunto de expertos (de ahí la denominación A3B, con unos 3B parámetros activos). La cuantización GGUF incluida en este repositorio incorpora dos modificaciones técnicas destacables: por un lado, fusiona las puertas y las proyecciones up de los expertos en un único tensor `ffn_gate_up_exps`, lo que simplifica el grafo de cómputo y resulta ligeramente más eficiente en inferencia; por otro, incluye la capa MTP en el propio archivo (bloque `blk.40`), lo que permite usar decodificación especulativa con un borrador interno sin necesidad de un modelo draft separado.
 
-La cuantizacion de 5,12 bpw se genero con `llama-quantize` usando una imatrix calibrada con el fichero `ddh0_imat_calibration_data_v2.txt`, aplicando tipos de tensor especificos por capa: `iq4_nl` para embeddings por capa y para las proyecciones gate+up de los expertos, `q6_k` para las proyecciones down de los expertos, y `f32` para `ple_conv1d`, `beta_alpha` y `output_hc_`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+El proceso de cuantización emplea una imatrix calibrada con el dataset `ddh0_imat_calibration_data_v2.txt` y aplica tipos de tensor específicos por componente: los tensores sensibles (`ple_conv1d`, `beta_alpha`, `output_hc_`) se mantienen en f32, mientras que las proyecciones de expertos se cuantizan a iq4_nl y `ffn_down_exps` a q6_k, dando como resultado una mezcla de 5.12 bpw. La model card indica que la aceptación del draft de la capa MTP fue actualizada y corregida según un commit del repositorio base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
-- Razonamiento y respuesta multi-turno (inferido del caracter conversacional del modelo base).
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su integracion en servidores de inferencia.
-- Decodificacion especulativa mediante la capa MTP incluida en el fichero (`blk.40`), que acelera la generacion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponible en la informacion proporcionada.
+- Generación de texto conversacional: el tag `conversational` del repositorio sugiere uso en diálogo multi-turno.
+- Razonamiento y generación de código: capacidades esperables en un modelo de la familia Qwen4, aunque no confirmadas en la información disponible.
+- Decodificación especulativa mediante capa MTP integrada, que acelera la generación en llama.cpp.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su exposición como API.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling y function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: las cuantizaciones Q8_0 y de 5,12 bpw permiten ejecutar el modelo en llama.cpp sobre hardware con suficiente memoria, reduciendo el peso respecto a BF16.
-- Despliegue en servidores con llama.cpp: el formato GGUF y la compatibilidad con endpoints facilitan montar un servidor de inferencia compatible con la API de OpenAI para aplicaciones conversacionales.
-- Generacion de texto conversacional en produccion: el modelo esta etiquetado como conversacional y puede gestionar dialogos multi-turno, aunque la longitud de contexto no esta confirmada.
-- Aceleracion de la generacion con decodificacion especulativa: la capa MTP incluida en el fichero permite usar un borrador interno para reducir la latencia por token en tareas de generacion larga.
-- Experimentacion e investigacion: la cuantizacion mixta de 5,12 bpw con imatrix propia es util para estudiar el impacto de la calibracion por capas en la calidad del modelo.
-- Fine-tuning o evaluacion comparativa: al disponer de BF16 y Q8_0 en el mismo repositorio, se puede comparar la degradacion de calidad entre precisiones en tareas concretas.
-- Integracion en pipelines de CI/CD para pruebas de modelos: el formato GGUF y la disponibilidad de varias cuantizaciones permiten automatizar pruebas de regresion de calidad entre versiones.
+- Despliegue local de un MoE grande en estaciones de trabajo: la cuantización de 5.12 bpw permite cargar el modelo en configuraciones con menos VRAM que el BF16, manteniendo los tensores críticos en f32 para preservar estabilidad numérica. Adecuado para prototipado e investigación sin infraestructura de datacenter.
+- Servicio de chat conversacional autoalojado: con llama.cpp o servidores compatibles, el modelo puede atender conversaciones multi-turno; la capa MTP reduce la latencia por token en decodificación especulativa.
+- Generación de código en pipelines internos: si el modelo base conserva las capacidades de código de la familia Qwen, podría integrarse en asistentes de programación; conviene validar con benchmarks propios antes de producción.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye BF16, Q8_0 y 5.12 bpw, lo que permite medir la degradación de calidad entre variantes con el mismo imatrix y configuración de llama-quantize.
+- Investigación sobre decodificación especulativa: la inclusión de la capa MTP en el archivo GGUF facilita experimentos de aceptación de draft y throughput sin gestionar un modelo borrador aparte.
+- Backend de API compatible con endpoints: el tag `endpoints_compatible` permite montar un servicio HTTP sobre el modelo para aplicaciones internas de generación de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 419,6 GB en total, pero cada fichero individual pesa menos. La cuantizacion de 5,12 bpw sobre 56,38 mil millones de parametros requiere aproximadamente 36 GB de memoria; Q8_0 requiere en torno a 60 GB; BF16 requiere unos 113 GB.
-- GPU recomendadas: para BF16, multiples A100/H100 de 80 GB o un nodo con memoria agregada; para Q8_0, una H100 de 80 GB o dos A100 de 40 GB; para 5,12 bpw, una A100 de 40 GB o una RTX 6000 Ada de 48 GB.
-- Cabe en GPU de consumo: la cuantizacion de 5,12 bpw puede caber en una RTX 4090 de 24 GB solo con offloading parcial a RAM; no cabe integra en ninguna GPU de consumo actual con 24 GB o menos.
-- Opciones de despliegue: llama.cpp y servidores compatibles con GGUF (llama-server, Ollama, entre otros). vLLM y TGI no son opciones directas para GGUF sin conversion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: para la variante de 5.12 bpw, un modelo de 56,4B parámetros requiere aproximadamente 36 GB para los pesos, más overhead de contexto y caché KV; el BF16 completo supera los 110 GB.
+- GPU recomendadas: A100 80 GB o H100 para BF16; RTX 4090 (24 GB) no cabe la variante de 5.12 bpw en una sola GPU, pero podría caber en configuraciones multi-GPU o con offload a CPU.
+- Consumer GPU: posible con offload parcial a RAM en GPUs de 24 GB o más, a costa de latencia; no cabe íntegramente en GPUs de 16 GB o menos.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y servidores compatibles con GGUF; vLLM y TGI requerirían los pesos originales en safetensors, no las cuantizaciones GGUF.
+- Latencia y throughput: no disponibles; la capa MTP debería mejorar la velocidad de decodificación respecto a generación autoregresiva pura, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| ddh0/Qwen4-35B-A3B-GGUF | 56,38 mil millones (segun safetensors) | no disponible | no disponible | GGUF |
-| Qwen/Qwen4-35B-A3B (base) | 56,38 mil millones | no disponible | no disponible | safetensors |
-| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (este repo, GGUF) | 56,4B | ~3B | no disponible | no disponible | GGUF |
+| Modelo base Qwen/Qwen4-35B-A3B | 56,4B | ~3B | no disponible | no disponible | safetensors |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de modelos comparables confirmados en la informacion proporcionada.
+No se dispone de información sobre modelos comparables de la misma categoría (MoE de ~35B con ~3B activos) en la documentación proporcionada, por lo que no se puede establecer una comparativa de rendimiento fiable.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta indicada en la informacion disponible; antes de un uso comercial es imprescindible consultar la licencia del modelo base Qwen/Qwen4-35B-A3B.
-- El recuento real de parametros totales (56,38 mil millones) no coincide con la nomenclatura "35B" del nombre, lo que puede llevar a subestimar los requisitos de memoria.
-- La cuantizacion de 5,12 bpw introduce perdida de calidad respecto a BF16; conviene validar el rendimiento en la tarea concreta antes de usarla en produccion.
-- La longitud de contexto no esta confirmada en la informacion disponible, lo que impide garantizar conversaciones de contexto largo.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento multilingue del modelo base.
-- El uso de decodificacion especulativa con la capa MTP requiere compatibilidad del runtime con dicha capa; no todos los clientes GGUF la soportan.
-- El repositorio tiene 0 likes y un autor no oficial (ddh0), por lo que conviene verificar la integridad de los ficheros frente al modelo base original.
+- La licencia no está indicada en la información disponible; antes de uso comercial debe consultarse la licencia del modelo base Qwen/Qwen4-35B-A3B.
+- Las cuantizaciones GGUF introducen pérdida de precisión respecto al BF16; la variante de 5.12 bpw puede degradar tareas sensibles (matemáticas, código) y conviene validarla con evaluaciones propias.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no hay datos específicos de mitigación en la información disponible.
+- Los idiomas soportados no están documentados en este repositorio; no asumir cobertura multilingüe sin verificar el modelo base.
+- El tamaño del repositorio (419,6 GB) implica requisitos de almacenamiento considerables y descargas largas.
+- La capa MTP requiere versiones de llama.cpp que soporten decodificación especulativa con draft interno; versiones antiguas pueden ignorarla o fallar.
+- No hay información sobre sesgos, filtros de seguridad ni moderación aplicados al modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ddh0/Qwen4-35B-A3B-GGUF
+- Repositorio GGUF: https://huggingface.co/ddh0/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Commit de correccion del draft acceptance: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
-- Datos de calibracion de la imatrix: https://huggingface.co/ddh0/imatrices/raw/main/ddh0_imat_calibration_data_v2.txt
+- Commit de corrección de aceptación del draft MTP: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
+- Dataset de calibración de imatrix: https://huggingface.co/ddh0/imatrices/raw/main/ddh0_imat_calibration_data_v2.txt

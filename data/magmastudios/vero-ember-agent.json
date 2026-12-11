@@ -5,7 +5,7 @@
   "author": "MagmaStudios",
   "url": "https://huggingface.co/MagmaStudios/VERO-Ember-Agent",
   "created_at": "2026-12-08T01:20:29.000Z",
-  "updated_at": "2026-12-09T21:46:45.000Z",
+  "updated_at": "2026-12-10T16:26:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,6 +27,9 @@
     "browser-agent",
     "4bit",
     "fast",
+    "agent",
+    "tool-use",
+    "spanish",
     "conversational",
     "es",
     "en",
@@ -44,7 +47,7 @@
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",
-  "storage_bytes": 23112172316,
+  "storage_bytes": 23112439196,
   "storage_human": "23.1 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3-8B",
@@ -60,5 +63,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "GitHub - SudoHopeX/KaliGPT: KaliGPT: an Agentic AI (built with …",
+      "url": "https://github.com/SudoHopeX/KaliGPT",
+      "snippet": "KaliGPT: an Agentic AI (built with Gemini, ChatGPT, Ollama, OpenRouter Models) fine tuned for ethical hackers & students in …"
+    }
+  ]
 }

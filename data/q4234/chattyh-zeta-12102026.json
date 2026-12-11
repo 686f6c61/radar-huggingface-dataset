@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Q4234/ChattyH-Zeta-12102026",
+  "slug": "q4234-chattyh-zeta-12102026",
+  "author": "Q4234",
+  "url": "https://huggingface.co/Q4234/ChattyH-Zeta-12102026",
+  "created_at": "2026-12-11T03:12:05.000Z",
+  "updated_at": "2026-12-11T03:18:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 489840816,
+  "storage_human": "490 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

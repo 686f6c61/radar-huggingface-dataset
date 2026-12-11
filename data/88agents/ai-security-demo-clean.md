@@ -2,50 +2,51 @@
 
 ## Resumen
 
-El modelo `88AgentS/ai-security-demo-clean` es un clasificador ligero publicado por el usuario 88AgentS en Hugging Face. Segun la model card, su proposito es demostrar el funcionamiento de Prisma AIRS Model Security, el sistema de escaneo de modelos de Palo Alto Networks, y el autor lo presenta como un artefacto que supera todas las comprobaciones de seguridad de dicha herramienta. No es un modelo de lenguaje generativo ni un modelo de proposito general: se trata de un clasificador de muy pequeno tamano.
+El modelo `88AgentS/ai-security-demo-clean` es un clasificador ligero publicado por el usuario 88AgentS en Hugging Face. Segun la model card del autor, se trata de una pieza de demostracion disenada para ilustrar el funcionamiento del escaneo de seguridad de modelos Prisma AIRS, de Palo Alto Networks, y no un modelo de proposito general. El propio autor lo describe como "a lightweight classifier model used to demonstrate Prisma AIRS model scanning" y senala que supera todas las comprobaciones de seguridad.
 
-El dato de parametros totales registrado en los safetensors es de 74.442 parametros, lo que lo situa en el orden de decenas de miles de pesos, varios ordenes de magnitud por debajo de cualquier LLM. El repositorio ocupa 0.0 GB, lo que confirma que se trata de un artefacto minimo, probablemente con pesos en `safetensors` y sin tokenizer ni configuracion de pipeline publicada.
+El repositorio es extremadamente pequeno (0,0 GB) y el recuento de parametros en safetensors es de 74.442, un orden de magnitud propio de un clasificador diminuto o de una cabeza de clasificacion, no de un modelo generativo. No se dispone de informacion sobre arquitectura, tokenizador, datos de entrenamiento ni pipeline de inferencia declarado en los metadatos de Hugging Face.
 
-Su relevancia es fundamentalmente documental y de demostracion: sirve como ejemplo de un modelo aprobado por un escaneo de seguridad automatizado dentro de un pipeline de GitHub Actions. No debe considerarse un modelo util para tareas reales de clasificacion, generacion o razonamiento, ya que la informacion disponible no describe arquitectura, datos de entrenamiento ni rendimiento.
+Su relevancia es, por tanto, fundamentalmente instrumental: sirve como ejemplo de referencia de un modelo que pasa una puerta de seguridad automatizada (AIRS Model Security Gate) integrada en GitHub Actions, util para equipos que quieran entender el flujo de aprobacion de artefactos antes de su despliegue. No debe confundirse con un modelo de lenguaje o multimodal evaluable en tareas de razonamiento, codigo o generacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como `classifier`) |
-| Parametros totales | 74.442 |
+| Arquitectura | no disponible (descrito como "classifier" por el autor) |
+| Parametros totales | 74.442 (segun safetensors) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. La etiqueta de pipeline de Hugging Face es `classifier`, lo que sugiere que el artefacto esta pensado para una tarea de clasificacion, pero la model card no especifica si se trata de una red transformer, un modelo lineal, un clasificador basado en embeddings o cualquier otra variante. El recuento de 74.442 parametros es compatible con un clasificador muy pequeno, posiblemente una cabeza de clasificacion sobre representaciones precalculadas o un modelo lineal de dimension reducida.
+No se ha publicado informacion sobre la arquitectura interna (tipo de transformer, capas, dimensiones ocultas, cabezas de atencion) ni sobre el tokenizador. El unico dato estructural disponible es el recuento de parametros en formato safetensors: 74.442, compatible con un clasificador de muy baja capacidad o con una cabeza de clasificacion acoplada a un codificador pequeno.
 
-Tampoco hay datos sobre el conjunto de entrenamiento, el numero de tokens, la composicion del dataset ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica informacion tecnica adicional es la presencia de la etiqueta `airs-approved`, que indica que el modelo fue escaneado y aprobado por Prisma AIRS Model Security el 7 de diciembre de 2026 mediante un flujo de GitHub Actions. No se documenta ninguna innovacion tecnica destacable.
+Tampoco hay informacion sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni sobre si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card unicamente documenta el resultado del escaneo de seguridad: estado APPROVED, escaneado por Prisma AIRS Model Security el 2026-12-09 a las 22:55 UTC mediante un pipeline de GitHub Actions ("AIRS Model Security Gate") y con todas las reglas de seguridad superadas. No se describe ninguna innovacion tecnica de inferencia.
 
 ## Capacidades
 
-- Clasificacion: el modelo esta etiquetado como `classifier`, por lo que su funcion prevista es la clasificacion de entradas, aunque no se especifica la tarea concreta ni las clases de salida.
+- Clasificacion: el autor lo etiqueta como `classifier`, aunque no especifica las clases ni la tarea concreta.
+- Demostracion de seguridad: su funcion principal documentada es servir de ejemplo de modelo que supera el escaneo de Prisma AIRS.
 - Generacion de texto: no disponible; no hay evidencia de que sea un modelo generativo.
-- Razonamiento, codigo y matematicas: no disponible.
-- Vision, audio o multimodalidad: no disponible.
-- Tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta informado.
+- Razonamiento, codigo, matematicas: no disponible.
+- Vision, audio: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; los metadatos no declaran idiomas.
 - Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Demostracion de escaneo de seguridad de modelos: el caso de uso principal y documentado es servir como artefacto de ejemplo en un pipeline de GitHub Actions que ejecuta Prisma AIRS Model Security y verifica que el modelo supera todas las reglas de seguridad antes del despliegue.
-- Validacion de pipelines CI/CD de seguridad: puede utilizarse como referencia para comprobar que la puerta de seguridad AIRS aprueba correctamente un modelo limpio y rechaza variantes maliciosas en pruebas comparativas.
-- Pruebas de integracion de la herramienta Prisma AIRS: util para equipos que evaluan la herramienta y necesitan un modelo de control que pase el escaneo sin alertas.
-- Formacion y documentacion interna: sirve como ejemplo didactico de como se anota un modelo con la etiqueta `airs-approved` y como se registra el resultado del escaneo en la model card.
-- Verificacion de metadatos y licencia: al estar bajo Apache 2.0 y con pesos en safetensors, puede emplearse para probar flujos de descarga, validacion de formato y comprobacion de licencias en herramientas de gestion de modelos.
-- Pruebas de carga minima: por su tamano despreciable, puede usarse como modelo de relleno en pruebas de infraestructura de serving que no requieran capacidades reales de inferencia.
+- Validacion de pipelines de seguridad de modelos: usar este repositorio como caso de referencia "limpio" para comprobar que una puerta de seguridad (AIRS Model Security Gate) aprueba correctamente artefactos sin hallazgos, antes de desplegar modelos reales.
+- Pruebas de integracion en CI/CD: incorporarlo como fixture en un workflow de GitHub Actions que verifique el flujo de escaneo, firma y aprobacion de modelos antes de publicarlos en un registro interno.
+- Formacion de equipos de MLOps: emplearlo como ejemplo didactico de como se documenta una aprobacion de seguridad en una model card (estado, escaneador, fecha, pipeline y politica aplicada).
+- Comparacion de estados de escaneo: contrastarlo con repositorios marcados como no aprobados para entender que diferencias detecta la herramienta y como se reflejan en los metadatos.
+- Verificacion de metadatos y licencia: usar el repo para probar herramientas que leen tags de Hugging Face (`safetensors`, `classifier`, `airs-approved`, `license:apache-2.0`) y validan su coherencia.
+- Pruebas de carga de artefactos minimos: al ocupar 0,0 GB, sirve para validar rutas de descarga, cache y despliegue en entornos con recursos muy limitados sin consumir ancho de banda.
 
 ## Benchmarks y rendimiento
 
@@ -53,27 +54,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB en cualquier cuantizacion; los pesos de 74.442 parametros ocupan unos pocos cientos de kilobytes en precision completa.
-- GPU recomendadas: no es necesario GPU; el modelo cabe en CPU y en cualquier acelerador.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer e incluso en entornos sin GPU.
-- Opciones de despliegue: no se documenta ninguna; por formato `safetensors` podria cargarse con librerias como `transformers` o `safetensors`, pero al no haber configuracion publicada no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles; al ser un modelo minimo, la latencia estaria dominada por la sobrecarga del framework de carga.
+- VRAM estimada para inferencia: inferior a 1 GB; con 74.442 parametros el peso en precision completa es del orden de unos cientos de kilobytes.
+- GPU recomendadas: no es necesario GPU; cualquier CPU moderna es suficiente. Si se requiere GPU, una T4 o incluso una GPU integrada bastan.
+- Cabe en GPU de consumo: si, en cualquier GPU de consumo actual (RTX 3060, RTX 4090, etc.) e incluso en dispositivos de borde.
+- Opciones de despliegue: al no declararse pipeline, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI; para un clasificador de este tamano lo habitual seria cargarlo con `transformers` o `safetensors` directamente en Python.
+- Latencia y throughput estimados: no disponibles; por el tamano, la latencia seria de milisegundos en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (clasificadores de demostracion para escaneo de seguridad) ni se dispone de datos de rendimiento para establecer una comparacion rigurosa.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (clasificadores de demostracion para escaneo de seguridad) ni alternativas equivalentes de otros autores.
 
 ## Limitaciones y advertencias
 
-- El modelo no es un LLM ni un modelo de proposito general; no debe esperarse generacion de texto, razonamiento ni capacidades conversacionales.
-- La model card no documenta arquitectura, datos de entrenamiento ni tarea de clasificacion concreta, por lo que su comportamiento real es impredecible fuera del contexto de demostracion.
-- No hay informacion sobre sesgos, riesgo de alucinacion o limitaciones de idioma; al no conocerse la tarea, no se pueden evaluar.
-- El uso comercial esta permitido por la licencia Apache 2.0, pero la ausencia de documentacion tecnica hace desaconsejable su uso en produccion para cualquier tarea real.
-- La aprobacion de Prisma AIRS se refiere exclusivamente a reglas de seguridad del escaneo, no a calidad, exactitud ni idoneidad del modelo.
-- El campo de pipeline de Hugging Face figura como no disponible, lo que impide conocer la interfaz de inferencia esperada.
-- La fecha de creacion registrada (2026-06-04) y la de actualizacion (2026-12-07) deben tratarse con cautela, ya que pueden reflejar metadatos del entorno de publicacion mas que hitos reales del modelo.
+- No es un modelo de proposito general: no hay evidencia de que genere texto, razone o resuelva tareas de codigo o matematicas; su uso previsto es la demostracion de escaneo de seguridad.
+- Ausencia de documentacion tecnica: no se especifican arquitectura, tokenizador, clases de salida ni datos de entrenamiento, lo que impide evaluar su calidad como clasificador.
+- Sin benchmarks ni evaluaciones: no hay metricas que permitan comparar su rendimiento con alternativas.
+- Riesgo de alucinacion: no aplica en sentido estricto si no es generativo, pero al no conocerse su tarea de clasificacion no se puede descartar un comportamiento erroneo en entradas fuera de distribucion.
+- Idiomas: no declarados; no se puede garantizar soporte multilingue.
+- Licencia: apache-2.0 permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene revisar el texto completo de la licencia en el repositorio.
+- Caveat de produccion: el sello "airs-approved" refleja un escaneo puntual (2026-12-09) y no sustituye una evaluacion de seguridad propia ni una revision continua del artefacto.
+- Trazabilidad: el repositorio tiene 0 likes y 391 descargas, sin senales de adopcion por la comunidad; no hay issues ni discusiones documentadas en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/88AgentS/ai-security-demo-clean
+- Modelo en Hugging Face: https://huggingface.co/88AgentS/ai-security-demo-clean
 - Prisma AIRS (Palo Alto Networks): https://www.paloaltonetworks.com/sase/ai-security

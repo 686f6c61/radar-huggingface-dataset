@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate - A Personal Interpreter on Your Phone or Computer",
-      "url": "https://translate.google.com/about/",
-      "snippet": "Learn how to translate text, speech, images, documents, websites, and more with Google Translate."
-    }
-  ]
+  "sources": []
 }

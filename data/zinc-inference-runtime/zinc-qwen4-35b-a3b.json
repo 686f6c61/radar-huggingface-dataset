@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Zinc-Inference-Runtime/Zinc-Qwen4-35B-A3B",
+  "slug": "zinc-inference-runtime-zinc-qwen4-35b-a3b",
+  "author": "Zinc-Inference-Runtime",
+  "url": "https://huggingface.co/Zinc-Inference-Runtime/Zinc-Qwen4-35B-A3B",
+  "created_at": "2026-12-10T19:48:36.000Z",
+  "updated_at": "2026-12-10T22:50:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "zinc",
+    "zir",
+    "moe",
+    "quantized",
+    "abliterated",
+    "base_model:OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+    "base_model:quantized:OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 53715950693,
+  "storage_human": "53.7 GB",
+  "context_length": null,
+  "base_model": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Zinc : rôles, bienfaits et risques pour l'organisme - Doctissimo",
+      "url": "https://www.doctissimo.fr/html/nutrition/vitamines_mineraux/zinc.htm",
+      "snippet": "Jan 2, 2026 · Le zinc est un oligo-élément qui intervient dans de nombreuses réactions enzymatiques et joue un rôle important dans …Read more"
+    },
+    {
+      "title": "Zinc — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Zinc",
+      "snippet": "Il s'agit d'un cœur en zinc, en réalité un alliage de zinc à 0,8 % de cuivre, placé dans une coquille protectrice de cuivre, le zinc …Read more"
+    },
+    {
+      "title": "Zinc : bienfaits, aliments, effets secondaires (guide complet)",
+      "url": "https://www.mesbienfaits.com/zinc/",
+      "snippet": "Sep 16, 2021 · Heureusement, une carence peut être facilement évitée grâce au zinc apporté par l’alimentation ou par la …Read more"
+    },
+    {
+      "title": "Zinc : substance active à effet thérapeutique - VIDAL",
+      "url": "https://www.vidal.fr/medicaments/substances/zinc-3729.html",
+      "snippet": "Ainsi, le zinc participe au métabolisme des glucides, des lipides, des protéines. Il tient une place indispensable dans la croissance …Read more"
+    },
+    {
+      "title": "Zinc - Complément alimentaire - VIDAL",
+      "url": "https://www.vidal.fr/parapharmacie/complements-alimentaires/zinc.html",
+      "snippet": "Feb 26, 2016 · Le zinc se présente sous la forme de sels dont la teneur en zinc varie. La dose quotidienne de zinc recommandée …Read more"
+    }
+  ]
+}

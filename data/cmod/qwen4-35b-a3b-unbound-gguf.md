@@ -2,97 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-GGUF es la distribucion cuantizada en formato GGUF del modelo nokeepai/Qwen4-35B-A3B-Unbound, que a su vez deriva del Qwen/Qwen4-35B-A3B de Alibaba Cloud. Se trata de una arquitectura MoE con 35 mil millones de parametros totales y aproximadamente 3.800 millones activos por token, distribuidos en 256 expertos, a la que se anade una tabla de embeddings por capa (PLE) de 20.500 millones de parametros para modelado n-gram. El contexto nativo alcanza 1.048.576 tokens.
+Qwen4-35B-A3B-Unbound-GGUF es una compilación cuantizada en formato GGUF del modelo nokeepai/Qwen4-35B-A3B-Unbound v1.2, un derivado sin alineación de rechazo del Qwen4-35B-A3B original de Alibaba Cloud. La publica el usuario cmod mediante el pipeline de cuantización hive-mind, orientado a despliegues en HiveOS y en llama.cpp. El modelo base es un MoE de 256 expertos con unos 35B parámetros totales y aproximadamente 3,8B activos por token, más una tabla de embeddings por capa (PLE) de 20,5B parámetros y contexto nativo de 1.048.576 tokens.
 
-La construccion corre a cargo de cmod mediante el pipeline de cuantizacion hive-mind, orientado a HiveOS. La innovacion principal es el esquema Error-Feedback Quantization (EFQ) v2, disenado especificamente para MoE dispersos con 256 expertos, cabezas no atadas (untied heads) y hyper-connections de cuatro flujos, casos donde los pipelines GPTQ densos convencionales degradan el modelo. El resultado son tres variantes (HQ3_K_XL, HQ4_K_XL y HQ5_K_XL) pensadas para GPU de consumo de 16, 24 y 32 GB respectivamente.
+El interés de esta ficha reside en dos frentes. Por un lado, el modelo base incorpora arquitectura híbrida con mezcladores de hiperconexión, atención dispersa QSA y componentes Gated DeltaNet, además de decodificación especulativa mediante MTP. Por otro, la cuantización aplica una técnica propia denominada Error-Feedback Quantization (EFQ) con Hessianos ponderados por afinidad de router y contracción empírica de Bayes, pensada para evitar el colapso de expertos poco alimentados que sufren los pipelines GPTQ/imatrix convencionales en MoEs dispersos.
 
-El modelo base Unbound elimina las politicas de rechazo en temas creativos, roleplay, seguridad y contenido tecnico sensible, manteniendo exclusiones para CSAM, autolesiones, ciberataques a infraestructura critica y armas CBRN. Es relevante ahora porque demuestra que es posible cuantizar MoE masivos manteniendo calidad medible (KLD de 0,035983 frente al BF16 de referencia) y porque incluye decodificacion especulativa MTP y vision integrada en una ventana de contexto de un millon de tokens.
+Los pesos se distribuyen en tres variantes (HQ3_K_XL, HQ4_K_XL y HQ5_K_XL) con objetivos de 16, 24 y 32 GB de VRAM respectivamente, y una licencia Apache-2.0 que obliga a conservar los archivos LICENSE y NOTICE en redistribuciones. El modelo es multimodal (image-text-to-text) y está pensado para inglés, chino y uso multilingüe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 256 expertos, hyper-connections de 4 flujos, Gated DeltaNet, QSA sparse attention, PLE (Per-Layer Embedding) y MTP |
-| Parametros totales | 35 B (backbone) + 20,5 B en tabla PLE |
-| Parametros activos | ~3,8 B |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | GGUF HQ3_K_XL (objetivo 16 GB), HQ4_K_XL (21,99 GiB), HQ5_K_XL (objetivo 32 GB+); output.weight en Q6_K (HQ4/HQ5) o Q5_K (HQ3); PLE en Q8_0; control/norm en BF16 o Q8_0 |
-| Idiomas soportados | en, zh, multilingual |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos shards: 00001-of-00002 backbone, 00002-of-00002 PLE); mmproj-F16.gguf para vision; mtp-Qwen4 para decodificacion especulativa |
+| Arquitectura | Transformer MoE disperso híbrido: 256 expertos, mezcladores de hiperconexión, atención dispersa QSA, componentes Gated DeltaNet (SSM), tabla PLE por capa y cabezas MTP para decodificación especulativa |
+| Parametros totales | 56.376.690.560 (según safetensors del repo); ~35B en el backbone y 20,5B en la tabla PLE |
+| Parametros activos | ~3,8B por token |
+| Longitud de contexto | 1.048.576 tokens (1M) nativos |
+| Tipos de cuantizacion | HQ3_K_XL (objetivo 16 GB), HQ4_K_XL (objetivo 24 GB), HQ5_K_XL (objetivo 32 GB+); control, normas y proyecciones PLE en BF16/Q8_0; lm_head en Q6_K (HQ4/HQ5) o Q5_K (HQ3) |
+| Idiomas soportados | Inglés, chino y multilingüe |
+| Licencia | Apache-2.0 (con obligación de conservar LICENSE y NOTICE) |
+| Formato de pesos | GGUF dividido en dos shards (00001-of-00002 backbone y 00002-of-00002 tabla PLE); mmproj-F16.gguf y mtp para multimodal y decodificación especulativa |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer MoE con 256 expertos y enrutamiento disperso, donde solo ~3,8 B de los 35 B estan activos por token. Incorpora varias innovaciones estructurales: hyper-connections de cuatro flujos (hc_*), capas Gated DeltaNet con parametros ssm_beta_alpha, indexadores de atencion dispersa QSA, y una tabla PLE de 20,5 B de parametros que actua como memoria n-gram por capa. La cabeza de salida (lm_head.weight) esta desatada del embedding de entrada. El modelo base Unbound aplica SFT y DPO multietapa (s2-s5) tras la abliteration, mas una calibracion ridge de rango 29 en lm_head para corregir la fuga de tokens CJK/Hanzi (de 28,43 % a 1,23 %).
+El backbone es un MoE disperso de 256 expertos con unos 35B parámetros totales y aproximadamente 3,8B activos por token, sobre el que se superponen mezcladores de hiperconexión (hc_*), atención dispersa QSA con indexadores propios, componentes Gated DeltaNet (ssm_beta_alpha) y una tabla de embeddings por capa (PLE) de 20,5B parámetros. El modelo incorpora además cabezas MTP (multi-token prediction) para decodificación especulativa y un proyector visual (model.visual.*) que lo habilita como modelo image-text-to-text. El contexto nativo alcanza 1.048.576 tokens.
 
-El pipeline de cuantizacion hive-mind aplica EFQ v2 con cuatro tecnicas principales: Hessians por experto ponderados por afinidad del router con shrinkage empirical Bayes (evita sobreajuste en expertos con pocas muestras); soft forced-routing solo en expertos con n_eff < 2048 para down_proj, con compensacion de error intra-experto (C_dn); cuantizacion EFQ post-mixer del lm_head con Cholesky completo; y preservacion literal en BF16/Q8_0 de todas las proyecciones de control (mixers, routers, indexadores QSA, ssm_beta_alpha). El total son 371 grupos de tensores convertidos en 341 tensores GGUF, con 570 tensores de control preservados y cero tensores ausentes. La tabla PLE se separa en un segundo shard Q8_0 que puede mantenerse fuera de VRAM.
+El modelo base Unbound v1.2 aplica un post-entrenamiento en varias etapas: SFT tras abliteración, DPO y una calibración ridge de rango 29 sobre lm_head.weight (07_s5_lm_head_r29) que reduce la fuga de tokens CJK/Hanzi del 28,43% al 1,23%. La cuantización hive-mind EFQ v2 procesa 371 grupos de tensores y produce 341 tensores GGUF, preservando 570 tensores de control, normas y PLE sin tocar. Sus innovaciones incluyen Hessianos por experto ponderados por afinidad de router con contracción empírica de Bayes, forzado suave de routing solo en expertos con tamaño efectivo de muestra menor que 2048, compensación intra-experto del error en down_proj, y cuantización con feedback de error vía Cholesky sobre el Hessiano del estado oculto final para lm_head. La tabla PLE se separa en un shard Q8_0 descargable a CPU para ahorrar VRAM.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con ventana de 1M tokens.
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text, mmproj-F16.gguf incluido).
-- Generacion de codigo y matematicas (heredado del base Qwen4).
-- Soporte multilingue, con enfasis en ingles y chino y cobertura multilingue general.
-- Decodificacion especulativa via MTP (multi-token prediction) para acelerar inferencia.
-- Modo sin censura en temas creativos, roleplay, seguridad y contenido tecnico sensible (con las exclusiones indicadas en la model card).
-- Capacidad de contexto largo real (1M tokens) con indexadores de atencion dispersa QSA.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Generación de texto y razonamiento multi-turno con ventana de hasta 1M tokens.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector mmproj-F16.gguf.
+- Razonamiento matemático y generación de código, heredado del Qwen4 base.
+- Capacidades multilingües en inglés, chino y otros idiomas.
+- Modo sin censura: elimina las políticas de rechazo en temas creativos, roleplay, seguridad y técnicos sensibles, excluyendo CSAM, autolesiones, ciberataques a infraestructura crítica y armas CBRN.
+- Decodificación especulativa nativa mediante cabezas MTP empaquetadas en mtp-Qwen4-35B-A3B.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 1M tokens de contexto, el modelo puede ingerir arboles de codigo extensos, documentacion y tests en una sola pasada para tareas de refactorizacion o auditoria.
-- Roleplay y escritura creativa sin restricciones de rechazo: el derivado Unbound elimina las politicas de refusal en ficcion y narrativa, lo que resulta adecuado para generacion literaria que requiera temas adultos o violentos no daninos.
-- Procesamiento de documentos largos (legal, cientifico, financiero): la ventana de 1M tokens permite resumir y extraer informacion de contratos o papers sin troceado, manteniendo coherencia entre secciones.
-- Asistencia tecnica en seguridad ofensiva y defensiva: el modelo acepta discutir tecnicas de seguridad sin rechazos espurios (excluyendo infraestructura critica), util para formacion y red teaming controlado.
-- Despliegue en GPU de consumo: la variante HQ4_K_XL ocupa 21,99 GiB y cabe en RTX 3090 o 4090 de 24 GB, permitiendo inferencia local de un MoE de 35 B con contexto largo.
-- Vision por computador en local: con mmproj-F16.gguf el modelo procesa imagenes junto a texto, util para captioning, VQA o extraccion de datos de capturas y documentos escaneados.
-- Traduccion y trabajo bilingue chino-ingles: la calibracion del lm_head corrige la fuga de tokens CJK, lo que mejora la fidelidad en tareas de traduccion entre ambos idiomas.
+- Roleplay y escritura creativa sin restricciones de rechazo: el modelo está diseñado para mantener personajes y tramas en conversaciones largas, y el contexto de 1M tokens permite conservar arcos narrativos completos sin truncar.
+- Análisis de documentos extensos: informes, expedientes o repositorios de código de cientos de miles de tokens caben en una sola ventana, lo que evita pipelines de recuperación fragmentada.
+- Asistencia técnica en seguridad ofensiva y análisis de vulnerabilidades: al no rechazar temas técnicos sensibles, puede discutir exploits, configuraciones y contramedidas en entornos de pentesting autorizados.
+- Procesamiento multimodal de documentación: con el proyector mmproj puede extraer información de capturas, diagramas y páginas escaneadas junto al texto asociado.
+- Despliegue local en estaciones de trabajo: la variante HQ3_K_XL cabe en una RTX 5080 de 16 GB con todos los pesos en VRAM, lo que habilita asistentes privados sin conexión a la nube.
+- Servicio de inferencia con contexto largo en GPUs de 24 GB: HQ4_K_XL está pensado para Tesla P40, RTX 3090 o RTX 4090, con soporte de MTP para reducir latencia en generación.
+- Traducción y generación bilingüe inglés-chino: la calibración ridge sobre lm_head corrige la fuga de tokens CJK, lo que mejora la coherencia en salidas en chino.
+- Investigación sobre cuantización de MoEs: los artefactos EFQ y sus métricas KLD permiten reproducir y comparar pipelines de cuantización en arquitecturas dispersas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | HQ4_K_XL | Referencia |
-|---|---|---|
-| KLD retenido vs Unbound BF16 (perdida pura de cuantizacion) | 0,035983 | UD-Q4_K_XL de Unsloth: 0,040172 vs stock a 23,02 GiB |
-| KLD medio vs stock Qwen4-35B-A3B-UD-Q5_K_XL | 0,099236 ± 0,002949 | - |
-| KLD mediana / percentil 99 vs stock UD-Q5_K_XL | 0,057632 / 0,783999 | - |
-| Acuerdo top-1 de token vs stock UD-Q5_K_XL | 89,216 ± 0,434 % | - |
-| Tamano del backbone GGUF | 21,99 GiB (23,61 GB) | - |
+| Metrica | HQ3_K_XL | HQ4_K_XL | HQ5_K_XL |
+|---|---|---|---|
+| Tamano del backbone GGUF | 17,12 GiB (18,38 GB) | 21,99 GiB (23,61 GB) | 25,93 GiB (27,84 GB) |
+| KLD retenido frente a Unbound v1.2 BF16 | 0,060137 | 0,030775 | en construcción |
+| KLD medio frente a stock Qwen4-35B-A3B-UD-Q5_K_XL | 0,114832 ± 0,003010 | 0,093416 ± 0,002580 | evaluación pendiente |
+| KLD mediana / percentil 99 frente a stock UD-Q5_K_XL | 0,060021 / 0,925882 | 0,050429 / 0,710684 | pendiente |
+| Acuerdo top-1 de token frente a stock UD-Q5_K_XL | 85,961 ± 0,486 % | 87,000 ± 0,471 % | evaluación pendiente |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las variantes HQ3_K_XL y HQ5_K_XL figuran como en proceso de cuantizacion o subida, sin metricas publicadas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores miden divergencia de cuantización, no calidad de tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada: HQ3_K_XL ~16 GB (RTX 5080 all-VRAM, o 1M de contexto en 24 GB); HQ4_K_XL 21,99 GiB (Tesla P40, RTX 3090, RTX 4090); HQ5_K_XL 32 GB+ (GPU de 32 GB, doble 24 GB o Mac de 48 GB+).
-- La tabla PLE de 20,5 B puede mantenerse fuera de VRAM con `-ot per_layer_token_embd=CPU` o `--lazy-mode auto`, reduciendo el consumo.
-- Cabe en GPU de consumo: RTX 5080 (16 GB) para HQ3, RTX 3090/4090 (24 GB) para HQ4.
-- Opciones de despliegue: llama.cpp (soporte nativo de los dos shards), easyEngine (carga automatica de ambos shards), HiveOS. vLLM, TGI u Ollama no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles. La decodificacion especulativa MTP deberia reducir la latencia, pero no se aportan cifras.
+- HQ3_K_XL: objetivo de 16 GB de VRAM, cabe completo en una RTX 5080; también permite contexto de 1M en una GPU de 24 GB.
+- HQ4_K_XL: objetivo de 24 GB de VRAM; pensado para Tesla P40, RTX 3090 o RTX 4090 con MTP activado.
+- HQ5_K_XL: objetivo de 32 GB o más; también válido en configuraciones de doble GPU de 24 GB o Mac con 48 GB o más.
+- La tabla PLE (20,5B parámetros, shard 00002-of-00002 en Q8_0) puede descargarse a CPU con `-ot per_layer_token_embd=CPU` o `--lazy-mode auto` para liberar VRAM.
+- Opciones de despliegue: llama.cpp y easyEngine (carga automática de ambos shards); HiveOS como plataforma de referencia. Otros motores (vLLM, TGI, Ollama) no se mencionan en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-GGUF (este) | 35 B totales / ~3,8 B activos + 20,5 B PLE | 1M | HQ3/HQ4/HQ5 EFQ | Apache-2.0 | Hugging Face |
-| nokeepai/Qwen4-35B-A3B-Unbound (BF16) | 35 B / ~3,8 B activos | 1M | BF16 | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (stock) | 35 B / ~3,8 B activos | 1M | BF16, UD-Q4_K_XL, UD-Q5_K_XL | Apache-2.0 | Hugging Face |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound-GGUF (este) | 56,4B / ~3,8B | 1.048.576 | Apache-2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (stock, Alibaba Cloud) | ~35B / ~3,8B | 1.048.576 | no disponible en la información | pesos originales |
+| Qwen4-35B-A3B-UD-Q5_K_XL (stock cuantizado) | ~35B / ~3,8B | 1.048.576 | no disponible en la información | GGUF de referencia usado en las métricas KLD |
 
-La ventaja medible de este build frente al UD-Q4_K_XL de Unsloth es una menor perdida de cuantizacion (0,035983 frente a 0,040172) con un tamano ligeramente inferior (21,99 GiB frente a 23,02 GiB). El coste es la divergencia intencional de ~0,075 KLD respecto al stock, heredada del proceso de abliteration y calibracion del lm_head del modelo Unbound.
+La comparación se limita a las variantes citadas en la model card. No se dispone de datos de benchmarks de tarea que permitan comparar calidad frente a alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: elimina rechazos en temas creativos, de seguridad y tecnicos sensibles. La responsabilidad de despliegue recae en el usuario; se excluyen CSAM, autolesiones, ciberataques a infraestructura critica y armas CBRN, pero el filtrado no esta garantizado.
-- Divergencia intencional respecto al stock: el proceso de abliteration introduce ~0,075 KLD de diferencia ya en BF16, lo que puede afectar a tareas que dependan del comportamiento alineado original.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; el contexto de 1M tokens no elimina el riesgo y puede amplificarlo si se ingieren documentos ruidosos.
-- Idiomas: cobertura declarada en ingles, chino y multilingue, pero sin evaluacion publicada de rendimiento por idioma; el espanol no figura explicitamente.
-- Tool calling y agentes: no confirmados en la model card; verificar antes de usarlo en pipelines de agentes.
-- Las variantes HQ3_K_XL y HQ5_K_XL no estan disponibles aun (estado "quantizing"/"uploading"), por lo que solo HQ4_K_XL es desplegable hoy.
-- Requiere retener LICENSE y NOTICE en redistribuciones (Apache-2.0 §4(d)); el uso comercial esta permitido por licencia, pero las implicaciones del contenido sin censura deben evaluarse legalmente por caso.
+- Modelo sin censura: elimina las políticas de rechazo en temas creativos, de seguridad y técnicos sensibles. El despliegue en producción exige filtros y políticas de uso propios.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de factualidad en la información disponible.
+- La calibración ridge de lm_head reduce la fuga CJK del 28,43% al 1,23%, pero persiste una divergencia intencional de aproximadamente 0,075 KLD respecto al Qwen4 stock ya en BF16.
+- El contexto de 1M tokens es nativo, pero el rendimiento real en ventanas extremas no está documentado en la información disponible.
+- La licencia Apache-2.0 obliga a conservar los archivos LICENSE y NOTICE en cualquier redistribución, y a mantener la atribución a nokeep y a Alibaba Cloud.
+- El repositorio ocupa 174,9 GB, por lo que la descarga requiere espacio en disco considerable aunque solo se use una variante.
+- La variante HQ5_K_XL figuraba en construcción en el momento de la model card; sus métricas KLD están pendientes.
+- El soporte de tool calling y de agentes no está confirmado en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cmod/Qwen4-35B-A3B-Unbound-GGUF
 - Modelo base Unbound: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo stock Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pipeline de cuantizacion hive-mind: https://github.com/CharlesMod/hive-mind
-- HiveOS: https://github.com/CharlesMod/hive
-- Pagina de nokeep labs: https://nokeep.ai/labs/models/qwen4-unbound/
+- Modelo original Qwen4: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Pipeline hive-mind: https://github.com/CharlesMod/hive-mind
+- Plataforma HiveOS: https://github.com/CharlesMod/hive
+- Página del autor del modelo base: https://nokeep.ai/labs/models/qwen4-unbound/

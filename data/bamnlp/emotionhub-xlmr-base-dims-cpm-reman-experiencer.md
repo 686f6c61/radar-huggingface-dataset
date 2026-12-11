@@ -2,98 +2,92 @@
 
 ## Resumen
 
-CPM-REMAN (experiencer) es un modelo de clasificación de texto multietiqueta especializado en el análisis de dimensiones emocionales según el Component Process Model (CPM) de Scherer. Lo desarrolla el grupo bamnlp y se distribuye a través de emotionanalysis.de. Se trata de un fine-tuning de FacebookAI/xlm-roberta-base sobre un único corpus anotado, el trabajo de Casel, Heindl y Klinger (2021) presentado en KONVENS, que modela la emoción como un proceso con componentes cognitivos, neurofisiológicos, motivacionales, de expresión motora y de sentimiento subjetivo.
+CPM-REMAN (experiencer) es un modelo de clasificación de texto derivado de FacebookAI/xlm-roberta-base, publicado por el grupo bamnlp y vinculado al ecosistema emotionanalysis.de. Su tarea no es la detección de emociones discretas (alegría, miedo, ira), sino la estimación de las cinco dimensiones del Component Process Model (CPM) de Scherer: componente cognitivo, neurofisiológico, motivacional, expresión motora y sentimiento subjetivo. Cada dimensión se devuelve como una probabilidad en el rango 0..1, de modo que el modelo produce un perfil multidimensional por texto en lugar de una única etiqueta.
 
-El modelo no genera texto: es un clasificador que produce, para cada texto de entrada, un vector de probabilidades en el rango 0..1 sobre cada una de las dimensiones emocionales del CPM. La arquitectura subyacente es un transformer encoder XLM-RoBERTa base con 278 millones de parámetros, sobre el que se añaden cabezas lineales específicas por tarea que operan sobre el estado oculto del primer token. El contexto de entrada está limitado a 256 tokens según el ejemplo de uso de la model card.
+El modelo se ha afinado sobre un único corpus, el CPM-REMAN en su variante "experiencer" (Casel, Heindl y Klinger, KONVENS 2021), que anota relatos emocionales desde la perspectiva de quien experimenta la emoción. Con 278 millones de parámetros, arquitectura XLM-RoBERTa base y ventana de 256 tokens en el ejemplo de uso, es un modelo pequeño y ligero, pensado para investigación en análisis emocional fino y para integrarse como componente en pipelines de NLP.
 
-Su relevancia es acotada y muy específica: sirve como componente de análisis emocional fino en pipelines de investigación en psicología computacional y NLP afectivo, no como modelo de propósito general. El rendimiento reportado es moderado (Pearson r de 0,587 en las dimensiones valoradas y macro-F1 equivalente en las binarias), y el entrenamiento se realizó con una sola semilla (seed 13) sobre un único corpus, lo que limita su generalización.
+Su relevancia actual es acotada pero específica: cubre una necesidad poco atendida (descomposición dimensional de la emoción según el CPM) y lo hace sobre una base multilingüe preentrenada, aunque el ajuste se limita al inglés. La licencia CC BY 4.0 y el formato safetensors estándar facilitan su reutilización, siempre citando los trabajos del corpus.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabezas lineales de clasificación multietiqueta |
+| Arquitectura | Transformer encoder (XLM-RoBERTa base) con cabezas de clasificación lineales adicionales |
 | Parametros totales | 278.044.417 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (según el ejemplo de uso de la model card; el máximo nativo de XLM-R base es 512) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | 512 tokens en XLM-RoBERTa base; el ejemplo de uso trunca a 256 tokens |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin versiones GGUF/ONNX publicadas) |
 | Idiomas soportados | en (inglés) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (modelo base) y heads.pt (cabezas de salida en PyTorch) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | safetensors (modelo) y heads.pt (cabezas en PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de XLM-RoBERTa base, un transformer encoder de 278 millones de parámetros preentrenado de forma multilingüe. Sobre ese backbone se añaden, para cada tarea de clasificación, cabezas compuestas por dropout (0,1), una capa lineal de tamaño oculto a tamaño oculto, activación tanh, otro dropout (0,1) y una capa lineal final al número de dimensiones de la tarea. Las predicciones se calculan sobre el estado oculto de la última capa correspondiente al primer token y se pasan por una sigmoide para obtener valores en 0..1.
+La base es XLM-RoBERTa base, un transformer encoder de 12 capas y 768 dimensiones de estado oculto, preentrenado de forma multilingüe sobre corpus web. Sobre la representación del primer token (hidden state de la última capa, posición 0) se aplican cabezas específicas por tarea: para cada tarea definida en `card.json` se construye una red secuencial de dropout 0.1, capa lineal de 768 a 768, activación tanh, dropout 0.1 y capa lineal final del tamaño del número de dimensiones de esa tarea. Las salidas se pasan por sigmoide y quedan en 0..1.
 
-El fine-tuning se realizó exclusivamente sobre el corpus CPM-REMAN (experiencer) de Casel, Heindl y Klinger (2021), con una única semilla (seed 13). No se documenta en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un clasificador de este tipo). Tampoco se detallan estrategias de aumento de datos ni validación cruzada. La innovación técnica es la descomposición de la emoción en las cinco componentes del CPM en lugar de una clasificación categórica plana.
+El ajuste se realizó exclusivamente sobre el corpus CPM-REMAN (experiencer) con semilla 13, según indica la model card. No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO (poco probables en un modelo de clasificación de este tipo). La innovación técnica destacable es el diseño de cabezas separadas cargadas desde `heads.pt`, que permite añadir o sustituir tareas de anotación sin reentrenar el encoder.
 
 ## Capacidades
 
-- Clasificación multietiqueta de dimensiones emocionales: componentes cognitivo, neurofisiológico, motivacional, de expresión motora y de sentimiento subjetivo.
-- Salidas de probabilidad en el rango 0..1 para cada dimensión, interpretables como grado de presencia.
-- Procesamiento de texto en inglés con truncamiento a 256 tokens.
-- Inferencia por lotes (batch) mediante tokenizer con padding y truncation.
-- Integración con la librería transformers y con text-embeddings-inference (según tags del repo).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades de generación de texto, visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al inglés pese a partir de un backbone multilingüe.
+- Clasificación multi-etiqueta de dimensiones emocionales del CPM: cognitive, neurophysiological, motivational, motor_expression y subjective_feeling, todas como probabilidades en 0..1.
+- Producción de un perfil emocional multidimensional por texto, en lugar de una etiqueta única.
+- Procesamiento de texto en inglés (único idioma declarado).
+- Inferencia sobre la representación del primer token, lo que hace el coste computacional proporcional a la longitud del texto de entrada (hasta el límite de truncado).
+- Compatible con la librería transformers y con text-embeddings-inference según los tags del repositorio.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Análisis de diarios personales o textos autobiográficos: el modelo descompone cada entrada en las cinco componentes del CPM, permitiendo estudiar la evolución del componente cognitivo frente al motivacional a lo largo del tiempo en corpus de investigación psicológica.
-- Investigación en psicología computacional: como instrumento de anotación automática de corpus emocionales siguiendo el marco teórico de Scherer, sustituyendo o complementando la anotación manual en estudios a gran escala.
-- Análisis de reseñas y opiniones con granularidad fina: en lugar de clasificar en positivo/negativo, el modelo distingue si la emoción expresada es predominantemente cognitiva (evaluaciones) o de sentimiento subjetivo (experiencia afectiva), útil en estudios de experiencia de usuario.
-- Detección de matices afectivos en narrativas clínicas: procesamiento de relatos de pacientes en inglés para extraer componentes emocionales estructurados que alimenten variables de investigación, siempre con supervisión humana y sin uso diagnóstico directo.
-- Filtrado y priorización de corpus: uso del modelo como primera pasada para seleccionar textos con alta probabilidad en una dimensión concreta (por ejemplo, expresión motora) antes de una revisión manual más costosa.
-- Componente en pipelines de NLP afectivo: integración como etapa de extracción de features emocionales dentro de sistemas mayores de análisis de texto, aprovechando su naturaleza de clasificador ligero (0,6 GB de repo) y su compatibilidad con text-embeddings-inference.
-- Análisis comparativo de corpus literarios o periodísticos: medir la distribución de componentes emocionales entre distintos géneros o autores en inglés, con la cautela de que el modelo solo fue entrenado en un corpus concreto.
+- Análisis de testimonios y relatos personales: el modelo descompone un texto narrativo en sus componentes cognitivo, fisiológico, motivacional, expresivo y subjetivo, útil para psicología computacional y estudios de emoción en corpus narrativos.
+- Investigación en el Component Process Model: permite replicar o extender los experimentos de Casel et al. (2021) sobre nuevos corpus en inglés, con una salida alineada con la anotación original.
+- Moderación de contenido sensible con matiz emocional: en lugar de detectar solo "negatividad", se puede observar qué componente (p. ej. motivacional o neurofisiológico) se dispara, lo que ayuda a priorizar revisiones humanas.
+- Enriquecimiento de datasets para entrenamiento: generar etiquetas dimensionales débiles sobre grandes volúmenes de texto en inglés que después se filtran o revisan, aprovechando el bajo coste de un encoder de 278 M de parámetros.
+- Análisis de experiencia de usuario en encuestas abiertas: procesar respuestas textuales y agregar perfiles CPM por segmento de usuarios para detectar diferencias en la vivencia emocional del producto.
+- Componente en pipelines de NLP más amplios: al ser un clasificador de 0,6 GB, puede ejecutarse en CPU o en GPU de gama baja junto a otros modelos, sirviendo como capa de análisis emocional fina antes de un generador o de un sistema de recomendación.
 
 ## Benchmarks y rendimiento
 
+La model card reporta una única métrica de validación agregada: 0,587, calculada como Pearson r para las dimensiones valoradas y macro-F1 para las de tipo sí/no. No se han publicado resultados desglosados por dimensión ni comparaciones con otros modelos en la información disponible.
+
 | Metrica | Valor |
 |---|---|
-| Pearson r (dimensiones valoradas) | 0,587 |
-| Macro-F1 (dimensiones sí/no) | 0,587 |
-| Score de validación global (cpm) | 0,587 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un clasificador y no de un modelo generativo. El único dato de rendimiento es el score de validación reportado en la model card.
+| Validacion agregada (Pearson r / macro-F1) | 0.587 |
+| Desglose por dimension | no disponible |
+| Comparacion con otros modelos | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB (278 M parámetros × 4 bytes) más el overhead de activaciones, lo que sitúa el consumo real en torno a 1,5-2 GB para lotes pequeños.
-- En fp16: aproximadamente 0,6 GB de pesos, con consumo total inferior a 1 GB para lotes pequeños.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; RTX 3060, RTX 4060, RTX 4090, así como A100 o H100 para despliegues de alto throughput.
-- Cabe holgadamente en GPU consumer e incluso en CPU para inferencia de baja frecuencia.
-- Opciones de despliegue: transformers (PyTorch), text-embeddings-inference (según tags), y potencialmente ONNX o TorchScript previa conversión (no documentada en la información disponible).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera un throughput alto en GPU, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB solo para pesos (278 M × 4 bytes), más activaciones; en la práctica cabe holgadamente en 2-4 GB.
+- En fp16 o bf16 el modelo ocupa alrededor de 0,55 GB de pesos, por lo que es viable en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU para lotes pequeños.
+- GPU recomendadas: no requiere GPU dedicada; para throughput alto se recomienda una A10, L4, A100 o H100 con batching.
+- Despliegue: transformers (vía AutoModelForSequenceClassification), text-embeddings-inference según los tags, y potencialmente ONNX si se exporta (no se publica versión ONNX).
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo, se espera un throughput alto en GPU y aceptable en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CPM-REMAN (experiencer) | 278 M | 256 tokens | Clasificación de dimensiones CPM | CC BY 4.0 | Hugging Face (bamnlp) |
-| XLM-RoBERTa base (original) | 278 M | 512 tokens | Masked LM / backbone | MIT | Hugging Face (FacebookAI) |
-| Modelos de emoción categórica basados en RoBERTa | ~125-355 M | 512 tokens | Clasificación de emociones (Ekman, GoEmotions) | variable | Hugging Face |
+| bamnlp/emotionhub-xlmr-base-dims-cpm-reman-experiencer | 278 M | 512 | Dimensiones CPM (multi-etiqueta) | CC BY 4.0 | Hugging Face |
+| FacebookAI/xlm-roberta-base | 278 M | 512 | Modelo base multilingüe | MIT | Hugging Face |
+| Modelos de emoción discreta tipo GoEmotions (p. ej. roberta-base-go_emotions) | ~125 M | 512 | Etiquetas discretas de emoción | MIT / según variante | Hugging Face |
 
-La comparación con alternativas de la misma categoría es limitada: no se dispone en la información proporcionada de otros modelos que implementen específicamente el Component Process Model de Scherer. Frente a clasificadores de emoción categórica convencionales, CPM-REMAN ofrece una descomposición teóricamente fundamentada pero con un rendimiento de validación moderado (0,587) y entrenado sobre un solo corpus, lo que reduce su robustez frente a alternativas entrenadas con datasets más amplios como GoEmotions. Los datos de rendimiento de los modelos comparables no están disponibles en la información proporcionada.
+La comparación con clasificadores de emoción discreta es solo orientativa: CPM-REMAN no compite en la misma tarea, sino que ofrece una descomposición dimensional basada en teoría psicológica. No se dispone de comparaciones directas de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un único corpus (CPM-REMAN, Casel et al. 2021) y con una sola semilla (seed 13): la generalización a otros dominios, géneros o registros no está validada.
-- Rendimiento de validación moderado (Pearson r / macro-F1 de 0,587): las predicciones tienen margen de error considerable y no deben usarse como única fuente en decisiones sensibles.
-- Solo inglés: aunque el backbone XLM-R es multilingüe, el fine-tuning se realizó únicamente en inglés y el comportamiento en otros idiomas no está documentado.
-- Contexto limitado a 256 tokens en el ejemplo de uso: textos más largos se truncan, perdiendo información emocional del resto del documento.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de predicciones espurias o sobreconfiadas en textos fuera de distribución.
-- Sesgos potenciales derivados del corpus de entrenamiento (anotadores, dominio, demografía) no documentados en la información disponible.
-- Licencia CC BY 4.0: permite uso comercial con atribución, pero exige citar los papers del corpus de entrenamiento según indica la model card.
-- No apto para uso clínico o diagnóstico: es una herramienta de investigación, no un instrumento validado psicológicamente.
-- Requiere cargar por separado el modelo base (safetensors) y las cabezas (heads.pt) con el código de la model card, lo que añade complejidad de integración frente a un pipeline estándar.
-- Popularidad muy baja (2 descargas, 0 likes en el momento de la consulta): escasa validación por parte de la comunidad.
+- Entrenado sobre un único corpus (CPM-REMAN, variante experiencer), lo que limita la generalización a otros dominios y registros.
+- Solo inglés: aunque la base XLM-RoBERTa es multilingüe, el ajuste se declara únicamente para en.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de calibración deficiente: las probabilidades de las cabezas pueden no estar bien calibradas fuera de la distribución de entrenamiento.
+- El score de validación agregado (0,587) es moderado y mezcla dos métricas distintas; no debe interpretarse como precisión global.
+- La licencia CC BY 4.0 exige atribución; además, la model card pide citar los papers del corpus de entrenamiento.
+- El uso requiere cargar manualmente `heads.pt` y reconstruir las cabezas; un uso descuidado de AutoModelForSequenceClassification sin las cabezas produciría salidas sin sentido.
+- No hay información publicada sobre sesgos demográficos o culturales del corpus; al tratarse de anotaciones humanas sobre emoción, es esperable sesgo del anotador y del dominio original.
+- No apta para diagnóstico clínico ni para inferir estados emocionales reales de personas; es una herramienta de investigación sobre texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bamnlp/emotionhub-xlmr-base-dims-cpm-reman-experiencer
-- Modelo base XLM-RoBERTa: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Paper del corpus de entrenamiento: Casel, Heindl, Klinger (2021). Emotion Recognition under Consideration of the Emotion Component Process Model. KONVENS.
-- Sitio del proyecto: https://emotionanalysis.de
-- Repositorio de modelos del grupo: https://huggingface.co/bamnlp
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Paper del corpus (Casel, Heindl, Klinger, 2021, KONVENS): https://aclanthology.org/2021.konvens-1.5/
+- Datasets en formato unificado: https://www.emotionanalysis.de/datasets/#cpm-reman@experiencer
+- Portal del proyecto: https://www.emotionanalysis.de/

@@ -2,55 +2,50 @@
 
 ## Resumen
 
-`gaozijun/he2st-fullpanel-6k` es un modelo publicado en Hugging Face por el usuario gaozijun, orientado a histopatología y transcriptómica espacial. Las etiquetas del repositorio (`histopathology`, `spatial-transcriptomics`, `xenium`, `single-cell`) sitúan el modelo en el ámbito de la predicción de expresión génica a partir de imágenes de tejido, un problema habitual en patología computacional: obtener un perfil transcriptómico virtual a partir de una tinción H&E sin necesidad de secuenciación espacial. El nombre del repositorio sugiere un mapeo H&E a transcriptómica espacial (`he2st`) con panel completo (`fullpanel`) y un panel de aproximadamente 6000 genes (`6k`), si bien esta interpretación no está confirmada por documentación oficial en la información disponible.
+he2st-fullpanel-6k es un modelo de aprendizaje profundo desarrollado por el usuario gaozijun y publicado en Hugging Face, orientado a la prediccion de expresion genica a partir de imagenes de histopatologia (tarea conocida como H&E-to-ST, es decir, de tincion hematoxilina-eosina a transcriptomica espacial). El modelo se ha entrenado sobre datos de la plataforma Xenium y su nombre sugiere un panel completo ("fullpanel") con una ventana de contexto de 6.000 genes o spots, si bien esta informacion no se detalla en la model card disponible.
 
-El modelo tiene 795.550.833 parámetros (dato real extraído del fichero safetensors), lo que lo sitúa en la categoría de ~0,8 mil millones de parámetros, y el repositorio ocupa 3,2 GB. Se distribuye en formato safetensors bajo PyTorch y con licencia marcada como `other`. El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos.
+Con aproximadamente 795,5 millones de parametros, se trata de un modelo de tamano medio dentro de la categoria de modelos biologicos multimodales. Su relevancia actual radica en el creciente interes por inferir perfiles transcriptomicos espaciales sin necesidad de realizar el costoso ensayo experimental, lo que podria abaratar y acelerar estudios de investigacion en cancer y biologia de tejidos.
 
-La relevancia actual del modelo radica en el interés creciente por los métodos de transcriptómica espacial virtual, que permiten reutilizar grandes archivos de imágenes histológicas ya digitalizadas para inferir expresión génica. No obstante, el repositorio no incluye en la información disponible tarjeta de modelo detallada, resultados de evaluación ni documentación de entrenamiento, por lo que su evaluación rigurosa requiere acceso al repositorio y revisión de los términos de uso.
+La informacion publica es muy limitada: no se especifican la arquitectura exacta, los datos de entrenamiento, los idiomas (no aplica en sentido estricto) ni los resultados de benchmarks. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. Esta ficha se ha redactado exclusivamente con los metadatos disponibles y marca como "no disponible" todo aquello que no se ha podido verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se documenta en la informacion proporcionada) |
-| Parametros totales | 795.550.833 (~795,5 M), dato real del fichero safetensors |
-| Parametros activos | no aplica (no se documenta que sea un modelo MoE) |
-| Longitud de contexto | no disponible; no aplica a un modelo de imagen/transcriptomica |
-| Tipos de cuantizacion | no documentados; el tamano del repo (3,2 GB) es coherente con pesos en fp32 (795,5 M x 4 bytes ≈ 3,18 GB) |
-| Idiomas soportados | no aplica (modelo no linguistico segun sus etiquetas) |
-| Licencia | other (condiciones no detalladas en la informacion disponible) |
+| Arquitectura | no disponible (probablemente red neuronal profunda para vision y regresion genica; no confirmado) |
+| Parametros totales | 795.550.833 |
+| Parametros activos | no aplica (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (el sufijo "6k" podria referirse a 6.000 genes o spots, no confirmado) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo biologico, no linguistico) |
+| Licencia | other (requiere aceptar condiciones; acceso gated) |
 | Formato de pesos | safetensors (libreria pytorch) |
-
-Otros datos del repositorio: tamano de 3,2 GB, acceso restringido (gated), 0 descargas y 0 likes en el momento de la consulta, creado el 2026-10-21 y actualizado el 2026-10-21.
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura en la documentacion proporcionada. Las etiquetas del repositorio (`pytorch`, `histopathology`, `spatial-transcriptomics`, `xenium`, `single-cell`) y el nombre `he2st` apuntan a un modelo multimodal que relaciona imagenes de tejido teñido con perfiles de expresion genica, y el volumen de parametros (~795 M) es compatible con un codificador de imagen de tipo Vision Transformer acompanado de cabezas de regresion, pero esta descripcion es una hipotesis por analogia con la literatura del area y no un dato confirmado del repositorio.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo. Los tags de Hugging Face indican que esta construido con PyTorch y que los pesos se almacenan en formato safetensors. El nombre del repositorio y los tags (histopathology, spatial-transcriptomics, xenium, single-cell) apuntan a un modelo multimodal que toma imagenes de tejido teñido con H&E como entrada y produce como salida un perfil de expresion genica, presumiblemente sobre un panel de genes de la plataforma Xenium de 10x Genomics.
 
-Tampoco se dispone de informacion sobre el numero de tokens o muestras de entrenamiento, la composicion del dataset, la procedencia de las imagenes (por ejemplo, si son capturas Xenium u otra plataforma de transcriptomica espacial), ni sobre si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO, que por otra parte no son habituales en este tipo de modelos de regresion. No se han identificado innovaciones tecnicas documentadas (atencion lineal, decodificacion especulativa, destilacion u otras) en la informacion disponible.
+El numero de parametros (795,5 millones) es consistente con un encoder visual de tamano medio (por ejemplo, una variante de ViT o ResNet) combinado con una cabeza de regresion o decodificador genico. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste fino supervisado o RLHF/DPO. Tampoco se documentan innovaciones tecnicas como atencion lineal o decodificacion especulativa. Toda esta informacion debe considerarse "no disponible".
 
 ## Capacidades
 
-- Prediccion de expresion genica a partir de imagenes histologicas: la combinacion de etiquetas `histopathology` y `spatial-transcriptomics` sugiere la inferencia de perfiles de expresion sobre imagenes de tejido, aunque no se detalla el formato de entrada y salida.
-- Cobertura de panel completo: la etiqueta `fullpanel` y el sufijo `6k` apuntan a un panel de genes amplio (posiblemente en torno a 6000 genes), sin confirmacion documental.
-- Datos de tipo Xenium y single-cell: las etiquetas `xenium` y `single-cell` indican que el modelo se ha desarrollado en el contexto de plataformas de transcriptomica espacial de resolucion subcelular y de datos de celula unica.
-- Generacion de texto: no disponible; no hay indicios de que el modelo sea linguistico.
-- Razonamiento, codigo y matematicas: no disponible; no es el proposito declarado del modelo.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales (modo thinking, vision, audio): vision segun las etiquetas; no se documenta ningun modo de razonamiento explicito ni capacidades de audio.
+- Prediccion de expresion genica espacial a partir de imagenes de histopatologia H&E (inferencia de transcriptomica espacial).
+- Modelado de datos de single-cell y de la plataforma Xenium, segun los tags del repositorio.
+- Procesamiento de imagenes de tejido (histopatologia) como entrada multimodal.
+- Generacion de perfiles de expresion sobre un panel genetico amplio ("fullpanel", presumiblemente el panel completo de Xenium).
+- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se ha documentado capacidad multilingue (no aplica a un modelo biologico).
+- No se ha documentado modo de razonamiento (thinking), vision general, audio ni otras capacidades fuera del dominio histopatologico.
 
 ## Casos de uso
 
-- Transcriptomica espacial virtual en archivos historicos: dado un corte teñido con H&E ya digitalizado, el modelo permitiria estimar un perfil de expresion genica sin realizar el ensayo de secuenciacion espacial, lo que abarata estudios retrospectivos sobre biobancos.
-- Descubrimiento de biomarcadores: al generar perfiles de expresion virtuales sobre cohortes amplias de laminas, se pueden buscar asociaciones entre morfologia del tejido y genes de interes sin coste de reactivos por muestra.
-- Priorizacion de muestras para secuenciacion: usar la prediccion del modelo como cribado previo para seleccionar que laminas merece la pena enviar a un ensayo Xenium o de secuenciacion espacial real.
-- Control de calidad y armonizacion de cohortes: comparar la expresion predicha con la observada para detectar laminas anomalas, artefactos de tincion o desviaciones de lote entre centros.
-- Preentrenamiento de codificadores de patologia: reutilizar el modelo como extractor de caracteristicas morfologicas en tareas posteriores de clasificacion de subtipos tumorales, grading o prediccion de supervivencia.
-- Investigacion en biologia del microambiente tumoral: analizar la relacion entre morfologia del estroma y programas de expresion genica en regiones concretas del tejido.
-- Aumento de datos para entrenamiento de otros modelos: generar pares imagen-perfil sinteticos o aumentados para robustecer pipelines de aprendizaje en patologia computacional.
-- Docencia y prototipado: escenarios de laboratorio seco para explorar la relacion morfologia-transcriptoma sin acceso a plataformas de secuenciacion espacial.
+- Investigacion en cancer: inferir la expresion genica espacial de muestras de tejido tumoral a partir de imagenes H&E ya disponibles en biobancos, evitando el coste del ensayo Xenium y permitiendo reanalizar cohortes historicas.
+- Descubrimiento de biomarcadores: correlacionar patrones morfologicos observados por patologos con programas de expresion genica inferidos, para identificar firmas asociadas a subtipos tumorales.
+- Priorizacion de experimentos: usar las predicciones del modelo como cribado previo para decidir en que muestras merece la pena realizar transcriptomica espacial real, reduciendo costes experimentales.
+- Analisis retrospectivo de cohortes: aplicar el modelo a imagenes de patologia archivadas para generar perfiles transcriptomicos virtuales y estudiar su asociacion con desenlaces clinicos.
+- Investigacion en biologia del desarrollo y de tejidos: mapear la organizacion espacial de tipos celulares en secciones histologicas sin necesidad de datos de secuenciacion.
+- Docencia y validacion metodologica: emplear el modelo como referencia en estudios que comparan metodos de inferencia de transcriptomica espacial a partir de morfologia.
+- Integracion en pipelines de patologia computacional: combinar las predicciones con modelos de segmentacion o clasificacion de tejidos para enriquecer el analisis morfologico con informacion molecular inferida.
 
 ## Benchmarks y rendimiento
 
@@ -58,34 +53,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,2 GB en fp32 (tamano del repo), en torno a 1,6 GB en fp16 y unos 0,8 GB en int8, asumiendo que la conversion sea viable; son estimaciones aritmeticas a partir del numero de parametros, no medidas publicadas.
-- GPU recomendadas: el modelo cabe con holgura en GPUs de consumo; una RTX 4090, RTX 3090, RTX 4080 o incluso una RTX 3060 de 12 GB deberian ser suficientes para inferencia en fp32 o fp16. Para procesar lotes grandes de laminas de resolucion completa (WSI) el cuello de botella sera la memoria para teselas y el almacenamiento, no los pesos.
-- Cabe en GPU de consumo: si, segun el calculo anterior; no se dispone de mediciones reales de consumo en produccion.
-- Opciones de despliegue: no documentadas en el repositorio. Al ser un modelo PyTorch en safetensors, el uso previsible es mediante `transformers` (si existe integracion), carga directa con PyTorch o exportacion a ONNX; no hay informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI, que en principio no aplican a un modelo de imagen y regresion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 795,5 millones de parametros, en precision FP16 se requieren aproximadamente 1,6 GB solo para los pesos; en FP32, unos 3,2 GB. A esto hay que sumar la memoria para las activaciones y el procesamiento de imagenes de tejido, que puede elevar el consumo total a varios GB adicionales segun el tamano de las imagenes y el batch.
+- GPU recomendadas: una GPU consumer de gama alta (RTX 3090, RTX 4090 con 24 GB) deberia ser suficiente para inferencia en FP16. Para entrenamiento o lotes grandes se recomendarian A100 (40/80 GB) o H100.
+- Cabe en GPU consumer: si, previsiblemente en RTX 3090, RTX 4090 y GPUs con 16 GB o mas, aunque el consumo real depende de las activaciones y del preprocesado de imagenes (no verificado).
+- Opciones de despliegue: al ser un modelo PyTorch con pesos safetensors, puede cargarse con la libreria transformers o directamente con PyTorch. No se ha verificado compatibilidad con vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje y no a este tipo de modelo biologico.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada, ni de resultados del propio modelo que permitan establecer una comparacion cuantitativa. La comparacion con alternativas del area de transcriptomica espacial virtual requeriria identificar publicaciones y pesos de referencia, datos que no se han podido obtener en la busqueda realizada.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gaozijun/he2st-fullpanel-6k | 795,5 M | no aplica | no disponible | other | Hugging Face, gated |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Existen en la literatura modelos de inferencia de transcriptomica espacial a partir de H&E (por ejemplo, enfoques basados en transformers o en redes generativas), pero no se han podido verificar sus especificaciones ni compararlas con he2st-fullpanel-6k sin datos publicados. Por tanto, la comparativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia de documentacion: no hay tarjeta de modelo detallada, ni descripcion de arquitectura, datos de entrenamiento o metodologia de evaluacion en la informacion disponible; esto impide validar el comportamiento del modelo antes de usarlo.
-- Riesgo de sobreajuste a la plataforma: las etiquetas mencionan Xenium y single-cell, de modo que la prediccion podria degradarse en laminas teñidas con protocolos distintos, escaneres diferentes o tejidos no representados en el entrenamiento.
-- Sesgo de dominio: cualquier modelo entrenado con un conjunto limitado de tejidos u hospitales puede fallar en poblaciones, tinciones o tipos histologicos poco frecuentes.
-- Riesgo de predicciones plausibles pero incorrectas: en un modelo de regresion de expresion genica, la salida puede ser numericamente coherente y biologicamente falsa; no debe usarse con fines clinicos o diagnosticos sin validacion experimental.
-- Licencia `other`: las condiciones de uso comercial, redistribucion y uso derivado no estan detalladas en la informacion disponible y deben revisarse en el repositorio antes de cualquier despliegue en produccion.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la integracion automatizada en pipelines.
-- Idiomas: no aplica, al no tratarse de un modelo linguistico; no debe esperarse soporte de texto.
-- Ausencia de benchmarks: sin metricas publicadas no es posible afirmar calidad predictiva ni comparar con el estado del arte.
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, actualizado el mismo dia de su creacion; no hay senales de mantenimiento ni de comunidad.
+- Informacion publica muy escasa: no se documentan arquitectura, datos de entrenamiento, metricas ni limitaciones, lo que dificulta evaluar su fiabilidad.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, y la licencia "other" puede imponer restricciones adicionales para uso comercial o clinico.
+- Riesgo de predicciones inexactas: al ser un modelo de inferencia de expresion genica, sus salidas son estimaciones y no sustituyen a la medicion experimental real; no debe usarse con fines clinicos o diagnosticos sin validacion.
+- Sesgos potenciales: el modelo se ha entrenado presumiblemente con datos de Xenium y de tejidos concretos; puede generalizar mal a otras plataformas, tipos de tejido, tinciones o poblaciones no representadas.
+- Limitaciones de contexto: el sufijo "6k" sugiere una ventana limitada (probablemente 6.000 genes o spots), lo que restringe el numero de genes o regiones que puede modelar simultaneamente (no confirmado).
+- Sin soporte documentado de idiomas, tool calling ni agentes: no es un modelo de proposito general y no debe emplearse fuera de su dominio biologico.
+- Fecha de creacion inusual (2026): los metadatos indican fechas futuras, lo que puede reflejar un error de registro o un repositorio de prueba; conviene verificar la procedencia antes de usarlo en produccion.
+- Numero de descargas muy bajo (4): no hay evidencia de adopcion ni de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gaozijun/he2st-fullpanel-6k
-- La busqueda web realizada no ha devuelto enlaces relevantes al modelo (los resultados obtenidos corresponden a ChatGPT y no guardan relacion con esta ficha). No se dispone de papers, blogs, repositorios de codigo ni demos adicionales.
+- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a este modelo.

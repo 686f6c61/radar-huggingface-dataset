@@ -2,98 +2,97 @@
 
 ## Resumen
 
-El MTSK-Classifier es un modelo de clasificación de texto desarrollado por crojasc2 que asigna artículos científicos sobre la Teoría del Conocimiento Especializado del Profesor de Matemáticas (MTSK) a una de cinco categorías temáticas (T1 a T5). El modelo parte del encoder multilingüe `intfloat/multilingual-e5-large` y añade una cabeza de clasificación propia compuesta por dropout de 0,3 y una capa lineal, dando un total de 559.890.432 parámetros según los pesos en safetensors publicados en el repositorio.
+MTSK thematic classifier es un modelo de clasificación de texto desarrollado por crojasc2 que asigna investigaciones sobre el conocimiento especializado del profesorado de matemáticas (Mathematics Teacher's Specialised Knowledge, MTSK) a una de las cinco áreas temáticas de la RedMTSK (T1-T5). El modelo parte del encoder multilingüe `intfloat/multilingual-e5-large` y añade una cabeza de clasificación lineal sobre la representación del token [CLS], con un ajuste fino completo sobre un corpus etiquetado por expertos.
 
-Se trata de un modelo de nicho, orientado a la investigación en didáctica de las matemáticas y a la revisión sistemática de literatura, no a tareas generales de generación. Su relevancia radica en que automatiza una tarea de cribado bibliográfico que normalmente se realiza de forma manual, con métricas declaradas de F1 macro de 0,7776 y accuracy de 0,7966 sobre el conjunto de validación, e incluye análisis SHAP para interpretar las decisiones de clasificación.
+El problema que resuelve es muy concreto: la revisión y categorización manual de literatura científica en educación matemática es lenta y propensa a inconsistencias entre revisores. Este clasificador automatiza la asignación temática a partir de título, resumen y palabras clave, lo que permite procesar volúmenes grandes de referencias de forma reproducible. Es relevante para grupos de investigación y revisiones sistemáticas que trabajen con el marco MTSK y la producción de la RedMTSK.
 
-El entrenamiento se realizó sobre un corpus reducido de 293 artículos en español y portugués procedentes del Congreso Internacional MTSK (CIMTSK) y de revistas especializadas, con un reparto 80/20 entre entrenamiento y validación. El modelo se distribuye bajo licencia MIT y su uso requiere incluir el prefijo `query: ` en el texto de entrada, tal como exige la familia E5.
+El modelo tiene 559,9 millones de parámetros, una ventana de entrada efectiva de 128 tokens y está entrenado sobre 278 documentos en inglés, español y portugués. Su alcance es deliberadamente acotado: no es un modelo generativo ni de propósito general, sino un clasificador de cinco clases especializado en un dominio muy específico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa-large, base `intfloat/multilingual-e5-large`) con cabeza de clasificación personalizada: Dropout=0.3 + Linear |
+| Arquitectura | Transformer encoder (XLM-RoBERTa, base `intfloat/multilingual-e5-large`) con cabeza lineal de clasificación |
 | Parametros totales | 559.890.432 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens en el modelo base; el ejemplo de uso de la model card trunca a 128 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en precisión completa en safetensors) |
-| Idiomas soportados | es, pt |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (truncado en el preprocesado de entrada) |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones oficiales; al ser un encoder de 560 M es viable en FP16/INT8) |
+| Idiomas soportados | inglés, español, portugués |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tamaño del repo: 2,3 GB) |
+| Formato de pesos | safetensors (modelo) y `classifier_head.pt` (cabeza de clasificación) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de tipo XLM-RoBERTa-large (familia BERT multilingüe) con 559.890.432 parámetros, reutilizado desde `intfloat/multilingual-e5-large`. Sobre la representación del token de clasificación se añade una cabeza específica formada por dropout con probabilidad 0,3 y una capa lineal que proyecta a las cinco clases temáticas del MTSK. El texto de entrada debe construirse con el prefijo `query: ` seguido de título, resumen y palabras clave, y se trunca a 128 tokens en el ejemplo proporcionado por el autor.
+La arquitectura es un encoder transformer de tipo XLM-RoBERTa (la familia de `multilingual-e5-large`), afinado de extremo a extremo para clasificación de secuencias. La entrada se construye concatenando el prefijo `"query: "`, el título, el resumen y las palabras clave, y se trunca a 128 tokens. Sobre la salida se aplica pooling del token [CLS], un dropout de 0,3 y una capa lineal que proyecta a las cinco clases temáticas T1-T5. La cabeza se distribuye por separado en `classifier_head.pt`.
 
-Los datos de entrenamiento son 293 artículos científicos en español y portugués, procedentes del Congreso Internacional MTSK (CIMTSK) y de revistas especializadas, divididos en 80 % entrenamiento y 20 % validación. No se documenta en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de ajuste adicionales como RLHF o DPO; tampoco se menciona ninguna innovación arquitectónica más allá de la cabeza de clasificación. El autor sí documenta el uso de análisis SHAP para explicar qué tokens resultan más relevantes en cada clase, y fija la semilla SEED=7 en los experimentos reportados.
+El ajuste fino se realizó sobre 278 documentos etiquetados por expertos en tres idiomas (inglés, español y portugués). El checkpoint publicado corresponde al fold 0 de una validación cruzada estratificada de 5 particiones, con un conjunto de test reservado de 56 documentos. No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del corpus por clase ni el uso de técnicas de alineación como RLHF o DPO, algo esperable en un clasificador supervisado de este tamaño.
 
 ## Capacidades
 
-- Clasificación de texto en cinco categorías temáticas del MTSK: T1 (formación inicial de profesores), T2 (formación de formadores), T3 (MTSK en diferentes tópicos y niveles), T4 (desarrollo del MTSK) y T5 (extensiones del MTSK).
-- Procesamiento de textos académicos multilingües limitados a español y portugués.
-- Manejo de entradas compuestas por título, resumen y palabras clave concatenados en una única secuencia.
-- Interpretabilidad mediante análisis SHAP, con identificación de los tokens más relevantes por clase.
-- No dispone de generación de texto, razonamiento multi-paso, tool calling, function calling, capacidades de agente, visión ni audio: es un clasificador de secuencias puro.
-- No se documentan capacidades de decodificación especulativa ni de atención lineal, al ser un encoder bidireccional estándar.
+- Clasificación de texto multietiqueta única en cinco categorías temáticas (T1-T5) del marco RedMTSK.
+- Procesamiento de entradas compuestas por título, resumen y palabras clave en un único campo de texto.
+- Cobertura multilingüe en inglés, español y portugués, heredada del encoder E5 multilingüe.
+- Inferencia determinista de etiqueta con puntuaciones de probabilidad por clase, apta para umbrales y revisión humana.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo de razonamiento explícito (thinking mode), visión ni audio.
+- No es un modelo generativo: no produce texto libre, solo etiquetas.
 
 ## Casos de uso
 
-- Cribado bibliográfico en revisiones sistemáticas: el modelo permite clasificar automáticamente cientos de resúmenes de artículos sobre MTSK en las cinco categorías temáticas, reduciendo el trabajo manual de asignación previa a la lectura completa.
-- Catalogación de actas de congreso: integrado en el flujo de publicación del CIMTSK, puede etiquetar cada contribución por temática para construir índices y sesiones temáticas coherentes.
-- Construcción de repositorios temáticos: alimentar un buscador o una base de datos académica que filtre artículos por categoría MTSK sin intervención humana.
-- Análisis bibliométrico: cuantificar la evolución temporal de cada categoría (por ejemplo, el auge de T5 frente a T1) cruzando las predicciones con metadatos de año y revista.
-- Apoyo a la revisión por pares: sugerir un área temática al comité editorial para asignar revisores con la especialidad adecuada.
-- Anotación asistida para nuevos corpus: preetiquetar grandes volúmenes de textos en español y portugués para que un experto humano solo valide o corrija, acelerando la creación de datasets etiquetados.
-- Análisis interpretativo con SHAP: apoyar estudios metodológicos sobre qué términos lingüísticos caracterizan cada categoría temática del MTSK.
+- Revisión sistemática de literatura en educación matemática: el clasificador permite etiquetar automáticamente cientos de referencias por área temática MTSK a partir de metadatos bibliográficos, reduciendo el trabajo manual de cribado previo.
+- Construcción de bases de datos temáticas de la RedMTSK: se puede integrar en un pipeline que ingiera exportaciones BibTeX o RIS, extraiga título, resumen y palabras clave y asigne la categoría T1-T5 a cada registro.
+- Triaje previo en comités editoriales: las revistas del área pueden usar las probabilidades por clase para enrutar manuscritos hacia revisores especializados en la temática correspondiente.
+- Análisis bibliométrico de tendencias: al clasificar un corpus histórico, se pueden medir evoluciones por área temática y comparar la producción entre idiomas (inglés, español, portugués).
+- Asistencia a investigadores noveles: la etiqueta predicha sirve como orientación sobre el encuadre temático de un trabajo, siempre con validación humana posterior.
+- Filtrado y deduplicación temática en repositorios institucionales: permite agrupar tesis y artículos por área MTSK para generar vistas temáticas o recomendaciones internas.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index de la model card (métricas sobre el conjunto de validación, no verificadas de forma independiente):
+Los únicos resultados publicados en la información disponible corresponden al fold 0 de la validación cruzada estratificada de 5 particiones, sobre un conjunto de test reservado de 56 documentos:
 
-| Tarea | Metrica | Valor | Verificado |
-|---|---|---|---|
-| text-classification | F1 macro | 0,7776 | No |
-| text-classification | Accuracy | 0,7966 | No |
+| Metrica | Valor |
+|---|---|
+| Macro-F1 (fold 0, n = 56) | 0,7077 |
+| Accuracy (fold 0, n = 56) | 0,7500 |
 
-Semilla utilizada en el experimento: SEED=7. No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con otros clasificadores.
+La model card remite al artículo asociado para los resultados agregados de la validación cruzada completa. No se han publicado en la información disponible comparaciones con otros clasificadores en las mismas particiones ni resultados por clase o por idioma.
 
 ## Requisitos de hardware
 
-- Peso de los parámetros: aproximadamente 2,24 GB en fp32 (coincide con el tamaño de 2,3 GB del repositorio), unos 1,12 GB en fp16/bf16 y unos 0,56 GB en int8.
-- VRAM estimada para inferencia: en torno a 1,5-2 GB en fp16 y 3 GB en fp32, incluyendo activaciones para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; sirven desde una GTX 1650 o RTX 3050 hasta una RTX 4090, A100 o H100. No requiere GPU de centro de datos.
-- Cabe holgadamente en GPU de consumo: sí, en cualquier modelo con 4 GB o más de VRAM.
-- Inferencia en CPU: viable por el tamaño del modelo, aunque con mayor latencia que en GPU.
-- Opciones de despliegue: `transformers` (AutoTokenizer y AutoModel con la cabeza de clasificación), exportación a ONNX u ONNX Runtime, Optimum, TorchScript y despliegue con Hugging Face Text Generation Inference no aplica aquí; se recomienda un servidor HTTP propio (por ejemplo FastAPI) o Text Embeddings Inference adaptado a clasificación. No se documenta soporte específico en vLLM, llama.cpp u Ollama, ya que no hay pesos GGUF publicados.
-- Latencia y throughput: no se han publicado mediciones en la información disponible.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB en FP16 y unos 0,6 GB en INT8 para los 559,9 M de parámetros, más el overhead de activaciones y del runtime.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; una NVIDIA T4, L4 o RTX 3060 cubren el caso de uso sin problema. Para lotes grandes, A100 o H100 aportan margen de throughput.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y equivalentes, e incluso en CPU para volúmenes moderados.
+- Opciones de despliegue: PyTorch con `transformers` y la cabeza `classifier_head.pt`, exportación a ONNX Runtime, TorchScript, o servidores de inferencia como TGI o vLLM (este último con soporte limitado para encoders de clasificación). No se documenta compatibilidad con llama.cpp ni Ollama, al no ser un modelo generativo.
+- Latencia y throughput: no disponibles en la información proporcionada. Con entradas de 128 tokens y un encoder de 560 M, se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados de benchmarks comparativos en la información proporcionada. La siguiente tabla recoge únicamente diferencias estructurales conocidas entre alternativas de la misma categoría (clasificación de texto en español o multilingüe); la columna de rendimiento se deja como no disponible.
+No se han publicado en la información disponible comparaciones directas con otros clasificadores MTSK. Como alternativas metodológicas de la misma categoría (clasificación de texto multilingüe con encoder), podrían considerarse los siguientes, aunque sin datos comparativos en las mismas particiones:
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento comparado |
-|---|---|---|---|---|---|
-| crojasc2/mtsk-classifier | 559.890.432 | 512 tokens (uso a 128) | es, pt | MIT | F1 0,7776 / Acc 0,7966 (validación propia) |
-| BETO (dccuchile/bert-base-spanish-wwm-uncased) | 110 millones | 512 tokens | es | Apache 2.0 | No disponible |
-| RoBERTuito (pysentimiento/robertuito-base-uncased) | 125 millones | 512 tokens | es | MIT | No disponible |
-| intfloat/multilingual-e5-large sin cabeza ajustada | 560 millones | 512 tokens | multilingüe | MIT | No aplica (modelo de embeddings, no clasificador) |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| crojasc2/mtsk-classifier | 559,9 M | 128 tokens | MIT | Especializado en T1-T5, ajustado sobre 278 documentos |
+| intfloat/multilingual-e5-large (base) | 559,9 M | 512 tokens | MIT | Encoder general sin cabeza de clasificación MTSK |
+| xlm-roberta-large | 559,9 M | 512 tokens | MIT | Encoder multilingüe general, requiere ajuste fino propio |
+
+La comparación de rendimiento con estas alternativas no está disponible, ya que requeriría reentrenar y evaluar sobre el mismo conjunto de test reservado.
 
 ## Limitaciones y advertencias
 
-- Corpus de entrenamiento muy reducido: 293 artículos, lo que deja aproximadamente 234 ejemplos de entrenamiento para cinco clases. Es probable un alto riesgo de sobreajuste y una capacidad de generalización limitada fuera del dominio del CIMTSK.
-- Las métricas reportadas (F1 macro 0,7776, accuracy 0,7966) proceden únicamente del conjunto de validación y están marcadas como no verificadas. No hay conjunto de test independiente ni validación cruzada documentada.
-- Sesgo de fuente: los datos provienen de un único congreso y de un conjunto acotado de revistas, por lo que el modelo puede no representar la producción científica sobre MTSK publicada en otros foros o idiomas.
-- Cobertura lingüística restringida a español y portugués; no se ha entrenado ni evaluado en otras lenguas.
-- Truncamiento a 128 tokens en el ejemplo de uso: resúmenes largos o entradas con muchas palabras clave pueden perder información relevante si no se ajusta `max_length` hasta los 512 tokens que admite el modelo base.
-- Riesgo de error de clasificación en clases poco representadas; no se documenta la distribución de clases ni métricas por clase (solo F1 macro agregado).
-- El modelo no genera texto, por lo que no hay riesgo de alucinación en el sentido generativo, pero sí de etiquetado incorrecto silencioso.
-- Requiere anteponer el prefijo `query: ` al texto; omitirlo degrada la calidad de las representaciones, ya que el modelo base E5 fue entrenado con ese esquema.
-- Licencia MIT: permite uso comercial y modificación, pero el autor solicita citar el trabajo académico asociado en contextos de investigación.
-- Fecha de creación del repositorio posterior a la fecha de los resultados de búsqueda; conviene verificar el estado actual del repositorio antes de desplegarlo en producción.
+- El conjunto de entrenamiento es muy pequeño (278 documentos) y el de test también (56), por lo que las métricas tienen alta varianza y pueden no generalizar a corpus con distribuciones temáticas distintas.
+- El truncado a 128 tokens puede eliminar información relevante de resúmenes largos, lo que afecta a la clasificación de documentos con abstracts extensos.
+- El modelo está especializado exclusivamente en el marco MTSK y las cinco áreas de la RedMTSK; no es reutilizable para otras taxonomías sin reentrenamiento.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas con alta confianza, especialmente en documentos limítrofes entre áreas temáticas.
+- Cobertura lingüística limitada a inglés, español y portugués; documentos en otras lenguas no están soportados de forma fiable.
+- No se documentan análisis de sesgos por idioma, género de autoría, región o subdisciplina; conviene auditar el comportamiento por subgrupos antes de usarlo en producción.
+- La licencia MIT permite uso comercial, pero la responsabilidad sobre las decisiones derivadas de las predicciones recae en el integrador; se recomienda mantener revisión humana en contextos editoriales o de evaluación.
+- El checkpoint publicado corresponde solo al fold 0; para resultados más estables conviene entrenar y agregar los cinco folds o usar el modelo con validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/crojasc2/mtsk-classifier
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-large
-- Cita indicada por el autor: Rojas Celis, C. & Elorreaga, L.M. (2025). *Clasificador interpretativo para trabajos sobre MTSK usando modelos LLMs*. Universidad El Bosque, Maestría en Estadística Aplicada y Ciencia de Datos.
-- Paper, repositorio de código, demo o documentación SHAP: no disponibles en la información proporcionada. Los resultados de la búsqueda web no contenían enlaces relevantes al modelo.
+- Artículo asociado: no disponible en la información proporcionada
+- Repositorio de código: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

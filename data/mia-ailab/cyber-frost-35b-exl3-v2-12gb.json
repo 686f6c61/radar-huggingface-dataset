@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "Mia-AiLab/Cyber-Frost-35B-EXL3-v2-12GB",
+  "slug": "mia-ailab-cyber-frost-35b-exl3-v2-12gb",
+  "author": "Mia-AiLab",
+  "url": "https://huggingface.co/Mia-AiLab/Cyber-Frost-35B-EXL3-v2-12GB",
+  "created_at": "2026-12-09T21:58:33.000Z",
+  "updated_at": "2026-12-10T21:48:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "exllamav3",
+  "languages": [],
+  "tags": [
+    "exllamav3",
+    "safetensors",
+    "qwen4_moe",
+    "exl3",
+    "exl3-v2",
+    "quantized",
+    "moe",
+    "qwen4",
+    "cybersecurity",
+    "text-generation",
+    "base_model:Blackfrost-AI/Cyber-Frost-35B",
+    "base_model:quantized:Blackfrost-AI/Cyber-Frost-35B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6313101808,
+  "parameters_human": "6.31B",
+  "storage_bytes": 23296163714,
+  "storage_human": "23.3 GB",
+  "context_length": null,
+  "base_model": "Blackfrost-AI/Cyber-Frost-35B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Hype - ML/AI News",
+      "url": "https://hype.replicate.dev/",
+      "snippet": "Blackfrost-AI/Cyber-Frost-35B 165. All three precision variants are ... Mia-AiLab/Qwen4-35B-A3B-EXL3-16GB 48. An **EXL3 (2. 214. facebook/loopmap ..."
+    }
+  ]
+}

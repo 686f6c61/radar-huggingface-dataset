@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Gargantua-2.5-Lite es un modelo de lenguaje multimodal (texto, imagen y audio experimental) desarrollado por MastLLM para el asistente de código abierto openTARS. Se trata de un ajuste fino del modelo base unsloth/gemma-4-E2B-it, orientado específicamente a la ejecución local en equipos sin tarjeta gráfica dedicada y al uso de herramientas (tool calling) mediante un contrato fijo de 19 herramientas. El modelo está pensado para controlar el escritorio: abrir programas, escribir texto, buscar en la web y ejecutar comandos.
+Gargantua-2.5-Lite es un modelo de lenguaje multimodal (texto, imagen y audio) de tipo Gemma 4 E2B, afinado por MastLLM para el asistente openTARS. Está pensado para equipos sin tarjeta gráfica dedicada: se distribuye en formato GGUF cuantizado Q4_K_M (3,4 GB) junto con un proyector multimodal F16 (0,99 GB), y se ejecuta con llama.cpp u Ollama. El modelo base es `unsloth/gemma-4-E2B-it`, con licencia Apache-2.0.
 
-La relevancia del modelo reside en su enfoque: en lugar de competir en tamaño o en benchmarks generalistas, optimiza una tarea concreta (agente local de escritorio) con un presupuesto de hardware muy reducido. Con 4.628.569.635 parámetros totales y un peso cuantizado Q4_K_M de 3,4 GB, puede ejecutarse en CPU con 5,6 GB de RAM, lo que lo sitúa en el rango de equipos de consumo sin GPU.
+El modelo resuelve el problema de dotar a un asistente local de capacidades de acción sobre el sistema (abrir programas, escribir, buscar en la web, ejecutar comandos) mediante un contrato fijo de 19 herramientas, además de lectura y descripción de imágenes. Está orientado a un uso de escritorio y portátil con recursos limitados, con un consumo medido de 5,6 GB de RAM en CPU.
 
-El modelo se distribuye exclusivamente en formato GGUF para llama.cpp y Ollama, con licencia Apache-2.0, y soporta portugués e inglés. La versión publicada corresponde al primer epoch de entrenamiento; el autor descarta explícitamente el segundo epoch por aumentar las respuestas inventadas.
+La relevancia actual radica en su enfoque de despliegue local sin GPU, su licencia permisiva y su integración con el ecosistema llama.cpp/Ollama. No obstante, el modelo está afinado únicamente para portugués e inglés, y su autor documenta limitaciones concretas en tareas de interfaz gráfica y audio experimental.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Gemma 4 E2B), con proyector para imagen y audio |
-| Parametros totales | 4.628.569.635 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 8.192 tokens (configuración recomendada en llama-server con `-c 8192`) |
-| Tipos de cuantizacion | Q4_K_M (3,4 GB); proyector multimodal en F16 (0,99 GB) |
-| Idiomas soportados | Portugués (pt) e inglés (en) |
+| Arquitectura | Transformer multimodal Gemma 4 E2B (base `unsloth/gemma-4-E2B-it`), con proyector de visión y audio |
+| Parámetros totales | 4.628.569.635 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 8.192 tokens (valor usado en el comando de ejemplo con `-c 8192`) |
+| Tipos de cuantización | Q4_K_M (pesos del modelo) y F16 (proyector multimodal) |
+| Idiomas soportados | Portugués (pt), inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); no se publican safetensors en el repositorio |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Gemma 4 E2B, un transformer multimodal con capacidad de procesar texto, imagen y audio. Sobre esa base, MastLLM aplicó un ajuste fino supervisado con sus propios datos de uso de herramientas y acciones de texto, manteniendo el mismo contrato de 19 herramientas que las versiones anteriores de la familia Gargantua. El entrenamiento se realizó durante un único epoch en Google Colab.
+El modelo parte de Gemma 4 E2B, un transformer multimodal con proyector para imagen y audio. MastLLM realizó un ajuste fino sobre su propio conjunto de datos de uso de herramientas y acciones de texto, manteniendo el mismo contrato de 19 herramientas que los modelos Gargantua anteriores. El entrenamiento se realizó durante una única época en Google Colab.
 
-El autor documenta un experimento con un segundo epoch (medido el 13 de noviembre de 2026) que fue descartado: no mejoró el rendimiento en acciones de texto ni en tareas, y aumentó las respuestas inventadas de 4 a 11 sobre 48 preguntas. Esta decisión de publicación es relevante para evaluar la madurez del ajuste. No se especifica el volumen de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
-
-El modelo se distribuye con un proyector multimodal separado (`mmproj-...-F16.gguf`) que habilita la entrada de imagen y audio a través de llama.cpp. La decodificación se realiza con parámetros de muestreo recomendados de temperatura 0,4, top_p 0,95 y top_k 64, y la aplicación openTARS envía `think=false` para desactivar el modo de razonamiento extendido.
+El autor documenta que una segunda época, medida el 13 de noviembre de 2026, no mejoró los resultados en acciones de texto ni en tareas y aumentó las respuestas inventadas (11 de 48 frente a 4), por lo que se conservó la versión de la primera época. No se especifican el número total de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo se distribuye con `think=false` en la aplicación openTARS, lo que indica que no se emplea el modo de razonamiento extendido con etiquetas think.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en portugués e inglés.
-- Ejecución de acciones de texto: reescritura, resumen, traducción y respuesta sobre texto proporcionado.
-- Resistencia a instrucciones ocultas en el texto de entrada (evaluada en el conjunto de pruebas del autor).
-- Tool calling con un contrato fijo de 19 herramientas orientadas al control del escritorio (abrir programas, escribir, buscar en la web, ejecutar comandos).
+- Generación de texto y acciones de texto: reescritura, resumen, traducción, preguntas sobre el texto y resistencia a instrucciones ocultas en el contenido.
+- Uso de herramientas (tool calling) mediante un contrato fijo de 19 herramientas: abrir programas, escribir, buscar en la web y ejecutar comandos.
 - Lectura y descripción de imágenes mediante el proyector multimodal.
-- Entrada de audio (soporte experimental en llama.cpp; el autor recomienda usar Gargantua 2.5 o Whisper como alternativa para voz).
-- Ejecución local en CPU sin GPU dedicada.
+- Entrada de audio a través del proyector, aunque llama.cpp la marca como experimental.
+- Ejecución local en CPU sin tarjeta gráfica.
+- Soporte multilingüe limitado a portugués e inglés.
+- Integración con llama.cpp (`llama-server`) y Ollama.
+- Compatibilidad con endpoints (`endpoints_compatible`) y uso conversacional.
 
 ## Casos de uso
 
-- Agente local de escritorio: el modelo puede abrir programas, escribir texto y ejecutar comandos a través de su contrato de 19 herramientas, lo que permite construir asistentes de automatización de escritorio que funcionan sin conexión y sin GPU.
-- Automatización de tareas de texto en lote: reescritura, resumen y traducción de documentos en portugués e inglés, con un rendimiento medido de 75/76 en las pruebas de acciones de texto del autor.
-- Asistente de accesibilidad en equipos modestos: al ejecutarse en CPU con 5,6 GB de RAM, puede desplegarse en portátiles antiguos o equipos sin tarjeta gráfica para tareas de lectura de imágenes y descripción de contenido.
-- Búsqueda web asistida: el modelo selecciona la herramienta de búsqueda web en la mayoría de los casos del test de elección de herramienta (18/21), lo que lo hace adecuado para flujos de recuperación de información guiados por el usuario.
-- Procesamiento de imágenes en local: descripción y respuesta sobre imágenes en 1,8 s en CPU, útil para clasificación o accesibilidad en entornos con requisitos de privacidad que impiden enviar imágenes a la nube.
-- Integración en pipelines de automatización con Ollama: el modelo está disponible como `ProjectOpenTARS/Gargantua-2.5:lite`, lo que facilita su inclusión en flujos de trabajo orquestados con herramientas estándar.
-- Prototipado de agentes con tool calling: el contrato fijo de herramientas y el soporte de llama.cpp con `--jinja` permiten validar arquitecturas de agentes antes de migrar a modelos mayores.
+- Asistente de escritorio local: el modelo puede abrir programas, escribir texto y ejecutar comandos en un equipo sin GPU, con 5,6 GB de RAM en CPU y latencias de 0,7 s para respuestas cortas.
+- Automatización de tareas cotidianas: el conjunto de pruebas portable de openTARS (48 tareas) se resuelve al 100 %, lo que lo hace adecuado para flujos repetitivos de productividad personal.
+- Procesamiento de documentos con instrucciones ocultas: su capacidad de ignorar instrucciones embebidas en el texto (parte del test de acciones de texto, 75/76) lo hace útil en pipelines donde se procesa contenido no confiable.
+- Descripción de imágenes en local: con el proyector F16 puede responder preguntas sobre imágenes en 1,8 s en CPU, útil para catalogación o accesibilidad básica.
+- Enrutamiento de herramientas en asistentes: la elección de herramienta (18/21 en prueba directa, 0,6 s por petición en GPU) permite integrarlo como capa de decisión en asistentes con múltiples acciones.
+- Despliegue en entornos con recursos limitados: al caber en 3,4 GB y ejecutarse con Ollama (`ollama run ProjectOpenTARS/Gargantua-2.5:lite`), es viable en portátiles y equipos de oficina sin acelerador.
+- Traducción y resumen pt/en: adecuado para flujos bilingües portugués-inglés en atención al usuario o gestión documental.
 
 ## Benchmarks y rendimiento
 
-Los resultados siguientes son pruebas propias del autor (suites de openTARS), ejecutadas el 10 de noviembre de 2026 en una RTX 3050 de 6 GB con la aplicación openTARS y sus atajos desactivados. No son benchmarks públicos.
+Los datos siguientes son pruebas propias del autor con la aplicación openTARS en una RTX 3050 de 6 GB, no benchmarks públicos.
 
 | Prueba | Resultado |
 |---|---|
-| Acciones de texto (reescribir, resumir, traducir, preguntar sobre el texto, ignorar instrucciones ocultas) | 75/76 |
+| Acciones de texto (reescribir, resumir, traducir, preguntar, ignorar instrucciones ocultas) | 75/76 |
 | Respuestas inventadas o erróneas en 48 preguntas (modelo solo / dentro de la app) | 4 / 6 |
-| Elección de herramienta (21 casos) | 18/21 en prueba directa; 0,6 s por petición en GPU |
-| Test portátil de openTARS (48 tareas cotidianas) | 48/48 |
-| Test de 80 tareas de openTARS | 70/80 |
+| Elección de herramienta (21 casos) | 18/21 en prueba directa, 0,6 s por petición en GPU |
+| Prueba portable openTARS (48 tareas cotidianas) | 48/48 |
+| Prueba openTARS de 80 tareas | 70/80 |
 
-Rendimiento en CPU (llama.cpp b12032, 16 hilos, una medición por caso): 0,7 s para una respuesta corta, 1,8 s para responder sobre una imagen, 7,8 s para un prompt de 1.200 tokens, con 5,6 GB de RAM.
-
-No se han publicado resultados de benchmarks públicos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Rendimiento en CPU (llama.cpp b12032, 16 hilos, una medición por caso): 0,7 s para respuesta corta, 1,8 s para responder sobre una imagen, 7,8 s para un prompt de 1.200 tokens, 5,6 GB de RAM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo está diseñado para CPU; en GPU, el peso Q4_K_M de 3,4 GB más el proyector F16 de 0,99 GB requieren aproximadamente 4,5 GB de VRAM.
-- GPU recomendadas: el autor lo probó en una RTX 3050 de 6 GB; cabe en GPUs de consumo con 6 GB o más.
-- Cabe en GPU de consumo: sí, en RTX 3050, RTX 3060, RTX 4060 y superiores con al menos 6 GB de VRAM.
-- Ejecución en CPU: 5,6 GB de RAM, sin necesidad de GPU.
-- Opciones de despliegue: llama.cpp (`llama-server`, probado con build b12032) y Ollama (`ProjectOpenTARS/Gargantua-2.5:lite`).
-- Latencia y throughput: 0,6 s por petición en GPU (RTX 3050); 0,7 s para respuesta corta y 7,8 s para prompt de 1.200 tokens en CPU con 16 hilos.
+- VRAM estimada: no disponible de forma explícita; el modelo cuantizado Q4_K_M ocupa 3,4 GB y el proyector 0,99 GB.
+- RAM en CPU: 5,6 GB medidos con llama.cpp y 16 hilos.
+- GPU recomendadas: el autor valida con una RTX 3050 de 6 GB; no se documentan otras GPU.
+- Cabe en GPU de consumo: sí, al menos en RTX 3050 de 6 GB; también funciona solo en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server`, build b12032 probada) y Ollama.
+- Latencia y throughput: 0,7 s por respuesta corta en CPU; 0,6 s por petición de herramienta en RTX 3050; 7,8 s para prompt de 1.200 tokens en CPU. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Gargantua-2.5-Lite | 4.628.569.635 | 8.192 | Apache-2.0 | GGUF | Agente local de escritorio con 19 herramientas |
-| Gemma 4 E2B (base) | no disponible | no disponible | Apache-2.0 | no disponible | Modelo generalista multimodal |
-| Gargantua 2.5 | no disponible | no disponible | no disponible | no disponible | Versión mayor del asistente openTARS, usada para voz |
+| Gargantua-2.5-Lite | 4.628.569.635 | 8.192 | Apache-2.0 | GGUF en Hugging Face, Ollama | Afinado para tool use y acciones locales, pt/en |
+| Gemma 4 E2B (base) | no disponible | no disponible | Apache-2.0 | Hugging Face | Modelo base sin el ajuste de herramientas de openTARS |
+| Modelos Lite anteriores de Gargantua | no disponible | no disponible | no disponible | no disponible | El autor indica que el actual es más grande (3,4 GB) que el Lite al que sustituye |
 
-La información disponible no permite comparar rendimiento numérico con alternativas de la misma categoría, ya que los benchmarks del autor son suites internas de openTARS sin equivalentes públicos.
+No se dispone de datos de benchmarks públicos que permitan una comparación cuantitativa con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
 - No puede señalar elementos de interfaz por posición: 0 de 40 en la prueba de pantalla del autor; no fue entrenado con capturas de pantalla.
-- El test de elección de herramienta falla en un caso concreto ("usar la calculadora"), que el modelo convierte en una búsqueda web; la aplicación openTARS lo corrige añadiendo una pista a la petición.
-- Las tareas del editor de texto (4 de 80) y las de "mirar este archivo de imagen" (4 de 80) fallan en las pruebas del autor.
-- El soporte de audio está marcado como experimental en llama.cpp; para voz se recomienda Gargantua 2.5 o Whisper.
-- Riesgo de alucinación medido: 4 respuestas inventadas o erróneas sobre 48 preguntas con el modelo solo, y 6 dentro de la aplicación.
-- Solo soporta portugués e inglés; no se documenta cobertura de otros idiomas.
-- El modelo publicado es el primer epoch; el segundo epoch empeoró los resultados y no se incluye.
-- El tamaño de 3,4 GB es superior al del modelo Lite anterior que reemplaza.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base y los datos de ajuste pueden tener condiciones adicionales que no se detallan en la información disponible.
-- No se publican safetensors ni resultados en benchmarks públicos, lo que limita la comparación independiente.
+- La entrada de audio está marcada como experimental en llama.cpp; para voz, openTARS usa Gargantua 2.5 o Whisper como respaldo.
+- Fallan 4 de 80 tareas de editor de texto y 4 de 80 de "mirar este archivo de imagen".
+- En la prueba directa, la petición "usar la calculadora" se convierte en una búsqueda web; la aplicación openTARS lo corrige con una pista adicional.
+- Riesgo de alucinación documentado: 4 respuestas inventadas o erróneas de 48 en el modelo solo y 6 de 48 dentro de la app.
+- Idiomas limitados a portugués e inglés; no se declara soporte de castellano.
+- Licencia Apache-2.0, permisiva para uso comercial, pero sin garantías del autor sobre rendimiento en producción.
+- El modelo es más grande (3,4 GB) que el Lite anterior al que reemplaza.
+- Los resultados son pruebas propias del autor, no benchmarks públicos reproducibles de forma independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OpenTARS/Gargantua-2.5-Lite
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it
-- Organización MastLLM: https://huggingface.co/Mast-LLM
-- Proyecto openTARS: https://mastllm.github.io/OpenTARS/
+- openTARS: https://mastllm.github.io/OpenTARS/
+- MastLLM: https://huggingface.co/Mast-LLM
+- MastLLM web: https://mastllm.com
 - Ollama: `ProjectOpenTARS/Gargantua-2.5:lite`

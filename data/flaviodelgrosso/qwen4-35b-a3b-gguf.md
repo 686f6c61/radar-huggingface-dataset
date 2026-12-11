@@ -2,113 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por el equipo Qwen de Alibaba. Esta ficha concreta corresponde a una conversión a formato GGUF publicada por el usuario flaviodelgrosso, pensada para ejecutarse íntegramente en memoria en un único Mac con 128 GB de memoria unificada mediante Razor, un runtime propietario aún no publicado. El repositorio incluye dos variantes: una BF16-D8 (más rápida, con cuantización selectiva) y una BF16 sin pérdida.
+Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por el equipo Qwen de Alibaba. El repositorio analizado, `flaviodelgrosso/Qwen4-35B-A3B-GGUF`, es una conversión a formato GGUF realizada por un tercero (flaviodelgrosso) para su uso con Razor, un runtime propietario para Apple Silicon que aún no se ha publicado como código abierto. El modelo base declara 35B de parámetros en su nombre, aunque los pesos reales en safetensors suman 56.376.690.560 parámetros totales.
 
-La relevancia de esta publicación es doble. Por un lado, demuestra que un modelo MoE de 56,4 mil millones de parámetros totales puede servirse en hardware de consumo de gama alta (Apple Silicon) si se mantiene en memoria y se aprovecha la decodificación especulativa con la cabeza draft integrada. Por otro, expone una limitación importante: el runtime Razor no es de código abierto todavía, por lo que los pesos pueden descargarse pero no ejecutarse con la herramienta prevista hasta su publicación.
+La relevancia de esta conversión concreta radica en que empaqueta el modelo en dos variantes GGUF de gran tamaño (110,6 GB y 113,5 GB) diseñadas para ejecutarse íntegramente en memoria unificada de un Mac con 128 GB. La variante BF16-D8 aplica cuantización selectiva Q8_0 solo a las proyecciones densas y a los mezcladores de hiperconexión, manteniendo en BF16 exacto los expertos enrutados, el router, los embeddings y la tabla n-gram. Incluye además una cabeza de borrador integrada para decodificación especulativa.
 
-El checkpoint base conserva la arquitectura MoE del modelo original, con atención densa y mezcladores de hiperconexión, e incorpora una tabla de búsqueda n-gram de 38 GiB que permanece en disco. La conversión excluye el codificador de visión del checkpoint original: se trata, por tanto, de una variante solo de texto.
+El contexto máximo soportado y los idiomas no se detallan en la información disponible, aunque los benchmarks incluyen tareas multilingües (MGSM, FLORES). La licencia es Apache 2.0, heredada del modelo base, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con mezcladores de hiperconexión y cabeza draft integrada para decodificación especulativa |
-| Parametros totales | 56.376.690.560 (56,4 B) |
-| Parametros activos | no disponible (el nombre comercial indica 35B-A3B, pero la cifra exacta de activos no figura en la información) |
-| Longitud de contexto | evaluado hasta 128k (suite de long context 16k–128k); límite máximo no especificado |
-| Tipos de cuantizacion | BF16 sin pérdida; BF16-D8 (expertos enrutados, router, embeddings y tabla n-gram en BF16; proyecciones densas y mezcladores en Q8_0) |
-| Idiomas soportados | no disponible (la model card no detalla idiomas; se evalúa MGSM y FLORES, lo que sugiere multilingüismo, sin lista concreta) |
+| Arquitectura | Mixture of Experts (MoE) con hiperconexiones; texto únicamente (sin codificador de visión) |
+| Parametros totales | 56.376.690.560 (según safetensors del modelo base) |
+| Parametros activos | no disponible (el nombre indica "A3B", pero no se confirma cifra exacta en la información) |
+| Longitud de contexto | Evaluado hasta 128k; máximo declarado no disponible |
+| Tipos de cuantizacion | BF16 lossless y BF16-D8 (expertos/router/embeddings en BF16, proyecciones densas y mezcladores en Q8_0) |
+| Idiomas soportados | no disponible (benchmarks incluyen MGSM y FLORES, lo que sugiere multilingüismo) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros: 110,6 GB BF16-D8 y 113,5 GB BF16) |
+| Formato de pesos | GGUF (dos ficheros: BF16 y BF16-D8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con atención densa y componentes denominados mezcladores de hiperconexión. La conversión GGUF preserva los bits BF16 exactos de los expertos enrutados, el router, los embeddings de tokens y la tabla n-gram; en la variante BF16-D8 solo se cuantizan a Q8_0 las proyecciones densas y los mezcladores, lo que reduce la lectura de pesos por token de unos 7,5 GB a unos 4,6 GB. La variante BF16 almacena además las normas y los mezcladores en F32, también sin pérdida.
+El modelo base es un transformer con arquitectura Mixture of Experts, según se deduce de la descripción de la conversión: "routed experts, router, token embeddings and n-gram table" y "dense projections and hyper-connection mixers". La presencia de hiperconexiones y de una tabla de búsqueda n-gram de 38 GiB en disco (probablemente para decodificación especulativa basada en n-gramas) indica un diseño orientado a eficiencia en inferencia. El checkpoint incluye una cabeza de borrador integrada para decodificación especulativa, lo que permite acelerar la generación sin un modelo borrador separado.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF, DPO) del modelo base en la información proporcionada. La innovación técnica destacable de esta conversión es la inclusión de la cabeza draft integrada para decodificación especulativa, que en las pruebas eleva el rendimiento de unos 78 a unos 106 tokens por segundo en la variante BF16-D8. La tabla n-gram de 38 GiB se mantiene en disco y no se carga en memoria.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en esta ficha. La conversión BF16-D8 reporta una divergencia KL media de 0,013 y un 95,7% de acuerdo top-1 frente al BF16 sobre 5.000 posiciones, con una ratio de perplejidad de 1,002, lo que indica una degradación mínima por la cuantización selectiva. La variante BF16 lossless alcanza una KL media de 0,00001 sobre los top-16 tokens y un 100% de acuerdo top-1 frente a la implementación oficial de transformers.
 
 ## Capacidades
 
 - Generación de texto conversacional y razonamiento de múltiples pasos.
-- Razonamiento matemático: evaluado en GSM8K, MATH-500 y MGSM.
-- Generación de código: evaluado en HumanEval y MBPP.
-- Seguimiento de instrucciones: evaluado con IFEval en modo prompt strict.
-- Traducción y tareas multilingües: evaluado con FLORES (chrF) y MGSM.
-- Contexto largo: la suite de long context de 16k a 128k alcanza el 100 % en ambas variantes.
-- Decodificación especulativa mediante cabeza draft integrada.
-- Compatibilidad con APIs de OpenAI y Anthropic a través del servidor Razor, lo que permite conectar agentes de código y clientes de chat.
-- Modo thinking desactivable: los benchmarks se midieron con thinking off.
-- Sin capacidades de visión: el codificador de visión del checkpoint original no está incluido.
+- Razonamiento matemático: GSM8K 96,4%, MATH-500 75,3%, MGSM 67,2% (variante BF16).
+- Generación de código: HumanEval 92,1%, MBPP 88,0% (variante BF16).
+- Seguimiento de instrucciones: IFEval (prompt strict) 78,3%.
+- Traducción automática: FLORES chrF 53,0.
+- Contexto largo: 100% de acierto en el rango 16k–128k según los benchmarks reportados.
+- Decodificación especulativa integrada mediante cabeza de borrador y tabla n-gram.
+- Capacidades multilingües parciales (evaluado en MGSM y FLORES).
+- Modo "thinking" desactivable (los benchmarks se midieron con thinking off).
+- No incluye visión: el codificador de visión del checkpoint original no está presente.
+- Servido mediante APIs compatibles con OpenAI y Anthropic a través de Razor (cuando esté disponible).
 
 ## Casos de uso
 
-- Asistencia de código en local sobre Apple Silicon: con 128 GB de memoria unificada y el servidor Razor exponiendo una API compatible con OpenAI, un IDE o un agente de código puede conectarse al modelo sin salir del equipo, útil para entornos con requisitos de privacidad.
-- Razonamiento matemático y resolución de problemas: los resultados en GSM8K (96,8 %) y MATH-500 (71,3 %) en la variante BF16-D8 lo hacen adecuado para tutores automáticos o verificación de cálculos en pipelines internos.
-- Generación y revisión de código en producción: HumanEval al 92,7 % y MBPP al 86,7 % permiten integrarlo en tareas de autocompletado, generación de tests o revisión de parches, siempre que se valide la salida.
-- Procesamiento de documentos largos: la ventana evaluada hasta 128k con acierto del 100 % en la suite de contexto largo lo hace apto para resumir contratos, informes o expedientes extensos en una sola pasada.
-- Traducción automática y localización: la evaluación FLORES (chrF 52,9 en BF16-D8) y MGSM (66,4 %) respaldan su uso en flujos de traducción técnica, con revisión humana posterior.
-- Despliegue de agentes conversacionales multi-turno: la compatibilidad con las APIs de OpenAI y Anthropic y la decodificación especulativa permiten servir chatbots con latencia razonable (unos 106 tok/s) en una estación de trabajo.
-- Evaluación comparativa de cuantizaciones: la propia publicación incluye métricas de divergencia KL (0,013) y acuerdo top-1 (95,7 %) frente al BF16, lo que sirve como referencia para equipos que calibren sus propias conversiones.
+- Asistencia de programación en local: con HumanEval del 92,1% y MBPP del 88,0%, el modelo puede integrarse en editores y agentes de código que se conecten a la API compatible con OpenAI que sirve Razor, manteniendo el código y los prompts íntegramente en la máquina del desarrollador.
+- Análisis de documentos largos: el rendimiento del 100% en el rango 16k–128k permite procesar contratos, informes o bases de código extensas en una sola pasada sin truncar, algo crítico en entornos con requisitos de confidencialidad.
+- Razonamiento matemático y financiero: con GSM8K del 96,4% y MATH-500 del 75,3%, es adecuado para resolver problemas aritméticos y algebraicos en herramientas de cálculo asistido o tutoría automatizada.
+- Traducción multilingüe: el resultado de 53,0 chrF en FLORES lo hace viable para traducción de documentación técnica o atención al cliente en varios idiomas, aunque con calidad inferior a modelos especializados.
+- Atención al cliente con contexto largo: la ventana de hasta 128k tokens permite mantener historiales de conversación extensos y bases de conocimiento inyectadas en el prompt, con la ventaja de que todo el procesamiento ocurre en local.
+- Agentes autónomos multi-paso: la decodificación especulativa (~117 tok/s en BF16-D8) y el soporte de APIs compatibles con Anthropic y OpenAI facilitan la integración en frameworks de agentes que requieren latencia baja en bucles de razonamiento.
+- Investigación en privacidad: al ejecutarse íntegramente en memoria de un Mac sin conexión, es apto para experimentos con datos sensibles que no pueden salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card (1.344 ítems, greedy, thinking off), comparando BF16 y BF16-D8:
+Resultados sobre 1.344 ítems, greedy, thinking off, comparando BF16 lossless y BF16-D8:
 
 | Suite | BF16 | BF16-D8 |
 |---|---:|---:|
-| GSM8K | 96,4 % | 96,8 % |
-| MATH-500 (150) | 75,3 % | 71,3 % |
-| HumanEval | 92,1 % | 92,7 % |
-| MBPP | 88,0 % | 86,7 % |
-| MGSM | 67,2 % | 66,4 % |
+| GSM8K | 96,4% | 96,8% |
+| MATH-500 (150) | 75,3% | 71,3% |
+| HumanEval | 92,1% | 92,7% |
+| MBPP | 88,0% | 86,7% |
+| MGSM | 67,2% | 66,4% |
 | FLORES (chrF) | 53,0 | 52,9 |
-| IFEval (prompt strict) | 78,3 % | 78,0 % |
-| Long context 16k–128k | 100 % | 100 % |
+| IFEval (prompt strict) | 78,3% | 78,0% |
+| Long context 16k–128k | 100% | 100% |
+| Precisión agrupada | 83,3% | 82,7% |
 
-Precisión agregada: 82,7 % (BF16-D8) frente a 83,3 % (BF16), con una diferencia de −0,7 pp y un intervalo de confianza del 95 % de [−2,3; +1,0]. Divergencia KL media de 0,013 y acuerdo top-1 del 95,7 % sobre 5.000 posiciones; ratio de perplejidad de 1,002. La variante BF16 sin pérdida presenta una KL media de 0,00001 sobre los 16 tokens más probables y un acuerdo top-1 del 100 % sobre 209 posiciones.
-
-Rendimiento medido en un Apple M5 Max con 128 GB, prompt de 2.048 tokens y contexto de 32.768:
+Rendimiento en Apple M5 Max con 128 GB, prompt de 2.048 tokens, contexto 32.768:
 
 | Configuración | BF16-D8 (tok/s) | BF16 (tok/s) |
 |---|---:|---:|
 | Prefill | ~2.180 | ~1.330 |
 | Sesión única | ~78 | ~57 |
-| Sesión única con decodificación especulativa | ~106 | ~79 |
+| Sesión única con decodificación especulativa | ~117 | ~91 |
 
 ## Requisitos de hardware
 
-- Mac con Apple Silicon y 128 GB de memoria unificada (probado en un M5 Max); macOS 15 o posterior.
-- Espacio en disco: unos 111 GB para BF16-D8 y unos 114 GB para BF16.
-- Memoria cargada en ejecución: unos 64,8 GiB (BF16-D8) y unos 67,5 GiB (BF16), más la tabla n-gram de 38 GiB que permanece en disco.
-- No cabe en GPU de consumo convencionales (RTX 4090 con 24 GB) ni en configuraciones de VRAM típicas de una sola tarjeta; está pensado para memoria unificada de Apple Silicon.
-- Despliegue: exclusivamente mediante Razor (`razor serve`), que expone APIs compatibles con OpenAI y Anthropic. No se indica compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: prefill de ~2.180 tok/s y generación de ~106 tok/s con especulación en BF16-D8 según las mediciones del autor.
+- Mac con Apple Silicon y 128 GB de memoria unificada (probado en M5 Max).
+- macOS 15 o posterior.
+- Espacio en disco: ~111 GB (BF16-D8) o ~114 GB (BF16), más 38 GiB de tabla n-gram que permanece en disco.
+- Memoria cargada en ejecución: ~64,8 GiB (BF16-D8) o ~67,5 GiB (BF16).
+- No cabe en GPU de consumo convencionales (RTX 4090 con 24 GB, etc.) ni en configuraciones multi-GPU estándar sin particionado adicional no documentado.
+- Despliegue exclusivamente mediante Razor, que no es de código abierto y no se ha publicado aún. No hay soporte documentado para llama.cpp, Ollama, vLLM o TGI.
+- Throughput medido: hasta ~117 tok/s con decodificación especulativa en BF16-D8.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B (GGUF de flaviodelgrosso) | 56,4 B totales; activos no disponibles | evaluado hasta 128k | Apache 2.0 | pesos descargables; ejecución bloqueada hasta publicar Razor |
-| Qwen/Qwen4-35B-A3B (original) | 56,4 B totales; activos no disponibles | no disponible | Apache 2.0 | pesos en formato original (safetensors) y ejecutable con transformers |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B (este repo, GGUF) | 56,4B totales | hasta 128k evaluado | Apache 2.0 | Pesos descargables; runtime Razor no publicado |
+| Qwen4-35B-A3B (original) | 56,4B totales | no disponible | Apache 2.0 | Pesos en transformers; requiere hardware con suficiente VRAM/memoria |
+| Alternativas MoE comparables | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks del modelo original ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa adicional.
+No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El runtime Razor no es de código abierto: los pesos pueden descargarse, pero no ejecutarse con la herramienta prevista hasta que se publique. Esto invalida su uso en producción a corto plazo salvo que se desarrolle una conversión compatible con otros runtimes.
-- Solo texto: el codificador de visión del checkpoint original no está incluido, por lo que no admite tareas multimodales.
-- Requiere hardware muy específico (Mac Apple Silicon con 128 GB); no es desplegable en GPU convencionales ni en servidores x86 estándar.
-- La variante BF16-D8 introduce una degradación medible aunque pequeña: MATH-500 cae 4 pp (75,3 % a 71,3 %) y la precisión agregada baja 0,7 pp. Para tareas sensibles a la precisión conviene usar la variante BF16.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de veracidad ni de calibración en la información disponible.
-- No se detalla la lista de idiomas soportados ni los sesgos conocidos del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el cuello de botella práctico es la disponibilidad del runtime, no la licencia.
-- El rendimiento reportado corresponde a un único equipo (M5 Max); no hay datos de latencia en otros modelos de Apple Silicon.
+- El runtime Razor no es de código abierto y no se ha publicado: los pesos pueden descargarse, pero no ejecutarse hasta que el autor lo libere. Esto bloquea cualquier uso en producción a día de hoy.
+- Requiere hardware muy específico: Apple Silicon con 128 GB de memoria unificada. No es portable a GPUs NVIDIA/AMD ni a servidores x86 convencionales.
+- El codificador de visión del checkpoint original no está incluido: el modelo es solo de texto.
+- La cuantización BF16-D8 introduce una degradación pequeña pero medible (MATH-500 cae de 75,3% a 71,3%, Δ de 4 puntos; precisión agrupada Δ −0,7 pp con IC 95% [−2,3, +1,0]).
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas específicas.
+- La longitud máxima de contexto declarada no se especifica; solo se confirma que rinde al 100% en el rango 16k–128k.
+- La licencia Apache 2.0 permite uso comercial, pero la dependencia de un runtime propietario no publicado condiciona cualquier despliegue comercial.
+- El repositorio tiene 0 likes y fue creado en diciembre de 2026; es una conversión de terceros no oficial, sin garantías de mantenimiento.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/flaviodelgrosso/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revisión del checkpoint usada: `849378c8db0d4537b7c6731738147378729d8920`
+- Revisión del checkpoint base: c93e56b88723044caa5fb44d752795e41f7a0cc8
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Documentación de Razor, papers y demos: no disponible en la información proporcionada.

@@ -2,52 +2,50 @@
 
 ## Resumen
 
-El modelo `ronke21/rlcl-Qwen2.5-1.5B-Instruct-igbo-s123` es un ajuste fino (fine-tuning) del modelo base Qwen2.5-1.5B-Instruct, desarrollado por el usuario ronke21 y publicado en Hugging Face. Se trata de un modelo de generación de texto conversacional de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones), derivado de la familia Qwen2.5 de Alibaba. El nombre del repositorio sugiere un entrenamiento orientado a la mitigación del olvido catastrófico (forgetting) mediante técnicas de aprendizaje continuo, con un componente específico para el idioma igbo y una semilla o iteración identificada como "s123".
+El modelo `rlcl-Qwen2.5-1.5B-Instruct-igbo-s123` es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B-Instruct de Alibaba, publicado por el usuario ronke21 en Hugging Face. Por los tags y el nombre del repositorio, se trata de un experimento de aprendizaje continuo (continual learning) que combina la técnica RLCL con LoRA fusionado (lora-merged) y un enfoque orientado a mitigar el olvido catastrófico (forgetting) al adaptar el modelo al idioma igbo. El sufijo `s123` sugiere una semilla o una variante concreta del experimento dentro de una serie de pruebas.
 
-La relevancia de este modelo radica en su carácter experimental: combina el ajuste LoRA fusionado (lora-merged) con una estrategia de regularización etiquetada como "rlcl", lo que lo convierte en un caso de estudio para investigadores interesados en el equilibrio entre adaptación lingüística y preservación de capacidades generales en modelos pequeños. Al estar construido sobre Qwen2.5-1.5B-Instruct, hereda la arquitectura transformer decoder-only del modelo base, con una ventana de contexto diseñada para conversaciones multi-turno.
+El modelo conserva la arquitectura transformer decoder-only de Qwen2.5, con 1.543.714.304 parámetros totales (aproximadamente 1,5 mil millones), y mantiene la ventana de contexto nativa de la familia Qwen2.5 (hasta 32.768 tokens, aunque este dato no se confirma explícitamente en la información del repositorio). Su relevancia es principalmente investigadora: sirve como referencia para estudiar cómo se comporta un modelo pequeño al adaptarse a un idioma de bajos recursos como el igbo sin degradar sus capacidades originales en inglés y otros idiomas.
 
-No obstante, la información pública disponible es extremadamente limitada: el repositorio no declara licencia, no especifica idiomas soportados, no incluye resultados de benchmarks ni documentación sobre el proceso de entrenamiento. El acceso es restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de poder descargar los pesos. Esta ficha se elabora, por tanto, a partir de los metadatos del repositorio y de las características conocidas del modelo base Qwen2.5-1.5B-Instruct.
+El acceso al repositorio está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. No se han publicado datos sobre licencia, idiomas soportados ni resultados de benchmarks en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), fine-tuning con LoRA fusionado |
-| Parametros totales | 1.543.714.304 (~1,5B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion del repositorio (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas en el repo) |
-| Idiomas soportados | No disponibles (el nombre del repo sugiere igbo, pero no se declara oficialmente) |
+| Arquitectura | Transformer decoder-only (familia Qwen2, derivada de Qwen2.5) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en el repositorio (la familia Qwen2.5 soporta hasta 32.768 tokens) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | No disponible (el nombre indica adaptacion al igbo; el modelo base es multilingue) |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors |
-| Tamano del repositorio | 3,1 GB |
-| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
-| Acceso | Restringido (gated) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen2, un transformer decoder-only con atención de múltiples cabezas, normalización RMSNorm y activación SwiGLU, tal como se implementa en Qwen2.5-1.5B-Instruct. Sobre esta base se ha aplicado un ajuste fino mediante LoRA (Low-Rank Adaptation) que posteriormente se ha fusionado con los pesos originales, según indica la etiqueta "lora-merged". Esta técnica permite adaptar el modelo a un dominio o idioma concreto sin modificar la estructura de la red, manteniendo el coste computacional de inferencia del modelo base.
+La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only denso con atención de múltiples cabezas, normalización RMSNorm, activaciones SwiGLU y embeddings rotatorios (RoPE). El modelo base fue entrenado por Alibaba con un corpus multilingüe de gran escala y posteriormente alineado mediante instrucciones y preferencias (SFT y optimización de preferencias). Sobre esta base, el autor aplica un ajuste fino con LoRA que luego fusiona en los pesos finales (tag `lora-merged`), lo que produce un checkpoint con los mismos 1,5 mil millones de parámetros pero con los adaptadores ya integrados.
 
-El nombre del repositorio incluye las siglas "rlcl", que probablemente hacen referencia a una estrategia de aprendizaje continuo con regularización (posiblemente "Regularized Lifelong Continual Learning" o similar), orientada a mitigar el olvido catastrófico al introducir el idioma igbo. La etiqueta "forgetting" refuerza esta interpretación. Sin embargo, no se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO adicionales. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
+El nombre del repositorio sugiere el uso de RLCL (una variante de aprendizaje continuo con regularización) aplicada a datos en igbo, con el objetivo de reducir el olvido catastrófico de las capacidades previas del modelo. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, la configuración exacta de LoRA (rango, alpha, módulos objetivo) ni si se aplicaron etapas adicionales de RLHF o DPO. Tampoco se documentan innovaciones técnicas más allá de la combinación de RLCL con la fusión de LoRA.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Razonamiento básico y respuesta a instrucciones en formato chat (etiqueta "conversational").
-- Capacidad potencial de comprensión y generación en igbo, aunque no se documenta el nivel de competencia alcanzado.
-- Soporte de tool calling y function calling: no confirmado en la información del repositorio, aunque el modelo base Qwen2.5-1.5B-Instruct lo soporta de forma nativa.
-- Capacidades multilingües: no declaradas oficialmente; el modelo base soporta múltiples idiomas, pero el ajuste específico puede haber alterado este equilibrio.
-- Modo "thinking" o razonamiento extendido: no disponible en esta variante.
-- Capacidades de visión o audio: no disponibles (modelo puramente textual).
+- Generación de texto conversacional en formato instruct, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Razonamiento básico y respuesta a instrucciones multi-turno.
+- Generación de código y resolución de problemas matemáticos sencillos, en línea con las capacidades del modelo base de 1,5B.
+- Adaptación al idioma igbo como capacidad específica del ajuste fino (según el nombre del repositorio; no verificada en la información disponible).
+- Soporte de tool calling y function calling heredado del modelo base (Qwen2.5-Instruct incluye plantillas para ello).
+- Capacidades multilingües parciales del modelo base original (el grado de retención tras el ajuste en igbo no está documentado).
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think) en este checkpoint.
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico: el modelo sirve como banco de pruebas para evaluar hasta qué punto un ajuste LoRA en igbo degrada las capacidades originales del Qwen2.5-1.5B-Instruct en tareas generales, comparando métricas antes y después del fine-tuning.
-- Prototipado de asistentes conversacionales en igbo: adecuado para experimentos de generación de diálogo en este idioma, aunque sin garantías de calidad al no haber benchmarks publicados.
-- Evaluación de técnicas de aprendizaje continuo: investigadores pueden replicar la estrategia "rlcl" y comparar curvas de olvido frente a otros métodos de regularización.
-- Generación de texto de bajo coste computacional: al tratarse de un modelo de 1,5B parámetros, puede ejecutarse en GPUs de consumo para tareas de generación de texto sin requisitos de alta latencia.
-- Fine-tuning posterior con datos propios: al estar disponible en safetensors y ser compatible con transformers, puede servir como punto de partida para adaptaciones adicionales en otros idiomas de bajos recursos.
-- Docencia y formación: útil como ejemplo práctico de pipeline de ajuste LoRA fusionado y de evaluación de forgetting en modelos pequeños.
+- Investigación sobre olvido catastrófico: el modelo sirve como punto de comparación para medir cuánto se degrada el rendimiento en inglés y otros idiomas tras el ajuste continuo en igbo, usando evaluaciones antes y después del fine-tuning.
+- Procesamiento de lengua igbo: generación y resumen de texto en igbo en entornos de investigación lingüística, siempre que se valide la calidad real del ajuste con evaluaciones propias.
+- Prototipado de asistentes conversacionales de bajo coste: al tener 1,5B parámetros, puede ejecutarse en una sola GPU consumer para demos de chat multi-turno en entornos de desarrollo.
+- Reproducción de experimentos de aprendizaje continuo: el repositorio permite replicar la receta RLCL + LoRA fusionado sobre otros idiomas de bajos recursos y comparar resultados.
+- Evaluación de pipelines de alineación: útil para estudiar cómo afecta la fusión de LoRA a las capacidades instruct originales del modelo base en tareas de instrucciones.
+- Base para ajustes posteriores: al ser un checkpoint pequeño y denso, puede servir como punto de partida para fine-tunings adicionales en tareas específicas con recursos limitados.
+- Docencia y formación: ejemplo práctico de adaptación lingüística de un modelo pequeño para cursos de NLP y aprendizaje continuo.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 3,1 GB solo para los pesos, más overhead de activaciones y caché KV; en la práctica, entre 4 y 6 GB según la longitud de contexto.
-- VRAM estimada en cuantización de 8 bits: alrededor de 1,6 GB para pesos, con un total de 3-4 GB incluyendo overhead.
-- VRAM estimada en cuantización de 4 bits: alrededor de 0,8 GB para pesos, con un total de 2-3 GB.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 2070); para cuantización 4 bits, GPUs con 4 GB o más (GTX 1650, RTX 3050).
-- Cabe en GPU de consumo: sí, en la mayoría de GPUs modernas de gama media, especialmente con cuantización.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (etiqueta "text-generation-inference"), vLLM (compatible con arquitectura Qwen2), llama.cpp/Ollama (requiere conversión a GGUF, no publicada en el repo).
-- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la implementación. En una RTX 4090, un modelo de 1,5B en FP16 puede alcanzar decenas de tokens por segundo, pero no se aportan cifras oficiales.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,1 GB solo para los pesos, más overhead de activaciones y caché KV (en torno a 4-5 GB en total con contexto moderado).
+- VRAM estimada en cuantización de 8 bits: alrededor de 1,6-2 GB para los pesos.
+- VRAM estimada en cuantización de 4 bits: alrededor de 1-1,5 GB para los pesos, aunque no se confirman versiones GGUF o AWQ publicadas.
+- GPU recomendadas: cualquier GPU consumer moderna con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente en fp16; para producción a mayor escala, A100 o H100 permiten mayor throughput por batching.
+- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 6 GB o más en fp16, y en tarjetas con 4 GB usando cuantización.
+- Opciones de despliegue: transformers (librería indicada en el repositorio), text-generation-inference (tag `text-generation-inference`), y potencialmente llama.cpp u Ollama si se generan cuantizaciones GGUF (no confirmadas).
+- Latencia y throughput estimados: no disponibles; por el tamaño, se espera una latencia baja en una sola GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| ronke21/rlcl-Qwen2.5-1.5B-Instruct-igbo-s123 | ~1,5B | No disponible (base: 32k) | No disponible | Gated | Fine-tuning LoRA fusionado para igbo |
-| Qwen/Qwen2.5-1.5B-Instruct | ~1,5B | 32.768 tokens | Apache 2.0 | Abierta | Modelo base, multilingüe, con tool calling |
-| meta-llama/Llama-3.2-1B-Instruct | ~1,2B | 128.000 tokens | Llama 3.2 Community License | Abierta (con condiciones) | Modelo pequeño de Meta, multilingüe |
-| google/gemma-2-2b-it | ~2,6B | 8.192 tokens | Gemma Terms of Use | Abierta (con condiciones) | Modelo de Google, orientado a instrucciones |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| rlcl-Qwen2.5-1.5B-Instruct-igbo-s123 | 1,54B | No disponible (base: 32.768) | No disponible | Gated en Hugging Face |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 (modelo base) | Publico en Hugging Face |
+| Qwen/Qwen2.5-0.5B-Instruct | 0,49B | 32.768 tokens | Apache 2.0 | Publico en Hugging Face |
+| meta-llama/Llama-3.2-1B-Instruct | 1,24B | 128.000 tokens | Llama 3.2 Community License | Gated en Hugging Face |
 
-La comparativa se basa en características públicas de los modelos alternativos; no se dispone de datos de rendimiento del modelo objeto de la ficha para establecer comparaciones cuantitativas.
+La comparación directa más relevante es con el modelo base Qwen2.5-1.5B-Instruct, del que este checkpoint deriva: comparten arquitectura y tamaño, pero difieren en el ajuste en igbo y en las condiciones de acceso. No hay datos de rendimiento publicados para el modelo ajustado que permitan comparar calidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al derivar de Qwen2.5, puede heredar sesgos presentes en los datos de entrenamiento del modelo base, especialmente en lo relativo a representación cultural y de género.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de 1,5B parámetros; la capacidad de razonamiento y verificación factual es limitada en comparación con modelos más grandes.
-- Limitaciones de contexto o idioma: la longitud de contexto efectiva no está confirmada; el ajuste en igbo puede haber reducido el rendimiento en otros idiomas, aunque no se aportan datos al respecto.
-- Restricciones de licencia para uso comercial: la licencia no está disponible, lo que impide determinar si el uso comercial está permitido. Se recomienda contactar con el autor antes de cualquier despliegue en producción.
-- Acceso restringido: el repositorio es gated, por lo que es necesario aceptar condiciones en Hugging Face y posiblemente solicitar aprobación manual.
-- Falta de documentación: no hay información sobre el dataset de entrenamiento, hiperparámetros, ni evaluación, lo que dificulta la reproducibilidad y la confianza en el modelo.
-- Fecha de creación futura: el repositorio figura creado el 2026-11-27, lo que puede indicar un error en los metadatos o una fecha programada; conviene verificar la integridad del repositorio.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en pipelines automatizados.
+- Licencia no especificada: al no indicarse licencia, no se puede garantizar el uso comercial; conviene contactar con el autor o consultar la del modelo base (Apache 2.0) como referencia, sin que ello sustituya la del checkpoint.
+- Riesgo de olvido catastrófico: aunque el nombre del repositorio sugiere mitigación mediante RLCL, no hay evaluaciones publicadas que confirmen la retención de capacidades en inglés u otros idiomas.
+- Calidad del ajuste en igbo no verificada: no se documentan métricas, dataset ni proceso de evaluación, por lo que el rendimiento real en igbo es incierto.
+- Riesgo de alucinación: inherente a los modelos de 1,5B parámetros, especialmente en tareas de razonamiento complejo y contextos largos.
+- Sesgos: no documentados; el modelo base puede arrastrar sesgos de sus datos de entrenamiento y el ajuste en igbo podría introducir sesgos específicos no evaluados.
+- Limitaciones de contexto: la ventana efectiva tras el ajuste no está documentada; el modelo base soporta 32.768 tokens, pero no se confirma que el checkpoint los mantenga.
+- Uso en producción: no recomendado sin una evaluación propia exhaustiva, dado el carácter experimental del repositorio (2 descargas, 0 likes, sin documentación de resultados).
+- Idiomas soportados no declarados: la ficha de Hugging Face no lista idiomas, lo que dificulta planificar su uso multilingüe.
 
 ## Enlaces
 
-- [Hugging Face: ronke21/rlcl-Qwen2.5-1.5B-Instruct-igbo-s123](https://huggingface.co/ronke21/rlcl-Qwen2.5-1.5B-Instruct-igbo-s123)
-- [Modelo base: Qwen/Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)
-- [Repositorio oficial de Qwen2.5 en GitHub](https://github.com/QwenLM/Qwen2.5)
-- [Documentación de transformers](https://huggingface.co/docs/transformers)
-- [Documentación de text-generation-inference](https://huggingface.co/docs/text-generation-inference)
+- Repositorio en Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-1.5B-Instruct-igbo-s123
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

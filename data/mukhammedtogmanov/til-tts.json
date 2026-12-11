@@ -5,7 +5,7 @@
   "author": "MukhammedTogmanov",
   "url": "https://huggingface.co/MukhammedTogmanov/Til-TTS",
   "created_at": "2026-09-14T09:58:48.000Z",
-  "updated_at": "2026-09-14T10:25:11.000Z",
+  "updated_at": "2026-12-10T12:28:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 81,
+  "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 612577288,
   "parameters_human": "612.6M",
@@ -42,13 +42,13 @@
     "safetensors"
   ],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-09-30T06:25:26.739Z",
-  "removal_pattern": "isolated",
-  "renamed_to": null,
-  "renamed_at": null,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": "TilQazyna/til-tts",
+  "renamed_at": "2026-12-11T04:34:17.690Z",
   "benchmarks": [],
   "sources": [
     {

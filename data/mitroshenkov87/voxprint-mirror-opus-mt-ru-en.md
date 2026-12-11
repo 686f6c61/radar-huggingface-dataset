@@ -2,110 +2,107 @@
 
 ## Resumen
 
-voxprint-mirror-opus-mt-ru-en es un espejo de respaldo sin modificaciones del modelo de traducción automática Helsinki-NLP/opus-mt-ru-en, publicado por el usuario Mitroshenkov87 dentro del proyecto Voxprint (una aplicación de clonación de voz y construcción de audiolibros). No se trata de un modelo nuevo ni reentrenado: los ficheros de pesos son idénticos byte a byte al commit fijado `fbd6dc73284f95536648512cc21d57f19191961a` del repositorio original de la Universidad de Helsinki. Su función es servir como fuente de descarga alternativa y offline para el motor de traducción interno de la aplicación Voxprint.
+voxprint-mirror-opus-mt-ru-en es un espejo (mirror) sin modificaciones del modelo de traducción automática Helsinki-NLP/opus-mt-ru-en, publicado por el usuario Mitroshenkov87 como fuente de descarga alternativa para la aplicación Voxprint, un generador de audiolibros con clonación de voz. No se trata de un modelo entrenado por el autor del repositorio, sino de una copia byte a byte de los pesos originales fijados en el commit `fbd6dc73284f95536648512cc21d57f19191961a`, con únicamente el README modificado.
 
-El modelo original es un sistema de traducción neuronal ruso-inglés entrenado con la arquitectura Transformer-align del framework Marian, sobre datos del corpus OPUS. Forma parte de la familia OPUS-MT desarrollada por el Language Technology Research Group de la Universidad de Helsinki, una de las colecciones de traducción automática abierta más amplias y utilizadas del ecosistema.
+El modelo subyacente es un transformer de tipo encoder-decoder (arquitectura Marian, denominada "Transformer-align" en la model card original) desarrollado por el Language Technology Research Group de la Universidad de Helsinki (Helsinki-NLP). Está especializado en la traducción de ruso a inglés y fue entrenado sobre datos del corpus OPUS. Su relevancia es práctica: ofrece traducción offline ligera y de pesos reducidos (repositorio de 0,3 GB) que puede ejecutarse localmente sin dependencias de servicios en la nube.
 
-Su relevancia es práctica y acotada: no aporta innovación técnica, sino reproducibilidad y disponibilidad. Para desarrolladores e investigadores, este espejo es útil únicamente como copia de seguridad verificable de un modelo pequeño y ya optimizado para traducción de un solo par de idiomas, con licencia CC-BY-4.0 que permite uso comercial con atribución.
+Al ser un espejo fiel, todas las características técnicas, capacidades y limitaciones corresponden al modelo original de Helsinki-NLP. Cualquier mejora o corrección debe buscarse en el repositorio original, no en este.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer-align (framework Marian) |
+| Arquitectura | Transformer encoder-decoder (Marian, "Transformer-align") |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuye `pytorch_model.bin`) |
-| Idiomas soportados | Ruso (origen) -> Ingles (destino) |
+| Tipos de cuantizacion | no disponible (pesos en pytorch_model.bin, sin variantes GGUF publicadas en el repo) |
+| Idiomas soportados | Ruso (origen) e inglés (destino) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (`pytorch_model.bin`); se excluyen las copias TensorFlow, Rust y Flax del original |
+| Formato de pesos | pytorch_model.bin (PyTorch); incluye config, tokenizer, source.spm/target.spm y vocab.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente emplea la arquitectura Transformer-align implementada en Marian, un framework de traducción neuronal secuencia a secuencia. El preprocesado combina normalización de texto con tokenización mediante SentencePiece (se incluyen `source.spm` y `target.spm` en el repositorio). El modelo original fue entrenado sobre el corpus OPUS, una agregación de corpus paralelos multilingües, y los pesos publicados corresponden a la iteración `opus-2020-02-26`.
+El modelo sigue la arquitectura Marian, un transformer encoder-decoder orientado a traducción automática, descrito en la model card como "Transformer-align". El preprocesado emplea normalización y tokenización por SentencePiece, con modelos separados para origen (source.spm) y destino (target.spm). El entrenamiento se realizó sobre el corpus OPUS, un agregado de datos paralelos multilingües, y los pesos originales corresponden a la versión `opus-2020-02-26`.
 
-No hay información disponible sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. La model card original no documenta procesos de ajuste por preferencias humanas. Este espejo no introduce ningún cambio técnico: reproduce exactamente la configuración, el tokenizador y los pesos del original, y únicamente difiere en su `README.md`. Los ficheros están verificados contra un manifiesto SHA-256 (`infra/model_mirrors.json`) en el repositorio Voxprint.
+No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de alineación o ajuste fino posteriores más allá de lo indicado en la model card. El espejo excluye las copias de pesos en TensorFlow, Rust y Flax del repositorio original, conservando solo los ficheros necesarios para la aplicación Voxprint.
 
 ## Capacidades
 
-- Traducción de texto de ruso a inglés, tanto de frases aisladas como de párrafos.
-- Generación texto a texto dentro del pipeline `translation` de Hugging Face Transformers.
-- Funcionamiento completamente offline una vez descargados los pesos, lo que lo hace apto para entornos sin conectividad.
-- Integración sencilla mediante `transformers` (`AutoTokenizer` y `AutoModelForSeq2SeqLM`).
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de capacidades de agente ni de razonamiento multi-paso.
-- No es un modelo multimodal: no procesa visión, audio ni otros formatos.
-- Soporte multilingüe limitado al par ruso-inglés; no traduce otros idiomas.
+- Traducción de texto de ruso a inglés, uso directo para traducción y generación texto-a-texto.
+- Ejecución offline en local, sin dependencia de APIs externas.
+- Modelo ligero (repositorio de 0,3 GB), adecuado para entornos con recursos limitados.
+- Integración sencilla mediante la librería Transformers (AutoTokenizer y AutoModelForSeq2SeqLM).
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No dispone de capacidades de visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada exclusivamente al par ruso-inglés.
 
 ## Casos de uso
 
-- Traducción integrada en la aplicación Voxprint: el modelo se usa como motor de traducción offline para convertir guiones o textos rusos en inglés antes de la generación de audiolibros, sin depender de servicios en la nube.
-- Traducción de documentación técnica y guiones: apropiado para textos redactados en ruso que necesitan una versión en inglés, gracias al entrenamiento sobre corpus OPUS que incluye material periodístico y técnico.
-- Preprocesado de datos multilingües en investigación: sirve como primer paso para normalizar corpus rusos a inglés antes de otras tareas de procesado de lenguaje natural.
-- Aplicaciones de escritorio con requisitos de privacidad: al ser un modelo pequeño y ejecutable localmente, permite traducir contenido sensible sin enviarlo a servidores externos.
-- Motor de traducción de respaldo: útil como fuente redundante de descarga dentro de una infraestructura que ya depende del modelo original, mitigando caídas de disponibilidad del repositorio de Helsinki-NLP.
-- Prototipado rápido de pipelines de traducción: su reducido tamaño (0,3 GB de repositorio) y su integración directa con `transformers` lo hacen cómodo para pruebas y validaciones iniciales antes de escalar a modelos mayores.
-- Traducción en sistemas con recursos limitados: puede desplegarse en máquinas sin GPU dedicada, algo poco habitual en modelos de traducción de mayor tamaño.
+- Traducción offline en aplicaciones de escritorio: el modelo puede empaquetarse junto con una app (como Voxprint) para traducir texto ruso a inglés sin conexión, gracias a su tamaño reducido y a que los pesos se distribuyen en un único fichero PyTorch.
+- Generación de audiolibros multilingües: integrado en un pipeline de texto-a-voz, permite traducir el texto fuente ruso al inglés antes de la síntesis de voz, que es precisamente el escenario para el que se creó este espejo.
+- Procesamiento por lotes de documentos: traducción de grandes volúmenes de texto ruso (informes, artículos, subtítulos) en servidores sin GPU dedicada, dado el bajo coste computacional de un modelo Marian.
+- Preprocesado en pipelines de NLP: traducción previa de corpus rusos a inglés para alimentar modelos de análisis de sentimiento, clasificación o búsqueda que solo operan en inglés.
+- Prototipado e investigación en traducción automática: modelo de referencia ligero para experimentos académicos o comparativas de calidad frente a sistemas neuronales de mayor tamaño.
+- Traducción en entornos con restricciones de privacidad: al ejecutarse localmente, los textos sensibles no salen del dispositivo, lo que resulta adecuado para documentación interna o datos personales.
+- Fuente de respaldo (fallback) en sistemas de traducción: como indica el autor, sirve como origen de descarga alternativo si el repositorio original no está disponible.
 
 ## Benchmarks y rendimiento
 
-Los resultados corresponden al modelo original (iteración `opus-2020-02-26`) y se heredan íntegramente en este espejo, ya que los pesos son idénticos.
+Resultados publicados en la model card original (métricas BLEU y chr-F sobre distintos conjuntos de test):
 
 | Testset | BLEU | chr-F |
 |---|---|---|
-| newstest2012.ru.en | 34.8 | 0.603 |
-| newstest2013.ru.en | 27.9 | 0.545 |
-| newstest2014-ruen.ru.en | 31.9 | 0.591 |
-| newstest2015-enru.ru.en | 30.4 | 0.568 |
-| newstest2016-enru.ru.en | 30.1 | 0.565 |
-| newstest2017-enru.ru.en | 33.4 | 0.593 |
-| newstest2018-enru.ru.en | 29.6 | 0.565 |
-| newstest2019-ruen.ru.en | 31.4 | 0.576 |
-| Tatoeba.ru.en | 61.1 | 0.736 |
-
-No se han publicado comparativas directas con otros modelos en la información disponible. Los ficheros de evaluación originales están accesibles en `opus-2020-02-26.eval.txt` y las traducciones del conjunto de prueba en `opus-2020-02-26.test.txt`.
+| newstest2012.ru.en | 34,8 | 0,603 |
+| newstest2013.ru.en | 27,9 | 0,545 |
+| newstest2014-ruen.ru.en | 31,9 | 0,591 |
+| newstest2015-enru.ru.en | 30,4 | 0,568 |
+| newstest2016-enru.ru.en | 30,1 | 0,565 |
+| newstest2017-enru.ru.en | 33,4 | 0,593 |
+| newstest2018-enru.ru.en | 29,6 | 0,565 |
+| newstest2019-ruen.ru.en | 31,4 | 0,576 |
+| Tatoeba.ru.en | 61,1 | 0,736 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; no obstante, el repositorio ocupa 0,3 GB y los pesos se entregan en `pytorch_model.bin`, por lo que la inferencia en CPU es viable con memoria RAM convencional.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del modelo, cualquier GPU con unos pocos GB de VRAM debería ser más que suficiente.
-- Compatibilidad con GPU de consumo: previsiblemente sí, dado el reducido tamaño del repositorio, aunque no se aportan cifras oficiales.
-- Opciones de despliegue: Hugging Face Transformers (el código de ejemplo oficial usa `AutoTokenizer` y `AutoModelForSeq2SeqLM`). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas para este modelo en la información disponible.
-- Latencia y throughput: no disponibles. No se han publicado datos de rendimiento en tiempo de inferencia.
+- VRAM estimada para inferencia: muy baja; el repositorio completo ocupa 0,3 GB, por lo que la inferencia cabe holgadamente en GPUs de gama baja e incluso en CPU.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria libre es suficiente; no requiere A100 ni H100. Una RTX 3060 o superior ofrece latencia muy baja.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en sistemas integrados.
+- Opciones de despliegue: Transformers (PyTorch), servidores de inferencia compatibles con modelos seq2seq; no se distribuyen pesos GGUF en este repositorio, por lo que llama.cpp/Ollama requerirían conversión previa.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera una latencia de milisegundos por frase en GPU y de decenas a cientos de milisegundos en CPU, aunque no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idiomas | Arquitectura | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| voxprint-mirror-opus-mt-ru-en | ru -> en | Transformer-align (Marian) | no disponible | CC-BY-4.0 | Espejo en Hugging Face |
-| Helsinki-NLP/opus-mt-ru-en | ru -> en | Transformer-align (Marian) | no disponible | CC-BY-4.0 | Repositorio original |
-| Mitroshenkov87/voxprint-mirror-opus-mt-en-ru | en -> ru | Transformer-align (Marian) | no disponible | CC-BY-4.0 | Espejo en Hugging Face |
+| voxprint-mirror-opus-mt-ru-en (espejo de opus-mt-ru-en) | no disponible | no disponible | ru→en | CC-BY-4.0 | Hugging Face (espejo) |
+| Helsinki-NLP/opus-mt-ru-en (original) | no disponible | no disponible | ru→en | CC-BY-4.0 | Hugging Face (oficial) |
+| Otros modelos OPUS-MT (p. ej. opus-mt-en-ru) | no disponible | no disponible | en→ru | CC-BY-4.0 | Hugging Face |
+| Modelos NMT multilingües de gran tamaño (p. ej. NLLB) | no disponible en esta ficha | no disponible | multilingüe | variable | Hugging Face |
 
-Los dos espejos del usuario Mitroshenkov87 son funcionalmente independientes: uno traduce ruso a inglés y el otro inglés a ruso. Ambos replican modelos de la familia OPUS-MT de la Universidad de Helsinki. No se dispone de datos comparativos de rendimiento con otros modelos de traducción en la información proporcionada.
+La comparación cuantitativa con alternativas no está disponible en la información proporcionada; los datos de benchmarks solo permiten evaluar el modelo frente a sí mismo en distintos conjuntos de test.
 
 ## Limitaciones y advertencias
 
-- El modelo solo cubre un par de idiomas (ruso-inglés); no traduce a otros idiomas ni desde ellos.
-- La model card original advierte de sesgos potenciales heredados de los datos de entrenamiento, con posible propagación de estereotipos históricos y actuales. Se cita bibliografía sobre sesgos en modelos de lenguaje (Sheng et al. 2021; Bender et al. 2021).
-- Riesgo de alucinación y errores de traducción, especialmente en dominios alejados del corpus OPUS (por ejemplo, jerga muy específica o textos técnicos poco representados).
-- La licencia CC-BY-4.0 exige atribución explícita: hay que acreditar a Helsinki-NLP / Universidad de Helsinki, nombrar el modelo original con enlace e indicar si se han hecho cambios. Este espejo no introduce ninguno, pero cualquier redistribución debe mantener la atribución.
-- El espejo no está afiliado a los autores originales del modelo; todos los derechos pertenecen al Language Technology Research Group de la Universidad de Helsinki.
-- La model card contiene avisos de contenido sensible (stereotipos, lenguaje ofensivo) en la sección de riesgos del original.
-- Solo se incluyen los ficheros que la aplicación Voxprint necesita; las copias TensorFlow, Rust y Flax de los pesos no están presentes en este repositorio, lo que limita su uso en entornos que dependan de esos formatos.
-- No se documentan ni la longitud de contexto ni los parámetros totales en la información disponible, por lo que conviene verificar estos datos en el repositorio original antes de usarlo en producción.
+- Es un espejo sin modificaciones: no incorpora mejoras respecto al original y no está afiliado a Helsinki-NLP; cualquier corrección debe tomarse del repositorio original.
+- Sesgos y estereotipos: la model card original advierte explícitamente de que el modelo puede propagar sesgos históricos y actuales presentes en los datos de entrenamiento.
+- Riesgo de alucinación y errores de traducción: como todo sistema NMT, puede producir traducciones incorrectas, omitir información o inventar contenido, especialmente con textos ambiguos o dominios especializados.
+- Limitación de idioma: solo traduce ruso a inglés; no soporta otros pares ni direccionalidad inversa.
+- Restricciones de licencia: CC-BY-4.0 exige atribución a Helsinki-NLP, nombrar el modelo original y enlazarlo, e indicar cambios (en este caso, ninguno). Es apta para uso comercial siempre que se respete la atribución.
+- Ficheros incompletos respecto al original: el espejo omite las variantes TensorFlow, Rust y Flax, por lo que no sirve para despliegues que dependan de esos formatos.
+- Longitud de contexto no documentada: se desconoce el límite exacto de tokens de entrada, lo que obliga a validar el comportamiento con textos largos antes de usarlo en producción.
+- Fecha de creación futura (2026) en los metadatos: conviene verificar la integridad de los ficheros frente al manifiesto SHA-256 indicado por el autor antes de confiar en el espejo.
 
 ## Enlaces
 
-- Espejo en Hugging Face: https://huggingface.co/Mitroshenkov87/voxprint-mirror-opus-mt-ru-en
+- Repositorio del espejo: https://huggingface.co/Mitroshenkov87/voxprint-mirror-opus-mt-ru-en
 - Modelo original: https://huggingface.co/Helsinki-NLP/opus-mt-ru-en
-- Espejo inverso (en -> ru): https://huggingface.co/Mitroshenkov87/voxprint-mirror-opus-mt-en-ru
-- Repositorio Voxprint: https://github.com/Mitroshenkov87/voxprint-audiobook-builder
-- Documentación de modelos y espejos del proyecto Voxprint: https://github.com/Mitroshenkov87/voxprint-audiobook-builder/blob/main/docs/MODELS.md
+- Repositorio de la aplicación Voxprint: https://github.com/Mitroshenkov87/voxprint-audiobook-builder
 - Repositorio de entrenamiento OPUS-MT: https://github.com/Helsinki-NLP/OPUS-MT-train
-- README de datos del par ru-en: https://github.com/Helsinki-NLP/OPUS-MT-train/blob/master/models/ru-en/README.md
+- Datos OPUS: https://github.com/Helsinki-NLP/Opus-MT
 - Pesos originales: https://object.pouta.csc.fi/OPUS-MT-models/ru-en/opus-2020-02-26.zip
 - Traducciones del test set: https://object.pouta.csc.fi/OPUS-MT-models/ru-en/opus-2020-02-26.test.txt
 - Resultados de evaluación: https://object.pouta.csc.fi/OPUS-MT-models/ru-en/opus-2020-02-26.eval.txt
-- Perfil del autor: https://huggingface.co/Mitroshenkov87
-- Paper de referencia OPUS-MT (Tiedemann y Thottingal, EAMT 2020).
+- README del par ru-en: https://github.com/Helsinki-NLP/OPUS-MT-train/blob/master/models/ru-en/README.md
+- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
+- Paper OPUS-MT (EAMT 2020): https://aclanthology.org/2020.eamt-1.61/

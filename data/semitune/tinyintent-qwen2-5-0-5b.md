@@ -2,49 +2,49 @@
 
 ## Resumen
 
-TinyIntent es un ajuste fino mediante LoRA del modelo Qwen2.5-0.5B-Instruct, desarrollado por el autor independiente semitune, cuyo objetivo es convertir comandos de voz o texto de un telefono en un unico objeto JSON con una intencion y sus entidades asociadas. El modelo resuelve el problema del parsing de intenciones en asistentes moviles sin depender de la nube: esta disenado para ejecutarse completamente offline en un telefono Android de gama baja de 2021 (Samsung Galaxy A32 4G, solo CPU) a traves de llama.cpp.
+TinyIntent es un ajuste fino mediante LoRA de Qwen2.5-0.5B-Instruct, desarrollado por el usuario semitune, cuyo objetivo es convertir comandos de voz o texto en movil en un unico objeto JSON con una intencion y sus entidades asociadas. Resuelve un problema muy concreto: la interpretacion local de comandos de dispositivo sin depender de la nube, con un modelo lo bastante pequeno para ejecutarse en un telefono Android de gama baja de 2021 (Samsung Galaxy A32 4G) en CPU y sin conexion.
 
-La relevancia de esta ficha reside en su enfoque de eficiencia extrema: con solo 494 millones de parametros totales y una cuantizacion Q4_K_M de 398 MB, consigue un 98,5 % de coincidencia exacta en un conjunto de 342 comandos de prueba, frente al 31,3 % del modelo base con prompting few-shot. Es un ejemplo practico de como un ajuste fino pequeno y especializado supera ampliamente al modelo generalista en una tarea concreta y con restricciones severas de hardware.
+El modelo parte de la arquitectura transformer densa de Qwen2.5-0.5B-Instruct, con 494 millones de parametros, y se distribuye tanto como adaptador LoRA (r=16, alpha=32) como en formato GGUF cuantizado a Q4_K_M (398 MB), que es la variante pensada para el dispositivo. Su relevancia radica en demostrar que un modelo de menos de 500 millones de parametros, ajustado con solo 7.210 ejemplos sinteticos, puede superar ampliamente a su modelo base en una tarea de extraccion estructurada: 98,5% de coincidencia exacta frente al 31,3% del base con prompt few-shot.
 
-El modelo se distribuye bajo licencia Apache 2.0, heredada del modelo base, e incluye tanto el adaptador LoRA (r=16, alpha=32) como los pesos fusionados en formato GGUF. La arquitectura subyacente es un transformer decoder-only de la familia Qwen2.5, con un contexto nativo de 32.768 tokens en el modelo base, aunque la tarea objetivo no requiere ventanas largas.
+La ficha se centra en una tarea de clasificacion de intenciones con salida JSON estricta, en ingles, con licencia Apache 2.0 y soporte para llama.cpp y PEFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino con LoRA |
+| Arquitectura | Transformer denso (Qwen2.5), ajuste fino con LoRA sobre Qwen2.5-0.5B-Instruct |
 | Parametros totales | 494.032.768 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base (no especificado para la tarea) |
-| Tipos de cuantizacion | Q4_K_M (GGUF, 398 MB); adaptador LoRA en safetensors |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-0.5B-Instruct) |
+| Tipos de cuantizacion | GGUF Q4_K_M (398 MB); adaptador LoRA en safetensors |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA), GGUF (modelo fusionado Q4_K_M) |
+| Formato de pesos | safetensors (adaptador LoRA), GGUF (modelo fusionado cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parametros con atencion causal estandar y soporte de plantilla de chat. Sobre esta base se aplico un ajuste fino con LoRA de rango 16, alpha 32, aplicado a todas las capas lineales. El entrenamiento utilizo 7.210 ejemplos generados a partir de plantillas y listas de palabras del propio autor, durante 3 epocas, con una tasa de aprendizaje de 2e-4 (coseno, 5 % de warmup), batch de 16 y calculo de la perdida unicamente sobre la respuesta JSON.
+El modelo es un ajuste fino con LoRA del transformer denso Qwen2.5-0.5B-Instruct. El adaptador tiene rango r=16, alpha=32 y se aplica a todas las capas lineales. Tras el entrenamiento, el adaptador se fusiona con el modelo base, se convierte a GGUF y se cuantiza a Q4_K_M con llama.cpp. El repositorio conserva por separado el adaptador LoRA (carpeta `v1/lora/`) y el modelo fusionado cuantizado (`v1/tinyintent-qwen2.5-0.5b-ft-v1-Q4_K_M.gguf`).
 
-Tras el entrenamiento, el adaptador se fusiono con el modelo base, se convirtio a GGUF y se cuantizo a Q4_K_M con llama.cpp. No se menciona el uso de RLHF ni DPO; el proceso es un ajuste supervisado clasico orientado a una tarea de extraccion estructurada. La innovacion principal no es arquitectonica sino de despliegue: un modelo de menos de 500 millones de parametros que cabe en 398 MB y se ejecuta en CPU de un telefono de gama baja con latencia mediana de 1,6 segundos.
+El entrenamiento uso 7.210 ejemplos generados a partir de plantillas y listas de palabras del propio autor, durante 3 epocas, con learning rate 2e-4 (cosine, 5% warmup), batch de 16 y calculo de la perdida unicamente sobre la respuesta JSON. No se menciona RLHF ni DPO. El prompt de sistema es fijo, sin ejemplos few-shot, y se recomienda decodificacion greedy. Los pesos v1 corresponden al commit de dataset `848b7eeecb6d9b984a49d317b330fd90e88cb4a7`; el dataset de trabajo posterior se reviso para sustituir texto de ejemplo con apariencia de contactos y credenciales, sin reentrenar los pesos v1.
 
 ## Capacidades
 
-- Generacion de JSON estructurado: transforma un comando en un objeto con campos `intent` y `entities`.
-- Clasificacion de intenciones: cubre 14 intenciones predefinidas (set_timer, set_alarm, create_reminder, send_message, call_contact, play_media, open_app, flashlight, set_volume, open_setting, web_search, navigate, add_note, unknown).
-- Extraccion de entidades: identifica texto, fecha, hora y otros parametros dentro del comando.
-- Ejecucion offline en dispositivo: disenado para llama.cpp en CPU, sin conexion a red.
-- Soporte de plantilla de chat: utiliza la plantilla nativa de Qwen2.5 y decodificacion greedy.
-- No se documentan capacidades de tool calling, agentes multi-paso, vision, audio ni razonamiento extendido mas alla de la tarea de parsing.
+- Generacion de texto orientada a una unica tarea: conversion de comandos de movil en un objeto JSON con `intent` y `entities`.
+- Clasificacion de intenciones entre 14 clases: set_timer, set_alarm, create_reminder, send_message, call_contact, play_media, open_app, flashlight, set_volume, open_setting, web_search, navigate, add_note y unknown.
+- Extraccion de entidades estructuradas (texto, fecha, hora, contacto, etc.) dentro del JSON de salida.
+- Ejecucion totalmente offline en dispositivo, sin llamadas a red.
+- Compatibilidad con llama.cpp (servidor y CLI) y con PEFT sobre el modelo base.
+- No dispone de tool calling generico, razonamiento multi-paso, vision, audio ni modo thinking; su alcance es la tarea de parsing de comandos.
 
 ## Casos de uso
 
-- Asistentes de voz offline en moviles: el modelo convierte comandos como "pon una alarma a las 7" en JSON estructurado sin enviar audio ni texto a la nube, lo que preserva la privacidad y funciona sin conectividad.
-- Automatizacion de tareas del sistema en Android: integrado en una app o servicio, traduce comandos a intenciones que disparan APIs del sistema (temporizador, linterna, volumen, apertura de apps).
-- Procesamiento de lenguaje natural en el borde (edge NLP): sirve como componente de extraccion de intenciones en dispositivos con recursos limitados, como wearables o IoT, gracias a sus 398 MB en Q4_K_M.
-- Prototipado rapido de interfaces conversacionales: permite validar flujos de comando-respuesta en local antes de invertir en infraestructura cloud.
-- Filtrado y enrutamiento de comandos: clasifica entradas como `unknown` para derivar casos no reconocidos a un sistema mayor o a un humano.
-- Educacion y experimentacion: el repositorio incluye scripts de entrenamiento y datos, lo que lo hace util para aprender a ajustar modelos pequenos con LoRA y desplegarlos con llama.cpp.
-- Integracion en pipelines de CI/CD para pruebas de regresion de parsing: al ser determinista con temperatura 0, permite verificar que los cambios en el esquema de intenciones no rompen la extraccion.
+- Asistentes de voz en movil sin conexion: el modelo traduce el comando dictado a JSON estructurado en el propio telefono, con latencia p50 de 1,6 s en un Galaxy A32 4G en CPU, lo que permite funcionar en modo avion o sin datos.
+- Automatizacion de tareas del sistema: a partir de la intencion `set_alarm`, `set_timer` o `create_reminder`, la app puede invocar directamente las APIs del sistema operativo con los campos de fecha y hora ya extraidos.
+- Integracion en asistentes de terceros: al devolver un contrato JSON fijo, el resultado se puede mapear a llamadas de funcion en frameworks de agentes sin post-procesado de lenguaje natural.
+- Prototipado rapido de interfaces conversacionales: el adaptador LoRA permite reentrenar o ajustar la taxonomia de intenciones sobre el mismo base con un coste de computo minimo.
+- Enrutamiento de comandos en aplicaciones de accesibilidad: interpretacion local de ordenes para usuarios con movilidad reducida, sin enviar audio ni texto a servidores externos.
+- Filtrado y validacion previa en pipelines de voz: usar el modelo como primer clasificador de intencion antes de derivar a un modelo mayor solo cuando la intencion sea `unknown` o de baja confianza, reduciendo coste y latencia.
+- Educacion y experimentacion: ejemplo reproducible de ajuste fino LoRA con dataset sintetico y despliegue en GGUF para cursos de IA en dispositivo.
 
 ## Benchmarks y rendimiento
 
@@ -52,42 +52,44 @@ Resultados sobre 342 comandos en ingles reservados, ejecutados en el telefono (6
 
 | Modelo | Coincidencia exacta | Precision de intencion | Latencia p50 |
 |---|---|---|---|
-| TinyIntent (este modelo) | 98,5 % | 99,7 % | 1,6 s |
-| Qwen2.5-0.5B-Instruct con prompt few-shot | 31,3 % | 52,3 % | 2,4 s |
+| TinyIntent (este modelo) | 98,5% | 99,7% | 1,6 s |
+| Qwen2.5-0.5B-Instruct con prompt few-shot | 31,3% | 52,3% | 2,4 s |
 
-El autor advierte que todos los datos fueron escritos por una sola persona y que los conjuntos de entrenamiento y prueba comparten el estilo de redaccion del autor, por lo que las cifras son probablemente optimistas para usuarios reales. Solo ingles.
+El autor advierte que todos los datos (entrenamiento y test) fueron escritos por una sola persona y comparten su fraseo, por lo que las cifras son probablemente optimistas para usuarios reales. Solo ingles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo Q4_K_M ocupa 398 MB y se ejecuta en CPU.
-- GPU recomendadas: no aplica para el caso de uso objetivo; cualquier GPU consumer moderna puede ejecutarlo con holgura si se desea.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 1 GB de memoria; tambien en CPU de telefonos de gama baja.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja --temp 0`), PEFT sobre el modelo base con Transformers, y potencialmente Ollama o vLLM para el adaptador fusionado.
-- Latencia y throughput estimados: latencia mediana de 1,6 s por comando en un Samsung Galaxy A32 4G con 6 hilos y Q4_K_M; no se documenta throughput en otros hardware.
+- VRAM estimada: el modelo Q4_K_M ocupa 398 MB en disco y cabe holgadamente en cualquier GPU consumer; en CPU requiere aproximadamente 0,5 GB de RAM.
+- GPU recomendadas: no necesita GPU; funciona en CPU. Cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) puede servirlo con margen amplio.
+- Cabe en GPU consumer: si, en practicamente todas, incluida la gama de entrada.
+- Despliegue: llama.cpp (`llama-server` con `--jinja --temp 0`), Ollama (via GGUF), PEFT + transformers para el adaptador LoRA.
+- Latencia y throughput: p50 de 1,6 s por comando en un Samsung Galaxy A32 4G (CPU, 6 hilos); en hardware de escritorio la latencia sera muy inferior, aunque no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TinyIntent (este modelo) | 494 M | 32.768 (base) | Parsing de intenciones a JSON, offline | Apache 2.0 | Hugging Face + GitHub |
-| Qwen2.5-0.5B-Instruct | 494 M | 32.768 | Modelo generalista de instrucciones | Apache 2.0 | Hugging Face |
-| Modelos de clasificacion de intenciones basados en BERT | 100-300 M | 512 | Clasificacion supervisada, sin generacion JSON | Variable | Variable |
+| TinyIntent (este) | 494 M | No disponible | Parsing de comandos a JSON | Apache 2.0 | HF (LoRA + GGUF) |
+| Qwen2.5-0.5B-Instruct | 494 M | No disponible | Generacion general | Apache 2.0 | HF |
+| Qwen2.5-1.5B-Instruct | 1,5 B | No disponible | Generacion general | Apache 2.0 | HF |
+| Modelos de clasificacion de intenciones clasicos (p. ej. DistilBERT) | ~66 M | 512 tokens | Clasificacion de intenciones | Apache 2.0 | HF |
 
-La comparativa directa con el modelo base muestra una mejora de 67 puntos porcentuales en coincidencia exacta gracias al ajuste fino. Frente a clasificadores BERT, TinyIntent ofrece salida JSON generativa con entidades, aunque con mayor latencia en CPU. No se dispone de comparaciones con otros modelos especializados en parsing de comandos en la informacion proporcionada.
+La ventaja de TinyIntent frente al base es la especializacion en salida JSON estricta con una taxonomia fija. Frente a clasificadores tipo DistilBERT, ofrece generacion de entidades estructuradas ademas de la intencion, a costa de un tamano mayor y mayor latencia.
 
 ## Limitaciones y advertencias
 
-- Sesgo de autor unico: los datos de entrenamiento y prueba fueron escritos por una sola persona, por lo que el rendimiento en usuarios reales puede ser inferior al reportado.
-- Solo ingles: no soporta comandos en otros idiomas, incluido el castellano.
-- Riesgo de alucinacion: al ser un modelo generativo, puede producir JSON malformado o intenciones fuera del esquema si la entrada se aleja de los patrones de entrenamiento.
-- Esquema cerrado: limitado a 14 intenciones predefinidas; cualquier comando fuera de ese conjunto se clasifica como `unknown`.
-- Dependencia de la plantilla de chat y del prompt de sistema exacto: el uso con otro prompt puede degradar la precision.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen2.5.
-- Advertencia para produccion: validar el JSON de salida con un esquema estricto y manejar casos `unknown` con fallback, dado que las metricas publicadas son optimistas.
+- Solo ingles; no se ha evaluado en otros idiomas.
+- Las metricas provienen de un unico autor y de datos con su mismo estilo, por lo que pueden sobreestimar el rendimiento con usuarios reales.
+- Taxonomia cerrada de 14 intenciones; cualquier comando fuera de ese conjunto cae en `unknown` o produce salida incorrecta.
+- Riesgo de alucinacion en entidades (fechas, horas, nombres) si el comando es ambiguo o esta mal transcrito.
+- No soporta tool calling generico, razonamiento multi-paso ni multimodalidad.
+- El dataset de trabajo se reviso para eliminar texto con apariencia de contactos y credenciales, pero los pesos v1 no se reentrenaron; conviene revisar el origen de los datos si se reutilizan.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-0.5B-Instruct tiene su propia licencia que debe respetarse.
+- Requiere el prompt de sistema exacto y decodificacion greedy para reproducir los resultados; otros prompts degradan la salida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/semitune/tinyintent-qwen2.5-0.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio GitHub (codigo, datos y scripts): https://github.com/Samarth0016/tinyintent
+- Repositorio de codigo, datos y scripts: https://github.com/Samarth0016/tinyintent
 - Articulo del autor: https://samarthai.me/writing/teaching-a-budget-phone

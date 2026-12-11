@@ -2,93 +2,95 @@
 
 ## Resumen
 
-Llama-3.1-8B-ALFWorld-SubTaskPlanner-LoRA es un adaptador LoRA desarrollado por yu-ken0207 sobre el modelo base unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit. Su proposito es actuar como planificador de subtareas para entornos de robotica domestica simulada, concretamente el benchmark ALFWorld derivado de ALFRED. Dada una descripcion de paso en ingles (por ejemplo, "Pick up the clock from the back of the desk."), el adaptador genera el comando textual de ALFWorld correspondiente, como `take alarmclock 1 from desk 2`.
+Llama-3.1-8B-ALFWorld-SubTaskPlanner-LoRA es un adaptador LoRA de tipo PEFT construido sobre `unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit`, una version cuantizada a 4 bits del modelo Llama 3.1 8B Instruct de Meta. Lo desarrolla el usuario yu-ken0207 y forma parte de un conjunto de tres pequenos agentes de planificacion para tareas de robotica domestica entrenados con datos de ALFRED y ALFWorld.
 
-El modelo forma parte de un conjunto de tres pequenos agentes de planificacion entrenados sobre datos de ALFRED/ALFWorld. El adaptador no recibe informacion del estado de la habitacion: solo ve la descripcion del paso, por lo que debe inferir nombres de objetos, receptaculos y numeros de instancia. Esto lo convierte en un componente de un pipeline mayor de planificacion, no en un agente autonomo completo.
+El adaptador resuelve un problema muy concreto: dado el texto de un paso de una tarea (por ejemplo, "Pick up the clock from the back of the desk."), genera el comando textual de ALFWorld correspondiente a ese paso, como `take alarmclock 1 from desk 2`. No recibe informacion sobre la habitacion ni sobre el estado del entorno, por lo que debe inferir nombres de objetos, receptaculos y numeros de instancia.
 
-Es relevante como ejemplo de ajuste fino eficiente (LoRA r=16) sobre un modelo de 8B con cuantizacion de 4 bits, aplicado a una tarea de traduccion de lenguaje natural a comandos estructurados en un dominio cerrado. El repositorio es pequeno (0,1 GB) y la licencia es la Llama 3.1 Community License.
+Es relevante como ejemplo de ajuste fino eficiente (LoRA r=16 sobre las proyecciones q/k/v/o) aplicado a un dominio estrecho de planificacion simbolica, con evaluacion comparativa frente al modelo base con y sin prompting few-shot. El repositorio es pequeno (0,1 GB) y solo contiene los pesos del adaptador, no el modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1 8B Instruct) con adaptador LoRA |
-| Parametros totales | 8B en el modelo base; el adaptador LoRA es de rango 16 sobre proyecciones q/k/v/o |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Llama 3.1 8B Instruct, base cuantizada a 4 bits |
+| Parametros totales | 8 mil millones en el modelo base; el adaptador LoRA es de rango 16 sobre q/k/v/o |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Llama 3.1, no confirmada en la ficha) |
-| Tipos de cuantizacion | modelo base en bnb-4bit; el adaptador se distribuye en safetensors |
-| Idiomas soportados | en, zh (instruccion en chino, entradas en ingles) |
-| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Llama 3.1, no confirmada en la model card) |
+| Tipos de cuantizacion | base en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors |
+| Idiomas soportados | en, zh (las entradas de entrenamiento son en ingles; la instruccion del prompt es en chino) |
+| Licencia | Llama 3.1 Community License (con Acceptable Use Policy) |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Llama 3.1 8B Instruct, un transformer decoder-only. El ajuste fino emplea LoRA con rango 16, alpha 16 y dropout 0, aplicado sobre las proyecciones q/k/v/o. El entrenamiento consistio en 100 pasos con batch size 2 y acumulacion de gradiente 4 (aproximadamente 800 ejemplos vistos), tasa de aprendizaje 2e-4, AdamW de 8 bits y semilla 3407. Se realizo en enero de 2025 con Unsloth 2024.12, transformers 4.47.1 y torch 2.5.1.
+El adaptador se aplica sobre Llama 3.1 8B Instruct, un transformer decoder-only denso de 8 mil millones de parametros, en su version cuantizada a 4 bits de Unsloth. El ajuste fino usa LoRA con r=16, alpha=16, dropout 0, aplicado exclusivamente a las proyecciones q/k/v/o. El entrenamiento consistio en 100 pasos con batch size 2 y acumulacion de gradiente de 4 (unos 800 ejemplos vistos), learning rate 2e-4, AdamW de 8 bits y semilla 3407. Se realizo en enero de 2025 con Unsloth 2024.12, transformers 4.47.1 y torch 2.5.1.
 
-Los datos de entrenamiento provienen del dataset yu-ken0207/output_high_descs_with_policy_commands, con 7.536 ejemplos extraidos del split `json_2.1.1/train` de ALFRED (licencia MIT). No se menciona RLHF ni DPO; es un ajuste supervisado directo sobre pares instruccion-respuesta. El prompt de entrenamiento tiene un formato muy especifico (indentacion de 8 espacios y terminacion con 7 espacios) que debe reproducirse caracter por caracter en inferencia.
+Los datos de entrenamiento provienen del dataset `yu-ken0207/output_high_descs_with_policy_commands` (7.536 ejemplos), extraido del split `json_2.1.1/train` de ALFRED (licencia MIT). No se menciona uso de RLHF ni DPO. La innovacion principal no esta en la arquitectura sino en el enfoque: un agente de planificacion de subtareas que transforma descripciones en lenguaje natural a comandos simbolicos de ALFWorld, pensado para encadenarse con otro agente (TaskDecomposer) que descompone la tarea completa.
 
 ## Capacidades
 
-- Generacion de comandos ALFWorld a partir de descripciones de pasos en lenguaje natural.
-- Traduccion de instrucciones en ingles a comandos estructurados del tipo `take <objeto> <n> from <receptaculo> <n>`.
-- Inferencia de nombres de objetos, receptaculos y numeros de instancia a partir de la descripcion del paso.
-- Generacion de texto conversacional (heredada del modelo base Llama 3.1 Instruct).
-- Soporte de instrucciones en chino (la instruccion del sistema esta en chino) con entradas en ingles.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Generacion de comandos textuales de ALFWorld a partir de la descripcion de un paso de tarea.
+- Inferencia de nombres de objetos, receptaculos y numeros de instancia (con incertidumbre, ya que no ve el entorno).
+- Generacion de texto conversacional (heredada del modelo base Instruct).
+- Soporte de tool calling / function calling: no documentado en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: si, como componente de un pipeline de dos agentes (TaskDecomposer + SubTaskPlanner).
+- Capacidades multilingues: entradas en ingles, instruccion en chino; no se documentan otras lenguas.
+- Capacidades especiales: no se documentan modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Planificacion de subtareas en simulacion ALFWorld: el adaptador convierte cada descripcion de paso en el comando textual que el entorno simulado espera, integrándose en un bucle de planificacion que recorre los pasos de una tarea.
-- Evaluacion de pipelines de robotica simulada: sirve como modulo de traduccion lenguaje natural a accion dentro de un agente mayor que si dispone del estado de la habitacion.
-- Generacion de datos sinteticos de comandos: puede producir comandos ALFWorld a partir de descripciones de pasos para aumentar datasets de entrenamiento en dominios de planificacion.
-- Prototipado de asistentes de navegacion domestica: util para experimentar con arquitecturas de planificacion jerarquica antes de pasar a entornos reales.
-- Investigacion en ajuste fino eficiente: ejemplo reproducible de LoRA sobre un modelo de 8B cuantizado a 4 bits para una tarea de dominio cerrado.
-- Benchmarking de adaptadores de dominio: permite comparar estrategias de prompting y ajuste en tareas de mapeo estructurado con vocabulario restringido.
+- Planificacion de subtareas en entornos simulados ALFWorld: el adaptador convierte cada descripcion de paso en un comando ejecutable, integrándose en el bucle de evaluacion estandar de ALFWorld.
+- Investigacion en agentes de robotica domestica: sirve como componente de bajo coste para estudiar el encadenamiento de descomposicion de tareas y planificacion de subtareas.
+- Generacion de comandos simbolicos para benchmarking: permite comparar estrategias de prompting few-shot frente a ajuste fino LoRA en tareas de mapeo texto-a-comando.
+- Prototipado de pipelines de planificacion: al ser un adaptador pequeno (0,1 GB), se puede cargar y descargar rapidamente en experimentos con multiples agentes.
+- Estudio de robustez ante entradas sin contexto de entorno: util para medir la tasa de acierto cuando el modelo debe adivinar objetos y receptaculos.
+- Base para ajuste fino adicional: al ser un adaptador PEFT, se puede reentrenar o combinar con otros adaptadores sobre el mismo modelo base para dominios de planificacion similares.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion del autor (greedy decoding, mismo prompt de entrenamiento; base = Llama 3.1 8B Instruct 4-bit sin adaptador):
+Resultados de evaluacion con decodificacion greedy, comparando el modelo base con prompt de entrenamiento, el base con prompting few-shot y el adaptador LoRA:
 
-| Metrica | valid_unseen (n = 1612): base → LoRA | valid_seen (n = 2058): base → LoRA |
-|---|---:|---:|
-| Coincidencia de comando ignorando numeros de instancia | 0,0% → 65,3% | 0,0% → 55,2% |
-| Coincidencia exacta incluyendo numeros | 0,0% → 38,6% | 0,0% → 35,9% |
+| Split | Metrica | Base, prompt de entrenamiento | Base, prompted (few-shot) | Con LoRA |
+|---|---|---:|---:|---:|
+| valid_unseen (n = 1612) | Coincidencia de comando, ignorando numeros de instancia | 0,0% | 57,0% | **65,3%** |
+| valid_unseen (n = 1612) | Coincidencia exacta, incluyendo numeros | 0,0% | 31,9% | **38,6%** |
+| valid_seen (n = 2058) | Coincidencia de comando, ignorando numeros de instancia | 0,0% | 51,6% | **55,2%** |
+| valid_seen (n = 2058) | Coincidencia exacta, incluyendo numeros | 0,0% | 31,6% | **35,9%** |
 
-El autor advierte que la puntuacion base de 0,0% se debe principalmente a que el modelo base no responde en el formato esperado, no a una incapacidad total de la tarea. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Resultados encadenados con el otro agente en partidas de ALFWorld:
+
+| Split | Metrica | Base prompted | Con LoRA (mapeo a comando aceptado mas cercano) | Con LoRA (comandos tal cual) |
+|---|---|---:|---:|---:|
+| valid_unseen (134 partidas) | Partidas completadas | 2/134 | 13/134 | 6/134 |
+| valid_seen (140 partidas) | Partidas completadas | 7/140 | 17/140 | 3/140 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base en bnb-4bit ocupa aproximadamente 5-6 GB; con el adaptador y overhead de inferencia se estima un uso de 6-8 GB en bfloat16/4-bit, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para el base cuantizado; A100/H100 para mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (por ejemplo RTX 3060 Ti, RTX 4060, RTX 4090) usando el base en 4 bits.
-- Opciones de despliegue: transformers + peft (segun el ejemplo de la model card); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base en 4 bits ocupa aproximadamente 5-6 GB de VRAM; el adaptador anade una cantidad minima (rango 16 sobre q/k/v/o).
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, 3070, 4060, 4070, 4080, 4090); en datacenter, A100 o H100 sobran para este tamano.
+- Cabe en GPU consumer: si, en tarjetas con al menos 8 GB de VRAM en configuracion 4 bits.
+- Opciones de despliegue: transformers + PEFT (metodo documentado en la model card); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Llama-3.1-8B-ALFWorld-SubTaskPlanner-LoRA | 8B + LoRA r=16 | no disponible | Planificacion ALFWorld | llama3.1 | Hugging Face |
-| Llama 3.1 8B Instruct (base) | 8B | no disponible | Generacion general | llama3.1 | Hugging Face |
-| Otros adaptadores del mismo autor (2 restantes del conjunto de tres) | 8B + LoRA | no disponible | Planificacion ALFWorld | llama3.1 | Hugging Face (segun model card) |
-
-No se dispone de datos de rendimiento de los otros dos adaptadores del conjunto ni de modelos comparables especificos de planificacion ALFWorld en la informacion proporcionada.
+No se dispone de datos comparativos con otros adaptadores de planificacion en la informacion proporcionada. Como referencia, la model card compara contra el mismo modelo base con y sin prompting few-shot (ver seccion de benchmarks). Alternativas como otros adaptadores ALFWorld o modelos de planificacion especificos no estan documentadas aqui.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre una porcion pequena de ALFRED para un entorno domestico simulado; no esta pensado para robots reales ni otros dominios tal cual.
-- Solo se vieron entradas en ingles durante el entrenamiento (la instruccion esta en chino).
-- No recibe el estado de la habitacion: adivina nombres de objetos, receptaculos y numeros de instancia, lo que limita la precision exacta (38,6% y 35,9% en coincidencia exacta).
-- El prompt debe coincidir caracter por caracter con la plantilla de entrenamiento (indentacion de 8 espacios, terminacion con 7 espacios); cualquier desviacion degrada el resultado.
-- Riesgo de alucinacion de objetos o receptaculos no presentes en el entorno.
-- La licencia Llama 3.1 Community License impone restricciones de uso comercial y obliga a cumplir la Acceptable Use Policy.
-- No se documentan sesgos especificos, pero hereda los del modelo base.
+- Entrenado sobre una porcion pequena de ALFRED para un entorno domestico simulado; no esta pensado para robots reales ni para otros dominios tal cual.
+- Solo vio entradas en ingles durante el entrenamiento (la instruccion del prompt es en chino).
+- No ve la habitacion ni el estado del entorno, por lo que adivina nombres de objetos, receptaculos y numeros de instancia; esto limita la tasa de partidas completadas.
+- El prompt debe coincidir caracter por caracter con la plantilla de entrenamiento (indentacion de 8 espacios; el prompt termina con 7 espacios); pequeñas variaciones degradan el rendimiento.
+- Riesgo de alucinacion en nombres de objetos o receptaculos no presentes en el entorno.
+- Licencia Llama 3.1 Community License: el uso comercial esta sujeto a la Acceptable Use Policy de Meta; revisar los terminos antes de produccion.
+- No se documentan sesgos especificos en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yu-ken0207/Llama-3.1-8B-ALFWorld-SubTaskPlanner-LoRA
-- Dataset: https://huggingface.co/datasets/yu-ken0207/output_high_descs_with_policy_commands
-- Codigo de entrenamiento y evaluacion: https://github.com/yu-ken0207/LlamaLoRAFinetuner
+- Modelo en Hugging Face: https://huggingface.co/yu-ken0207/Llama-3.1-8B-ALFWorld-SubTaskPlanner-LoRA
+- Dataset de entrenamiento: https://huggingface.co/datasets/yu-ken0207/output_high_descs_with_policy_commands
 - Modelo base: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit
-- Licencia Llama 3.1: LICENSE (en el repositorio)
-- Acceptable Use Policy: USE_POLICY.md (en el repositorio)
+- Codigo de entrenamiento y evaluacion: https://github.com/yu-ken0207/llama-lora-finetuner
+- Resultados detallados: https://github.com/yu-ken0207/llama-lora-finetuner#scores-per-step-for-the-first-three-agents
+- Resultados encadenados en ALFWorld: https://github.com/yu-ken0207/llama-lora-finetuner#chained-together-in-the-alfworld-game

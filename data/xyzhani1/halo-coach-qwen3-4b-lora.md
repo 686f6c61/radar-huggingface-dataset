@@ -2,100 +2,116 @@
 
 ## Resumen
 
-Halo Coach es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario xyzhani1 para la White Circle Halo Competition (diciembre de 2026). El adaptador convierte un mensaje entrante de un cliente a un negocio local de servicios del hogar (fontanería, climatización, tejados, electricidad, limpieza, daños por agua y una decena más de oficios) en un único objeto JSON estructurado con cuatro campos: servicio detectado, urgencia, información faltante y un borrador de respuesta.
+Halo Coach es un adaptador LoRA sobre el modelo Qwen/Qwen3-4B-Instruct-2507, desarrollado por el usuario xyzhani1 para la competición White Circle Halo (diciembre de 2026). Su función es muy específica: recibe un único mensaje entrante dirigido a un negocio local de servicios para el hogar (fontanería, climatización, tejados, electricidad, limpieza, daños por agua y una docena más de oficios) y devuelve un objeto JSON con el servicio detectado, la urgencia, los datos que faltan y una respuesta redactada que solicita esos datos, invita a reservar y, en emergencias, incluye un paso de seguridad.
 
-El modelo resuelve un problema muy concreto de atención al cliente: clasificar y redactar respuestas que pidan exactamente los datos que faltan, inviten a reservar y, en emergencias, incluyan un paso de seguridad, sin citar precios ni prometer horas de llegada. No es un modelo generalista, sino un especialista de dominio entrenado con supervisión (SFT) mediante la herramienta Halo sobre una sola GPU H200.
+El modelo no es un asistente general, sino un componente de enrutamiento y respuesta para atención al cliente. Se entrenó con SFT mediante la herramienta Halo sobre una única GPU H200, con un dataset sintético de 3.723 leads generados por plantilla más 788 casos más difíciles escritos por otro LLM, todos filtrados por el mismo scorer de evaluación. El adaptador ocupa 0,3 GB y se distribuye con licencia Apache 2.0.
 
-Técnicamente es un adaptador de bajo rango (r 64, alpha 128) aplicado sobre todas las proyecciones de atención y MLP del transformer Qwen3-4B. El repositorio pesa 0,3 GB y la licencia es Apache 2.0. Su relevancia radica en demostrar un flujo completo de post-entrenamiento con datos sintéticos filtrados por un scorer determinista y una evaluación con separación estricta entre validación en distribución y test duro generado por otro modelo.
+Su relevancia radica en que demuestra cómo un adaptador pequeño (LoRA r 64 sobre un modelo de 4B) puede superar ampliamente a su base en una tarea vertical concreta: en el test difícil pasa de 0,811 a 0,993, y en mensajes reales escritos por humanos de 0,722 a 0,951. Es un caso de estudio útil para quien evalúe fine-tuning de bajo coste para tareas de formato estricto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3-4B-Instruct-2507 |
-| Parametros totales | 4B en el modelo base; el adaptador LoRA es de bajo rango (r 64, alpha 128) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens de longitud máxima de entrenamiento; contexto nativo del base no disponible en la información |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantización depende del base) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only (base Qwen3-4B-Instruct-2507) con adaptador LoRA |
+| Parámetros totales | No disponible (el adaptador LoRA es de 0,3 GB; el modelo base tiene 4B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens (longitud máxima de entrenamiento); contexto del base no especificado en la información disponible |
+| Tipos de cuantización | No disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-4B-Instruct-2507, un transformer denso de 4.000 millones de parámetros. El LoRA usa rango 64 y alpha 128 sobre todas las proyecciones de atención y MLP, con entrenamiento en bf16. El entrenamiento fue SFT con la herramienta Halo (script `scripts/training/sft.py`, configuración `sft-qwen3-4b-halo-coach-lora-run2.yaml`): 2 épocas, 314 pasos, learning rate 1e-4 con decaimiento coseno, 10 pasos de warmup, batch 8, packing de secuencias, longitud máxima 2.048 y semilla 42, todo en una única GPU H200. El trabajo completo (entrenamiento más evaluaciones) tardó 574 segundos.
+El adaptador se aplica sobre Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.000 millones de parámetros. El LoRA tiene rango 64 y alpha 128, aplicado a todas las proyecciones de atención y MLP. Se entrenó con SFT (supervised fine-tuning) usando la herramienta Halo, con 2 épocas (314 pasos), learning rate 1e-4 con schedule coseno, 10 pasos de warmup, batch de 8, packing de secuencias, longitud máxima 2.048, semilla 42 y precisión bf16 sobre una H200. El job completo (entrenamiento más evaluaciones) tardó 574 segundos; el entrenamiento puro de la run 3 fue de 328,5 segundos a 15.240 tokens/s y 0,96 s por paso, con un pico de memoria GPU de 25,09 GB.
 
-Los datos de entrenamiento son 3.723 leads sintéticos generados por plantilla con respuestas de profesor (`gpt-5.4-mini`) más 788 leads más difíciles escritos por un LLM. Cada respuesta del profesor fue filtrada por el mismo scorer usado en evaluación, lo que garantiza coherencia entre la señal de entrenamiento y la métrica. El dataset está publicado en `xyzhani1/halo-coach-leads`. La evaluación usa decodificación greedy y un scorer de 9 comprobaciones: JSON válido, servicio, urgencia, F1 de información faltante, petición de datos faltantes, llamada a la acción de reserva, ausencia de precio, ausencia de promesa de hora y longitud.
+Los datos de entrenamiento son 3.723 leads sintéticos generados por plantilla con respuestas de un profesor (gpt-5.4-mini) más 788 leads más difíciles escritos por LLM. Todas las respuestas del profesor se filtraron con el mismo scorer empleado en la evaluación, lo que alinea la distribución de entrenamiento con la métrica objetivo. No se menciona RLHF ni DPO. La innovación principal no es arquitectónica sino de proceso: el filtrado por scorer y la construcción de un test difícil generado por un modelo distinto (gpt-5.5) con etiquetas confirmadas por otro (gpt-5.4) y sin solapamiento con el texto de entrenamiento.
 
 ## Capacidades
 
-- Clasificación de servicio entre más de una decena de oficios del hogar (fontanería, climatización, tejados, electricidad, limpieza, daños por agua, etc.).
-- Detección de urgencia (por ejemplo, emergencia frente a consulta rutinaria).
-- Extracción de información faltante (dirección, teléfono, etc.) en formato de lista.
-- Generación de un borrador de respuesta que pide exactamente los datos faltantes e invita a reservar.
-- Inclusión de un paso de seguridad en respuestas de emergencia (por ejemplo, cerrar la llave de paso).
-- Restricción explícita de no citar precios ni prometer horas de llegada.
-- Salida estructurada en un único objeto JSON con cuatro campos.
-- Capacidad conversacional de un solo turno: lee un mensaje y devuelve una respuesta; no mantiene historial multi-turno por sí mismo.
-- Sin soporte documentado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generación de texto estructurado: devuelve siempre un objeto JSON con los campos `service`, `urgency`, `missing_info` y `reply`.
+- Clasificación de oficio entre 16 categorías (fontanería, climatización, tejados, electricidad, limpieza, daños por agua, etc.).
+- Detección de urgencia (incluida la categoría de emergencia).
+- Identificación de información faltante (dirección, teléfono, etc.) y solicitud explícita de esos datos en la respuesta.
+- Redacción de respuestas de atención al cliente con llamada a la reserva (booking CTA).
+- Aplicación de una línea de seguridad en emergencias (por ejemplo, cerrar la llave de paso).
+- Restricciones de comportamiento: no cotiza precios ni promete horarios de llegada.
+- No soporta tool calling ni function calling de forma nativa según la información disponible.
+- No soporta agentes ni razonamiento multi-paso; está diseñado para un único turno de entrada y salida.
+- Capacidades multilingües limitadas al inglés.
+- No dispone de modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Triaje de leads en negocios de servicios del hogar: el modelo recibe el mensaje del cliente por el canal de entrada y devuelve servicio, urgencia e información faltante, lo que permite enrutar el lead al equipo adecuado y priorizar emergencias.
-- Borrador de primera respuesta para agentes humanos: el operador revisa y envía el `reply` generado, que ya pide los datos que faltan e invita a reservar, reduciendo el tiempo de primera respuesta.
-- Detección de emergencias con paso de seguridad: ante un mensaje de fuga de agua o fallo eléctrico, el modelo clasifica como emergencia e incluye una instrucción de seguridad concreta antes de cualquier otra gestión.
-- Automatización de formularios de contacto web: el JSON de salida se mapea directamente a campos de un CRM (servicio, urgencia, datos pendientes) sin post-procesado complejo.
-- Control de calidad de respuestas: el scorer de 9 comprobaciones permite auditar respuestas generadas y detectar las que citan precios o prometen horas de llegada, que el modelo tiene instrucción de evitar.
-- Filtrado y priorización en bandejas de entrada compartidas: con la etiqueta de urgencia y servicio, un sistema de tickets puede ordenar la cola y asignar oficio sin intervención manual.
-- Prototipado rápido de asistentes verticales: al ser un adaptador LoRA de 0,3 GB sobre un base de 4B, se puede desplegar en una sola GPU consumer para pilotos y demos.
+- Enrutamiento de leads en un negocio de servicios para el hogar: el modelo recibe el mensaje del cliente y devuelve el oficio y la urgencia, lo que permite asignar el lead al equipo o al técnico adecuado sin intervención manual.
+- Borrador automático de respuestas en el CRM: genera una respuesta lista para que un humano la revise y envíe, solicitando los datos que faltan y proponiendo una reserva, lo que reduce el tiempo de primera respuesta.
+- Triaje de emergencias: cuando la urgencia es "emergency", la respuesta incluye un paso de seguridad concreto (cerrar la válvula de agua, cortar el suministro eléctrico), lo que aporta valor inmediato al cliente antes de que llegue un técnico.
+- Formularios web y chats de entrada: el JSON estructurado se puede mapear directamente a campos de una base de datos o a un sistema de tickets, ya que el formato de salida es fijo y validable.
+- Control de calidad de respuestas: al no cotizar precios ni prometer horarios, el modelo actúa como capa de cumplimiento que evita compromisos comerciales no autorizados en comunicaciones automatizadas.
+- Evaluación comparativa de fine-tuning: sirve como referencia reproducible (con `reproduce.sh` y scorer público) para equipos que quieran medir el impacto de un LoRA vertical sobre un modelo base de 4B en tareas de formato estricto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, decodificación greedy, scorer de 9 comprobaciones (total = media de las 9):
+Resultados con decodificación greedy y el scorer `halo-coach/eval/score.py` (media de 9 comprobaciones):
 
-| Modelo | Validación, 196 (en distribución) | Test duro, 307 | Línea de seguridad, test duro (129 emergencias) |
+| Modelo | Val, 196 (in-distribution) | Test difícil, 307 | Línea de seguridad, difícil (129 emergencias) |
 |---|---|---|---|
 | Base Qwen3-4B-Instruct-2507 | 0,808 | 0,811 | 0,710 |
-| Run 1 LoRA (solo datos de plantilla) | 1,000 | 0,975 | 0,884 |
-| Run 2 LoRA (este adaptador) | 1,000 | 0,993 | 0,954 |
+| LoRA run 1 (solo datos de plantilla) | 1,000 | 0,975 | 0,884 |
+| LoRA run 2 (este adaptador) | 1,000 | 0,993 | 0,954 |
 
-El test duro fue escrito por otro modelo (`gpt-5.5`) con estilos nunca vistos en entrenamiento, con etiquetas confirmadas por un segundo modelo (`gpt-5.4`) y sin solapamiento exacto ni cercano con el texto de entrenamiento. El autor advierte que el 1,000 en validación está inflado porque usa el mismo generador de plantillas que el entrenamiento.
+Mensajes reales escritos por humanos (153 preguntas de Home Improvement Stack Exchange, etiquetadas por dos modelos coincidentes):
+
+| Modelo | Score | Urgencia | Solicita datos faltantes | JSON válido + oficio conocido |
+|---|---|---|---|---|
+| Base | 0,722 | 0,451 | 0,026 | 0,948 |
+| Este adaptador | 0,951 | 0,830 | 0,961 | 0,980 |
+
+Capacidades generales (lm-evaluation-harness, plantilla de chat, greedy):
+
+| Modelo | MMLU | GSM8K strict | IFEval prompt strict |
+|---|---|---|---|
+| Base | 0,652 | 0,724 | 0,836 |
+| Este adaptador | 0,722 | 0,888 | 0,816 |
+
+La run 3 (misma receta, semilla 43) obtiene 0,994 en el test difícil, lo que indica estabilidad entre semillas. La subida en MMLU y GSM8K probablemente refleja un formato de respuesta más limpio, no conocimiento nuevo; la bajada de 2 puntos en IFEval está dentro de un error estándar (aproximadamente 0,025).
 
 ## Requisitos de hardware
 
-- El adaptador LoRA pesa 0,3 GB; el modelo base Qwen3-4B-Instruct-2507 en bf16 requiere aproximadamente 8 GB de VRAM, y en cuantización de 4 bits alrededor de 2,5-3 GB.
-- GPU de entrenamiento usada: una H200. El trabajo completo (entrenamiento más evaluaciones) tardó 574 segundos.
-- Cabe en GPU consumer: una RTX 4090 (24 GB) o RTX 3090 (24 GB) ejecutan el base en bf16 con margen; tarjetas de 8-12 GB pueden ejecutarlo en cuantización de 4 bits.
-- Despliegue: al ser un adaptador PEFT, se carga con la librería `peft` sobre el base; para servicio se puede fusionar el adaptador en los pesos y servir con vLLM o TGI. llama.cpp y Ollama requieren convertir el modelo fusionado a GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Reproducción de la evaluación: `bash halo-coach/eval/reproduce.sh xyzhani1/halo-coach-qwen3-4b-lora hard /tmp/hc` en una GPU.
+- VRAM estimada: el adaptador LoRA añade poco peso (0,3 GB); el modelo base de 4B en bf16 requiere aproximadamente 8-10 GB, y en cuantización de 4 bits unos 3-4 GB (estimación, no publicada por el autor).
+- GPU recomendadas: H200 para entrenamiento (el autor usó una sola); para inferencia basta una GPU con 8-16 GB.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 12 GB, RTX 4070, RTX 4080 o RTX 4090, dependiendo de la cuantización.
+- Opciones de despliegue: PEFT con Transformers para cargar el adaptador sobre el base; vLLM, TGI o llama.cpp/Ollama si se fusiona el adaptador y se convierte a GGUF (no documentado por el autor).
+- Latencia y throughput: durante el entrenamiento se midieron 15.240 tokens/s y 0,96 s por paso en una H200; no hay métricas de inferencia publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Halo Coach (este adaptador) | 4B (LoRA) | 2.048 en entrenamiento | 0,993 en test duro | Apache 2.0 | Hugging Face |
-| Qwen3-4B-Instruct-2507 (base) | 4B | no disponible en la información | 0,811 en test duro | Apache 2.0 | Hugging Face |
-| Run 1 LoRA (mismo autor, solo plantillas) | 4B (LoRA) | 2.048 en entrenamiento | 0,975 en test duro | Apache 2.0 | Hugging Face |
+| Halo Coach (este adaptador) | 4B (base) + LoRA | 2.048 en entrenamiento | Vertical de atención al cliente para oficios del hogar | Apache 2.0 | Hugging Face |
+| Qwen3-4B-Instruct-2507 (base) | 4B | No disponible | Asistente general | Apache 2.0 | Hugging Face |
+| LoRA run 1 (mismo autor) | 4B (base) + LoRA | 2.048 | Misma tarea, solo datos de plantilla | Apache 2.0 | No publicado como repo independiente |
+| Modelos generalistas de 7-8B (por ejemplo, Llama 3.1 8B Instruct) | 8B | 128k (típico) | Asistente general | Licencia comunitaria | Hugging Face |
 
-No se dispone de comparación con otros adaptadores especializados de atención al cliente en la información proporcionada.
+La comparación relevante es contra el modelo base: el adaptador mejora el test difícil de 0,811 a 0,993 y los mensajes reales de 0,722 a 0,951, con un coste de entrenamiento de menos de 10 minutos en una H200. Frente a modelos generalistas más grandes, la ventaja es el formato JSON estricto y las restricciones de comportamiento, no la amplitud de conocimientos.
 
 ## Limitaciones y advertencias
 
-- Todos los datos de entrenamiento son sintéticos; los mensajes reales de clientes son más desordenados y pueden degradar el rendimiento fuera de la distribución de las plantillas.
-- El modelo redacta borradores para que los envíe un humano; no conoce precios, horarios ni cobertura real de ningún negocio.
-- Solo inglés y solo servicios del hogar al estilo estadounidense; no está validado para otros idiomas ni otros sectores.
-- Riesgo de alucinación en la clasificación de servicio o urgencia ante mensajes ambiguos o muy alejados del formato de entrenamiento.
-- La métrica de validación (1,000) está inflada por compartir generador de plantillas con el entrenamiento; el dato relevante es el test duro (0,993).
-- El adaptador requiere el modelo base Qwen3-4B-Instruct-2507 y el system prompt y formato de usuario específicos (`Channel: <channel>\nCustomer message:\n"""\n<message>\n"""`); usarlo con otro prompt puede romper el formato JSON.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones de la competición White Circle Halo y del dataset publicado antes de un uso comercial.
-- No hay soporte documentado de tool calling, agentes multi-paso, visión ni audio; no debe asumirse ninguna de estas capacidades.
+- Todos los datos de entrenamiento son sintéticos; en texto real el rendimiento baja (0,951 frente a 0,993) y la urgencia es la parte más débil (0,83).
+- En texto real a veces inventa un oficio fuera de sus 16 categorías (3 de 153 casos).
+- Redacta borradores para que los envíe un humano; no conoce precios, horarios ni cobertura real de ningún negocio.
+- Solo inglés y solo servicios para el hogar de estilo estadounidense.
+- El 1,000 en validación está inflado porque procede del mismo generador de plantillas que el entrenamiento.
+- No soporta tool calling, agentes ni razonamiento multi-paso; el contexto de entrenamiento es de 2.048 tokens.
+- Riesgo de alucinación en detalles operativos (direcciones, disponibilidad) si se usa sin revisión humana.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en dominios distintos al entrenado.
+- IFEval baja 2 puntos respecto al base, dentro del error estándar, pero conviene verificarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/xyzhani1/halo-coach-qwen3-4b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset de entrenamiento: https://huggingface.co/datasets/xyzhani1/halo-coach-leads
-- Repositorio de código y configuraciones: https://github.com/xyzhani/halo (carpeta `halo-coach/`)
+- Dataset: https://huggingface.co/datasets/xyzhani1/halo-coach-leads
+- Repositorio de código y configs: https://github.com/xyzhani/halo
 - Herramienta Halo: https://github.com/whitecircle/halo
-- Aplicación de demostración (Lovable): https://halo-coach-app.lovable.app
+- App de demostración (Lovable): https://halo-coach-app.lovable.app

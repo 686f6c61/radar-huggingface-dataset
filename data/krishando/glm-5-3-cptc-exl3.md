@@ -2,100 +2,116 @@
 
 ## Resumen
 
-GLM-5.3-CPTC-EXL3 es una cuantizacion comunitaria del modelo GLM-5.3 desarrollado por zai-org (Zhipu AI). Se trata de un modelo de lenguaje de tipo Mixture of Experts (MoE) con 743.000 millones de parametros totales y 40.800 millones de parametros activos por token, disenado para generacion de texto, razonamiento y uso de herramientas. Esta version, publicada por el usuario Krishando, aplica una cuantizacion agresiva que reduce el checkpoint a aproximadamente 102,9 GiB, permitiendo ejecutar el modelo completo en un unico dispositivo NVIDIA DGX Spark con 128 GiB de memoria unificada.
+GLM-5.3-CPTC-EXL3 es una cuantización comunitaria del modelo GLM-5.3 desarrollado por Zhipu AI (zai-org). Se trata de un transformer de arquitectura MoE (mixture of experts) con 743.000 millones de parámetros totales y 40.800 millones activos por token, que conserva los 256 expertos enrutados por capa sin poda ni fusión. La versión aquí descrita es la variante "faithful base quant" de la familia REDXIII publicada por Krishando, que comprime únicamente los expertos MoE a 1,0 bpw mediante el esquema CPTC K1 (trellis de 1 bit con adaptadores de bajo rango y transformadas de Hadamard), manteniendo el backbone de atención, indexador disperso, capas densas, embeddings y cabecera de salida en ECF8 (FP8 con codificación entrópica sin pérdida).
 
-La innovacion principal de esta release es la estrategia de cuantizacion selectiva: mientras que las proyecciones de atencion, el indexador disperso DSA, las capas densas, los expertos compartidos, los embeddings y la cabeza de salida se mantienen en FP8 sin perdida mediante el formato ECF8, unicamente los 256 expertos enrutados por capa se comprimen a 1,0 bits por peso con el esquema CPTC K1. Esto preserva la fidelidad del "backbone" del modelo mientras reduce drasticamente el peso de la parte mayoritaria de los parametros.
+El objetivo de esta cuantización es hacer viable el despliegue del modelo completo en un único dispositivo de 128 GiB de memoria unificada, concretamente una NVIDIA DGX Spark (GB10), preservando la ventana de contexto nativa de 262.144 tokens. Frente a la versión post-entrenada REDXIII, esta variante CPTC-EXL3 prioriza la fidelidad token a token respecto a la publicación oficial en FP8, con una KLD global de 0,454 y un 77,07% de acuerdo top-1 sobre aproximadamente 220.000 tokens de evaluación.
 
-El resultado es una alternativa practica para investigadores que necesitan ejecutar un modelo de 743B en hardware de un solo nodo sin acceso a clusters multi-GPU. La model card reporta una divergencia KL de 0,454 en todos los tokens frente a la release oficial FP8, con una tasa de concordancia top-1 del 77,07% y una tasa de bucles degenerativos del 0% en pruebas de estres.
+La relevancia actual reside en que demuestra que un modelo de 743B puede servirse en hardware de sobremesa profesional con contexto completo, a costa de un throughput de decodificación moderado (del orden de 13-19 tok/s) y de una ligera degradación en la distribución de probabilidades respecto al original. Es una pieza pensada para evaluación e investigación, no para producción de alta concurrencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion MLA y DSA (DeepSeek Sparse Attention), 78 capas (L00-L77) |
-| Parametros totales | 64.409.437.440 (segun safetensors del repo); la model card declara 743B para el modelo base completo |
-| Parametros activos | 40.800 millones por token |
+| Arquitectura | Transformer MoE con atención MLA y indexador disperso DSA (glm_moe_dsa) |
+| Parametros totales | 64.409.437.440 (según safetensors del repo); 743B según la model card del autor |
+| Parametros activos | 40,8B por token (dato de la model card) |
 | Longitud de contexto | 262.144 tokens (262k) |
-| Tipos de cuantizacion | CPTC K1 (1,0 bpw) en expertos enrutados; ECF8 (FP8 sin perdida) en backbone; BF16/FP32 en routers, RMSNorms y sesgos |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | glm-5.3 (other, definida en LICENSE del repo) |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | CPTC K1 (1,0 bpw) en expertos enrutados; ECF8 (FP8 sin pérdida) en backbone; BF16/FP32 en routers, norms y sesgos; BF16 en embeddings y lm_head |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | glm-5.3 (license: other, con enlace a LICENSE en el repo) |
+| Formato de pesos | safetensors (repo de 126,0 GB; checkpoint activo ~102,9 GiB) |
 
 ## Arquitectura y entrenamiento
 
-GLM-5.3 es un transformer MoE con 78 capas que emplea atencion MLA (Multi-head Latent Attention) combinada con un indexador disperso DSA (DeepSeek Sparse Attention) para gestionar contextos de hasta 262.144 tokens. Cada capa contiene 256 expertos enrutados mas expertos compartidos, con un total de 743B parametros de los cuales 40,8B se activan por token. Las tres primeras capas (L00-L02) son densas.
+El modelo base GLM-5.3 emplea una arquitectura MoE con atención MLA (multi-head latent attention) y un indexador disperso DSA que selecciona dinámicamente las claves y valores relevantes para cada consulta, lo que permite sostener contextos de 262k tokens con un coste de atención subcuadrático en la práctica. Cada capa conserva 256 expertos enrutados, además de expertos compartidos y tres capas densas iniciales (L00-L02). La cuantización de Krishando mantiene bit-exactos todos los componentes sensibles (proyecciones de atención q_a, q_b, kv_a, kv_b, o_proj; indexador DSA con wq_b, wk y weights_proj; expertos compartidos; capas densas; embeddings y lm_head) mediante almacenamiento ECF8, y comprime exclusivamente los 256 expertos enrutados de las capas L03-L77 a 1,0 bpw con trellis CPTC K1, transformadas de Hadamard suh/svh y adaptadores de bajo rango (rank=64) en las capas L30-L77.
 
-Esta release concreta no entrena el modelo desde cero: es una cuantizacion fiel del checkpoint oficial FP8 de zai-org/GLM-5.3. La estrategia de compresion mantiene bit-exactos los componentes sensibles (atencion, indexador, expertos compartidos, embeddings y lm_head) mediante almacenamiento ECF8 con codificacion entropica, y aplica cuantizacion de trellis a 1,0 bpw con transformadas de Hadamard (suh/svh) y adaptadores de bajo rango (rank=64) en las capas L30-L77 sobre los expertos enrutados. No se elimina ni fusiona ningun experto. La model card no detalla la composicion del dataset de entrenamiento original ni si hubo fases de RLHF o DPO en el modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La model card no documenta el proceso de post-entrenamiento del GLM-5.3 original, únicamente el proceso de cuantización y las mediciones de fidelidad de la variante comunitaria. La innovación técnica destacable de esta release es el esquema de compresión híbrido ECF8 + CPTC K1, que permite reducir el checkpoint de 743B a ~102,9 GiB manteniendo cero poda de expertos, y el uso de un drafter especulativo emparejado (DSpark de 3 capas) que acelera la decodificación con una tasa de aceptación de hasta el 71-81% en edición de código.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento multi-paso con modo de pensamiento configurable (thinking budget entre 1024 y 6144 tokens segun la model card).
-- Uso de herramientas y function calling, con una divergencia KL especifica de 0,088 en tool-calls frente al modelo oficial.
-- Soporte de agentes y razonamiento encadenado gracias a la ventana de 262k tokens.
-- Generacion de codigo y matematicas (evaluado en GSM8K + OpenMathInstruct-2 con 73,3% de acierto).
-- Salida estructurada mediante gramatica JSON estricta.
-- Capacidad de decodificacion especulativa cuando se combina con el drafter DSpark de la familia REDXIII (no incluido en este repo).
+- Generación de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
+- Razonamiento de varios pasos y modo de pensamiento (la model card mide "reasoning KLD" específicamente, lo que indica soporte de cadenas de razonamiento).
+- Tool calling y function calling, con métricas de fidelidad específicas para tool-call KLD (0,088 en esta variante).
+- Soporte de agentes y razonamiento multi-paso, con cierre de tool-calls en streaming verificado en vivo.
+- Capacidades de código: la model card reporta aceptación especulativa del 71-81% en edición de código.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos del modelo.
+- Decodificación especulativa mediante drafter emparejado DSpark de 3 capas (2,58 tokens aceptados esperados en modo greedy, 2,43 a T=1,0).
+- No se documentan capacidades de visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Investigacion en cuantizacion extrema: sirve como referencia para estudiar el impacto de comprimir expertos MoE a 1 bit manteniendo el backbone intacto, con metricas KLD publicadas y reproducibles.
-- Despliegue en hardware de un solo nodo: permite ejecutar un modelo de 743B en un DGX Spark de 128 GiB, habilitando experimentos que de otro modo requeririan un cluster multi-GPU.
-- Base para post-entrenamiento y LoRA: al ser una cuantizacion fiel sin desplazamiento por post-entrenamiento, es un punto de partida limpio para ajuste fino o destilacion propia.
-- Atencion al cliente multilingue (en/zh): la ventana de 262k tokens permite mantener historiales de conversacion extensos y documentacion de referencia en contexto.
-- Pipelines de agentes con tool calling: la baja KLD en tool-calls (0,088) y la salida JSON estricta lo hacen adecuado para orquestacion de funciones en produccion.
-- Razonamiento matematico y resolucion de problemas: con thinking budget ajustable y 73,3% en GSM8K, util para asistentes de analisis cuantitativo.
-- Evaluacion comparativa de fidelidad de cuantizaciones: util para laboratorios que comparan esquemas de compresion (CPTC vs GPTQ vs AWQ) sobre arquitecturas MoE grandes.
+- Evaluación de fidelidad de cuantizaciones: investigadores que necesiten medir el impacto de esquemas de compresión agresivos (1,0 bpw) sobre un modelo de 743B pueden usar esta variante como referencia "faithful base quant" y comparar su KLD (0,454) frente a alternativas post-entrenadas.
+- Despliegue en hardware de memoria unificada limitada: el modelo cabe en una DGX Spark de 128 GiB con contexto completo de 262k, lo que permite servir un modelo de clase 743B en un único dispositivo sin clúster multi-GPU.
+- Procesamiento de documentos largos: con 262k tokens de contexto y prefill de 49.907-57.264 tok/s en prefijos cálidos de 16k, es adecuado para analizar contratos, informes o bases de código extensas en una sola pasada.
+- Asistencia de código en local: la tasa de aceptación especulativa del 71-81% en ediciones de código y el throughput de 15,2-19,7 tok/s en tareas de coding lo hacen viable para autocompletado y edición asistida en un entorno de desarrollo aislado.
+- Agentes con tool calling: el soporte de function calling con KLD de 0,088 y el cierre de tool-calls en streaming verificado permiten construir agentes que invocan APIs externas en flujos multi-paso.
+- Investigación en decodificación especulativa: el drafter DSpark emparejado y las métricas de aceptación publicadas sirven como banco de pruebas para estudiar el equilibrio entre velocidad y fidelidad en modelos MoE cuantizados.
+- Experimentación con contextos extremos: el benchmark de escalado (512, 2k, 16k, 65k, 131k) con 0 errores hasta 131k permite validar técnicas de atención dispersa y caché de prefijos en producción.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / metrica | Resultado | Notas |
-|---|---|---|
-| KLD todos los tokens (vs FP8 oficial) | 0,454 | Sobre 220.209 tokens de evaluacion |
-| KLD razonamiento | 0,192 | — |
-| KLD tool-call | 0,088 | — |
-| Concordancia top-1 | 77,07% | — |
-| Top-1 con margen >= 1 | 86,67% | — |
-| Tasa de bucles (T=0,8, n=200) | 0 / 200 (0,0%) | Sin repeticiones degenerativas |
-| GSM8K + OpenMathInstruct-2 (n=90, T=0,8) | 73,3% (66/90) | 92,2% de parada limpia |
-| Estres de estabilidad de bucles (n=200, T=0,8) | 0,0% | — |
+Datos medidos por el autor sobre la variante REDXIII y la CPTC-EXL3 comparadas con la publicación oficial en FP8:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) en la informacion disponible.
+| Checkpoint | KLD global | KLD razonamiento | KLD tool-call | Acuerdo top-1 | Top-1 confiado (margen >= 1) | Tasa de bucle (T=0,8, n=200) |
+|---|---|---|---|---|---|---|
+| GLM-5.3 oficial FP8 | 0,000 | 0,000 | 0,000 | 100,0% | 100,0% | no disponible |
+| GLM-5.3-CPTC-EXL3 (220.209 tok) | 0,454 | 0,192 | 0,088 | 77,07% | 86,67% | 0/200 (0,0%) |
+| GLM-5.3-REDXIII (199.440 tok) | 0,472 | 0,150 | no disponible | 76,39% | 85,97% | no disponible |
+
+Rendimiento en una DGX Spark (GB10, 128 GiB UMA) a contexto 262k:
+
+| Carga | Decodificación (tok/s) | Prefill (tok/s) | TTFT |
+|---|---|---|---|
+| Suite de 6 prompts (320 tok/prompt, 262k) | 14,29 (T=0,2) / 14,35 (T=0,0) / 13,53 (T=1,0) | no disponible | 0,72-1,47 s |
+| Prompt corto en frío (15-24 tok) | 11,2-15,2 | no disponible | 0,20-0,34 s |
+| Coding (T=1,0) | 15,2-19,7 | 49-120 | 0,89-1,54 s |
+| Multi-turno cálido 2k | 10,2-15,3 | 5.138-6.811 | 0,29-0,38 s |
+| Multi-turno cálido 16k | 13,3-19,8 | 49.907-57.264 | 0,28-0,32 s |
+| Escalado de contexto (512/2k/16k/65k/131k) | 16,8 / 13,3 / 16,0 / 14,5 / 12,9 | 279 / 439 / 496 / 485 / 441 | 297,2 s a 131k |
+
+Comparativa de suites de evaluación a 262k (tres niveles de servicio):
+
+| Suite | CPTC/REDXIII (1x Spark, 1,0 bpw) | mixed-K-EXL3 (2x Spark, 2,15 bpw) | Flash-FP4 (2x Spark, 320B/18B) |
+|---|---|---|---|
+| core (bugs ex-oracle) | 17/20 (85,0%) | 22/23 (95,7%) | 21-23/23 (91-100%) |
+| tool_calling | 4/5 | 5/5 | 5/5 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 102,9 GiB de checkpoint y 111,3 GiB en ejecucion incluyendo la cache KV a 262k de contexto.
-- GPU recomendada: NVIDIA DGX Spark (GB10) con 128 GiB de memoria unificada, unico hardware validado en la model card.
-- No cabe en GPUs de consumo convencionales (RTX 4090 con 24 GiB, RTX 5090 con 32 GiB) sin tecnicas adicionales de offloading no documentadas.
-- Opciones de despliegue: la model card menciona parametros de sampling y loop-guard, pero no especifica motores concretos (vLLM, llama.cpp, TGI). El formato safetensors y el esquema EXL3 sugieren compatibilidad con runtimes que soporten EXL3, aunque no se confirma en la informacion disponible.
-- Latencia y throughput: no disponibles para esta release. La model card remite a la variante REDXIII para numeros de decodificacion especulativa con el drafter DSpark.
-- Parametros de sampling recomendados: temperature 0,2, top-p 0,95, loop-guard activado, thinking-budget 6144, gramatica JSON estricta.
+- VRAM/memoria: el checkpoint ocupa ~102,9 GiB y en ejecución con caché KV de 262k alcanza ~111,3 GiB. Requiere un dispositivo con al menos 128 GiB de memoria unificada o VRAM.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, 128 GiB UMA), que es el objetivo declarado y el hardware sobre el que se midieron los datos. No se documenta funcionamiento en A100 (80 GiB) ni H100 (80 GiB) por insuficiencia de memoria para el contexto completo.
+- GPU de consumo: no cabe en ninguna GPU de consumo actual (RTX 4090 con 24 GiB, RTX 5090 con 32 GiB) sin offloading a RAM del sistema, lo que degradaría severamente el throughput.
+- Opciones de despliegue: el autor reporta un servidor propio con captura de grafo CUDA, caché de prefijos en NVMe y decodificación especulativa con el drafter DSpark. No se mencionan vLLM, llama.cpp, Ollama ni TGI como soportados para este formato CPTC/ECF8, que requiere un runtime específico.
+- Latencia y throughput: decodificación de 10,2-19,8 tok/s según carga; prefill de 279-496 tok/s en frío y hasta 57.264 tok/s con prefijo cálido de 16k; TTFT de 0,20-1,54 s en la mayoría de cargas y 297,2 s para prefill completo de 131k en frío.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.3-CPTC-EXL3 (este) | 743B totales / 40,8B activos | 262k | safetensors, ~103 GiB | glm-5.3 | Hugging Face, comunidad |
-| GLM-5.3-REDXIII | 743B totales / 40,8B activos | 262k | safetensors (post-entrenado) | glm-5.3 | Hugging Face, comunidad |
-| zai-org/GLM-5.3 (oficial FP8) | 743B totales / 40,8B activos | 262k | FP8 | glm-5.3 | Hugging Face, oficial |
+| GLM-5.3-CPTC-EXL3 (este) | 743B totales / 40,8B activos | 262k | 1,0 bpw expertos + ECF8 backbone | glm-5.3 | Hugging Face, comunidad |
+| GLM-5.3-REDXIII | 743B totales / 40,8B activos | 262k | 1,0 bpw + post-entrenamiento | glm-5.3 | Hugging Face, comunidad |
+| GLM-5.3-mixed-K-EXL3 | 743B totales / 40,8B activos | 262k | 2,15 bpw | glm-5.3 | Hugging Face, comunidad; requiere 2x Spark |
+| GLM-5.3-Flash-FP4 | 320B totales / 18B activos | 262k | FP4 | glm-5.3 | Hugging Face, comunidad; requiere 2x Spark |
 
-La comparativa con modelos de otros linajes (DeepSeek-V3, Qwen MoE, Llama) no esta disponible en la informacion proporcionada.
+La variante CPTC-EXL3 ofrece la mayor fidelidad global (KLD 0,454) entre las alternativas de 1 bpw, mientras que REDXIII mejora el razonamiento (KLD 0,150) a costa de un KLD global ligeramente superior. Las variantes de 2,15 bpw y Flash-FP4 obtienen mejores resultados en las suites de evaluación (95,7% y 91-100% en core) pero requieren dos dispositivos Spark.
 
 ## Limitaciones y advertencias
 
-- Modelo comunitario no revisado ni respaldado por zai-org ni por los autores del modelo base, segun declara la propia model card.
-- La cuantizacion a 1,0 bpw en expertos introduce degradacion medible: KLD de 0,454 y concordancia top-1 del 77,07% frente al FP8 oficial. No es equivalente al modelo original en fidelidad.
-- Solo soporta ingles y chino; no hay cobertura documentada de otros idiomas.
-- Riesgo de alucinacion inherente al modelo base, potencialmente amplificado por la compresion de expertos.
-- La licencia glm-5.3 es de tipo "other"; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
-- El hardware objetivo es muy especifico (DGX Spark GB10); el despliegue en otras plataformas no esta documentado.
-- No se han publicado resultados en benchmarks estandar de la industria (MMLU, HumanEval) para esta cuantizacion.
-- Las metricas de fidelidad (KLD, top-1) son autoevaluadas por el autor de la cuantizacion y no han sido verificadas de forma independiente.
-- El modelo base declara 743B parametros, pero el safetensors del repo reporta 64,4B; esta discrepancia debe tenerse en cuenta al planificar recursos.
+- Degradación de fidelidad medible: KLD global de 0,454 y acuerdo top-1 del 77,07% respecto al FP8 oficial implican que aproximadamente una de cada cuatro predicciones top-1 difiere del modelo original.
+- Pérdida de rendimiento en tareas de razonamiento y core: la suite core cae al 85,0% frente al 95,7% de la variante de 2,15 bpw, y el tool_calling al 4/5 frente al 5/5 de las alternativas.
+- Throughput bajo: 10-20 tok/s de decodificación limita su uso a escenarios de un solo usuario o evaluación, no a producción con concurrencia.
+- Idiomas limitados: solo inglés y chino; no hay soporte declarado de castellano ni de otros idiomas.
+- Licencia restrictiva: license: other con nombre glm-5.3; es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial. La model card indica explícitamente que ni los proyectos ni los autores acreditados han revisado ni respaldado esta release.
+- Riesgo de alucinación: no se documentan evaluaciones de veracidad factual; la cuantización agresiva de expertos puede amplificar derivas en dominios poco representados.
+- Dependencia de runtime específico: el formato CPTC/ECF8 no es compatible con los runners estándar (llama.cpp, vLLM, TGI, Ollama), lo que limita la portabilidad.
+- Memoria ajustada: en la DGX Spark quedan 1,2-2,0 GiB de MemAvailable tras el prefill de 16k, lo que deja poco margen para picos de caché KV o procesos concurrentes.
+- Sin datos de sesgos: la información disponible no incluye evaluaciones de sesgo demográfico, toxicidad ni robustez adversarial.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Krishando/GLM-5.3-CPTC-EXL3
+- Modelo en Hugging Face: https://huggingface.co/Krishando/GLM-5.3-CPTC-EXL3
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3
 - Variante post-entrenada REDXIII: https://huggingface.co/Krishando/GLM-5.3-REDXIII
 - Drafter especulativo DSpark: https://huggingface.co/Krishando/GLM-5.3-REDXIII-DSpark
-- Modelo base oficial: https://huggingface.co/zai-org/GLM-5.3
+- Licencia del modelo: https://huggingface.co/Krishando/GLM-5.3-CPTC-EXL3/blob/main/LICENSE
+- Papers, blogs, repos y demos adicionales: no disponible en la información proporcionada.

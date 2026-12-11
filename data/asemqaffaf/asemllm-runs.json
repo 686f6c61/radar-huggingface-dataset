@@ -49,19 +49,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Language modeling",
-      "dataset": "FineWeb-Edu (filtered, held-out validation split, 269,696 tokens)",
-      "metric": "Validation perplexity",
-      "value": 71.65
-    },
-    {
-      "task": "Language modeling",
-      "dataset": "FineWeb-Edu (filtered, held-out validation split, 269,696 tokens)",
-      "metric": "Validation cross-entropy (nats per token)",
-      "value": 4.2718
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

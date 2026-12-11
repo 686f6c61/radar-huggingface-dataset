@@ -2,108 +2,110 @@
 
 ## Resumen
 
-GLiNER-BioMed SNOMED CT Clinical Entity Extractor es un modelo de reconocimiento de entidades nombradas (NER) especializado en texto clínico en inglés, publicado por Mujtaba Hussain bajo el identificador `gitmodelmujtaba/gliner-snomed-biomed`. Se trata de un ajuste fino del checkpoint base GLiNER-BioMed dentro de la librería GLiNER, orientado a la extracción de entidades de vocabulario abierto alineadas con categorías de SNOMED CT. El modelo resuelve un problema concreto: convertir narrativa clínica no estructurada (resúmenes de alta, notas de progreso) en entidades tipadas y localizadas por span, sin necesidad de reentrenar para cada conjunto de etiquetas.
+GLiNER-BioMed es un modelo de reconocimiento de entidades nombradas (NER) de vocabulario abierto especializado en texto clínico y biomédico, desarrollado por el autor independiente Mujtaba Hussain (`gitmodelmujtaba`). Se construye sobre la arquitectura GLiNER, un enfoque de extracción de entidades zero-shot que permite definir las clases de entidad en tiempo de inferencia mediante etiquetas en lenguaje natural, sin necesidad de reentrenar el modelo. En este caso, el ajuste se ha realizado sobre 75.491 menciones de entidades clínicas anotadas como gold standard procedentes de narrativas de historia clínica electrónica (EHR).
 
-Técnicamente es un modelo denso de tipo encoder transformer bidireccional (no generativo), con pipeline `token-classification` y un tamaño de repositorio de 0,8 GB. Soporta seis clases clínicas: `clinical disorder`, `clinical finding`, `surgical procedure`, `body structure`, `medication` y `diagnostic measurement`. Su relevancia actual radica en que combina extracción zero-shot con etiquetas definidas en tiempo de inferencia y un rendimiento declarado de Macro-IoU 0,4157 en una pasada única y 0,4427 en configuración de doble pasada con matcher sobre la competición DrivenData SNOMED CT Entity Linking Challenge.
+El modelo aborda un problema clásico en el procesamiento de lenguaje natural clínico: la extracción de entidades con límites precisos y vocabulario abierto sobre taxonomías como SNOMED CT, donde la variabilidad terminológica y las abreviaturas son extremas. Incluye además un componente de extracción de relaciones clínicas (denominado RelEC) que conecta las entidades extraídas mediante relaciones dirigidas como `treats`, `caused_by`, `indicated_for`, `anatomical_site` o `evaluates`.
 
-El modelo se distribuye con licencia Apache 2.0, está entrenado únicamente en inglés y forma parte de un ecosistema (GLiNER) pensado para ser ligero y desplegable en hardware modesto, en contraste con aproximaciones basadas en modelos generativos de gran tamaño. Su principal limitación documental es la ausencia de especificaciones detalladas de arquitectura, número de parámetros y datos de entrenamiento en la model card.
+Su relevancia actual radica en que ofrece inferencia en CPU con latencia declarada de aproximadamente 120 ms por nota clínica, lo que lo hace desplegable sin GPU en entornos hospitalarios con restricciones de infraestructura. El repositorio ocupa 2,2 GB y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. No se especifican en la información disponible el número de parámetros ni la longitud de contexto del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer bidireccional dentro del framework GLiNER (modelo denso, no generativo); el backbone exacto del checkpoint base GLiNER-BioMed no se especifica |
-| Parametros totales | no disponible (el autor no lo indica; el repositorio ocupa 0,8 GB, lo que sugiere un encoder de tamano medio) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
+| Arquitectura | GLiNER (NER zero-shot de vocabulario abierto); arquitectura interna del encoder no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican versiones cuantizadas; el checkpoint se distribuye para la libreria gliner) |
-| Idiomas soportados | en (ingles; dominio clinico) |
-| Licencia | apache-2.0 |
-| Formato de pesos | PyTorch, cargable mediante `GLiNER.from_pretrained()`; no se especifica si el checkpoint usa safetensors o formato binario clasico |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (libreria `gliner`, framework PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-GLiNER es una familia de modelos NER de vocabulario abierto que codifica simultaneamente el texto y las etiquetas de entidad en un espacio compartido, de modo que el modelo puntua cada span candidato contra cada etiqueta proporcionada en tiempo de inferencia. Esto permite funcionar en regimen zero-shot sin reentrenamiento por cada esquema de etiquetas. La variante GLiNER-BioMed adapta ese esquema al dominio biomedico, y este checkpoint concreto es un ajuste fino adicional del mismo sobre narrativa clinica real.
+El modelo se basa en GLiNER, una familia de arquitecturas para NER de vocabulario abierto que combina un encoder de texto con un mecanismo de emparejamiento entre representaciones de tokens y representaciones de las etiquetas de entidad proporcionadas en la consulta. Esto permite extraer clases no vistas durante el entrenamiento simplemente describiéndolas en lenguaje natural, lo que encaja con la naturaleza heterogénea de la terminología clínica. La información disponible no detalla el encoder concreto, el número de capas ni la dimensión de los embeddings.
 
-Segun la model card, el modelo se entreno sobre resumenes de alta hospitalaria (discharge summaries) y notas de progreso (progress notes) procedentes de historiales clinicos electronicos (EHR), con el objetivo de identificar spans clinicos multi-palabra alineados con categorias de SNOMED CT. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset, el proceso de anonimizacion aplicado ni si se emplearon tecnicas de alineamiento o refuerzo (RLHF/DPO no resultan aplicables a un modelo encoder de clasificacion de tokens). La model card menciona una configuracion de "dual-pass ensemble" que combina GLiNER con un componente matcher, pero no detalla la implementacion de dicho matcher.
+El ajuste se realizó sobre 75.491 menciones gold de entidades clínicas extraídas de narrativas EHR, cubriendo seis categorías: trastornos clínicos, hallazgos clínicos, procedimientos quirúrgicos, estructuras corporales, medicaciones y mediciones diagnósticas. El autor describe un bucle de aprendizaje activo de dos niveles ("Closed-Loop Active Learning Comparator") que ingiere desplazamientos de límites medidos por IoU de caracteres y falsos negativos respecto a las anotaciones gold, y que según la model card resuelve el 78,8 % de entidades previamente omitidas en tiempo real. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Extraccion de entidades clinicas por span en seis categorias predefinidas: trastorno clinico, hallazgo clinico, procedimiento quirurgico, estructura corporal, medicacion y medicion diagnostica.
-- Funcionamiento zero-shot y de vocabulario abierto: las etiquetas se pasan como lista en cada llamada a `predict_entities()`, por lo que se pueden anadir, quitar o reformular categorias sin reentrenar.
-- Deteccion de spans multi-palabra complejos, incluyendo terminos compuestos como `acute necrotizing pancreatitis`, `laparoscopic cholecystectomy` o `left anterior descending artery`.
-- Extraccion de medicacion con dosis y via de administracion como parte del span (por ejemplo, `Cefepime 2g IV`).
-- Puntuacion de confianza por entidad (`score`), con umbral configurable (el ejemplo de la model card usa `threshold=0.35`).
-- Capacidad de operar en dos modos declarados: pasada unica y ensemble de doble pasada con matcher.
-- No dispone de generacion de texto, razonamiento multi-paso, tool calling, function calling, capacidades de agente, vision ni audio.
-- Soporte multilingue: no; unicamente ingles clinico.
+- Extracción de entidades clínicas zero-shot con clases definidas en tiempo de inferencia mediante etiquetas en lenguaje natural.
+- Reconocimiento de seis clases predefinidas: `clinical disorder`, `clinical finding`, `surgical procedure`, `body structure`, `medication` y `diagnostic measurement`.
+- Extracción de relaciones clínicas dirigidas (RelEC): `treats`, `caused_by`, `indicated_for`, `anatomical_site` y `evaluates`.
+- Generalización zero-shot a notas de ingreso no vistas, con resolución de abreviaturas clínicas como "SBP" (primary bacterial peritonitis), "viral load" o "d/c".
+- Extracción de límites precisos en menciones compuestas de múltiples palabras (procedimientos quirúrgicos y trastornos).
+- Inferencia optimizada para CPU con paralelismo AVX2.
+- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling ni agentes; el modelo es exclusivamente extractivo (token-classification).
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Estructuracion de historiales clinicos electronicos: extraer diagnosticos, hallazgos, procedimientos y medicaciones de notas de progreso y resumenes de alta para poblar bases de datos relacionales o almacenes documentales, aprovechando el etiquetado multi-clase en una sola pasada.
-- Preanotacion para codificacion clinica asistida: generar candidatos de spans que un codificador humano (o un matcher posterior contra SNOMED CT) revise y mapee a codigos definitivos, reduciendo el trabajo manual de lectura completa del documento.
-- Farmacovigilancia y seguridad del paciente: detectar de forma sistematica menciones de farmacos con dosis y via de administracion (`vancomycin 1.5g IV`) junto con hallazgos asociados, para alimentar alertas o revisiones retrospectivas.
-- Construccion de cohortes para investigacion clinica: filtrar grandes volumenes de notas por presencia de trastornos, procedimientos o mediciones concretas, permitiendo seleccionar pacientes candidatos antes de la revision manual.
-- Extraccion de variables para registros y estudios observacionales: capturar mediciones diagnosticas (`serum creatinine`, `troponin peak`, `WBC`) de forma homogenea en documentos heterogeneos, facilitando su normalizacion posterior.
-- Indexacion y busqueda semantica sobre repositorios documentales clinicos: enriquecer cada documento con entidades tipadas que permitan busquedas facetadas por trastorno, procedimiento o farmaco en lugar de busqueda por palabra clave.
-- Anotacion asistida de corpus biomedicos: usar el modelo como primer anotador en un flujo de human-in-the-loop, con correccion posterior, para acelerar la creacion de datasets etiquetados de dominio clinico.
-- Preprocesamiento en pipelines de NLP clinico: como componente de un sistema mayor (normalizacion, resolucion de abreviaturas, vinculacion a ontologias), dado su bajo coste computacional y su naturaleza de modelo encoder.
+- Estructuración de notas clínicas en historia electrónica: el modelo procesa narrativas libres y devuelve entidades etiquetadas por categoría, lo que permite poblar campos estructurados de la EHR sin reglas manuales ni anotación previa.
+- Codificación asistida a SNOMED CT: combinado con el modelo enlazador SapBERT Tri-Linker del mismo autor, las entidades extraídas se pueden mapear a códigos de la taxonomía, acelerando la codificación clínica y la facturación.
+- Construcción de grafos de conocimiento clínico: las relaciones RelEC (`treats`, `caused_by`, `anatomical_site`) permiten generar tripletas para un Graph-RAG sobre el que consultar historiales de pacientes.
+- Revisión exploratoria de documentos clínicos: con una precisión del 69,26 % y un recall del 86,52 %, el modelo está orientado a flujos de alta sensibilidad donde un revisor humano valida las extracciones, reduciendo el tiempo de lectura.
+- Extracción de medicación y pautas posológicas: detecta menciones como "Cefepime 2g IV q8h" o "Lisinopril 20mg", útil para conciliación medicamentosa y detección de interacciones.
+- Investigación clínica y cohortes: identificación de pacientes con diagnósticos o procedimientos concretos en grandes volúmenes de notas, gracias a la inferencia en CPU que abarata el procesamiento por lotes.
+- Detección de hallazgos y síntomas para triaje: la categoría `clinical finding` (recall del 82,83 %) permite señalar signos y síntomas relevantes en notas de urgencias.
+- Despliegue en entornos sin GPU: la latencia declarada de ~120 ms por nota en CPU multinúcleo permite integrar el modelo en servicios hospitalarios con infraestructura limitada.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la informacion disponible corresponden a la competicion DrivenData SNOMED CT Entity Linking Challenge, medidos con Macro-IoU.
+Resultados declarados por el autor sobre la partición de validación con anotaciones gold:
 
-| Configuracion | Metrica | Resultado | Referencia |
-|---|---|---|---|
-| Pasada unica (GLiNER) | Macro-IoU | 0,4157 | Modelo, segun model card |
-| Ensemble de doble pasada (GLiNER + matcher) | Macro-IoU | 0,4427 | Modelo + matcher, segun model card |
-| 1ª posicion de la competicion | Macro-IoU | 0,4202 | Referencia citada por el autor |
+| Metrica | Valor | Detalle |
+|---|---|---|
+| Recall | 86,52 % | 854 de 987 menciones gold recuperadas |
+| Macro-IoU | 0,8412 | Precisión de límites en menciones compuestas |
+| Precision | 69,26 % | Orientado a sensibilidad en revisión exploratoria |
+| F1 | 76,93 % | Media armónica precision-recall |
 
-El autor declara que el ensemble de doble pasada supera la primera posicion de la competicion en un 5,4 %. La model card lista tambien `f1`, `precision` y `recall` entre las metricas del modelo, pero no publica sus valores numericos. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, y en cualquier caso no serian aplicables a un modelo de clasificacion de tokens.
+Recall por categoría:
+
+| Categoria | Recall |
+|---|---|
+| Trastornos clínicos | 91,62 % |
+| Procedimientos quirúrgicos | 89,88 % |
+| Hallazgos clínicos | 82,83 % |
+| Estructuras corporales | 77,11 % |
+
+No se han publicado en la información disponible resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros benchmarks estándar), ni cifras de throughput más allá de la latencia aproximada de 120 ms por nota en CPU.
 
 ## Requisitos de hardware
 
-- Peso en disco del repositorio: 0,8 GB, lo que situa el checkpoint en el rango de modelos ligeros para patrones de NLP.
-- VRAM estimada para inferencia: del orden de 1 a 2 GB en precision completa y por debajo de 1 GB en media precision, mas el coste de activaciones segun la longitud de secuencia. No hay mediciones oficiales publicadas.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM. Cabe holgadamente en tarjetas de consumo como GTX 1650, RTX 3060, RTX 4060 o superiores; en A100, H100 o L4 el cuello de botella sera el preprocesado, no la memoria.
-- Inferencia en CPU: viable para lotes pequenos o moderados, dado el tamano del modelo.
-- Opciones de despliegue: la libreria `gliner` (`GLiNER.from_pretrained`) es la via documentada; al ser un modelo PyTorch estandar es exportable a ONNX para servir con ONNX Runtime o Triton, e integrable en servicios FastAPI. No se documentan integraciones especificas con vLLM, TGI, llama.cpp ni Ollama, que no aplican a un modelo no generativo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el autor declara que el modelo no requiere GPU para inferencia.
+- GPU recomendadas: no especificadas; al ser un modelo extractivo de tamaño moderado (repositorio de 2,2 GB), cabría en GPUs de consumo como RTX 3060 o superiores, aunque no hay datos oficiales.
+- CPU: inferencia optimizada con AVX2 y paralelismo multinúcleo, ~120 ms por nota clínica en CPU estándar multinúcleo.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del repositorio, aunque no se confirma en la información disponible.
+- Opciones de despliegue: librería `gliner` (PyTorch) mediante `GLiNER.from_pretrained`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que en general no aplican a modelos de token-classification.
+- Latencia y throughput: ~120 ms por nota en CPU; throughput agregado no disponible.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye especificaciones tecnicas ni resultados de benchmarks de los modelos alternativos, por lo que la comparacion se limita a lo declarado o queda marcada como no disponible.
-
-| Modelo | Tipo | Parametros | Contexto | Macro-IoU en DrivenData SNOMED CT | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| gliner-snomed-biomed (este modelo) | Encoder NER zero-shot | no disponible | no disponible | 0,4157 (pasada unica) / 0,4427 (doble pasada) | Apache 2.0 | Hugging Face, libreria gliner |
-| GLiNER-BioMed (checkpoint base) | Encoder NER zero-shot | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion facilitada |
-| Solucion ganadora de DrivenData SNOMED CT Entity Linking Challenge | Pipeline de entity linking | no disponible | no disponible | 0,4202 | no disponible | no disponible |
-| Modelos NER biomedicales de tipo scispaCy / PubMedBERT | Encoder NER supervisado | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GLiNER-BioMed (este) | NER zero-shot clínico | no disponible | no disponible | Vocabulario abierto + RelEC | Apache 2.0 | Hugging Face |
+| SapBERT Tri-Linker (mismo autor) | Entity linking | no disponible | no disponible | Enlace a SNOMED/LOINC/RxNorm | no disponible | Hugging Face |
+| GLiNER base (familia) | NER zero-shot general | no disponible | no disponible | Vocabulario abierto | no disponible | Hugging Face |
 
-Diferencias cualitativas destacables frente a alternativas supervisadas clasicas: este modelo no requiere reentrenamiento para cambiar el conjunto de etiquetas (zero-shot) y no depende de un esquema fijo de anotacion, a cambio de un rendimiento absoluto moderado y de una fuerte dependencia de la formulacion textual de las etiquetas.
+No se dispone en la información proporcionada de datos de rendimiento de los modelos comparables que permitan una comparación cuantitativa directa. La comparativa se limita a rol funcional y licencia.
 
 ## Limitaciones y advertencias
 
-- Cobertura linguistica limitada al ingles; no hay soporte documentado para castellano ni para textos clinicos multilingues.
-- El modelo no genera texto ni razona: es exclusivamente un extractor de spans. No puede usarse para responder preguntas clinicas ni para resumir.
-- El Macro-IoU de 0,4157 en pasada unica es modesto en terminos absolutos: implica errores de limite de span y confusiones entre categorias proximas (`clinical disorder` frente a `clinical finding`).
-- Riesgo de alucinacion no aplicable en sentido generativo, pero si de falsos positivos: el modelo puede marcar spans plausibles que no aparecen literalmente con la intencion clinica esperada. El umbral (0,35 en el ejemplo) debe calibrarse por caso de uso.
-- La model card no detalla el proceso de anonimizacion de los datos de entrenamiento (resumenes de alta y notas de progreso), ni si se elimino informacion de identificacion personal. Este punto debe verificarse antes de cualquier uso en produccion.
-- No se publica informacion sobre sesgos demograficos, de genero, etnicos o socioeconomicos en el rendimiento del modelo.
-- Aunque el modelo se distribuye bajo Apache 2.0, SNOMED CT es una terminologia con licencia propia gestionada por SNOMED International. El uso de codigos o categorias de SNOMED CT en produccion puede requerir una licencia adicional, independientemente de la licencia del modelo.
-- La configuracion de "dual-pass ensemble" que alcanza 0,4427 depende de un componente matcher no especificado en la model card, lo que dificulta su reproduccion exacta.
-- El rendimiento depende de la formulacion literal de las etiquetas de entidad, que se pasan en cada llamada; cambios en el prompt de etiquetas alteran los resultados.
-- No se documentan requisitos de contexto ni comportamiento con documentos muy largos; el modelo procesa texto por fragmentos.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de la comunidad.
-- Fecha de creacion registrada en el repositorio: 14 de septiembre de 2026, lo que indica un modelo muy reciente y con escaso historial de uso.
-- No debe utilizarse como unico criterio en decisiones clinicas: es una herramienta de extraccion de informacion, no un dispositivo medico ni un sistema de ayuda al diagnostico validado.
+- Solo soporta inglés; no se ha validado en castellano ni en otros idiomas.
+- Precisión moderada (69,26 %), lo que implica una tasa relevante de falsos positivos; el modelo está pensado para revisión asistida, no para extracción autónoma sin validación.
+- Riesgo de alucinación de límites: aunque el Macro-IoU es alto, las menciones compuestas pueden fragmentarse o extenderse incorrectamente.
+- El rendimiento se ha medido sobre una partición de validación concreta; no hay evidencia de evaluación en dominios clínicos distintos (por ejemplo, notas de enfermería, informes radiológicos o textos en otros sistemas EHR).
+- La resolución de abreviaturas depende del contexto y puede fallar en jerga institucional específica.
+- El componente de relaciones RelEC se describe en la model card, pero no se detallan métricas de evaluación propias para la extracción de relaciones.
+- Aunque la licencia Apache 2.0 permite uso comercial, el tratamiento de datos clínicos está sujeto a normativa de protección de datos (RGPD, HIPAA) que el usuario debe cumplir independientemente de la licencia del modelo.
+- Modelo con muy poca tracción comunitaria (4 descargas, 0 likes en el momento de la consulta); no hay validación independiente de los resultados declarados.
+- No se especifican los parámetros ni el contexto, lo que dificulta estimar con precisión los requisitos de memoria y los límites de longitud de entrada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gitmodelmujtaba/gliner-snomed-biomed
+- Demo interactiva (Space): https://huggingface.co/spaces/gitmodelmujtaba/clinical-gliner-relec-rag
+- Modelo enlazador SapBERT Tri-Linker: https://huggingface.co/gitmodelmujtaba/sapbert-snomed-loinc-rxnorm
+- Perfil del autor: https://huggingface.co/gitmodelmujtaba
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
-- Competicion DrivenData SNOMED CT Entity Linking Challenge: referenciada en la model card, no se ha encontrado enlace verificado en la busqueda web
-- Paper o repositorio del framework GLiNER: no disponible en la informacion proporcionada
-- Demo o espacio interactivo: no disponible
-- Busqueda web realizada: sin resultados relevantes (unicamente una pagina de inicio de sesion de Google)

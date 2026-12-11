@@ -66,6 +66,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Asymmetric Multi-Register & 8K Long-Context Indonesian Retrieval",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID",
+      "metric": "Asymmetric Slang nDCG@10 (INT8 ONNX 384d, n=500)",
+      "value": 0.819
+    },
+    {
+      "task": "Asymmetric Multi-Register & 8K Long-Context Indonesian Retrieval",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID",
+      "metric": "Regional Code-Mix nDCG@10 (INT8 ONNX 384d, n=500)",
+      "value": 0.824
+    },
+    {
+      "task": "Asymmetric Multi-Register & 8K Long-Context Indonesian Retrieval",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID",
+      "metric": "Long-Context Traps nDCG@10 (INT8 ONNX 256d, n=300)",
+      "value": 0.7163
+    },
+    {
+      "task": "Asymmetric Multi-Register & 8K Long-Context Indonesian Retrieval",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID",
+      "metric": "TyDiQA-ID Validation nDCG@10 (INT8 ONNX 384d, n=565)",
+      "value": 0.9396
+    },
+    {
+      "task": "Asymmetric Multi-Register & 8K Long-Context Indonesian Retrieval",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID",
+      "metric": "Asymmetric Slang nDCG@10 (PyTorch FP16 384d, n=500)",
+      "value": 0.8368
+    },
+    {
+      "task": "Asymmetric Multi-Register & 8K Long-Context Indonesian Retrieval",
+      "dataset": "NusaRAG-Bench + Zero-Leakage TyDiQA-ID",
+      "metric": "Long-Context Traps nDCG@10 (PyTorch FP16 256d, n=300)",
+      "value": 0.7378
+    }
+  ],
   "sources": []
 }

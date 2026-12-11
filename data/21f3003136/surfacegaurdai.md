@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`21f3003136/surfacegaurdai` es un repositorio publicado en Hugging Face por el usuario `21f3003136` bajo licencia MIT. La model card asociada es practicamente vacia: unicamente contiene el campo de licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni casos de uso previstos. No hay informacion sobre el pipeline de Hugging Face, los idiomas soportados ni el formato de los pesos.
+`21f3003136/surfacegaurdai` es un repositorio alojado en Hugging Face por el usuario `21f3003136`, publicado bajo licencia MIT. La model card asociada es practicamente vacia: unicamente contiene la declaracion de licencia, sin descripcion funcional, arquitectura, datos de entrenamiento ni capacidades declaradas por el autor. No se dispone de informacion sobre que problema pretende resolver ni sobre su diseno tecnico.
 
-El repositorio no registra descargas ni likes en el momento de la consulta, y su fecha de creacion y ultima actualizacion coinciden (2026-11-11), lo que sugiere una publicacion reciente y sin mantenimiento posterior documentado. El nombre del repositorio, "surfacegaurdai" (con posible errata ortografica respecto a "surface guard AI"), apunta a un proyecto de orientacion a la seguridad superficial o a la proteccion de superficies, pero se trata de una inferencia a partir del nombre y no de un dato confirmado por el autor.
+El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y no tiene pipeline declarado en Hugging Face, lo que impide clasificarlo automaticamente como modelo de texto, vision, audio u otra modalidad. Las fechas de creacion y actualizacion (noviembre de 2026) indican un artefacto muy reciente y sin traccion conocida en la comunidad.
 
-Dada la ausencia de documentacion tecnica, esta ficha se limita a recoger los metadatos disponibles y marca explicitamente como "no disponible" cualquier dato que no pueda verificarse. No se debe asumir ninguna capacidad, tamano o rendimiento sin consultar directamente los archivos del repositorio.
+Dado que no existe documentacion tecnica publicada, esta ficha se limita a reflejar los metadatos verificables del repositorio e indica explicitamente "no disponible" en todos aquellos campos que el autor no ha especificado. Cualquier evaluacion de rendimiento o idoneidad para produccion requeriria inspeccionar directamente los archivos de pesos del repositorio, algo que no se ha podido realizar con la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
@@ -23,27 +23,29 @@ Dada la ausencia de documentacion tecnica, esta ficha se limita a recoger los me
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante, asi como el numero de parametros, la longitud de contexto nativa o las tecnicas de atencion empleadas.
+No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra). La model card no describe el tipo de red, el numero de capas, la dimension de los embeddings ni ninguna innovacion tecnica asociada.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, fases de ajuste supervisado, RLHF, DPO u otras tecnicas de alineacion. La unica informacion verificable es la licencia MIT declarada en el frontmatter de la model card.
+Tampoco se documenta el proceso de entrenamiento: no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, la posible aplicacion de RLHF, DPO u otras tecnicas de alineacion, ni sobre la existencia de una fase de instruccion o ajuste fino supervisado. Toda esta seccion queda marcada como no disponible.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta soporte de vision, audio ni modos de razonamiento extendido (thinking mode).
-- Cualquier evaluacion de capacidades requiere inspeccionar los archivos del repositorio y ejecutar pruebas propias.
+- No se han declarado capacidades especificas en la model card.
+- No hay evidencia publicada de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se especifican capacidades multilingues ni idiomas cubiertos.
+- No se mencionan modos especiales (thinking mode, vision, audio u otros).
 
 ## Casos de uso
 
-- Evaluacion exploratoria: descargar el repositorio y revisar los archivos de pesos y configuracion para determinar que tipo de modelo contiene antes de plantear cualquier uso.
-- Prototipado interno: si el modelo resulta funcional, podria emplearse en experimentos acotados dentro de un entorno controlado, dada la licencia MIT.
-- Auditoria de seguridad de modelos publicados sin documentacion: el caso en si sirve como ejemplo de por que conviene verificar la procedencia y el contenido de repositorios sin model card antes de integrarlos en pipelines.
-- Docencia sobre publicacion de modelos: util como ejemplo practico de repositorio incompleto y de las comprobaciones minimas exigibles (licencia, arquitectura, datos de entrenamiento, evaluacion).
-- Integracion condicionada a verificacion: cualquier uso en produccion (atencion al cliente, generacion de codigo, analisis de datos) queda bloqueado hasta que el autor publique especificaciones y resultados de evaluacion.
-- Analisis de licencia: la licencia MIT permite uso comercial y modificacion, pero la ausencia de documentacion impide evaluar riesgos de sesgo, alucinacion o calidad, por lo que no se recomienda su adopcion sin una evaluacion previa.
+No es posible recomendar casos de uso concretos sin informacion sobre la arquitectura, el tamano, la modalidad y el rendimiento del modelo. A continuacion se indican escenarios genericos que requeririan validacion previa, pero ninguno puede justificarse tecnicamente con los datos disponibles:
+
+- Evaluacion experimental en laboratorio: el repositorio podria inspeccionarse para determinar su naturaleza real antes de cualquier uso.
+- Pruebas de integridad de artefactos: util para estudiar practicas de publicacion en Hugging Face con documentacion minima.
+- Prototipado interno con licencia permisiva: la licencia MIT permite uso comercial, pero la ausencia de especificaciones impide garantizar su idoneidad.
+- Docencia sobre publicacion de modelos: sirve como ejemplo de repositorio con model card incompleta.
+- Auditoria de seguridad de pesos: requeriria descargar y analizar los archivos, fuera del alcance de esta ficha.
+- Cualquier uso en produccion: desaconsejado sin documentacion tecnica que acredite comportamiento, sesgos y rendimiento.
 
 ## Benchmarks y rendimiento
 
@@ -51,26 +53,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo.
+- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que tampoco se especifica.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible, al no conocerse la arquitectura ni el formato de los pesos.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de forma fundamentada.
+No disponible. Al no conocerse la categoria, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables con rigor.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| 21f3003136/surfacegaurdai | no disponible | no disponible | MIT | Hugging Face |
+| Alternativa 1 | no disponible | no disponible | no disponible | no disponible |
+| Alternativa 2 | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion, arquitectura, datos de entrenamiento ni evaluacion publicada.
-- Riesgo de sesgo y alucinacion desconocido, al no existir informacion sobre el dataset ni sobre fases de alineacion.
-- Idiomas soportados no declarados; no se puede garantizar un comportamiento correcto en castellano ni en ninguna otra lengua.
-- Longitud de contexto desconocida, lo que impide planificar casos de uso con conversaciones largas o documentos extensos.
-- Formato de pesos no especificado: puede requerir conversion antes de usarse con herramientas estandar de inferencia.
-- La licencia MIT permite uso comercial, pero la falta de documentacion traslada al integrador toda la responsabilidad sobre calidad, seguridad y cumplimiento.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Posible errata en el nombre del repositorio ("gaurd" en lugar de "guard"), lo que puede indicar falta de revision del proyecto.
+- Ausencia total de documentacion tecnica: la model card solo declara la licencia, lo que impide evaluar sesgos, alucinacion o calidad de las respuestas.
+- Riesgo de alucinacion: desconocido, no evaluable sin especificaciones ni pruebas.
+- Limitaciones de contexto e idioma: no disponibles.
+- Licencia MIT: permite uso comercial y modificacion, pero no exime al usuario de validar el comportamiento real del modelo.
+- Repositorio sin traccion (0 descargas, 0 likes): no hay evidencia de uso en la comunidad ni de validacion externa.
+- Nombre del repositorio con posible errata ("surfacegaurdai" en lugar de "surfeguardai" o similar): conviene verificar que se trata del artefacto deseado antes de integrarlo.
+- No apto para produccion sin auditoria previa de los pesos, del tokenizador y de los posibles sesgos.
 
 ## Enlaces
 

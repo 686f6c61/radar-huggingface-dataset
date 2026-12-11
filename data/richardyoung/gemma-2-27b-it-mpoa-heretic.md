@@ -2,101 +2,88 @@
 
 ## Resumen
 
-`richardyoung/gemma-2-27b-it-MPOA-heretic` es un derivado "decensored" (también etiquetado como *abliterated* o *uncensored*) del modelo `google/gemma-2-27b-it`. Lo publica el usuario richardyoung y se ha generado con la herramienta Heretic v2.0.0, que aplica una técnica de ablación ortogonal con preservación de magnitud (MPOA, *Magnitude-Preserving Orthogonal Ablation*) sobre los pesos del modelo original para reducir la tasa de rechazos ante peticiones que el modelo base rechazaría.
+`richardyoung/gemma-2-27b-it-MPOA-heretic` es un ajuste fino (fine-tune) del modelo `google/gemma-2-27b-it` de Google, publicado por el usuario richardyoung en Hugging Face. El modelo se presenta como una variante "heretic", "uncensored", "decensored" y "abliterated", es decir, una version del Gemma 2 instructiva a la que se le han aplicado tecnicas de "abliteracion" (abliteration) para reducir o eliminar los mecanismos de rechazo y las capas de alineacion de seguridad que incorpora el modelo original. El sufijo "MPOA" no viene explicado en la informacion disponible.
 
-El modelo conserva la arquitectura y el tamaño del Gemma 2 de 27 000 millones de parámetros de Google (transformer decoder-only con atención alterna local/global y *soft-capping*), pero modifica quirúrgicamente determinadas direcciones de las proyecciones de salida de atención (`attn.o_proj`) y de bajada del MLP (`mlp.down_proj`). Según la model card, la tasa de rechazos baja de 100/100 en el modelo original a 74/100 en esta variante, con una divergencia KL de 0,0991 respecto al original.
+El modelo conserva la arquitectura y el tamano del Gemma 2 27B instructivo original: 27.227.128.320 parametros totales (unos 27,2 mil millones), pesos en formato safetensors y una ventana de contexto que, segun la familia Gemma 2, es de 8.192 tokens, aunque este dato no se confirma de forma explicita en la informacion proporcionada. El repositorio ocupa 54,5 GB y esta pensado para su uso con la libreria `transformers` y con Text Generation Inference (TGI).
 
-Su relevancia es acotada: no es un modelo nuevo ni una mejora de capacidades, sino una variante de investigación para estudiar el comportamiento de rechazo, la alineación y las técnicas de ablación de direcciones en modelos abiertos. Es reproducible (el autor publica los parámetros y el directorio `reproduce/`) y hereda la licencia Gemma de Google.
+Su relevancia es acotada: se trata de un modelo de nicho, con solo 2 descargas y 0 likes en el momento de la consulta, orientado a investigadores interesados en estudiar el comportamiento de modelos sin alineacion de seguridad o en experimentar con tecnicas de abliteracion. No es un modelo recomendado para uso en produccion general ni para aplicaciones orientadas al publico, dado que la eliminacion de salvaguardas incrementa el riesgo de generar contenido danino. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2), con atención alterna local/global y *soft-capping* |
-| Parámetros totales | 27 227 128 320 (≈27,2 B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el modelo base Gemma 2 soporta 8192 tokens; no confirmado en esta ficha) |
-| Tipos de cuantización | pesos nativos en bfloat16; no se listan cuantizaciones publicadas (GGUF, AWQ, GPTQ: no disponibles) |
-| Idiomas soportados | no disponible (la model card del base declara inglés; no confirmado para esta variante) |
-| Licencia | Gemma (términos de uso de Google, con *gated access*) |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Transformer decoder-only (familia Gemma 2); detalles especificos no disponibles |
+| Parametros totales | 27.227.128.320 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la familia Gemma 2 usa 8.192 tokens) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | No disponible |
+| Licencia | Gemma (terminos de licencia de Google) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Gemma 2 27B: un transformer decoder-only con normalización RMSNorm, activación GeGLU en el MLP, atención con RoPE y un esquema de atención intercalada entre ventanas locales y globales, además de *soft-capping* en los logits de atención. El modelo base fue entrenado por Google sobre datos mayoritariamente en inglés y posteriormente ajustado por instrucciones (variante `-it`); no se dispone en la información proporcionada del número exacto de tokens de entrenamiento ni de la composición del dataset.
+El modelo parte de `google/gemma-2-27b-it`, un transformer decoder-only de 27,2 mil millones de parametros. La informacion disponible no detalla la composicion del dataset de ajuste fino ni el numero de tokens utilizados. Las etiquetas del repositorio indican que se ha aplicado una tecnica de "abliteracion" (abliteration), que consiste en identificar y neutralizar las direcciones de activacion asociadas al comportamiento de rechazo, de modo que el modelo deja de negarse a responder a ciertas peticiones. El repositorio se etiqueta como "reproducible", lo que sugiere que el autor documenta el procedimiento, aunque los detalles concretos no se incluyen en la informacion proporcionada.
 
-La modificación de esta variante no es un *fine-tuning* adicional, sino una ablación de direcciones en el espacio de pesos. Heretic v2.0.0 identifica direcciones asociadas al comportamiento de rechazo y las elimina de forma ortogonal preservando la magnitud de los pesos originales. Los parámetros publicados en la model card incluyen `direction_index` = 20,65, `attn.o_proj.max_weight` = 1,17 en la posición 27,03, `attn.o_proj.min_weight` = 0,93 a distancia 20,00, `mlp.down_proj.max_weight` = 1,30 en la posición 28,30 y `mlp.down_proj.min_weight` = 1,13 a distancia 12,56. El resultado declarado es una reducción de rechazos de 100/100 a 74/100 con una KL de 0,0991 frente al original. El proceso es reproducible mediante el directorio `reproduce/` del repositorio.
+No se dispone de informacion sobre si se aplicaron etapas de RLHF, DPO u otras tecnicas de alineacion posteriores al ajuste, ni sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). Los metadatos incluyen multiples referencias arXiv, pero no se especifica su funcion exacta en el proceso de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con plantilla de chat propia de Gemma 2 (`apply_chat_template`).
-- Razonamiento, respuesta a preguntas y resumen, heredados del modelo base.
-- Generación de código y matemáticas a nivel del Gemma 2 27B original (sin mejoras específicas declaradas).
-- Reducción del comportamiento de rechazo: acepta con mayor frecuencia peticiones que el modelo base declinaría (74/100 frentes a 100/100).
-- Compatible con `text-generation-inference` y con *endpoints* de Hugging Face según las etiquetas del repositorio.
-- No se declaran capacidades de *tool calling*, agentes, visión, audio ni modo *thinking* en la información disponible.
-- Capacidades multilingües: no confirmadas para esta variante.
+- Generacion de texto conversacional en modo instructivo, heredada de Gemma 2 27B IT.
+- Razonamiento y respuesta a preguntas de caracter general.
+- Generacion de codigo y matematicas (capacidades propias del modelo base, no verificadas especificamente en esta variante).
+- Comportamiento "uncensored": reduccion de rechazos ante peticiones que el modelo original declinaria.
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingues: no disponibles (los idiomas no se especifican).
+- Capacidades especiales (thinking mode, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre alineación y rechazo: comparar las respuestas del modelo base y de esta variante sobre el mismo conjunto de *prompts* permite estudiar qué direcciones de pesos codifican el comportamiento de rechazo y cómo afecta la ablación a la distribución de salidas (KL de 0,0991).
-- Reproducción de experimentos de *abliteration*: el directorio `reproduce/` y los parámetros MPOA publicados permiten replicar el proceso con Heretic v2.0.0 sobre otros modelos o sobre el mismo, validando la metodología.
-- Evaluación de robustez de filtros de seguridad: desplegar esta variante como modelo "adversario" en pruebas de *red teaming* para medir si los clasificadores de salida y las capas de moderación externas detectan contenido que el modelo base rechazaría.
-- Generación creativa sin restricciones de estilo: escritura de ficción, guiones o narrativa con temáticas sensibles donde el modelo base tiende a rechazar por precaución excesiva, siempre con revisión humana y cumplimiento legal.
-- *Benchmarking* de degradación por ablación: medir en tareas estándar (MMLU, GSM8K, HumanEval) cuánto rendimiento se pierde al aplicar MPOA, usando el modelo base como referencia.
-- Experimentos académicos de interpretabilidad: analizar las proyecciones `attn.o_proj` y `mlp.down_proj` modificadas para estudiar cómo se representa el comportamiento de rechazo en el espacio de activaciones.
-- Despliegue en pipelines de generación de texto con `transformers` o TGI cuando se requiera el tamaño y la calidad de Gemma 2 27B con menor tasa de rechazos, asumiendo los riesgos de contenido.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como la abliteracion afecta al comportamiento de rechazo y a la calidad de las respuestas, comparandolo con el Gemma 2 27B IT original.
+- Analisis de sesgos y contenido danino: util para equipos de seguridad que necesitan un modelo sin salvaguardas para generar casos de prueba y evaluar filtros de moderacion.
+- Red teaming de sistemas de IA: sirve como generador adversarial en ejercicios de evaluacion de robustez de pipelines de moderacion y clasificadores de toxicidad.
+- Experimentacion con tecnicas de edicion de modelos: permite reproducir y comparar metodologias de abliteracion sobre un modelo de 27B con pesos abiertos.
+- Generacion de texto creativo sin restricciones tematicas: para proyectos de escritura que requieran contenido que el modelo original rechazaria, asumiendo la responsabilidad legal y etica correspondiente.
+- Evaluacion comparativa de fine-tunes: como referencia en estudios que miden la degradacion de capacidades (benchmarks de razonamiento, codigo o matematicas) tras eliminar la alineacion de seguridad.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Este modelo | Modelo original (`google/gemma-2-27b-it`) |
-|---|---|---|
-| Rechazos | 74/100 | 100/100 |
-| Divergencia KL | 0,0991 | 0 (por definición) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: en torno a 54 GB solo para pesos, más caché KV y activaciones; se recomienda al menos 80 GB para contexto largo.
-- VRAM estimada en float32 (upcast): aproximadamente 109 GB; no aporta precisión adicional según la model card.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o múltiples GPU con `device_map="auto"` (por ejemplo, 2× RTX 4090 de 24 GB o 2× A6000 de 48 GB).
-- No cabe en una única GPU de consumo (RTX 4090, 3090, 4080) en bfloat16; requeriría cuantización a 4 bits (no publicada en el repositorio, pero factible con herramientas externas) para aproximarse a los 14-16 GB.
-- Opciones de despliegue: `transformers` con `accelerate`, `text-generation-inference` (etiqueta del repo), `local-gemma` para CLI; `llama.cpp`/Ollama requerirían conversión a GGUF no incluida.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en precision completa (BF16/FP16): aproximadamente 54 GB solo para los pesos, mas memoria para el KV cache y activaciones; se recomienda un minimo de 60-80 GB.
+- GPU recomendadas para precision completa: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 24 GB con paralelismo de tensor).
+- Cuantizacion: con cuantizacion a 8 bits cabria en una GPU de 40-48 GB; a 4 bits (si se generan pesos GGUF/AWQ, no confirmados) podria caber en una RTX 4090 de 24 GB, con perdida de calidad no evaluada.
+- GPU de consumo: no cabe en GPU de consumo en precision completa; en 4 bits podria ser viable en RTX 4090 o RTX 3090, sujeto a la disponibilidad de cuantizaciones.
+- Opciones de despliegue: `transformers`, Text Generation Inference (TGI) y endpoints compatibles, segun las etiquetas del repositorio. No se confirma soporte de vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Comportamiento de rechazo | Disponibilidad |
-|---|---|---|---|---|---|
-| `richardyoung/gemma-2-27b-it-MPOA-heretic` | 27,2 B | no disponible | Gemma | 74/100 | Hugging Face (gated) |
-| `google/gemma-2-27b-it` | 27,2 B | no disponible | Gemma | 100/100 | Hugging Face (gated) |
-| Otras variantes *abliterated* de Gemma 2 27B | 27,2 B | no disponible | Gemma | no disponible | Hugging Face |
-| Modelos de ~27-34 B comparables (p. ej. familia Qwen o Yi) | ~27-34 B | no disponible | variable | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| richardyoung/gemma-2-27b-it-MPOA-heretic | 27,2B | No disponible (familia Gemma 2: 8.192) | Gemma | Fine-tune abliterated, acceso gated, 2 descargas |
+| google/gemma-2-27b-it | 27,2B | 8.192 | Gemma | Modelo base original, con alineacion de seguridad |
+| Otras variantes abliterated de Gemma 2 | No disponible | No disponible | Gemma | No se dispone de datos verificables en la informacion proporcionada |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer diferencias de rendimiento frente a alternativas.
+No se dispone de informacion suficiente para comparar rendimiento numerico con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La reducción de rechazos implica que el modelo puede generar contenido dañino, ilegal o inseguro que el modelo base evitaría; no debe desplegarse en producción orientada a usuarios sin capas de moderación externas.
-- La ablación introduce una divergencia KL de 0,0991 respecto al original, lo que puede degradar sutilmente la coherencia, la factualidad o el seguimiento de instrucciones; no se han publicado evaluaciones que lo cuantifiquen.
-- Riesgo de alucinación heredado del modelo base, potencialmente agravado por la modificación de pesos.
-- Sesgos conocidos del modelo base (entrenado principalmente en inglés) que persisten y no han sido mitigados en esta variante.
-- Idiomas soportados no confirmados; la model card del base declara inglés y no se garantiza un comportamiento multilingüe fiable.
-- Licencia Gemma con acceso restringido (*gated*): es obligatorio aceptar los términos de Google y existen restricciones de uso comercial y de redistribución que deben revisarse antes de cualquier despliegue.
-- El repositorio tiene 0 descargas y 0 *likes* en el momento de la consulta, sin validación comunitaria; tratar como artefacto de investigación.
-- No se publican cuantizaciones GGUF/AWQ/GPTQ, lo que limita el despliegue en hardware de consumo.
-- La fecha de creación del repositorio (2026-11-05) y la ausencia de métricas estándar hacen recomendable una evaluación propia antes de cualquier uso.
+- La eliminacion de salvaguardas implica un riesgo elevado de generar contenido ofensivo, ilegal o danino; no es apto para aplicaciones orientadas al publico sin moderacion adicional.
+- Riesgo de alucinacion: inherente a los modelos de la familia Gemma 2; la abliteracion puede agravarlo al reducir la cautela en las respuestas.
+- La calidad de las capacidades originales (razonamiento, codigo, matematicas) puede degradarse tras el proceso de abliteracion; no se han publicado evaluaciones que lo cuantifiquen.
+- Idiomas soportados no documentados; el comportamiento multilingue no esta verificado.
+- Licencia Gemma: el uso comercial esta sujeto a los terminos de Google, que incluyen restricciones de uso aceptable; la modificacion del modelo no exime de cumplirlos.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad automatica.
+- Modelo de nicho con muy poca adopcion (2 descargas, 0 likes); no hay evidencia de comunidad ni soporte.
+- No se confirma soporte de tool calling, agentes ni cuantizaciones; verificar antes de integrarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/richardyoung/gemma-2-27b-it-MPOA-heretic
+- Hugging Face: https://huggingface.co/richardyoung/gemma-2-27b-it-MPOA-heretic
 - Modelo base: https://huggingface.co/google/gemma-2-27b-it
-- Heretic (herramienta de decensurado): https://heretic-project.org
-- Directorio de reproducción: `reproduce/README.md` dentro del repositorio del modelo
-- Documentación de Gemma: https://ai.google.dev/gemma/docs
-- Responsible Generative AI Toolkit: [rai-toolkit] (referenciado en la model card de Gemma)
-- Gemma en Kaggle: https://www.kaggle.com/models/google/gemma
-- Gemma en Vertex Model Garden: https://console.cloud.google.com/vertex-ai/publishers/google/model-garden/gemma
-- Términos de uso de Gemma: https://www.kaggle.com/models/google/gemma/license/consent/verify/huggingface?returnModelRepoId=google/gemma-2-27b-it
-- `local-gemma` (CLI de Hugging Face): https://github.com/huggingface/local-gemma
+- Licencia Gemma: https://ai.google.dev/gemma/terms
+- Papers referenciados en los metadatos (sin contexto de uso especificado): arXiv:2009.03300, arXiv:1905.07830, arXiv:1911.11641, arXiv:1904.09728, arXiv:1905.10044, arXiv:1907.10641, arXiv:1811.00937, arXiv:1809.02789, arXiv:1911.01547, arXiv:1705.03551, arXiv:2107.03374, arXiv:2108.07732, arXiv:2110.14168, arXiv:2009.11462, arXiv:2101.11718, arXiv:2110.08193, arXiv:1804.09301, arXiv:2109.07958, arXiv:1804.06876, arXiv:2103.03874, arXiv:2304.06364, arXiv:2206.04615, arXiv:2203.09509

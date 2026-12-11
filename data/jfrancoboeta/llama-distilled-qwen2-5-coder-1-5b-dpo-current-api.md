@@ -2,102 +2,111 @@
 
 ## Resumen
 
-Llama-distilled-Qwen2.5-Coder-1.5B-DPO-current-api es un ajuste fino del modelo Qwen2.5-Coder-1.5B-Instruct desarrollado por jfrancoboeta en el marco del proyecto academico CS6120 "Outdated AI Code Checker". El modelo se ha entrenado con DPO (Direct Preference Optimization) y LoRA para que prefiera APIs actuales de librerias Python frente a variantes obsoletas o eliminadas, como `datetime.utcnow`, `time.clock`, `DataFrame.append`, `np.in1d`, `collections.Container` o `Thread.isDaemon`.
+Llama-distilled-Qwen2.5-Coder-1.5B-DPO-current-api es un ajuste fino del modelo Qwen2.5-Coder-1.5B-Instruct desarrollado por el usuario jfrancoboeta en el marco del proyecto academico CS6120 "Outdated AI Code Checker". El objetivo concreto es que el modelo prefiera APIs actuales de librerias Python frente a variantes obsoletas o eliminadas, como `datetime.utcnow`, `time.clock`, `DataFrame.append`, `np.in1d`, `collections.Container` o `Thread.isDaemon`. El entrenamiento combina DPO (Direct Preference Optimization) con LoRA sobre las capas lineales del modelo base.
 
-El problema que aborda es concreto: los asistentes de codigo tienden a reproducir patrones desactualizados presentes en el corpus de entrenamiento, lo que genera codigo que emite avisos de deprecacion o falla directamente en versiones recientes de las librerias. Este ajuste busca reducir esa tasa de respuestas obsoletas en un modelo pequeno (1.500 millones de parametros) que pueda desplegarse con recursos modestos.
+La relevancia practica del modelo es acotada pero clara: los asistentes de codigo tienden a reproducir patrones obsoletos presentes en grandes volumenes de codigo historico, y este ajuste demuestra que un modelo de 1.500 millones de parametros puede corregir ese sesgo con un conjunto de preferencias relativamente pequeno (779 pares) y un coste de entrenamiento minimo (unos 15 minutos en una GPU de portatil RTX 5090). El resultado reportado por el autor es una reduccion de respuestas con APIs obsoletas del 7,2 % al 0 % en el conjunto de evaluacion, con un aumento de respuestas que pasan los tests del 37,0 % al 52,3 %.
 
-El modelo conserva la arquitectura transformer decoder-only de Qwen2.5-Coder-1.5B-Instruct, con 1.543.714.304 parametros totales y licencia Apache 2.0. Es relevante por su enfoque de evaluacion: las preferencias se etiquetaron ejecutando cada respuesta contra tests reales en un sandbox con Python 3.13, pandas 3.1, numpy 2.5, scikit-learn 1.9 y torch 2.15, lo que aporta una senal de supervision basada en comportamiento verificable y no en juicio humano subjetivo.
+Se trata de un modelo pequeno (1.543.714.304 parametros segun los pesos en safetensors, aproximadamente 3,1 GB de repositorio), pensado para generacion de texto y codigo en Python, con licencia Apache 2.0 heredada del modelo base. No es un modelo de proposito general ni compite en razonamiento o contexto largo con modelos frontera; es una especializacion narrow sobre un problema muy concreto de mantenimiento de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
+| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino con DPO + LoRA sobre Qwen2.5-Coder-1.5B-Instruct |
 | Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-1.5B-Instruct) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en safetensors; el modelo base admite cuantizaciones habituales de la familia Qwen2) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (modelo base Qwen); datos de entrenamiento generados con Llama 3.1, sujetos a Llama 3.1 Community License |
-| Formato de pesos | safetensors (libreria transformers); adaptador LoRA publicado por separado |
+| Tipos de cuantizacion | bf16 en el modelo merged; GGUF q8_0 publicado por el autor; el modelo base admite cuantizaciones habituales (q4, q5, q8) |
+| Idiomas soportados | no disponibles en la model card; el modelo base Qwen2.5-Coder tiene soporte multilingue, pero no se documenta en esta ficha |
+| Licencia | apache-2.0 (modelo base); datos de entrenamiento generados con Llama 3.1, sujetos a Llama 3.1 Community License |
+| Formato de pesos | safetensors (transformers); GGUF q8_0 en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de la familia Qwen2 con 1.500 millones de parametros. El ajuste se realizo con TRL `DPOTrainer` y LoRA con r=16, alpha=32, aplicado a todas las capas lineales, con beta 0.1, learning rate 5e-5, 2 epocas, batch efectivo de 16 y precision bf16. El entrenamiento completo requirio aproximadamente 15 minutos en una unica GPU RTX 5090 Laptop.
+El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de la familia Qwen2 con 1.500 millones de parametros. Sobre el se aplico un ajuste fino con DPO (TRL `DPOTrainer`) y LoRA con r=16, alpha=32, aplicado a todas las capas lineales, beta 0.1, learning rate 5e-5, 2 epocas, batch efectivo 16 y precision bf16. El entrenamiento completo requirio aproximadamente 15 minutos en una unica RTX 5090 Laptop GPU.
 
-Los datos de preferencia se construyeron a partir de 39.000 respuestas generadas por Llama 3.1 8B Instruct (AWQ int4) a preguntas de AceCode, con prompts planos y prompts con "nudges" que orientan hacia una libreria concreta (pandas, datetime, etc.). Cada respuesta se ejecuto contra los tests de la pregunta en un sandbox con Python 3.13, pandas 3.1, numpy 2.5, scikit-learn 1.9 y torch 2.15, y se etiqueto como CURRENT (pasa sin avisos), OUTDATED (aviso de deprecacion o error de API eliminada) o BROKEN (descartada). Se filtraron las etiquetas OUTDATED basadas en errores de APIs inventadas (por ejemplo `Thread.result`) y se limito el peso de los pares con `utcnow` al 25%. El conjunto final contiene 779 pares (elegido = CURRENT, rechazado = OUTDATED, misma pregunta), divididos por pregunta en 625 de entrenamiento, 90 de validacion y 64 de test.
+Los datos de preferencia se construyeron de forma automatica: 39.000 respuestas generadas por Llama 3.1 8B Instruct (AWQ int4) a preguntas de AceCode, con prompts planos y prompts "nudged" que empujan hacia una libreria concreta (pandas, datetime, etc.). Cada respuesta se ejecuto contra los tests de la pregunta en un sandbox con Python 3.13, pandas 3.1, numpy 2.5, scikit-learn 1.9 y torch 2.15, y se etiqueto como CURRENT (pasa sin warnings), OUTDATED (warning de deprecacion o error de API eliminada) o BROKEN (descartada). Se filtraron etiquetas OUTDATED basadas en errores de APIs inventadas y se limito el par `utcnow` al 25 % del conjunto. El resultado fueron 779 pares (elegido = CURRENT, rechazado = OUTDATED para la misma pregunta), divididos por pregunta en 625 de entrenamiento, 90 de validacion y 64 de test. La precision de recompensa en validacion paso de 0,54 a 0,97 y la perdida de validacion de 0,69 a 0,12.
 
-La innovacion principal no esta en la arquitectura, sino en el pipeline de generacion de preferencias: la senal de supervision proviene de la ejecucion real del codigo en un entorno con versiones modernas de las librerias, lo que permite distinguir de forma objetiva entre codigo actual y codigo obsoleto. La precision de recompensa en validacion paso de 0,54 a 0,97 y la perdida de validacion de 0,69 a 0,12.
+La innovacion tecnica no esta en la arquitectura sino en el pipeline de generacion de preferencias: el uso de un sandbox de ejecucion real con versiones modernas de librerias para etiquetar automaticamente respuestas obsoletas es un mecanismo replicable y barato para corregir sesgos de deprecacion en asistentes de codigo.
 
 ## Capacidades
 
-- Generacion de codigo Python con preferencia por APIs actuales frente a variantes deprecadas o eliminadas.
-- Razonamiento sobre librerias del ecosistema cientifico y de datos: pandas, numpy, scikit-learn, torch, datetime, threading y collections.
-- Generacion de texto conversacional en formato instruct, heredada del modelo base.
-- Capacidad de responder a prompts con orientacion explicita hacia una libreria concreta ("nudges").
-- No se documenta soporte de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes ni de razonamiento multi-paso explicito.
-- No se documenta modo thinking, vision ni audio.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de codigo Python con preferencia por APIs actuales frente a variantes deprecadas o eliminadas en librerias como datetime, pandas, numpy, collections, threading y scikit-learn.
+- Generacion de texto conversacional en formato instruct (heredado de Qwen2.5-Coder-1.5B-Instruct).
+- Respuesta a prompts planos y a prompts con "nudge" que mencionan explicitamente una libreria.
+- Correccion de codigo existente cuando el prompt nombra la API de reemplazo (benchmark de 35 casos reportado por el autor).
+- Capacidades del modelo base Qwen2.5-Coder-1.5B-Instruct: generacion de codigo, explicacion de codigo y completado, aunque no se documentan en esta ficha.
+- Soporte de tool calling / function calling: no documentado especificamente para este ajuste; heredado del modelo base en la medida en que este lo soporte.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no documentadas en la model card.
+- Capacidades especiales: no se documenta vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Revision automatizada de codigo Python en CI/CD: el modelo puede integrarse como paso de linting semantico que detecte llamadas a APIs deprecadas antes de que lleguen a produccion, aprovechando su preferencia entrenada por variantes actuales.
-- Asistente de migracion de codigo legacy: util para sugerir reemplazos de funciones eliminadas (`time.clock`, `DataFrame.append`, `np.in1d`) al actualizar proyectos a versiones recientes de Python y de las librerias cientificas.
-- Generacion de ejemplos y snippets en documentacion tecnica: al preferir APIs vigentes, reduce el riesgo de publicar ejemplos que emitan avisos de deprecacion en las versiones actuales de pandas, numpy o scikit-learn.
-- Educacion y formacion en Python: sirve como tutor que muestra el uso actual de la biblioteca estandar y de librerias de datos, evitando ensenar patrones obsoletos a estudiantes.
-- Preprocesamiento en pipelines de analisis de codigo: puede emplearse para normalizar respuestas generadas por modelos mayores antes de pasarlas por un verificador estatico o un sandbox de tests.
-- Despliegue en entornos con recursos limitados: con 1.500 millones de parametros y pesos safetensors de 3,1 GB, es viable en GPUs de consumo y en entornos de inferencia ligeros, lo que permite incorporarlo a herramientas de desarrollo locales.
-- Investigacion sobre alineamiento conductual: el par de modelos (base y ajustado) y el pipeline de etiquetado por sandbox ofrecen un caso de estudio reproducible para experimentos de DPO con recompensas verificables.
+- Revision de codigo en CI/CD: el modelo puede integrarse como paso de linting semantico que detecta y sugiere reemplazos de APIs deprecadas en pull requests, usando su preferencia entrenada por APIs actuales en lugar de reglas estaticas fragiles.
+- Migracion de bases de codigo legacy: dado un fragmento con `DataFrame.append`, `np.in1d` o `datetime.utcnow`, el modelo propone la version moderna (`pd.concat`, `np.isin`, `datetime.now(timezone.utc)`) con bajo coste computacional al ser un modelo de 1.500 millones de parametros.
+- Asistente de autocompletado en IDE: su tamano permite ejecucion local en portatiles con GPU consumer, ofreciendo sugerencias que no reintroducen patrones obsoletos que otros asistentes copian del codigo historico.
+- Generacion de tests y ejemplos de codigo actualizados: util para equipos que mantienen documentacion o tutoriales y necesitan que los snippets no usen APIs eliminadas.
+- Formacion y evaluacion academica: el pipeline de generacion de preferencias con sandbox es un caso de estudio replicable para ensenar DPO, LoRA y evaluacion automatica de codigo.
+- Filtrado de datasets de codigo: el modelo puede usarse como clasificador generativo para marcar respuestas obsoletas en corpus de instrucciones de codigo antes de usarlos en entrenamiento.
+- Prototipado rapido de correctores de API especificos: el mismo pipeline (Llama 3.1 como generador, sandbox como etiquetador, DPO+LoRA como ajuste) se puede replicar para otras librerias o lenguajes.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en generacion sobre 56 preguntas del split de test no vistas en entrenamiento (prompts planos mas 11 nudges, 2 muestras por prompt, mismas semillas para ambos modelos), etiquetadas por el sandbox:
+Evaluacion del autor sobre 56 preguntas del split de test no vistas en entrenamiento, con prompts planos y 11 nudges, 2 muestras por prompt y mismas semillas para ambos modelos, etiquetadas por el sandbox (1.288 y 1.213 respuestas etiquetadas tras eliminar duplicados y respuestas sin codigo):
 
 | Metrica | Modelo base | Este modelo |
 |---|---|---|
-| Respuestas OUTDATED | 93 (7,2%) | 0 |
-| Respuestas CURRENT (pasan tests) | 476 | 635 |
-| Respuestas BROKEN | 775 | 709 |
+| Respuestas OUTDATED | 93 (7,2 %) | 0 (0 %) |
+| Respuestas CURRENT (pasan tests) | 476 (37,0 %) | 635 (52,3 %) |
+| Respuestas BROKEN | 719 | 578 |
 | Prompts planos, CURRENT | 62 | 63 |
 
-En un benchmark separado de correccion (el prompt nombra la API de reemplazo), los resultados se mantuvieron sin cambios en un 80% de codigo limpio. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Benchmark separado de correccion (35 casos en los que el prompt nombra la API de reemplazo):
+
+| Modelo | Resultado |
+|---|---|
+| Qwen2.5-Coder-1.5B stock via Ollama q4 | 74,3 % limpio |
+| Este modelo GGUF q8_0 via Ollama | 80,0 % limpio |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16/fp16: aproximadamente 3,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 4 y 6 GB para contextos cortos.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 1,6 GB de pesos; en 4 bits, en torno a 0,8-1 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16, como RTX 3060 Ti, RTX 4060, RTX 4070 o superiores; A100 y H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en modelos como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4080, RTX 4090 y RTX 5090.
-- Opciones de despliegue: transformers (referencia en la model card), text-generation-inference (el modelo incluye el tag `text-generation-inference` y `endpoints_compatible`), vLLM y llama.cpp/Ollama previa conversion a GGUF, aunque esta ultima no se documenta en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor reporta que el entrenamiento del adaptador LoRA completo tardo unos 15 minutos en una RTX 5090 Laptop, dato que no equivale a throughput de inferencia.
+- VRAM estimada para inferencia en bf16: aproximadamente 3,1 GB de pesos mas overhead de activaciones y cache KV; en la practica unos 4-6 GB segun longitud de contexto y batch.
+- VRAM estimada en GGUF q8_0: alrededor de 1,7 GB de pesos; en q4, en torno a 1 GB.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 (RTX 3060, RTX 4060, RTX 4090, A100, H100). Para q8_0 o q4 basta con GPUs de 4-6 GB o incluso CPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas, y en CPU con llama.cpp u Ollama.
+- Opciones de despliegue: transformers (safetensors), llama.cpp y Ollama (GGUF q8_0 publicado), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible` en Hugging Face), vLLM como alternativa para el formato safetensors.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento completo (2 epocas sobre 625 pares) se ejecuto en unos 15 minutos en una RTX 5090 Laptop GPU, lo que da una idea del orden de magnitud del coste de ajuste, no de la inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Llama-distilled-Qwen2.5-Coder-1.5B-DPO-current-api) | 1.543.714.304 | no disponible | DPO sobre Qwen2.5-Coder-1.5B-Instruct para preferir APIs Python actuales | Apache 2.0 (con datos generados por Llama 3.1) | Hugging Face, 0 descargas |
-| Qwen2.5-Coder-1.5B-Instruct (modelo base) | 1.500 millones | no disponible en la informacion proporcionada | Modelo instruct de codigo generalista | Apache 2.0 | Hugging Face, ampliamente utilizado |
-| Qwen2.5-Coder-7B-Instruct | 7.000 millones | no disponible en la informacion proporcionada | Modelo instruct de codigo de mayor capacidad | Apache 2.0 | Hugging Face |
-| DeepSeek-Coder-1.3B-Instruct | 1.300 millones | no disponible en la informacion proporcionada | Modelo instruct de codigo | Licencia propia de DeepSeek | Hugging Face |
+| Este modelo (Llama-distilled-Qwen2.5-Coder-1.5B-DPO-current-api) | 1,54 B | no disponible | Codigo Python con preferencia por APIs actuales | Apache 2.0 (datos con Llama 3.1 Community License) | Hugging Face (safetensors, GGUF, LoRA) |
+| Qwen2.5-Coder-1.5B-Instruct | 1,54 B | no disponible en esta ficha | Asistente de codigo general | Apache 2.0 | Hugging Face, Ollama |
+| Llama 3.1 8B Instruct (AWQ int4) | 8 B | no disponible en esta ficha | Asistente general; usado aqui como generador de preferencias | Llama 3.1 Community License | Hugging Face, Ollama |
 
-La comparacion directa con alternativas en benchmarks estandar no esta disponible: el autor solo publica la evaluacion especifica de deprecaciones descrita en la seccion anterior. Frente al modelo base, la mejora medida es la eliminacion de respuestas OUTDATED en el conjunto de test (de 93 a 0) y un aumento de respuestas CURRENT (de 476 a 635), a costa de un ligero descenso de respuestas BROKEN (de 775 a 709).
+La comparativa con modelos de proposito general no es directa: este ajuste esta especializado en un sesgo concreto (deprecaciones de API en Python) y no se ha evaluado en benchmarks generales de codigo o razonamiento. Frente al modelo base, la diferencia medible es la eliminacion de respuestas OUTDATED en el conjunto de test (7,2 % a 0 %) y el aumento de respuestas que pasan tests (37,0 % a 52,3 %).
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que las preguntas de test son nuevas, pero las familias de APIs deprecadas y los prompts con nudge son los mismos que en entrenamiento: el modelo demuestra desaprendizaje de deprecaciones conocidas, no deteccion de deprecaciones nuevas.
-- El conjunto de preferencias es pequeno (779 pares) y esta centrado en un numero limitado de librerias (pandas, numpy, scikit-learn, torch, datetime, threading, collections); la cobertura de otras librerias o ecosistemas es limitada.
-- La evaluacion se realiza unicamente sobre Python 3.13 con versiones concretas de las librerias; el comportamiento en otras versiones no esta documentado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad general ni de tasas de alucinacion en tareas ajenas al codigo.
-- Sesgos conocidos: no documentados en la informacion proporcionada; al derivar de Qwen2.5-Coder y de datos generados por Llama 3.1, puede heredar sesgos de ambos.
-- Restricciones de licencia: el modelo base es Apache 2.0, pero los datos de entrenamiento se generaron con Llama 3.1 y estan sujetos a la Llama 3.1 Community License; conviene revisar esa licencia antes de un uso comercial que dependa de los datos derivados.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, y fue creado en diciembre de 2026; no hay evidencia de uso en produccion ni de validacion independiente.
-- No se documentan capacidades multilingues, de tool calling ni de agentes, por lo que no deberia asumirse su disponibilidad sin evaluacion previa.
-- El ajuste DPO puede degradar capacidades generales del modelo base no relacionadas con la preferencia entrenada; no se han publicado evaluaciones de retencion de capacidades.
+- El conjunto de test contiene preguntas nuevas, pero las familias de APIs deprecadas y los prompts nudge son los mismos que en entrenamiento: la evaluacion demuestra que el modelo desaprende deprecaciones conocidas, no que detecte deprecaciones nuevas.
+- El propio autor advierte que el benchmark de correccion (80 % limpio) no mejora sustancialmente respecto al modelo base en q4 (74,3 %), por lo que la ventaja es modesta cuando el prompt ya nombra la API de reemplazo.
+- El modelo base Qwen2.5-Coder-1.5B-Instruct tiene 1.500 millones de parametros, con las limitaciones de razonamiento, contexto y conocimiento general propias de ese tamano.
+- Riesgo de alucinacion: como todo modelo generativo de codigo, puede inventar APIs o firmas de funciones; el ajuste DPO reduce la preferencia por APIs obsoletas pero no garantiza correccion sintactica ni semantica.
+- Sesgos conocidos: no documentados en la model card; el sesgo mas evidente es el sesgo de deprecacion que el ajuste intenta corregir, y el sesgo hacia las librerias y versiones concretas usadas en el sandbox (Python 3.13, pandas 3.1, numpy 2.5, scikit-learn 1.9, torch 2.15).
+- Restricciones de licencia: el modelo base es Apache 2.0, pero los datos de preferencia se generaron con Llama 3.1 8B Instruct y estan sujetos a la Llama 3.1 Community License; conviene revisar esa licencia antes de uso comercial si se redistribuyen los datos o derivados.
+- Idiomas soportados no documentados: no se puede asumir soporte multilingue mas alla de lo que el modelo base ofrezca.
+- Longitud de contexto no documentada en la model card; debe consultarse la del modelo base antes de usarlo en produccion con prompts largos.
+- El repositorio tiene pocas descargas (74) y cero likes en el momento de la consulta, lo que indica poca validacion externa independiente.
+- El nombre del modelo incluye "Llama-distilled" por el generador de datos, no porque la arquitectura sea Llama.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jfrancoboeta/Llama-distilled-Qwen2.5-Coder-1.5B-DPO-current-api
 - Adaptador LoRA: https://huggingface.co/jfrancoboeta/Llama-distilled-Qwen2.5-Coder-1.5B-DPO-current-api-lora
+- GGUF q8_0 para Ollama / llama.cpp: https://huggingface.co/jfrancoboeta/Llama-distilled-Qwen2.5-Coder-1.5B-DPO-current-api-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
 - Repositorio del proyecto CS6120 "Outdated AI Code Checker": https://github.com/ScottBiggs2/NLP-Class-Project

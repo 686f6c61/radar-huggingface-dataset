@@ -2,100 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OBLITERATED-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen4-35B-A3B en su variante "abliterated" (OBLITERATED), publicada por el usuario IceKnight. El modelo subyacente es un transformer de tipo Mixture-of-Experts (MoE) desarrollado originalmente por Qwen, con 35.896.231.808 parametros totales y aproximadamente 3.000 millones de parametros activos por token (de ahi el sufijo A3B). La variante OBLITERATED aplica una cirugia de representacion conocida como "abliteration", que elimina selectivamente la direccion de rechazo en el espacio de activaciones para producir un modelo sin censura alineada, manteniendo el resto de capacidades intactas.
+Qwen4-35B-A3B-OBLITERATED-GGUF es una colección de cuantizaciones GGUF de alta precisión del modelo Qwen4-35B-A3B-OBLITERATED, una variante "abliterada" (sin censura conductual) del Qwen4-35B-A3B de Qwen. El autor de las cuantizaciones es IceKnight, y el modelo base OBLITERATED procede de OBLITERATUS, que aplicó una cirugía de representación zero-LoRA sobre los pesos originales de Qwen. El resultado es un modelo conversacional multimodal (pipeline image-text-to-text) con 35.896.231.808 parámetros totales y arquitectura Mixture-of-Experts (MoE) con expertos enrutados.
 
-Este repositorio concreto ofrece tres builds GGUF de precision mixta orientados a preservar con maxima fidelidad los tensores modificados por la cirugia de abliteration, combinando cuantizacion imatrix de llama.cpp con los grids GSQ-RCO de ISTA-DASLab para los expertos enrutados. El resultado son archivos de entre 18,61 GB y 25,40 GB que permiten ejecutar un MoE de 35B en equipos de consumo, algo imposible en BF16 (unos 72 GB). Es relevante ahora porque demuestra tecnicas de cuantizacion consciente de la estructura del modelo (proteccion de tensores criticos, empalme exacto de tensores, eliminacion de la tabla PLE) que reducen el ruido de cuantizacion en modelos sometidos a edicion de pesos.
+La relevancia de esta ficha está en la estrategia de cuantización: en lugar de aplicar una receta uniforme, el autor preserva a alta precisión (Q8_0, Q5_K, Q6_K) exactamente los tensores que la cirugía de OBLITERATUS modificó, y recurre a cuantizaciones más agresivas (GSQ-RCO IQ3_S de ISTA-DASLab) solo en los tensores que permanecen idénticos al modelo stock. Esto permite ofrecer tres builds entre 18,61 GB y 25,40 GB con pérdida de fidelidad medida (KL de 0,0395 a 0,0462 frente al build Q4_K_XL) y Top-1 del 93,6 % al 94,2 %.
 
-La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales heredadas del modelo base.
+El modelo conserva la arquitectura híbrida del Qwen4 original (atención lineal/GDN, MoE con expertos compartidos, capa MTP de decodificación especulativa, indexadores QSA y tabla PLE), y se distribuye bajo licencia Apache 2.0. Es relevante para quienes necesitan un modelo de razonamiento sin restricciones conductuales, con capacidad multimodal y despliegue local en GGUF mediante llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas de atencion lineal (linear_attn), atencion completa (self_attn), expertos compartidos y enrutados, MTP (multi-token prediction) e indexadores QSA; 40 capas de tronco mas capa MTP blk.40 |
-| Parametros totales | 35.896.231.808 (35,9B) |
-| Parametros activos | Aproximadamente 3B (sufijo A3B); 21,47B corresponden a expertos enrutados ffn_gate_exps y ffn_up_exps |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona presupuestos KV de 256K-512K para el build Slim, sin confirmar el contexto maximo oficial) |
-| Tipos de cuantizacion | Q4_K_XL (5,66 BPW), GSQ-IQ3_S-Hybrid (4,59 BPW), GSQ-IQ3_S-Slim (4,15 BPW); mezcla de Q8_0, Q6_K, Q5_K, Q4_K, IQ3_S, IQ3_XXS, IQ2_S, IQ2_XXS, IQ2_XS, IQ1_M y BF16 en indexadores/PLE |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE híbrido con atención lineal (GDN), expertos compartidos, capa MTP e indexadores QSA; pipeline image-text-to-text |
+| Parametros totales | 35.896.231.808 |
+| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, no confirmado en la informacion) |
+| Longitud de contexto | no disponible (la model card menciona presupuestos KV de 256K–512K para el build Slim, sin cifra oficial de contexto) |
+| Tipos de cuantizacion | Q4_K_XL (5,66 BPW), GSQ-IQ3_S Hybrid (4,59 BPW), GSQ-IQ3_S Slim (4,15 BPW); componentes internos en Q8_0, Q5_K, Q6_K, IQ3_S, IQ3_XXS, IQ2_S, IQ2_XXS, IQ2_XS, IQ1_M, BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas de tronco mas una capa MTP (multi-token prediction) denominada blk.40. Combina capas de atencion lineal (linear_attn) y atencion completa (self_attn), expertos compartidos (mlp.shared_expert) y expertos enrutados (mlp.experts), ademas de indexadores QSA y conexiones hiperbolicas (output_hc_*). La variante OBLITERATED aplica una cirugia de representacion zero-LoRA que modifica exclusivamente linear_attn.out_proj, self_attn.o_proj, mlp.shared_expert.down_proj, mlp.experts.down_proj en las capas L6-L39 y 37 filas de lm_head.weight (lexotomia de 37 tokens en la salida), dejando intactos los 80 tensores de expertos enrutados ffn_gate_exps y ffn_up_exps (21,47B parametros, dos tercios de los pesos MoE enrutados) y los 31 tensores MTP de blk.40.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida: capas de atención lineal (denominadas GDN en los nombres de tensor) combinadas con atención estándar, un bloque MoE con expertos enrutados (`ffn_gate_exps`, `ffn_up_exps`, `ffn_down_exps`) y expertos compartidos (`mlp.shared_expert.down_proj`), hiper-conexiones (`output_hc_*`), indexadores QSA (`indexer.q_proj`, `indexer.k_proj`), una tabla PLE (n-gram/engram) y una capa MTP (Multi-Token Prediction) en `blk.40` para decodificación especulativa. El total de tensores del build es 911, con un tronco principal de 40 capas más la capa MTP.
 
-Los datos de entrenamiento (numero de tokens, composicion del dataset, si hubo RLHF/DPO) no estan disponibles en la informacion proporcionada. La innovacion tecnica destacable de este repositorio es la estrategia de cuantizacion: los builds GSQ-IQ3_S realizan un empalme byte-exacto de tensores, copiando los 80 tensores de expertos enrutados sin modificar desde el build IQ3_S de ISTA-DASLab (que preserva grids GSQ y asignacion de bits por capa RCO: IQ3_S x54, IQ3_XXS x14, IQ2_S x4, IQ2_XXS x4, IQ2_XS x2, IQ1_M x2) y manteniendo el resto de tensores desde el build Q4_K_XL, de modo que ningun tensor modificado por OBLITERATUS recibe ruido de cuantizacion adicional. Todos los builds omiten la tabla PLE compartida (n-gram/engram) verificada como byte-identica al modelo stock, y restauran los 31 tensores MTP de blk.40 desde Qwen/Qwen4-35B-A3B en Q5_K.
+Sobre el entrenamiento original de Qwen4-35B-A3B no se aporta información en la documentación disponible (número de tokens, composición del dataset, RLHF/DPO). Lo que sí está documentado es el post-procesado: OBLITERATUS aplicó una cirugía de representación zero-LoRA que modifica únicamente `linear_attn.out_proj`, `self_attn.o_proj`, `mlp.shared_expert.down_proj`, `mlp.experts.down_proj` (capas L6–L39) y 37 filas de `lm_head.weight` (lexotomía de salida de 37 tokens). Los 80 tensores de expertos enrutados `ffn_gate_exps` y `ffn_up_exps` (21,47B parámetros, dos tercios de los pesos MoE enrutados) permanecen idénticos al modelo stock. Las cuantizaciones de IceKnight explotan este hecho: el build Hybrid copia literalmente esos 80 tensores del build IQ3_S de ISTA-DASLab (con rejillas GSQ y asignación de bits RCO por capa) y mantiene el resto a alta precisión. Los builds omiten la tabla PLE compartida (`--no-ple`), verificada byte-idéntica al stock, y restauran los 31 tensores MTP de `blk.40` desde el Qwen original.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento (tag "reasoning" en el repositorio; la model card no detalla el modo thinking).
-- Codigo y matematicas (el build incluye evaluacion KL sobre conjunto "code").
-- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text declarado).
-- Modelo sin censura alineada (abliterated/uncensored): responde sin los rechazos del modelo original.
-- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Compatible con endpoints (tag endpoints_compatible) y con llama.cpp.
-- Inferencia apta para Looped Transformer segun la model card (15/16 de las capas L12-L27 permanecen en 3 bits).
+- Generación de texto conversacional multi-turno.
+- Razonamiento explícito (tag `reasoning` en la model card).
+- Procesamiento image-text-to-text (entrada de imagen y texto).
+- Generación de código y matemáticas (implícito en el perfil del modelo base, no verificado con benchmarks en la información disponible).
+- Tool calling / function calling: no confirmado explícitamente en la información proporcionada.
+- Razonamiento multi-paso y uso como agente: no confirmado explícitamente.
+- Capacidades multilingües: no disponibles.
+- Modo "uncensored"/"abliterated": el modelo ha sido sometido a cirugía para eliminar restricciones conductuales, lo que cambia el perfil de rechazo.
+- Decodificación especulativa mediante la capa MTP restaurada (`blk.40`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Despliegue local en equipos de consumo: el build Slim (18,61 GB) permite ejecutar un MoE de 35B en rigs con 12-16 GB de VRAM y 32 GB de RAM, usando llama.cpp con offload parcial de capas a GPU.
-- Investigacion sobre alineacion y abliteration: permite estudiar el efecto de la cirugia de representacion comparando el modelo OBLITERATED con el stock Qwen4-35B-A3B, ya que los tensores no modificados son byte-identicos.
-- Generacion de codigo sin restricciones de rechazo: el repositorio incluye metrica KL sobre conjunto de codigo (KL 0,0395 en Hybrid, 0,0462 en Slim) que orienta sobre la fidelidad en esa tarea.
-- Servidores de inferencia con presupuesto de memoria ajustado: el formato GGUF es compatible con llama.cpp y servidores compatibles con endpoints, adecuado para entornos con VRAM limitada.
-- Evaluacion de tecnicas de cuantizacion mixta: los tres builds permiten comparar el impacto de proteger tensores criticos (Q8_0/Q5_K/Q6_K) frente a cuantizar todo de forma uniforme.
-- Prototipado de asistentes conversacionales sin filtros: para casos donde se requiere explorar respuestas sin la capa de rechazo del modelo alineado, con la advertencia de que el contenido generado no esta moderado.
-- Inferencia con presupuestos KV grandes: el build Slim esta disenado para contextos de 256K-512K segun la model card, util para procesar documentos largos.
+- Despliegue local en estaciones con 24 GB de VRAM: el build GSQ-IQ3_S-Hybrid (20,61 GB) cabe en una RTX 4090 o A6000 con cuantización de 4,59 BPW, permitiendo inferencia de un MoE de 35B en hardware de consumo alto.
+- Equipos con 12–16 GB de VRAM y 32 GB de RAM: el build Slim (18,61 GB, 4,15 BPW) está diseñado explícitamente para estos presupuestos y para ventanas KV de 256K–512K, útil en asistentes de documento largo con offload parcial a CPU.
+- Investigación sobre alineación y censura: al ser una variante abliterada, sirve para estudiar diferencias de comportamiento respecto al Qwen4-35B-A3B stock en tareas de rechazo, sesgo y seguridad.
+- Razonamiento con decodificación especulativa: la capa MTP restaurada permite acelerar la generación en llama.cpp, adecuado para pipelines de razonamiento de cadena larga donde la latencia importa.
+- Procesamiento multimodal de documentos: el pipeline image-text-to-text permite extraer y razonar sobre contenido de imágenes y texto combinados en un mismo flujo.
+- Fine-tuning ligero sobre GGUF (LoRA): la preservación de los tensores modificados a Q5_K/Q6_K/Q8_0 reduce el ruido de cuantización en las capas sensibles, lo que es útil si se planea adaptar el modelo con LoRA sobre los expertos enrutados.
+- Evaluación comparativa de recetas de cuantización: los tres builds con KL y Top-1 medidos frente a Q4_K_XL permiten reproducir estudios de degradación por cuantización en arquitecturas MoE híbridas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente aporta metricas de fidelidad de cuantizacion respecto al build Q4_K_XL:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí aporta métricas internas de fidelidad de cuantización respecto al build Q4_K_XL:
 
-| Metrica | GSQ-IQ3_S-Hybrid | GSQ-IQ3_S-Slim |
-|---|---|---|
-| Tamano | 20,61 GB | 18,61 GB |
-| BPW | 4,59 | 4,15 |
-| KL divergencia (conjunto code) | 0,0395 | 0,0462 |
-| Top-1 coincidencia vs Q4_K_XL | 94,2% | 93,6% |
-| Ahorro vs Q4_K_XL | 4,79 GB | 6,79 GB |
+| Build | Tamano | BPW | KL (code) | Top-1 vs Q4_K_XL |
+|---|---|---|---|---|
+| Q4_K_XL | 25,40 GB | 5,66 | referencia | referencia |
+| GSQ-IQ3_S Hybrid | 20,61 GB | 4,59 | 0,0395 | 94,2 % |
+| GSQ-IQ3_S Slim | 18,61 GB | 4,15 | 0,0462 | 93,6 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el build Q4_K_XL (25,40 GB) requiere al menos 25 GB de VRAM o RAM combinadas; el Hybrid (20,61 GB) unos 21 GB; el Slim (18,61 GB) unos 19 GB, mas el espacio de cache KV.
-- GPU recomendadas: para carga completa en GPU, A100 40/80 GB o H100; en consumer, RTX 4090 (24 GB) puede alojar el Hybrid o el Slim completos, y el Q4_K_XL con offload parcial.
-- Cabe en consumer GPU: el Slim esta pensado para rigs de 12-16 GB de VRAM con offload parcial a RAM del sistema (32 GB), segun la model card.
-- Opciones de despliegue: llama.cpp (version c3e91d6 o superior para Q4_K_XL, dd3417b para el Slim); el tag endpoints_compatible sugiere servidores compatibles con la API de endpoints; no se confirma soporte de vLLM, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 25,40 GB (Q4_K_XL), 20,61 GB (Hybrid), 18,61 GB (Slim) solo para pesos; añadir el presupuesto KV según contexto.
+- GPU recomendadas: A100 40/80 GB, H100, RTX 4090 24 GB (Hybrid y Slim con margen ajustado), A6000 48 GB.
+- Consumer GPU: el build Slim está pensado para equipos de 12–16 GB de VRAM con 32 GB de RAM mediante offload; el Hybrid encaja en 24 GB; el Q4_K_XL requiere 32 GB o más de VRAM o offload parcial.
+- Opciones de despliegue: llama.cpp (versiones `c3e91d6` y `dd3417b` citadas), Ollama y otros frontends compatibles con GGUF; el tag `endpoints_compatible` sugiere soporte en endpoints tipo TGI/vLLM, aunque no se detalla.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-OBLITERATED-GGUF (este) | 35,9B totales, ~3B activos | No disponible | GGUF Q4_K_XL, GSQ-IQ3_S Hybrid/Slim | Apache 2.0 | Sin censura, builds de 18,61-25,40 GB |
-| Qwen/Qwen4-35B-A3B (stock) | 35,9B totales, ~3B activos | No disponible | BF16 safetensors | Apache 2.0 | Modelo original alineado, sin abliteration |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35,9B totales, ~3B activos | No disponible | GGUF IQ3_S con GSQ-RCO | No disponible | Fuente de los 80 tensores IQ3_S del empalme |
-| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35,9B totales, ~3B activos | No disponible | BF16 safetensors | No disponible | Modelo abliterated en BF16, base de este repo |
+| IceKnight/Qwen4-35B-A3B-OBLITERATED-GGUF | 35,9B totales | no disponible | Apache 2.0 | GGUF | Variante abliterada, 3 builds 4,15–5,66 BPW |
+| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35,9B totales | no disponible | Apache 2.0 | safetensors BF16 | Base sin cuantizar del que derivan los GGUF |
+| Qwen/Qwen4-35B-A3B | 35,9B totales | no disponible | Apache 2.0 | safetensors | Modelo stock alineado, sin cirugía abliterada |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35,9B totales | no disponible | Apache 2.0 | GGUF | Cuantización GSQ-RCO IQ3_S del stock, usada como fuente de los tensores de expertos |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura alineada: la abliteration elimina los rechazos, por lo que puede generar contenido danino, ilegal o inapropiado sin filtro; requiere moderacion externa en produccion.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; la cuantizacion agresiva (Slim, 4,15 BPW) anade ruido adicional (KL 0,0462 sobre conjunto code).
-- Degradacion por cuantizacion: el Slim reduce ffn_down_exps de L6-L39 a Q4_K, con una perdida de fidelidad medible frente a Q4_K_XL (93,6% Top-1).
-- La tabla PLE (n-gram/engram) esta omitida en todos los builds; aunque es byte-identica al stock, su ausencia puede afectar a comportamientos que dependan de ella.
-- Los 31 tensores MTP de blk.40 se restauran desde el modelo stock, no desde el OBLITERATED, lo que puede introducir una discrepancia menor respecto al modelo abliterated completo.
-- Idiomas soportados y contexto maximo no confirmados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated.
-- No hay datos de benchmarks estandar publicados, por lo que la calidad real del modelo no esta cuantificada de forma independiente.
-- Verificar los checksums SHA-256 antes de usar los archivos, dada la naturaleza de los empalmes de tensores.
+- El modelo ha sido abliterado: elimina mecanismos de rechazo, por lo que puede generar contenido dañino, ilegal o sensible sin filtros. No apto para despliegues públicos sin moderación externa.
+- Riesgo de alucinación no cuantificado en la información disponible; el proceso de cuantización añade degradación adicional medida en KL 0,0395–0,0462 frente al build de referencia.
+- Idiomas soportados no declarados; no se garantiza cobertura multilingüe más allá del comportamiento del modelo base.
+- Longitud de contexto oficial no especificada; los presupuestos KV de 256K–512K citados son orientativos para el build Slim.
+- La omisión de la tabla PLE (`--no-ple`) y la restauración de la capa MTP desde el stock implican que el comportamiento puede diferir del modelo OBLITERATED original en decodificación especulativa y en tareas dependientes de n-gramas.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado por un modelo sin censura recae en el desplegador.
+- No se han publicado evaluaciones de seguridad ni benchmarks estándar; la adopción en producción requiere validación propia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/IceKnight/Qwen4-35B-A3B-OBLITERATED-GGUF
-- Modelo base abliterated: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
-- Modelo base stock: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Imatrix de referencia: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo en Hugging Face: https://huggingface.co/IceKnight/Qwen4-35B-A3B-OBLITERATED-GGUF
+- Modelo base abliterado: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
+- Modelo stock: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantización GSQ-RCO de referencia: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Imatrix de Unsloth citada en la model card: `unsloth/Qwen4-35B-A3B-GGUF` (referencia textual, sin URL verificada en la información disponible)
+- llama.cpp: no se proporciona URL en la información disponible

@@ -2,118 +2,104 @@
 
 ## Resumen
 
-MiniMax M3.1 Flash HYPERFLARE TP4 GB10 es un paquete de runtime preparado y validado por el publicador `rickybrent` para servir el modelo upstream `MiniMaxAI/MiniMax-M3.1-Flash` sobre cuatro nodos NVIDIA DGX Spark (GB10, arquitectura SM121). No se trata de un modelo nuevo ni de un fine-tuning: es un artefacto de despliegue que empaqueta los pesos en formato tensor-parallel TP4, junto con el contrato de compilacion y las recetas de inferencia necesarias para ejecutarlo con Hyperflare 0.6.2 (nombre en clave Orbit), el motor de inferencia nativo en Rust/CUDA de NVIDIA.
+MiniMax-M3.1-Flash-HYPERFLARE-TP4-gb10 es un paquete de runtime preparado por el usuario rickybrent para servir el modelo base MiniMaxAI/MiniMax-M3.1-Flash sobre cuatro estaciones NVIDIA DGX Spark (arquitectura GB10, SM121) en paralelo de tensor grado 4 (TP4) conectadas mediante un anillo RoCE ConnectX-7. No se trata de un modelo nuevo ni de un ajuste fino, sino de un empaquetado de despliegue que incluye pesos ya troceados por rango, metadatos firmados y contratos de servicio listos para el motor de inferencia Hyperflare 0.6.2 (nombre en clave Orbit). El modelo subyacente es multimodal de tipo image-text-to-text, con atención de bloques dispersos MSA, caché KV en FP8 y especulación de borrador DSpark.
 
-El modelo subyacente es MiniMax M3.1 Flash, un modelo multimodal image-text-to-text de MiniMax con capacidades de vision nativa y una ventana de contexto de 1.048.576 tokens por peticion. El paquete incorpora innovaciones tecnicas relevantes para el despliegue en hardware modesto: atencion block-sparse MSA, cache KV en FP8, especulacion DSpark con anchos de borrador de 1 a 6 tokens, y comunicacion entre ranks mediante un anillo RoCE ConnectX-7 de dos railes.
+La relevancia de este repositorio es practica: permite levantar un modelo de contexto muy largo (1.048.576 tokens por peticion) y capacidad de vision sobre hardware de sobremesa de NVIDIA, sin depender de clústeres de centro de datos. El paquete ocupa 237 GiB repartidos en 261 ficheros, con unos 59,1 GiB de pesos cargados por rango y una caché KV de 42,1 GiB que aloja 1.949.696 tokens. El autor declara contribuciones propias limitadas a tres parches de compatibilidad SM121 y al empaquetado, firma y validacion de humo del despliegue.
 
-Su relevancia actual radica en que demuestra que un modelo de contexto de un millon de tokens y capacidad vision puede servirse en cuatro estaciones DGX Spark (hardware de sobremesa de gama alta) mediante TP4, sin GPUs de centro de datos. El repositorio ocupa 254,1 GB en 261 ficheros, con 59,1 GiB de pesos cargados por rank y 42,1 GiB de cache KV en el arranque.
+El interes practico para desarrolladores e investigadores es que documenta un caso real de despliegue multi-nodo en hardware consumer/prosumer, con decisiones tecnicas concretas (orden fisico del anillo, tokens de borrador adaptativos, tamano de trozo de prefill de 4096 tokens) que sirven como referencia para replicar configuraciones similares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con atencion block-sparse MSA; runtime para SM121 (GB10) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con atencion de bloques dispersos MSA; destino SM121 (GB10) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens por peticion (chunk de prefill de 4.096 tokens) |
-| Tipos de cuantizacion | MXFP8, NVFP4, cache KV en FP8 |
+| Longitud de contexto | 1.048.576 tokens por peticion |
+| Tipos de cuantizacion | Pesos en MXFP8/NVFP4 (etiquetas del paquete); cache KV en FP8 |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-community (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | safetensors (payload format v2, prepared model contract 3); directorios `weights/tp4/rank-{0..3}/` |
+| Licencia | minimax-community (licencia de comunidad MiniMax) |
+| Formato de pesos | safetensors troceados por rango (`weights/tp4/rank-{0..3}/`), payload format v2, prepared model contract 3 |
 | Vocabulario | 200.064 tokens |
-| Paralelismo | TP4 sobre anillo RoCE ConnectX-7 de dos railes |
-| Concurrencia | 32 peticiones |
-| Especulacion | DSpark draft, anchos 1-6 (hasta 5 tokens de borrador) |
+| Paralelismo | TP4 sobre anillo RoCE ConnectX-7 (2 railes) |
+| Concurrencia maxima | 32 peticiones |
+| Trozo de prefill | 4096 tokens |
+| Especulacion | DSpark, anchos de borrador 1 a 6 (hasta 5 tokens de borrador) |
 | Tamano del paquete | 237 GiB / 254.100.022.698 bytes en 261 ficheros |
-| Pesos cargados por rank | 59,1 GiB |
-| Cache KV en arranque | 42,1 GiB, 1.949.696 tokens KV, 15.232 paginas KV |
-| Kernel tuning | `--autotune-effort default`, 11.895 kernels cargados al inicio |
-| Muestreo por defecto | temperature=1, top_p=0.95, top_k=-1, min_p=0, repetition_penalty=1, seed=0 controlado por peticion |
+| Pesos cargados por rango | 59,1 GiB |
+| Cache KV al cargar | 42,1 GiB, 1.949.696 tokens KV, 15.232 paginas KV, 5.434 slots de snapshot compartidos |
+| Recursos por rango | 59,99 GiB de dispositivo, 358,0 MiB de host mapeado, 113 grafos |
+| Kernels cargados al arranque | 11.895 (autotune effort default) |
 | Version de runtime | Hyperflare 0.6.2 (Orbit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente MiniMax M3.1 Flash es un transformer multimodal con vision nativa y pipeline image-text-to-text, disenado para contexto extremadamente largo. La model card del paquete no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; estos datos corresponden al modelo upstream y no estan disponibles en la informacion proporcionada.
+El modelo base MiniMax-M3.1-Flash es un transformer multimodal con salida image-text-to-text. Segun la informacion del paquete, incorpora atencion de bloques dispersos MSA (una variante de atencion dispersa estructurada que reduce el coste computacional en contextos largos), vision nativa y un mecanismo de especulacion de borrador DSpark con anchos de 1 a 6 tokens. La cache KV se almacena en FP8, lo que permite sostener la ventana de 1.048.576 tokens con 42,1 GiB por rango. Los pesos se distribuyen en MXFP8 y NVFP4, formatos de baja precision orientados a las unidades tensor de las GPU Blackwell.
 
-La innovacion tecnica del paquete reside en el stack de inferencia. Hyperflare 0.6.2 ejecuta el modelo en Rust/CUDA nativo, sin dependencia de Python en los hosts de serving. La atencion block-sparse MSA reduce el coste cuadratico en contextos de un millon de tokens, mientras que la cache KV en FP8 permite almacenar 1.949.696 tokens KV en 42,1 GiB por rank. La especulacion DSpark funciona como borrador MTP con anchos de 1 a 6 y verificacion adaptativa, alcanzando 2,44 tokens por ronda con ancho 6 en las pruebas de humo. La preparacion multi-host en SM121 requirio parches especificos en los repositorios `hyperflare-recipes` y `flashinfer` (PRs #202, #238, #268 y #269), ademas de `PYTHONMALLOC=debug` durante la fase de preparacion.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO. El paquete documenta unicamente la preparacion y el despliegue: el autor cita parches de compatibilidad para SM121 en los repositorios hyperflare-recipes (PR #238) y flashinfer (PR #268 y #269), ademas de un workaround con `PYTHONMALLOC=debug` durante la preparacion multi-rango en Python. La inferencia en produccion es Rust/CUDA nativo, sin dependencia de Python en los hosts de servicio. Tambien se menciona una adaptacion de SGLang para el top-k de DSA en SM120 y contribuciones de la comunidad (@jcartu, PR #202 y #227) que este build antecede parcialmente.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en contextos de hasta 1.048.576 tokens por peticion, con chunk de prefill de 4.096 tokens.
-- Vision nativa image-text-to-text: el pipeline acepta imagenes y texto combinados; validado con una imagen PNG solida roja de 256x256 que el modelo identifico correctamente como "Red".
-- Aritmetica basica: validado con la operacion "17 * 23" devolviendo exactamente "391".
-- Decodificacion especulativa DSpark con anchos de borrador de 1 a 6 tokens y verificacion adaptativa, configurable mediante `--mtp-draft-tokens` y `--mtp-adaptive-verification`.
-- Serving concurrente de hasta 32 peticiones simultaneas con TP4.
+- Generacion de texto y razonamiento de proposito general sobre el modelo base MiniMax-M3.1-Flash.
+- Procesamiento de vision nativa: pipeline image-text-to-text, admite imagenes junto con texto en la misma peticion.
+- Contexto muy largo de hasta 1.048.576 tokens por peticion, adecuado para documentos extensos, repositorios de codigo o historiales de conversacion prolongados.
+- Decodificacion especulativa DSpark con anchos de borrador de 1 a 6 y verificacion adaptativa (`--mtp-adaptive-verification`), orientada a reducir la latencia de generacion.
+- Atencion de bloques dispersos MSA para contener el coste de atencion en ventanas de contexto grandes.
+- Servicio concurrente de hasta 32 peticiones por instancia TP4.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: el modelo puede procesar contratos, informes o expedientes de hasta un millon de tokens junto con sus figuras y tablas escaneadas, gracias a la ventana de 1.048.576 tokens y a la vision nativa. Adecuado para revision legal o auditoria documental donde el contexto completo debe permanecer en una sola peticion.
-- Procesamiento de repositorios de codigo completos: con contexto de un millon de tokens, es posible cargar un monorepo entero o una base de codigo legacy y solicitar refactorizaciones o explicaciones transversales sin trocear el contenido.
-- Transcripcion y analisis de reuniones o clases largas: el contexto extendido permite ingerir horas de transcripcion junto con las diapositivas proyectadas (vision) y generar resumenes estructurados o actas con referencias cruzadas.
-- Investigacion academica sobre corpus masivos: carga de articulos, anexos y figuras en una sola peticion para extraccion de metadatos, comparacion de metodologias o generacion de revisiones bibliograficas.
-- Despliegue en laboratorios con hardware de sobremesa: cuatro DGX Spark conectadas por RoCE permiten servir un modelo multimodal de contexto millonario sin depender de A100/H100 en cloud, util para equipos con requisitos de soberania de datos.
-- Evaluacion de tecnicas de decodificacion especulativa: el paquete expone metricas de aceptacion DSpark via `/metrics`, lo que permite a investigadores medir el impacto de distintos anchos de borrador y estrategias de verificacion adaptativa sobre el throughput real.
-- Prototipado de asistentes multimodales de contexto largo: la combinacion de vision, contexto de un millon de tokens y serving concurrente de 32 peticiones permite construir demos de asistentes que razonan sobre historiales largos con imagenes intercaladas.
+- Analisis de repositorios completos: con 1.048.576 tokens de contexto, el modelo puede ingerir un arbol de codigo extenso y responder preguntas de arquitectura, dependencias o refactorizaciones sin trocear el contenido. El prefill en trozos de 4096 tokens mantiene el uso de memoria acotado.
+- Procesamiento de documentacion tecnica y contratos: ingesta de manuales, normativas o expedientes de cientos de miles de tokens para extraccion de clausulas y resumenes con referencias cruzadas, aprovechando la ventana larga y la vision para documentos escaneados.
+- Asistencia sobre imagenes tecnicas: diagramas de arquitectura, capturas de pantalla, planos o graficos entran por el pipeline image-text-to-text y se combinan con preguntas en lenguaje natural sobre el contenido visual.
+- Despliegue on-premise en laboratorio: cuatro DGX Spark conectadas por RoCE permiten servir un modelo de contexto millonario sin salir de la red local, util para equipos con requisitos de confidencialidad.
+- Prototipado de agentes con memoria larga: la ventana de un millon de tokens permite mantener historiales de interaccion completos y trazas de herramientas sin resumir, aunque la informacion sobre tool calling no este documentada en este paquete.
+- Evaluacion comparativa de kernels y precisiones: el paquete expone metricas de carga (11.895 kernels, 113 grafos, 59,1 GiB de pesos por rango) que sirven para medir el impacto de MXFP8/NVFP4 y de la cache KV FP8 en latencia y throughput.
+- Servicio de chat concurrente a escala de equipo: con 32 peticiones concurrentes y verificacion adaptativa, puede atender a un equipo pequeno de investigacion o desarrollo con una sola instancia TP4.
 
 ## Benchmarks y rendimiento
 
-La model card incluye unicamente pruebas de humo de validacion sobre cuatro DGX Spark con `flare 0.6.2`, no benchmarks estandar (MMLU, HumanEval, GSM8K).
-
-| Prueba | `--autotune-effort default` | `--autotune-effort off` |
-|---|---|---|
-| Aritmetica ("17 * 23") | Exacto "391" (0,68 s) | Exacto "391" (0,36 s) |
-| Prompt tecnico de 256 tokens | 38,49 tok/s (6,65 s) | 37,14 tok/s (6,89 s) |
-| Aceptacion DSpark / MTP-5 | 156/476 aceptados en 108 rondas (2,44 tok/ronda; d1 69/108, d2 37/104, d3 26/103, d4 16/93, d5 8/68) | 167/443 aceptados en 107 rondas (2,56 tok/ronda; d1 72/107, d2 44/105, d3 25/93, d4 18/89, d5 8/49) |
-| Vision (PNG rojo solido 256x256) | Exacto "Red" (81 tokens de imagen, resto truncado en la fuente) | no disponible |
-
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El paquete incluye metricas de despliegue (pesos cargados, cache KV, kernels, grafos) pero no cifras de MMLU, HumanEval, GSM8K ni comparaciones de calidad con otros modelos.
 
 ## Requisitos de hardware
 
-- Cuatro nodos NVIDIA DGX Spark (GB10, SM121) como minimo; el paquete esta compilado para TP4 y no funciona con menos ranks.
-- Interconexion obligatoria mediante anillo RoCE ConnectX-7 de dos railes (`rocep1s0f1,roceP2p1s0f1` / `rocep1s0f0,roceP2p1s0f0`); el orden fisico del cableado debe coincidir con el de preparacion.
-- VRAM por rank: 59,99 GiB de dispositivo reservados, 59,1 GiB de pesos cargados y 42,1 GiB de cache KV en arranque; 358,0 MiB de host mapeado y 0 B de peer views.
-- Almacenamiento: 237 GiB / 254.100.022.698 bytes en 261 ficheros para el paquete completo.
-- No cabe en GPUs de consumo convencionales (RTX 4090, etc.): requiere el hardware GB10 distribuido en cuatro hosts.
-- Despliegue mediante Hyperflare 0.6.2 (`flare run`) con `--roce-ring`, `--max-concurrency 32`, `--mtp-draft-tokens 5` y `--mtp-adaptive-verification`; el serving es Rust/CUDA nativo sin Python.
-- Throughput medido: 38,49 tok/s con autotune default en un prompt tecnico de 256 tokens; 11.895 kernels cargados al inicio con `--autotune-effort default` y 113 grafos por rank.
+- Cuatro nodos NVIDIA DGX Spark con GPU GB10 (arquitectura SM121); no es posible ejecutarlo en una sola GPU.
+- Interconexion obligatoria mediante anillo RoCE ConnectX-7 de dos railes (`rocep1s0f1,roceP2p1s0f1` y `rocep1s0f0,roceP2p1s0f0`), con los rangos lanzados en el orden fisico del cableado.
+- Memoria por rango: 59,99 GiB de dispositivo en uso y 59,1 GiB de pesos cargados; la cache KV ocupa 42,1 GiB adicionales al arrancar.
+- Almacenamiento: 237 GiB para el paquete completo (261 ficheros).
+- No cabe en GPU consumer convencionales (RTX 4090, etc.): requiere el hardware GB10 distribuido en cuatro nodos.
+- Despliegue mediante el runtime Hyperflare 0.6.2 con `flare run` y `--roce-ring`; la inferencia es Rust/CUDA nativo, sin Python en los hosts de servicio.
+- La preparacion multi-rango en Python requiere el workaround `PYTHONMALLOC=debug` en SM121.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniMax M3.1 Flash (upstream) | no disponible | no disponible en la informacion | image-text-to-text | minimax-community | Hugging Face (MiniMaxAI) |
-| Este paquete (HYPERFLARE TP4 GB10) | no disponible | 1.048.576 tokens | image-text-to-text | minimax-community | Hugging Face (rickybrent), revision `gb10` |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos alternativos que permitan una comparacion rigurosa. Como referencia estructural, el paquete se posiciona frente a despliegues del mismo modelo base (MiniMaxAI/MiniMax-M3.1-Flash) en configuraciones de mayor escala, pero no se aportan cifras comparativas.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo independiente: depende del checkpoint upstream `MiniMaxAI/MiniMax-M3.1-Flash` en la revision `ce7f4df87d2e05262f5775f373dac4772f134041` y de Hyperflare 0.6.2 exactamente; versiones distintas pueden romper el contrato de serving.
-- Requiere hardware muy especifico (cuatro DGX Spark con ConnectX-7 en anillo RoCE); no es portable a otras configuraciones sin recompilar.
-- El orden fisico del cableado del anillo debe coincidir con el de preparacion; un orden incorrecto impide el arranque correcto del TP4.
-- La fase de preparacion multi-host en SM121 requiere `PYTHONMALLOC=debug` y parches concretos en `hyperflare-recipes` y `flashinfer`; sin ellos la preparacion puede fallar.
-- Licencia `minimax-community` (etiquetada como `other`): es necesario revisar y aceptar los terminos del modelo y del publicador antes del primer uso; las restricciones de uso comercial no estan detalladas en la informacion proporcionada.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni cobertura idiomatica del modelo upstream en la informacion disponible.
-- El rendimiento medido (38,49 tok/s) corresponde a un prompt tecnico de 256 tokens; el throughput en contextos de un millon de tokens puede degradarse y no se ha documentado.
-- La validacion de vision se limita a una imagen sintetica de 256x256; no hay evidencia publicada sobre su robustez en imagenes reales o de alta resolucion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion independiente por parte de la comunidad.
+- No es un modelo nuevo: es un paquete de runtime preparado para un hardware y una topologia concretos (4x DGX Spark GB10, TP4, anillo RoCE). Fuera de esa configuracion no es directamente utilizable.
+- El orden fisico de los rangos en el anillo RoCE es critico; un orden incorrecto rompe la comunicacion entre nodos.
+- La licencia `minimax-community` debe revisarse y aceptarse antes del primer uso; las condiciones de uso comercial no se detallan en la informacion disponible.
+- El paquete depende de la revision concreta `ce7f4df87d2e05262f5775f373dac4772f134041` del modelo base; cambios upstream pueden invalidar los parches de compatibilidad incluidos.
+- El build antecede la adopcion completa del PR #227 (logits de borrador pre-troceados y anchos empaquetados reducidos), por lo que puede no incorporar todas las mejoras de especulacion posteriores.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; aplican los del modelo base, que no se detallan.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingue concreta.
+- Soporte de tool calling, agentes y otras capacidades avanzadas no esta documentado en este paquete.
+- La preparacion en Python en SM121 requiere el workaround `PYTHONMALLOC=debug`; sin el, el proceso de preparacion puede fallar.
+- Solo 46 descargas y 0 likes en el momento de la consulta: no hay validacion independiente de la comunidad sobre este empaquetado.
 
 ## Enlaces
 
-- Repositorio Hugging Face del paquete: https://huggingface.co/rickybrent/MiniMax-M3.1-Flash-HYPERFLARE-TP4-gb10
-- Revision `gb10` del paquete: https://huggingface.co/rickybrent/MiniMax-M3.1-Flash-HYPERFLARE-TP4-gb10/tree/gb10
-- Modelo upstream: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash
-- Licencia del modelo upstream: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/ce7f4df87d2e05262f5775f373dac4772f134041/LICENSE
-- Hyperflare (motor de inferencia): https://github.com/NVIDIA/hyperflare-inference
-- Recetas Hyperflare: https://github.com/local-inference-lab/hyperflare-recipes
-- PR #202 de hyperflare-recipes: https://github.com/local-inference-lab/hyperflare-recipes/pull/202
-- PR #238 de hyperflare-recipes: https://github.com/local-inference-lab/hyperflare-recipes/pull/238
-- FlashInfer (fork local-inference-lab): https://github.com/local-inference-lab/flashinfer
-- PR #268 de flashinfer: https://github.com/local-inference-lab/flashinfer/pull/268
-- PR #269 de flashinfer: https://github.com/local-inference-lab/flashinfer/pull/269
+- Repositorio del paquete: https://huggingface.co/rickybrent/MiniMax-M3.1-Flash-HYPERFLARE-TP4-gb10
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash
+- Licencia del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/ce7f4df87d2e05262f5775f373dac4772f134041/LICENSE
+- Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
+- PR #202 (hyperflare-recipes): https://github.com/local-inference-lab/hyperflare-recipes/pull/202
+- PR #227 (hyperflare-recipes): https://github.com/local-inference-lab/hyperflare-recipes/pull/227
+- PR #238 (hyperflare-recipes): https://github.com/local-inference-lab/hyperflare-recipes/pull/238
+- PR #268 (flashinfer): https://github.com/local-inference-lab/flashinfer/pull/268
+- PR #269 (flashinfer): https://github.com/local-inference-lab/flashinfer/pull/269

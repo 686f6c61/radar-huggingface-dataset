@@ -2,87 +2,87 @@
 
 ## Resumen
 
-Qwen3-30B-A3B-TT-BLOCKFP8 es una versión cuantizada del modelo Qwen3-30B-A3B, publicada por el usuario moreh en Hugging Face. Se trata de una conversión a formato block FP8 (punto flotante de 8 bits por bloques) del modelo original de Qwen, que es un transformer con arquitectura Mixture-of-Experts (MoE) de 30 mil millones de parámetros totales y aproximadamente 3 mil millones de parámetros activos por token. Esta cuantización busca reducir la huella de memoria del modelo para facilitar su despliegue en infraestructura con VRAM limitada, manteniendo una precisión numérica superior a la de cuantizaciones de 4 bits.
+Qwen3-30B-A3B-TT-BLOCKFP8 es una cuantizacion en FP8 por bloques del modelo Qwen3-30B-A3B, publicada por el usuario moreh en Hugging Face. Se trata, por tanto, de un artefacto derivado y no de un modelo entrenado desde cero: hereda la arquitectura, los pesos y las capacidades del Qwen3-30B-A3B original de Alibaba Qwen, pero reformatea los pesos a un esquema de precision reducida con granularidad de bloque ("TT-BLOCKFP8", presumiblemente tensor-wise o tile-wise block FP8) pensado para reducir el espacio en disco y acelerar la inferencia en hardware compatible con FP8.
 
-El modelo base Qwen3-30B-A3B pertenece a la familia Qwen3 desarrollada por Alibaba, y su diseño MoE con activación dispersa lo hace especialmente adecuado para escenarios de inferencia con alto throughput, ya que solo activa una fracción de sus parámetros por token generado. La versión TT-BLOCKFP8 conserva la arquitectura y los pesos del modelo original, pero los almacena en FP8 con granularidad de bloque, lo que requiere hardware con soporte nativo para operaciones FP8 (como GPUs Hopper o Ada Lovelace de NVIDIA) para aprovechar su rendimiento.
+El modelo base Qwen3-30B-A3B es un transformer de tipo mixture-of-experts (MoE) con 30 000 millones de parametros totales y aproximadamente 3 000 millones de parametros activos por token, disenado para ofrecer un equilibrio entre calidad de razonamiento y coste computacional de inferencia. Esta version cuantizada ocupa 65 GB en el repositorio, lo que resulta coherente con un formato FP8 de 8 bits por parametro mas metadatos de escalado por bloque.
 
-La relevancia de esta ficha radica en que se trata de una publicación reciente (noviembre de 2026) con acceso restringido, sin descargas ni interacciones registradas, y con información pública muy limitada. No se dispone de documentación técnica detallada sobre el proceso de cuantización, los parámetros de bloque utilizados ni los resultados de validación. Esta ficha se elabora exclusivamente a partir de los metadatos disponibles en Hugging Face y del conocimiento público del modelo base Qwen3-30B-A3B, indicando explícitamente cuando un dato no está disponible.
+La relevancia de esta ficha es acotada: el repositorio tiene un uso muy bajo (3 descargas, 0 likes), esta sujeto a acceso restringido (gated) y no incluye model card con detalles de calibracion, recetas de cuantizacion ni evaluaciones. Cualquier evaluacion de produccion deberia contrastarse contra el modelo base oficial antes de adoptarlo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture-of-Experts (MoE), basada en Qwen3-30B-A3B |
-| Parámetros totales | 30 mil millones (30B) |
-| Parámetros activos | Aproximadamente 3 mil millones (3B) por token |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Qwen3-30B-A3B soporta contexto largo, pero no se confirma el valor exacto en esta ficha) |
-| Tipos de cuantización | Block FP8 (TT-BLOCKFP8), punto flotante de 8 bits por bloques |
-| Idiomas soportados | No disponible |
-| Licencia | other (heredada del modelo base; acceso restringido en Hugging Face) |
-| Formato de pesos | No disponible explícitamente; presumiblemente safetensors en FP8 por bloques |
+| Arquitectura | Transformer MoE (heredada de Qwen3-30B-A3B) |
+| Parametros totales | 30 000 millones (heredados del modelo base) |
+| Parametros activos | aproximadamente 3 000 millones (heredados del modelo base) |
+| Longitud de contexto | no disponible en la informacion proporcionada (depende del modelo base) |
+| Tipos de cuantizacion | FP8 por bloques (TT-BLOCKFP8); no se detallan otras variantes |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | no disponible explicitamente; el tag `quantized` y el tamano de 65 GB sugieren pesos en formato de safetensors cuantizados |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Qwen3-30B-A3B, un transformer decoder-only con Mixture-of-Experts. En un MoE, cada capa contiene múltiples expertos (redes feed-forward) y un router que selecciona un subconjunto de ellos para cada token. En este caso, el modelo tiene 30B parámetros totales pero solo activa aproximadamente 3B por token, lo que reduce el coste computacional de la inferencia manteniendo una capacidad de representación elevada. Esta versión concreta no ha sido reentrenada: es una cuantización del modelo base, por lo que sus datos de entrenamiento, número de tokens y proceso de alineación (RLHF/DPO) corresponden al Qwen3-30B-A3B original, sobre el cual no se proporciona información detallada en los metadatos disponibles.
+Este repositorio no entrena ningun modelo: aplica una cuantizacion post-entrenamiento (PTQ) sobre Qwen3-30B-A3B. La arquitectura subyacente es un transformer con capas de mezcla de expertos, en el que cada token activa un subconjunto reducido de expertos (alrededor de 3 000 millones de parametros activos sobre 30 000 millones totales). Esa dispersion permite un coste de computo por token mucho menor que el de un modelo denso del mismo tamano, a cambio de mayor complejidad de despliegue y de memoria.
 
-La innovación técnica de esta publicación es la cuantización TT-BLOCKFP8, que almacena los pesos en FP8 con escalas por bloque. Este esquema divide los tensores en bloques y aplica un factor de escala compartido por bloque, lo que reduce el error de cuantización en comparación con una escala por tensor. El prefijo "TT" podría referirse a una técnica específica del autor (posiblemente relacionada con "tensor train" o una implementación propia), pero no se dispone de documentación que lo confirme. No se han publicado detalles sobre el tamaño de bloque, el esquema de escalas, ni métricas de degradación de precisión (perplejidad, benchmarks) en la información proporcionada.
+El esquema TT-BLOCKFP8 implica cuantizar pesos a 8 bits con escalas compartidas por bloques, lo que reduce el error de cuantizacion respecto a un FP8 por tensor completo y suele preservar mejor la calidad en modelos MoE, donde las distribuciones de pesos por experto son heterogeneas. No se dispone de informacion sobre la receta de calibracion, el dataset de calibracion, el numero de tokens usados ni si se aplico cuantizacion tambien a las activaciones o solo a los pesos. Tampoco se documenta el proceso de alineamiento del modelo base (RLHF, DPO u otros), mas alla de lo que declare la model card oficial de Qwen3-30B-A3B.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades del modelo base Qwen3-30B-A3B, incluyendo razonamiento multi-paso y respuesta a instrucciones.
-- Generación de código: el modelo base Qwen3 está entrenado para tareas de programación, aunque no se confirman métricas específicas en esta versión cuantizada.
-- Matemáticas: capacidad esperada por herencia del modelo base, sin datos de validación en FP8.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible, aunque el modelo base Qwen3 suele incluir soporte para ello.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en esta versión.
-- Capacidades multilingües: no disponible; los idiomas no están listados en los metadatos.
-- Capacidades especiales (thinking mode, visión, audio): no disponible; no se confirma si esta cuantización preserva modos especiales del modelo base.
-- Eficiencia MoE: activación de ~3B parámetros por token, lo que reduce el coste de inferencia frente a un modelo denso de 30B.
+- Generacion de texto y razonamiento general, heredados del modelo base Qwen3-30B-A3B.
+- Razonamiento multi-paso y modo de pensamiento (etiquetas think), segun las capacidades declaradas del modelo base.
+- Generacion de codigo y resolucion de problemas matematicos, sujeto a la degradacion propia de la cuantizacion FP8.
+- Soporte de tool calling y function calling, si el modelo base lo ofrece.
+- Capacidades multilingues: no verificadas en este repositorio; dependen del modelo base.
+- No se documentan capacidades de vision ni de audio en este artefacto.
+- El grado real de conservacion de estas capacidades tras la cuantizacion no esta evaluado en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue en infraestructura con VRAM limitada: al almacenar los pesos en FP8, el modelo ocupa aproximadamente la mitad que una versión en BF16 (unos 30 GB frente a ~60 GB), lo que permite servirlo en GPUs de 40-48 GB como la A100 40GB o la L40S, siempre que el hardware soporte operaciones FP8.
-- Inferencia de alto throughput en producción: la arquitectura MoE con ~3B parámetros activos reduce el coste computacional por token, y el formato FP8 aprovecha los tensor cores de GPUs Hopper (H100) para maximizar tokens por segundo en servicios de generación de texto a gran escala.
-- Razonamiento y generación de código en pipelines internos: si se valida que la cuantización FP8 no degrada significativamente la calidad, el modelo puede integrarse en asistentes de programación o revisión de código dentro de entornos con acceso restringido, dado que el repositorio es gated.
-- Experimentación académica con cuantización FP8: investigadores que estudien el impacto de la cuantización por bloques en modelos MoE pueden usar esta publicación como referencia, comparando su comportamiento con el modelo base en BF16.
-- Servicio de chat multi-turno: el modelo base Qwen3-30B-A3B está diseñado para conversación; esta versión puede desplegarse en un endpoint de chat si se confirma que el contexto largo se preserva tras la cuantización.
-- Evaluación de herramientas de serving compatibles con FP8: permite probar stacks como vLLM o TensorRT-LLM con pesos FP8 por bloques, midiendo latencia y throughput en hardware con soporte nativo.
+- Despliegue de inferencia en GPUs con soporte nativo de FP8 (por ejemplo, H100 o L40S): el formato de 8 bits reduce el footprint de pesos frente a BF16 y aprovecha las unidades tensor de FP8, lo que resulta adecuado para servir el modelo con mayor throughput por GPU.
+- Servicio de chat y asistencia tecnica con contexto largo: al heredar la ventana de contexto del modelo base, puede gestionar conversaciones multi-turno, siempre que se valide la calidad tras la cuantizacion.
+- Generacion de codigo en pipelines internos: el modelo puede integrarse en herramientas de autocompletado o revision de codigo, con la advertencia de que la cuantizacion puede afectar a la precision en tareas de sintaxis estricta.
+- Razonamiento y analisis documental por lotes: util para clasificacion, extraccion y resumen de documentos a escala, donde el ahorro de memoria permite mayor concurrencia.
+- Prototipado de agentes con tool calling: el modelo puede orquestar llamadas a APIs en flujos multi-paso, condicionado a la validacion de la fidelidad del formato de llamadas tras la cuantizacion.
+- Evaluacion comparativa de tecnicas de cuantizacion: este repositorio sirve como artefacto de referencia para medir la perdida de calidad de FP8 por bloques frente a BF16 en un MoE de 30B.
+- Experimentacion en entornos con memoria limitada: los 65 GB del repositorio permiten cargar el modelo en configuraciones multi-GPU mas ajustadas que la version BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ninguna otra tarea, ni comparaciones con el modelo base en BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de 30B parámetros en FP8, los pesos ocupan aproximadamente 30 GB. Sumando overhead de activaciones, KV cache y buffers, se recomienda un mínimo de 40 GB de VRAM para contexto moderado.
-- GPU recomendadas: NVIDIA H100 (80 GB) para máximo rendimiento FP8; A100 80GB o L40S (48 GB) para despliegues con menos margen; GPUs Ada Lovelace como RTX 4090 (24 GB) no son suficientes para los pesos completos en FP8 sin offloading.
-- ¿Cabe en consumer GPU? No de forma completa en una sola GPU de 24 GB. Sería necesario dividir el modelo entre varias GPUs o usar offloading a CPU, lo que degradaría el rendimiento.
-- Opciones de despliegue: se requiere un runtime con soporte para FP8 por bloques. vLLM y TensorRT-LLM son candidatos habituales para FP8 en GPUs NVIDIA, pero no se confirma compatibilidad explícita en la información disponible. llama.cpp y Ollama no soportan FP8 por bloques de forma nativa en el momento de redactar esta ficha.
-- Latencia y throughput estimados: no disponibles. Dependen del hardware, del tamaño de bloque FP8 y del runtime; no se han publicado mediciones.
+- VRAM estimada: los pesos FP8 ocupan aproximadamente 30 GB, mas escalas por bloque y overhead del runtime; en la practica se recomienda reservar entre 32 y 40 GB solo para pesos.
+- Memoria adicional para KV cache: depende de la longitud de contexto y del numero de secuencias concurrentes; con contexto largo puede requerir decenas de GB adicionales.
+- GPU recomendadas: H100, H200, L40S o cualquier GPU con soporte de FP8 (arquitecturas Hopper y Ada Lovelace). En GPUs sin FP8 nativo (Ampere, por ejemplo) el rendimiento puede degradarse o requerir de-cuantizacion.
+- Cabe en GPU de consumo: no de forma holgada en una unica RTX 4090 (24 GB); seria necesario repartir entre varias GPUs o recurrir a cuantizaciones de menor precision.
+- Opciones de despliegue: vLLM, TensorRT-LLM o TGI, siempre que soporten FP8 por bloques para arquitecturas MoE; llama.cpp y Ollama no estan garantizados para este formato.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| moreh/Qwen3-30B-A3B-TT-BLOCKFP8 | 30B | ~3B | No disponible | Block FP8 | other (gated) | Restringida |
-| Qwen/Qwen3-30B-A3B (base) | 30B | ~3B | No disponible en esta ficha | BF16 (original) | Según Qwen3 | Pública (según repositorio) |
-| Versiones GGUF de Qwen3-30B-A3B | 30B | ~3B | Según variante | Q4_K_M, Q5_K_M, Q8_0, etc. | Según Qwen3 | Públicas en Hugging Face |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3-30B-A3B (base, BF16) | 30B / ~3B | no disponible aqui | segun Qwen | publico en Hugging Face |
+| Qwen3-30B-A3B-TT-BLOCKFP8 | 30B / ~3B | no disponible | other (gated) | acceso restringido |
+| Otras cuantizaciones del mismo base (GPTQ, AWQ, GGUF) | 30B / ~3B | segun base | segun autor | variable |
 
-La comparación principal es con el modelo base en BF16: la versión TT-BLOCKFP8 reduce el espacio de pesos a la mitad, a costa de una posible degradación de precisión no cuantificada en la información disponible. Frente a cuantizaciones GGUF de 4-8 bits, el FP8 por bloques ofrece mayor fidelidad numérica pero requiere hardware específico y no es compatible con llama.cpp de forma estándar.
+No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated; es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar su uso en entornos automatizados.
-- Licencia "other": no se especifican los términos exactos en los metadatos; es imprescindible revisar la licencia del modelo base Qwen3-30B-A3B antes de cualquier uso comercial.
-- Sin datos de validación: no se han publicado métricas de perplejidad ni benchmarks que cuantifiquen la degradación introducida por la cuantización FP8 por bloques.
-- Riesgo de alucinación: inherente al modelo base; la cuantización puede amplificar ligeramente los errores en tareas sensibles a la precisión numérica.
-- Compatibilidad de hardware limitada: el FP8 por bloques requiere GPUs con soporte nativo (Hopper, Ada Lovelace) y runtimes específicos; en hardware sin soporte, el rendimiento puede degradarse o la carga fallar.
-- Idiomas no confirmados: no se lista el conjunto de idiomas soportados en esta versión.
-- Contexto no confirmado: no se especifica si la longitud de contexto del modelo base se preserva íntegramente tras la cuantización.
-- Publicación sin tracción: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni validación por parte de la comunidad.
-- Sesgos: no documentados en esta publicación; se heredan los del modelo base, sobre los que no se proporciona información.
+- Artefacto derivado sin model card: no hay documentacion de la receta de cuantizacion, calibracion ni validacion de calidad.
+- Riesgo de degradacion de calidad respecto al modelo base en tareas sensibles a la precision numerica, como matematicas, codigo y formatos estructurados.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en produccion automatizada.
+- Licencia "other": es imprescindible revisar los terminos exactos antes de cualquier uso comercial, ya que pueden imponer restricciones adicionales a las del modelo base.
+- Sesgos y alucinaciones: no evaluados en este repositorio; se heredan los del modelo base y pueden amplificarse con la cuantizacion.
+- Idiomas soportados no verificados en este artefacto.
+- Traccion practica minima (3 descargas, 0 likes): no hay evidencia de uso en produccion ni de mantenimiento activo.
+- El soporte de FP8 por bloques varia entre runtimes; conviene validar la compatibilidad antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/moreh/Qwen3-30B-A3B-TT-BLOCKFP8
+- Repositorio Hugging Face: https://huggingface.co/moreh/Qwen3-30B-A3B-TT-BLOCKFP8
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Organizacion Qwen en Hugging Face: https://huggingface.co/Qwen

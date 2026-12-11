@@ -2,84 +2,109 @@
 
 ## Resumen
 
-NIL-Parsi-Finance-2B es un modelo de lenguaje publicado en Hugging Face por el usuario mzakersh bajo licencia Gemma. Por el nombre se deduce que se trata de un ajuste fino (fine-tuning) orientado al dominio financiero y al idioma persa (farsi), partiendo presumiblemente de un modelo base de la familia Gemma 2 de Google con aproximadamente 2.000 millones de parametros. El modelo se presenta como una especializacion vertical para tareas de finanzas en persa, un nicho con escasa representacion en los modelos abiertos generalistas.
+Darab 2B es un ajuste fino de `google/gemma-2-2b-it` desarrollado por Neural Intelligence Labs (bajo el identificador `mzakersh`) para responder preguntas en persa sobre tablas y pasajes de informes financieros proporcionados en el propio prompt. El modelo parte de la version instructiva de Gemma 2 2B y se ha adaptado mediante entrenamiento completo de pesos (full-weight fine-tuning) en dos etapas sucesivas: primero sobre FinQA y despues sobre una adaptacion al persa del dataset TAT-QA. Es el primer modelo de la familia NIL Parsi.
 
-La relevancia del modelo radica en su propuesta de especializacion linguistica y sectorial: la mayoria de los modelos abiertos de tamano pequeno rinden de forma notablemente inferior en persa que en ingles, y el vocabulario financiero persa anade una capa adicional de dificultad. Un modelo de 2B ajustado para este dominio podria desplegarse en hardware modesto y ofrecer respuestas mas precisas que un modelo generalista del mismo tamano.
+La propuesta es acotada pero concreta: no se trata de un asistente financiero general, sino de un extractor y razonador numerico que trabaja sobre evidencia suministrada en el contexto (tablas y fragmentos de informe en ingles, preguntas e instrucciones en persa). El modelo tiene 2.614.341.888 parametros y se distribuye en formato safetensors con la arquitectura y la plantilla de chat originales de Gemma 2. La libreria declarada es MLX, lo que orienta el uso hacia Apple Silicon.
 
-No obstante, la informacion publica disponible es extremadamente limitada: la model card unicamente declara la licencia (`gemma`) y no incluye detalles sobre arquitectura, datos de entrenamiento, contexto, benchmarks ni idiomas soportados. Las descargas y likes son cero en el momento de la consulta, y la fecha de creacion indicada (2026-12-07) resulta anomala. Todo ello obliga a tratar las especificaciones tecnicas con cautela y a marcar como "no disponible" cualquier dato no confirmado.
+Su relevancia actual es doble: por un lado, demuestra un flujo de entrenamiento completo sobre hardware de consumo (Apple Silicon con Unsloth Studio y backend MLX); por otro, publica una evaluacion honesta sobre un subconjunto de 40 ejemplos que revela tanto mejoras claras como errores aritmeticos persistentes. Es un modelo de investigacion y evaluacion, no un componente listo para produccion financiera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (presumiblemente transformer decoder-only de la familia Gemma 2) |
-| Parametros totales | No disponible (el nombre sugiere ~2B) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el nombre sugiere persa/farsi, sin confirmar) |
-| Licencia | gemma |
-| Formato de pesos | No disponible |
+| Arquitectura | Transformer decoder-only (Gemma 2 2B, con atencion alterna local/global y soft-capping) |
+| Parametros totales | 2.614.341.888 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1.024 tokens durante el entrenamiento; ventana nativa de Gemma 2 2B: 8.192 tokens (no verificado para este checkpoint) |
+| Tipos de cuantizacion | No disponible (el repo publica pesos BF16 con tensores de normalizacion en FP32; no se listan variantes GGUF/INT4/INT8) |
+| Idiomas soportados | Persa (fa) y ingles (en) |
+| Licencia | Gemma Terms of Use (incluye restricciones de la seccion 3.2 y la Gemma Prohibited Use Policy) |
+| Formato de pesos | safetensors (BF16 + FP32 para normalizacion), libreria MLX |
+| Tamano del repositorio | 5,3 GB |
+| Modelo base | google/gemma-2-2b-it |
+| Dataset de entrenamiento | mzakersh/Persian-TAT-QA (12.621 conversaciones de entrenamiento) |
+| Descargas / likes | 48 / 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El nombre del repositorio sugiere un modelo de aproximadamente 2.000 millones de parametros, lo que encaja con el tamano Gemma 2 2B de Google, un transformer decoder-only con atencion por ventanas alternas y atencion global, pero esta correspondencia no esta confirmada por el autor. Tampoco se especifica si se ha aplicado RLHF, DPO u otra fase de alineacion posterior al ajuste supervisado.
+El modelo hereda la arquitectura de Gemma 2 2B: un transformer decoder-only con atencion por ventanas alternas (capas de atencion local y global intercaladas), RMSNorm y soft-capping en los logits de atencion. No se ha modificado la arquitectura; el ajuste es puramente de pesos. La exportacion conserva la plantilla de chat original de Gemma 2 y almacena los tensores de normalizacion en FP32 y el resto en BF16.
 
-Respecto a los datos de entrenamiento, no hay informacion sobre el numero de tokens, la composicion del corpus financiero persa ni el procedimiento de ajuste (full fine-tuning, LoRA, QLoRA, etc.). Cualquier afirmacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento seria especulativa y no se incluye.
+El entrenamiento se realizo en dos fases encadenadas: primero un run sobre FinQA y despues un run sobre la adaptacion persa de TAT-QA, partiendo del checkpoint de escala de FinQA. La fase TAT-QA consistio en una epoca de entrenamiento completo de pesos en BF16 usando Unsloth Studio sobre Apple Silicon con backend MLX. Se emplearon las 12.621 conversaciones de entrenamiento revisadas de Persian TAT-QA y la perdida se calculo unicamente sobre las completaciones del asistente. Hiperparametros: optimizador SGD, tasa de aprendizaje pico 1e-4, decaimiento lineal con 100 pasos de warmup, weight decay 0,001, batch size 1 sin acumulacion, contexto de 1.024 tokens y semilla 3407. La validacion se hizo sobre 40 conversaciones de desarrollo separadas, cada 250 pasos y al final. El checkpoint publicado es el paso 12.621.
 
 ## Capacidades
 
-- Generacion de texto en persa orientada al dominio financiero, segun la denominacion del modelo (no verificable con la informacion disponible).
-- Posible capacidad de responder consultas sobre terminologia financiera, productos bancarios o mercados, derivada del ajuste fino sectorial (no documentada).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el nombre sugiere foco en persa, pero no se confirma.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Respuesta a preguntas en persa sobre tablas financieras y pasajes de informes proporcionados en el prompt.
+- Razonamiento numerico basico: sumas, restas, promedios y calculos de variacion entre periodos sobre los datos del contexto.
+- Extraccion de spans: localizacion de cifras y unidades dentro de la evidencia suministrada.
+- Generacion de texto conversacional en persa con formato de chat Gemma.
+- Comprension de evidencia en ingles con pregunta e instruccion en persa (escenario bilingue fa/en).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso mas alla del calculo directo.
+- No dispone de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Capacidad multilingue limitada a persa e ingles segun la model card.
 
 ## Casos de uso
 
-- Atencion al cliente bancaria en persa: un modelo de 2B ajustado en finanzas podria gestionar consultas frecuentes sobre saldos, productos y comisiones en farsi, con un coste de inferencia bajo que permite desplegarlo en infraestructura propia.
-- Extraccion de entidades financieras en persa: identificacion de importes, fechas, nombres de productos y contrapartes en documentos financieros, como paso previo a un pipeline de automatizacion contable.
-- Clasificacion de transacciones y tickets: categorizacion de descripciones de movimientos bancarios en persa segun tipo de gasto, usando el modelo como clasificador zero-shot o con pocos ejemplos.
-- Generacion de resumenes de informes financieros: condensar extractos, notas de prensa economicas o informes trimestrales en persa para consumo interno.
-- Asistente educativo financiero: explicar conceptos de inversion, interes compuesto o productos de ahorro a usuarios persohablantes en un entorno de banca minorista.
-- Preprocesamiento en pipelines de analisis de sentimiento de mercado: normalizar y reformular noticias financieras en persa antes de pasarlas a un modelo mayor o a un motor de reglas.
-- Prototipado rapido en entornos con GPU consumer: al tratarse presumiblemente de un modelo de 2B, permite iterar en estaciones de trabajo sin GPU de datacenter, lo que facilita pruebas de concepto en equipos pequenos.
+- Extraccion de cifras de estados financieros: dado un fragmento de informe con una tabla de ingresos o gastos, el modelo localiza la cifra solicitada y la devuelve con su unidad. Adecuado porque el entrenamiento se centra en span questions sobre evidencia explicita.
+- Calculo de variaciones interanuales: con dos periodos en el prompt, el modelo puede plantear la resta o el porcentaje de variacion. Util para prototipos de analisis rapido, con validacion humana obligatoria dado el historial de errores aritmeticos.
+- Promediado de magnitudes: la model card documenta un caso en el que el modelo selecciona operandos y formula de media correctamente, aunque el resultado final puede contener errores de calculo. Apto para asistencia, no para cifras definitivas.
+- Investigacion sobre QA financiero en persa: como checkpoint de referencia para estudiar la transferencia de FinQA/TAT-QA a otro idioma con evidencia en ingles.
+- Evaluacion de pipelines MLX en Apple Silicon: sirve como caso practico de despliegue y fine-tuning completo en hardware de consumo con la libreria mlx_lm.
+- Prototipado de asistentes de lectura de informes: integrado en una herramienta que recibe un PDF convertido a texto y formula preguntas sobre el contenido, con el modelo como capa de extraccion y un verificador posterior.
+- Docencia y experimentacion: por su tamano (2,6B) y su licencia Gemma, es util en entornos academicos para reproducir el flujo FinQA a TAT-QA persa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card publica una evaluacion sobre 40 prompts de desarrollo retenidos, con decodificacion greedy, formato de chat Gemma identico y limite de 128 tokens generados. Se compara el checkpoint con su padre inmediato de FinQA.
+
+| Regla de puntuacion | Padre FinQA | Darab 2B |
+|---|---:|---:|
+| Respuestas estrictas con unidades y escala requeridas | 5/40 | 18/40 |
+| Respuestas correctas incluyendo unidades soportadas por contexto y parafrasis validas | 15/40 | 23/40 |
+
+Datos adicionales: un revisor basado en modelo adjudico las respuestas conscientes del contexto y contabilizo 11 correcciones y 3 regresiones. La mejora se concentro en preguntas de span. La aritmetica paso de 6/20 a 7/20. La perdida de validacion en Studio fue 0,8002 en el paso 250 y 0,2587 en el paso 12.621, con minimo de 0,2585 en el paso 12.000. No se han publicado resultados en MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~2B parametros: en FP16 requiere aproximadamente 4-5 GB de VRAM; en cuantizacion de 8 bits, unos 2-3 GB; en 4 bits, alrededor de 1,5-2 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este modelo concreto.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar funcionamiento en RTX 3060 12 GB, RTX 4060 Ti, RTX 4090 o superiores, asi como en A100/H100 para despliegues de mayor volumen, pero no hay datos del autor.
-- Compatibilidad con GPU consumer: probable por el tamano, no confirmada.
-- Opciones de despliegue: no disponible. Los formatos habituales (llama.cpp, Ollama, vLLM, TGI) no estan documentados en el repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: en torno a 5,2 GB solo para pesos, mas overhead de activaciones y cache KV; presupuesto practico de 6 a 8 GB.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 2,6 a 3 GB de pesos (no se publican variantes cuantizadas oficiales).
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 1,5 a 2 GB de pesos (no se publican variantes cuantizadas oficiales).
+- GPU recomendadas: cualquier GPU con 8 GB o mas para BF16; RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100 son suficientes con holgura. En Apple Silicon, el flujo nativo es MLX sobre chips M-series con memoria unificada de 8 GB o mas.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en BF16 y en configuraciones menores con cuantizacion.
+- Opciones de despliegue: `mlx_lm` es la via documentada por el autor. Para CUDA, al ser un checkpoint Gemma 2 estandar en safetensors, es compatible con transformers, vLLM y TGI, aunque no se verifica en la model card. llama.cpp/Ollama requeririan conversion a GGUF, no publicada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NIL-Parsi-Finance-2B | ~2B (no confirmado) | No disponible | gemma | Hugging Face, sin descargas registradas |
-| Gemma 2 2B (Google) | 2B | 8.192 tokens | Gemma | Ampliamente disponible, muy usado |
-| Qwen2.5 1.5B | 1,5B | 32.768 tokens | Apache 2.0 | Ampliamente disponible |
-| Phi-3 mini | 3,8B | 4.096 tokens (128K en variante long) | MIT | Ampliamente disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Darab 2B (NIL Parsi) | 2,61B | 1.024 en entrenamiento | QA financiero persa sobre evidencia | Gemma Terms of Use | Hugging Face, formato MLX/safetensors |
+| google/gemma-2-2b-it | 2,61B | 8.192 nativo | Asistente general instruct | Gemma Terms of Use | Hugging Face, amplia adopcion |
+| Qwen2.5-3B-Instruct | 3,09B | 32.768 nativo | Asistente general multilingue | Apache 2.0 (variante 3B) | Hugging Face, ecosistema amplio |
+| Llama-3.2-3B-Instruct | 3,21B | 131.072 nativo | Asistente general multilingue | Llama 3.2 Community License | Hugging Face, ecosistema amplio |
 
-La comparativa se ofrece como referencia de categoria (modelos pequenos abiertos); no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
+Frente a los asistentes generales, Darab 2B sacrifica contexto (1.024 tokens de entrenamiento) y cobertura idiomatica a cambio de especializacion en QA financiero persa con evidencia en el prompt. No se dispone de benchmarks comparativos cruzados con estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe arquitectura, datos, contexto ni evaluacion, lo que impide validar su calidad antes de usarlo en produccion.
-- Riesgo elevado de alucinacion en un dominio sensible como el financiero, donde una cifra o una recomendacion incorrecta puede tener consecuencias economicas.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no es posible evaluar sesgos linguisticos, culturales o de representacion del sistema financiero irani.
-- Cobertura linguistica incierta: no se confirma que el modelo domine el persa ni que mantenga competencia en otros idiomas.
-- Licencia Gemma: impone condiciones de uso (terminos de uso de Gemma de Google), incluidas obligaciones de atribucion y restricciones de uso aceptable; conviene revisarlas antes de un despliegue comercial.
-- Senales de baja madurez del repositorio: cero descargas, cero likes y una fecha de creacion anomala (diciembre de 2026) sugieren que el modelo no ha sido validado por la comunidad.
-- No apto para asesoramiento financiero real sin supervision humana y sin una evaluacion independiente previa.
+- Errores aritmeticos documentados: en el ejemplo de la model card, el modelo elige operandos y formula correctos pero reporta 120.209 en lugar de 120.259. La aritmetica solo mejoro de 6/20 a 7/20 en la evaluacion.
+- Dependencia estricta de la evidencia: si la tabla o el pasaje no se incluye en el prompt, el modelo no esta disenado para recuperar conocimiento factual de forma autonoma.
+- Contexto de entrenamiento corto (1.024 tokens): los informes largos deben trocearse antes de la inferencia.
+- Evaluacion limitada: solo 40 ejemplos de desarrollo, con un unico revisor basado en modelo para la adjudicacion. No hay validacion en documentos financieros independientes ni en transferencia a OfficeQA.
+- Riesgo de alucinacion en cifras y unidades, especialmente en preguntas de calculo que requieren varios pasos.
+- Sesgos: no se documentan analisis de sesgo; el corpus FinQA/TAT-QA procede de informes corporativos en ingles con posible sesgo de dominio y de formato.
+- Licencia Gemma: el uso comercial esta sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy; los datasets de entrenamiento (FinQA y TAT-QA) tienen licencias propias que deben revisarse por separado.
+- Idiomas: fuera de persa e ingles el comportamiento no esta caracterizado.
+- No apto para decisiones financieras sin validacion humana independiente, tal como advierte el propio autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mzakersh/NIL-Parsi-Finance-2B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/mzakersh/NIL-Parsi-Finance-2B
+- Modelo base: https://huggingface.co/google/gemma-2-2b-it
+- Dataset Persian TAT-QA: https://huggingface.co/datasets/mzakersh/Persian-TAT-QA/tree/1db31950efc82f22db5d016bde4d014264214882
+- Licencia Gemma (archivo del repo): LICENSE.md
+- Aviso de atribucion (archivo del repo): NOTICE
+- Gemma Prohibited Use Policy: https://gemma.ai/resources/prohibited-use/
+- Paper de FinQA: https://aclanthology.org/2021.emnlp-main.300/
+- Licencia del dataset FinQA: https://finqasite.github.io/about.html
+- Paper de TAT-QA: https://aclanthology.org/2021.acl-long.254/

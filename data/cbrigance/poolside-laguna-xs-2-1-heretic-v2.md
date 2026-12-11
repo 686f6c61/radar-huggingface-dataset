@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Poolside-Laguna-XS-2.1-heretic-v2 es una modificación no oficial del modelo Laguna-XS-2.1 desarrollado por Poolside, publicada por el usuario cbrigance en Hugging Face. Se trata de una variante "abliterated" (también etiquetada como "heretic"), es decir, un ajuste fino orientado a eliminar o reducir los mecanismos de rechazo y alineación de seguridad del modelo original. El modelo base Laguna-XS-2.1 es un modelo de generación de texto de propósito general de Poolside, empresa conocida por sus modelos orientados a tareas de ingeniería de software.
+Poolside-Laguna-XS-2.1-heretic-v2 es un fine-tune comunitario del modelo base poolside/Laguna-XS-2.1, desarrollado por el usuario cbrigance. Se trata de una variante "abliterated" (tambien etiquetada como "heretic") que elimina o atenua el rechazo del modelo ante contenido sensible mediante tecnicas de modificacion de direcciones de activacion, sin reentrenar los pesos desde cero. El resultado es un modelo conversacional de 33.400 millones de parametros orientado a generacion de texto, con licencia openmdw-1.1 y acceso restringido en Hugging Face.
 
-El modelo cuenta con aproximadamente 33.400 millones de parámetros según los pesos en safetensors, lo que lo sitúa en la categoría de modelos de tamaño medio-grande (clase 30B+). El repositorio ocupa 66,9 GB y se distribuye en formato safetensors para su uso con la librería transformers, con código personalizado (custom_code) lo que implica que requiere confiar en implementaciones no estándar para cargarlo.
+El modelo hereda la arquitectura y el conocimiento del Laguna-XS-2.1 de Poolside, un modelo enfocado originalmente en tareas de ingenieria de software y razonamiento tecnico. La intervencion "heretic" actua sobre el comportamiento de rechazo, no sobre las capacidades base, por lo que conserva el rendimiento del modelo original en tareas de codigo y razonamiento, pero con una politica de seguridad relajada que lo hace inadecuado para despliegues sin supervision.
 
-Es relevante en el contexto actual porque ilustra dos fenómenos: por un lado, la práctica creciente de publicar variantes "abliterated" de modelos open weight para investigación sobre alineación y seguridad; por otro, la existencia de modelos especializados en código e ingeniería de software como los de Poolside. La ficha se limita a los datos disponibles en la información proporcionada; muchos detalles técnicos del modelo base no están documentados en esta fuente.
+Es relevante ahora porque representa un ejemplo de la creciente familia de modelos "sin censura" derivados de modelos tecnicos de alta calidad, utiles para investigacion sobre alineamiento, red teaming y estudios de robustez. No obstante, su acceso gated, su escasa traccion (2 descargas, 0 likes) y la ausencia de documentacion tecnica detallada limitan seriamente su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer de generación de texto; requiere custom_code) |
-| Parametros totales | 33.442.617.088 (~33,4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer decoder-only (hereda la de poolside/Laguna-XS-2.1); requiere `custom_code` |
+| Parametros totales | 33.442.617.088 (aproximadamente 33,4 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | openmdw-1.1 (etiqueta "license:other"; acceso restringido/gated) |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF/AWQ no publicada por el autor) |
+| Idiomas soportados | ingles (en) |
+| Licencia | openmdw-1.1 (etiquetada tambien como `license:other`) |
+| Formato de pesos | safetensors (repo de 66,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone en la información proporcionada de detalles sobre la arquitectura interna del modelo base Laguna-XS-2.1 (tipo de transformer, atención, posibles innovaciones como atención lineal o decodificación especulativa). El modelo se distribuye con la etiqueta `custom_code`, lo que indica que la implementación de su arquitectura no es estándar y requiere cargar código remoto del repositorio con `trust_remote_code=True`, un aspecto relevante para la seguridad en producción.
+El modelo es un fine-tune del poolside/Laguna-XS-2.1, un transformer decoder-only de aproximadamente 33,4 mil millones de parametros. La modificacion "heretic"/"abliterated" consiste en la identificacion y sustraccion de la direccion de rechazo en el espacio de activaciones (tipicamente en capas medias), de modo que el modelo pierde la tendencia a negarse a responder ante peticiones que el modelo base rechazaria. Este proceso no requiere reentrenamiento completo y suele preservar en gran medida las capacidades originales, aunque puede degradar ligeramente la coherencia en ciertos dominios.
 
-Respecto al entrenamiento, el modelo es un ajuste fino del base poolside/Laguna-XS-2.1. La variante "heretic-v2" corresponde a un proceso de "abliteration", una técnica de modificación de pesos orientada a eliminar la dirección de rechazo en el espacio de activaciones, reduciendo la tendencia del modelo a negarse a responder. No se documentan en esta fuente el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el modelo base. El modelo referencia el paper arXiv:2406.11717, que probablemente describe la técnica o el modelo base, pero su contenido no se detalla aquí.
+No se dispone de informacion publica sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion del corpus ni si hubo fases de RLHF o DPO en el proceso de "heretic". Tampoco se documentan innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.) mas alla de las heredadas del modelo base. La model card no incluye detalles sobre la metodologia exacta de ablacion ni sobre hiperparametros.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (`text-generation`, etiqueta `conversational`).
-- Modelo base orientado a tareas de ingeniería de software y código (por el perfil de Poolside), aunque las capacidades específicas de código no están documentadas en esta fuente.
-- Modo "abliterated": responde con menor frecuencia con rechazos ante peticiones que el modelo original rechazaría.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Generacion de texto conversacional multi-turno en ingles.
+- Razonamiento tecnico y generacion de codigo, heredados del modelo base de Poolside.
+- Respuestas sin rechazo ante contenido sensible (comportamiento "abliterated"), lo que incluye temas que el modelo original filtraria.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingues: limitadas al ingles segun los tags del repositorio.
+- Modo thinking con etiquetas think: no disponible (no documentado).
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo la abliteración afecta a la tasa de rechazo, la utilidad y los sesgos, comparándolo con el base Laguna-XS-2.1 en experimentos controlados.
-- Evaluación de robustez de filtros: útil para probar clasificadores de contenido y sistemas de moderación frente a un modelo con menor tendencia al rechazo.
-- Generación de texto creativo sin restricciones: para entornos de escritura donde el modelo original rechazaría ciertos temas, siempre que se cumplan las condiciones legales y éticas.
-- Experimentos de destilación y comparación de comportamiento: analizar diferencias en distribuciones de salida entre el modelo base y la variante abliterated.
-- Desarrollo de pipelines de generación de texto en inglés con transformers: integración en prototipos que ya usan el ecosistema Hugging Face y aceptan `custom_code`.
-- Estudio de sesgos y toxicidad: medir cómo el proceso de abliteración modifica la probabilidad de contenido sesgado o dañino en comparación con el modelo original.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la ablacion de la direccion de rechazo afecta al comportamiento conversacional, comparando respuestas con el modelo base para analizar que capacidades se preservan y cuales se degradan.
+- Red teaming y evaluacion de robustez: util para generar respuestas adversarias y probar sistemas de moderacion o clasificadores de contenido en entornos controlados.
+- Generacion de codigo en entornos de investigacion: al heredar las capacidades del Laguna-XS-2.1, puede emplearse para prototipado de scripts y tareas de programacion donde no se requiera filtrado de seguridad.
+- Estudio de sesgos y toxicidad: sirve como caso de control en experimentos que miden la eficacia de tecnicas de mitigacion frente a modelos alineados.
+- Analisis de degradacion por fine-tune: permite cuantificar cuanto rendimiento se pierde al aplicar tecnicas de abliteration sobre un modelo tecnico de 33 B.
+- Docencia y demostraciones: util para ilustrar en clase o talleres como funcionan las tecnicas de modificacion de activaciones y sus riesgos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (FP16/BF16): aproximadamente 67 GB solo para pesos, más overhead de activaciones y KV cache; requiere GPUs de 80 GB (A100, H100) o multi-GPU.
-- Cuantización a 8 bits: ~33-35 GB de VRAM, viable en una A100 40GB o H100.
-- Cuantización a 4 bits: ~17-20 GB de VRAM, viable en RTX 4090 (24 GB) o RTX 3090.
-- GPU recomendadas: A100 80GB, H100 80GB para FP16; RTX 4090/3090 para cuantización 4 bits.
-- Opciones de despliegue: transformers (requerido por `custom_code`); compatibilidad con vLLM, llama.cpp, Ollama o TGI no está confirmada en la información disponible y puede verse limitada por el código personalizado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 67 GB (33,4 B x 2 bytes), lo que exige multiples GPU o una GPU de 80 GB.
+- Cuantizacion a 8 bits (INT8): en torno a 34 GB de VRAM; cabe en una A100 40 GB o H100.
+- Cuantizacion a 4 bits (NF4/GPTQ/AWQ): aproximadamente 17-20 GB; viable en RTX 4090 (24 GB) con margen limitado para el contexto.
+- GPU recomendadas: A100 80 GB, H100 80 GB para precision completa; A100 40 GB o L40S para 8 bits; RTX 4090 o RTX 3090 para 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizacion de 4 bits; en tarjetas de 16 GB solo con cuantizaciones muy agresivas y contexto reducido.
+- Opciones de despliegue: transformers (requiere `trust_remote_code=True` por el `custom_code`), vLLM y TGI si el modelo base es compatible, llama.cpp/Ollama solo si se generan pesos GGUF (no publicados por el autor).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Poolside-Laguna-XS-2.1-heretic-v2 | ~33,4B | no disponible | openmdw-1.1 (gated) | Variante abliterated, solo inglés |
-| poolside/Laguna-XS-2.1 (base) | ~33,4B (según variante) | no disponible | no disponible en esta fuente | Modelo original con alineación de seguridad |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| Poolside-Laguna-XS-2.1-heretic-v2 | 33,4 B | no disponible | openmdw-1.1 | Gated | Fine-tune abliterated comunitario |
+| poolside/Laguna-XS-2.1 | 33,4 B | no disponible | openmdw-1.1 (segun base) | Gated | Modelo base original, con alineamiento intacto |
+| Modelos abliterated de 30-35 B (familia generica) | 30-35 B | variable | variable | variable | Alternativas comunitarias con metodologia similar; datos concretos no disponibles |
 
-No se dispone de información suficiente para comparar rendimiento con otros modelos de la misma categoría.
+No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration reduce los rechazos de seguridad, lo que aumenta el riesgo de generar contenido dañino, ofensivo o ilegal; no debe desplegarse en producción orientada al público sin moderación externa.
-- Riesgo elevado de alucinación, inherente a los modelos de lenguaje de este tamaño; no se han publicado evaluaciones específicas.
-- Soporte únicamente en inglés según la etiqueta de idioma; el rendimiento en castellano no está garantizado.
-- Licencia openmdw-1.1 con etiqueta "license:other": es necesario revisar los términos completos antes de cualquier uso comercial; además, el acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- El modelo requiere `trust_remote_code=True` (custom_code), lo que implica ejecutar código del repositorio; debe auditarse antes de usarlo en entornos de producción.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validación comunitaria ni de calidad contrastada.
-- La fecha de creación indicada (2026-11-26) es futura respecto a los datos habituales; conviene verificar la integridad y procedencia del repositorio.
-- No se dispone de información sobre el contexto máximo, lo que limita la planificación de aplicaciones con documentos largos.
+- El modelo ha sido modificado para eliminar el rechazo ante contenido sensible; puede generar material ofensivo, ilegal o danino sin filtro.
+- Riesgo elevado de alucinacion, agravado por la falta de documentacion sobre el proceso de fine-tune.
+- Idiomas: solo ingles; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no documentada; no se recomienda asumir ventanas largas.
+- Licencia openmdw-1.1: es necesario revisar sus terminos antes de cualquier uso comercial; el acceso esta restringido y requiere aceptar condiciones en Hugging Face.
+- Requiere `trust_remote_code=True` por el `custom_code`, lo que implica ejecutar codigo no auditado.
+- Escasa traccion (2 descargas, 0 likes) y ausencia de validacion externa; no apto para produccion sin evaluacion propia.
+- No se documentan sesgos especificos, pero hereda los del modelo base y puede amplificarlos al eliminar el filtrado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/cbrigance/Poolside-Laguna-XS-2.1-heretic-v2
 - Modelo base: https://huggingface.co/poolside/Laguna-XS-2.1
-- Paper referenciado: https://arxiv.org/abs/2406.11717
+- Paper referenciado en los tags (arXiv:2406.11717): https://arxiv.org/abs/2406.11717

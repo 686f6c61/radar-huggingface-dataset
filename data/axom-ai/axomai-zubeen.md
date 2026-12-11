@@ -2,88 +2,91 @@
 
 ## Resumen
 
-AxomAI-Zubeen es un modelo de lenguaje de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) publicado por axom-ai, un proyecto que combina razonamiento matemático simbólico con un modelo base de la familia Qwen2-Math. El modelo se distribuye en formato GGUF bajo licencia Apache 2.0 y está orientado a tareas de matemáticas, cálculo, ciencia y razonamiento simbólico, con integración declarada de SymPy como motor neuro-simbólico.
+AxomAI-Zubeen es un ajuste fino (fine-tuning) del modelo Qwen2.5-Math-1.5B orientado a razonamiento matemático y científico en el ámbito STEM, con especial atención al asamés (una lengua indoaria hablada en Assam, India) y a otros idiomas índicos. Lo desarrolla el colectivo axom-ai y se publica bajo licencia Apache 2.0, aunque con acceso restringido (gated) en Hugging Face, lo que obliga a aceptar condiciones antes de descargarlo.
 
-El modelo se presenta como un sistema conversacional de generación de texto con soporte para inglés, asamés (as) e hindi (hi), lo que sugiere un enfoque regionalizado hacia el noreste de la India (Assam) combinado con capacidades matemáticas generales. Su tamaño compacto (repo de 0,9 GB en GGUF) lo hace apto para despliegue en hardware modesto, aunque la información pública disponible es muy limitada: cero descargas y cero likes en el momento de la ficha, y acceso restringido (gated) que requiere aceptar condiciones en Hugging Face.
+El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-Math-1.5B, con 1.543.714.304 parámetros totales (aproximadamente 1,54 mil millones), y se distribuye tanto en safetensors como en GGUF, lo que facilita su despliegue en llama.cpp y Ollama. Su propuesta diferencial es el razonamiento integrado con herramientas (tool-integrated reasoning) y el enfoque neuro-simbólico mediante SymPy: el modelo puede invocar un motor simbólico para verificar o resolver pasos algebraicos en lugar de limitarse a generar texto.
 
-La relevancia de este modelo radica en su propuesta de arquitectura neuro-simbólica aplicada a matemáticas con soporte multilingüe poco habitual (asamés), pero conviene tratarlo con cautela: no hay benchmarks publicados, el proyecto es incipiente y la mayor parte de las especificaciones técnicas no están documentadas en la información disponible.
+Es relevante ahora porque cubre un nicho poco atendido: razonamiento STEM de calidad en lenguas de bajos recursos como el asamés, con un tamaño que cabe en GPU de consumo y con formatos de cuantización listos para producción local. Aun así, el ecosistema de evaluación es muy limitado (1 descarga y 0 likes en el momento de la consulta), por lo que debe tratarse como un modelo experimental que requiere validación propia antes de usarlo en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen2-Math, según tags); no se detalla si incorpora componentes neuro-simbólicos propios |
-| Parámetros totales | 1.543.714.304 (≈1,5 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (el repo contiene pesos GGUF; no se detallan los niveles de cuantización disponibles) |
-| Idiomas soportados | en, as (asamés), hi (hindi) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Math-1.5B) |
+| Parametros totales | 1.543.714.304 (~1,54 mil millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF (cuantizaciones disponibles en el repo); safetensors en precision completa |
+| Idiomas soportados | Ingles (en), assames (as), hindi (hi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo se basa en Qwen2-Math (tag `qwen2-math`) y que incorpora razonamiento simbólico con SymPy (tags `symbolic-math`, `sympy`, `neuro-symbolic`). Se trata, por tanto, de un transformer decoder-only de aproximadamente 1,5 mil millones de parámetros, presumiblemente derivado de un modelo Qwen2-Math de tamaño pequeño, sobre el que se habría añadido una capa de integración con un motor de cálculo simbólico.
+El modelo parte de unsloth/Qwen2.5-Math-1.5B, un transformer decoder-only de Qwen2.5 especializado en matemáticas, y se ajusta mediante el framework Unsloth (mencionado explícitamente en los tags). El entrenamiento se realizó sobre el dataset axom-ai/AxomAI-Zubeen-STEM-Dataset, un conjunto propio del autor centrado en problemas STEM, presumiblemente con instrucciones y soluciones paso a paso en los tres idiomas soportados (inglés, asamés e hindi). No se dispone de información pública sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o ajuste supervisado. Tampoco se documenta ninguna innovación técnica concreta (decodificación especulativa, atención lineal, etc.). Cualquier afirmación adicional sobre el proceso de entrenamiento sería especulativa y no debe asumirse.
+La innovación técnica destacable es el enfoque de razonamiento integrado con herramientas y neuro-simbólico: el modelo está entrenado para interactuar con SymPy, de modo que puede delegar cálculos simbólicos en el motor y usar el resultado para continuar el razonamiento. Esto reduce errores aritméticos típicos de los LLM pequeños en problemas de varias etapas. El repositorio incluye formatos GGUF y soporte declarado para llama.cpp y Ollama, lo que indica que el autor ha preparado el modelo para inferencia local eficiente.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés, asamés e hindi.
-- Razonamiento matemático y resolución de problemas de cálculo y ciencia, según la orientación declarada del modelo.
-- Razonamiento simbólico mediante integración con SymPy (tag `neuro-symbolic`), orientado a manipulación algebraica y cálculo exacto.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo de razonamiento explícito (thinking mode): no disponible.
+- Razonamiento matemático de nivel escolar y preuniversitario: aritmética, álgebra, cálculo básico y problemas de varias etapas.
+- Razonamiento científico y STEM (física, química, biología elemental) según el dataset de entrenamiento.
+- Tool-integrated reasoning: invocación de herramientas externas, en particular SymPy, para cálculo simbólico y verificación de pasos.
+- Enfoque neuro-simbólico: combinación de generación en lenguaje natural con ejecución simbólica.
+- Soporte de conversación multi-turno en formato chat (etiqueta conversational).
+- Despliegue en llama.cpp y Ollama gracias a los pesos GGUF.
+- No consta soporte de visión, audio ni tool calling genérico más allá de la integración con SymPy.
 
 ## Casos de uso
 
-- Asistencia en resolución de problemas de cálculo: el modelo puede emplearse para plantear y resolver integrales, derivadas y límites, apoyándose en la integración con SymPy para verificar resultados simbólicos de forma exacta.
-- Tutoría matemática multilingüe: útil para explicar conceptos de matemáticas y ciencia en inglés, hindi y asamés, cubriendo una demanda poco atendida por modelos generalistas en lengua asamés.
-- Verificación simbólica en pipelines educativos: integrado como paso de comprobación en plataformas de ejercicios automáticos, donde el motor simbólico valida la respuesta del estudiante y el modelo genera la explicación.
-- Preprocesamiento de expresiones matemáticas: uso del modelo para normalizar y traducir enunciados en lenguaje natural a expresiones SymPy ejecutables en flujos de cálculo científico.
-- Despliegue en entornos con recursos limitados: al ser un modelo de ~1,5 B en GGUF, puede ejecutarse en CPU o en GPUs de consumo para prototipos de asistentes matemáticos locales.
-- Investigación en modelos neuro-simbólicos: sirve como caso de estudio de acoplamiento entre un LLM pequeño y un CAS (computer algebra system) para evaluar hasta qué punto el modelo delega correctamente en la herramienta simbólica.
-- Generación de contenido científico divulgativo en asamés e hindi: redacción de explicaciones de conceptos de física o matemáticas en lenguas regionales.
+- Tutor de matemáticas en asamés: el modelo puede explicar paso a paso la resolución de problemas en asamés, cubriendo un hueco que los modelos grandes rara vez atienden; su tamaño permite desplegarlo en servidores modestos para plataformas educativas regionales.
+- Verificación de cálculos con SymPy: en un pipeline de corrección automática, el modelo puede plantear la expresión simbólica, delegar la evaluación en SymPy y devolver la solución con la justificación, reduciendo errores aritméticos frente a la generación pura.
+- Asistente de estudio STEM para estudiantes índicos: con contexto conversacional, puede mantener sesiones de repaso de álgebra o física en hindi e inglés, adaptándose al idioma del alumno.
+- Generación de problemas y soluciones para docentes: dado un temario, el modelo produce enunciados y soluciones paso a paso que el profesor puede revisar; útil para crear material en asamés donde escasean recursos.
+- Despliegue local en entornos con pocos recursos: al ser un modelo de 1,5B con GGUF, puede ejecutarse en portátiles o mini-PC sin GPU dedicada mediante Ollama, lo que facilita su uso en escuelas con conectividad limitada.
+- Prototipado de agentes neuro-simbólicos: sirve como base para experimentar con arquitecturas que combinan LLM y CAS (sistemas de álgebra computacional), integrando el modelo como planificador que decide cuándo llamar a SymPy.
+- Investigación en lenguas de bajos recursos: como punto de partida para estudiar el rendimiento de modelos pequeños en asamés, con la posibilidad de hacer fine-tuning adicional sobre el mismo dataset.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~1,5 B en GGUF, una cuantización Q4 requiere aproximadamente 1-1,5 GB de memoria; Q8 en torno a 1,6-2 GB; FP16 alrededor de 3 GB. Estas cifras son estimaciones por tamaño de parámetros, no datos publicados por el autor.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, RTX 4090 o superiores para mayor comodidad; A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de tarjetas con 4 GB o más, y también en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF. vLLM y TGI no están confirmados para este formato concreto en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 3,1 GB en FP16 (tamaño del repo en safetensors); en torno a 1,0-1,1 GB con cuantización Q4_K_M en GGUF; alrededor de 0,8 GB en Q3 y 1,5 GB en Q8.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para FP16 (GTX 1650, RTX 3050); para mayor throughput, RTX 4090, A100 o H100, aunque el modelo está sobredimensionado para estas últimas.
+- Cabe en GPU de consumo: sí, en todas las GPU modernas con 4 GB o más; incluso en CPU con llama.cpp u Ollama a velocidad aceptable para uso interactivo.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con la API de endpoints (según el tag endpoints_compatible); también es posible cargarlo con transformers en safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño (1,5B) se espera una generación en tiempo real en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| AxomAI-Zubeen | ≈1,5 B | no disponible | en, as, hi | Apache 2.0 | GGUF | Neuro-simbólico con SymPy; acceso gated |
-| Qwen2-Math (1.5B) | ≈1,5 B | no disponible en esta ficha | principalmente en/zh | Apache 2.0 (según familia Qwen2) | safetensors, GGUF | Modelo base matemático del que deriva |
-| Qwen2.5-Math (1.5B) | ≈1,5 B | no disponible en esta ficha | multilingüe | Apache 2.0 (según familia Qwen2.5) | safetensors, GGUF | Sucesor de Qwen2-Math con mejoras en razonamiento |
-| DeepSeek-Math (7B) | ≈7 B | no disponible en esta ficha | principalmente en/zh | licencia propia de DeepSeek | safetensors | Mayor tamaño y rendimiento matemático, requiere más VRAM |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AxomAI-Zubeen | ~1,54B | No disponible | STEM + asamés + SymPy | Apache 2.0 | Gated en HF |
+| Qwen2.5-Math-1.5B (base) | ~1,54B | No disponible en la informacion | Matemáticas, multilingüe | Apache 2.0 | Abierto en HF |
+| Qwen2.5-1.5B-Instruct | ~1,54B | 32.768 tokens (según model card pública de Qwen) | Instrucciones generales | Apache 2.0 | Abierto en HF |
+| DeepSeek-Math-7B | ~7B | 4.096 tokens (según model card pública) | Matemáticas | Licencia propia | Abierto en HF |
 
-La comparativa se limita a características estructurales; no hay datos de rendimiento de AxomAI-Zubeen que permitan una comparación cuantitativa.
+La comparación con Qwen2.5-Math-1.5B es la más directa: AxomAI-Zubeen añade cobertura de asamés y el flujo neuro-simbólico con SymPy, a costa de un acceso restringido y de una validación pública prácticamente inexistente. Frente a modelos de 7B como DeepSeek-Math, pierde capacidad bruta de razonamiento pero gana en requisitos de hardware y en soporte de lenguas índicas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no es posible evaluar su calidad matemática frente a Qwen2-Math u otros modelos de referencia.
-- Proyecto incipiente: cero descargas y cero likes en el momento de la ficha, sin comunidad ni validación externa conocida.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la integración automatizada en pipelines.
-- Riesgo de alucinación matemática: como todo LLM, puede generar pasos de razonamiento plausibles pero incorrectos; la integración con SymPy mitiga parcialmente este riesgo solo si el modelo invoca correctamente la herramienta.
-- Cobertura lingüística limitada a tres idiomas; no se documenta el rendimiento en asamés ni en hindi.
-- Longitud de contexto no documentada, lo que impide planificar su uso en tareas de contexto largo.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones de acceso gated antes de un uso comercial.
-- No se documentan sesgos conocidos ni evaluación de seguridad; se recomienda auditoría propia antes de producción.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en CI/CD.
+- Sesgos conocidos: al entrenarse sobre un dataset propio y pequeño, puede reproducir sesgos de sus fuentes y tener un conocimiento del mundo muy limitado fuera del dominio STEM.
+- Riesgo de alucinación: en un modelo de 1,5B el riesgo es alto, especialmente en problemas matemáticos de varias etapas; la integración con SymPy mitiga pero no elimina los errores de planteamiento.
+- Limitaciones de contexto e idioma: no se ha publicado la longitud de contexto; el soporte se limita a inglés, asamés e hindi, con calidad presumiblemente desigual entre ellos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones adicionales del acceso gated y la licencia del modelo base.
+- Caveat para producción: con 1 descarga y 0 likes, no hay evidencia comunitaria de robustez; se recomienda evaluar con un conjunto propio antes de desplegarlo.
+- No consta soporte de tool calling genérico ni de visión; no debe asumirse fuera de la integración documentada con SymPy.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/axom-ai/AxomAI-Zubeen
-- SymPy (motor simbólico referenciado): https://www.sympy.org
-- Qwen2-Math (modelo base referenciado en tags): https://huggingface.co/Qwen/Qwen2-Math-1.5B
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/axom-ai/AxomAI-Zubeen
+- Dataset de entrenamiento: https://huggingface.co/datasets/axom-ai/AxomAI-Zubeen-STEM-Dataset
+- Modelo base: https://huggingface.co/unsloth/Qwen2.5-Math-1.5B
+- Framework de ajuste: https://github.com/unslothai/unsloth
+- SymPy: https://www.sympy.org/
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Ollama: https://ollama.com/

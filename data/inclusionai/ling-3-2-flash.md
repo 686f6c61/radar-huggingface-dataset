@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Ling-3.2-flash es un modelo de lenguaje multimodal nativo con arquitectura de mezcla de expertos (MoE) desarrollado por inclusionAI, el equipo de investigacion en IA de Ant Group. Con 560B parametros totales y 25B parametros activos por token, el modelo acepta entradas de texto, imagen y video dentro de una ventana de contexto de 1M tokens. Su arquitectura hibrida combina capas KDA (Kimi Delta Attention) con capas Gated MLA en una proporcion 7:1, lo que reduce el coste computacional del mecanismo de atencion en contextos largos.
+Ling-3.2-flash es un modelo de lenguaje multimodal nativo de tipo mezcla de expertos (MoE) desarrollado por inclusionAI, el laboratorio de IA del grupo Ant. Cuenta con 560.000 millones de parametros totales y 25.000 millones activos por token, y acepta entradas de texto, imagen y video dentro de una ventana de contexto de hasta 1 millon de tokens. Su publicacion se orienta a cargas de trabajo agénticas y de ingenieria de software sobre bases de codigo existentes, asi como al procesamiento de documentos profesionales extensos.
 
-La propuesta de valor del modelo se centra en tareas de ingenieria de software multi-paso y procesamiento de documentos profesionales extensos. En DeepSWE resuelve el 72,1% de tareas de ingenieria sobre codigo existente (frente al 59,7% de su predecesor, Ling-3.1-flash-1019), y en Terminal-Bench-Science 0.1 alcanza un 19,1% de exito en flujos cientificos de terminal. Su puntuacion en el Artificial Analysis Intelligence Index v5.0.2 sube de 30 a 33.
+El modelo emplea una arquitectura hibrida que combina capas de atencion lineal KDA con capas de atencion Gated MLA en proporcion 7:1, lo que reduce el coste computacional del contexto largo frente a un transformer denso convencional. Incluye pesos en formato FP8 y un tokenizador con vocabulario de 157.184 entradas. La licencia MIT facilita su adopcion comercial, aunque el tamano del checkpoint (574,7 GB) exige infraestructura de varios nodos para su despliegue.
 
-Es relevante ahora porque compite directamente con modelos como GLM-5.3-Flash en tareas de agentes que convierten ficheros fuente en hojas de calculo, presentaciones y memorandos (Elo de 1.534 frente a 1.448), y porque ofrece extraccion de texto, tablas y formulas con 92,1 en OmniDocBench 1.5, el mejor resultado entre los siete modelos comparados en la model card. La licencia MIT y el formato FP8 convierten el modelo en una opcion atractiva para despliegue comercial.
+Su relevancia actual radica en la mejora medida sobre tareas de ingenieria multi-paso: resuelve el 72,1% de las tareas de DeepSWE frente al 59,7% de Ling-3.1-flash-1019, y cuadruplica el exito en flujos cientificos de terminal (19,1% frente a 4,3%). Ademas, su rendimiento en extraccion de documentos (92,1 en OmniDocBench 1.5) lo situa como candidato para pipelines de digitalizacion de documentacion tecnica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid-linear MoE (63 capas KDA + 9 Gated MLA, proporcion 7:1) |
-| Parametros totales | 572.572.234.288 (~572B segun safetensors; 560B segun model card) |
-| Parametros activos | 25B |
-| Longitud de contexto | 1.048.576 tokens (1M, via YaRN con factor 4.0) |
-| Tipos de cuantizacion | FP8 (pesos publicados en fp8) |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE hibrida con atencion lineal (KDA + Gated MLA en proporcion 7:1), familia bailing_moe_v3_vl |
+| Parametros totales | 560.000 millones (572.572.234.288 segun safetensors) |
+| Parametros activos | 25.000 millones por token |
+| Longitud de contexto | 1.048.576 tokens (1M, con YaRN; maximo nativo 262.144) |
+| Tipos de cuantizacion | Pesos publicados en FP8; no se detallan otras variantes |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (custom_code, bailing_moe_v3_vl) |
+| Formato de pesos | safetensors (con codigo personalizado, `trust_remote_code` requerido) |
 
 ## Arquitectura y entrenamiento
 
-Ling-3.2-flash emplea una arquitectura MoE hibrida con 63 capas de atencion KDA (Kimi Delta Attention) y 9 capas Gated MLA en proporcion 7:1, mas 4 capas densas. Cada capa MoE dispone de 512 expertos enrutados y 1 experto compartido, de los cuales se activan 8 por token. La dimension oculta es de 4096, el tamano intermedio de experto de 1280, el intermedio denso de 10240 y el vocabulario de 157.184 tokens. La atencion usa 64 cabezas con RoPE de tipo YaRN (rope_theta 6.000.000, partial_rotary_factor 0.5) extendido desde 262.144 hasta 1.048.576 tokens, con mrope_section [8,12,12] para el tratamiento multimodal y video_rope activado.
+La arquitectura es una MoE hibrida con 63 capas KDA (atencion lineal) y 9 capas Gated MLA, en una proporcion 7:1, mas 4 capas densas. Cada capa MoE dispone de 512 expertos enrutados y 1 experto compartido, con 8 expertos activados por token. El tamano oculto es de 4096, el intermedio de los expertos de 1280 y el de las capas densas de 10240, con 64 cabezas de atencion. La ventana de contexto de 1M se obtiene mediante extension YaRN con factor 4,0 sobre una longitud nativa de 262.144 tokens, con `rope_theta` de 6.000.000 y `partial_rotary_factor` de 0,5.
 
-El checkpoint incluye pesos de multi-token prediction (MTP), aunque esta desactivado por defecto en inferencia. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. El tag bailing_moe_v3_vl indica la familia arquitectonica y el soporte vision-lenguaje nativo. El tag fp8 confirma que los pesos publicados estan en precision de 8 bits, lo que reduce el footprint de almacenamiento (574,7 GB de repo) y acelera la inferencia en GPUs con soporte FP8.
+El checkpoint incorpora pesos de prediccion multi-token (MTP), aunque la decodificacion especulativa asociada esta desactivada por defecto en inferencia. El modelo incluye una plantilla de chat con modo de razonamiento activado por defecto (etiquetas think) y parsers de razonamiento y de llamadas a herramientas integrados en SGLang bajo el identificador `ling3`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento multi-paso y resolucion de tareas de ingenieria de software sobre codebases existentes (72,1% en DeepSWE).
-- Entrada multimodal nativa: texto, imagen y video en la misma ventana de contexto.
-- Extraccion estructurada de documentos: texto, tablas y formulas (92,1 en OmniDocBench 1.5).
-- Tool calling / function calling con parser dedicado (ling3) configurable en SGLang.
-- Razonamiento agente multi-paso con thinking mode activado por defecto en la plantilla de chat, desactivable por peticion con enable_thinking: false.
-- Capacidades de agente para transformar ficheros fuente en hojas de calculo, presentaciones y memorandos (AA-Briefcase v1.1, Elo 1.534).
-- Ejecucion de flujos cientificos en terminal (Terminal-Bench-Science 0.1, 19,1% de exito).
-- Procesamiento de documentos profesionales largos con requisitos multiples (GDP.pdf, 24,8% de all-pass).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multi-paso con modo de pensamiento activable o desactivable por peticion.
+- Comprension de imagenes y video de forma nativa, con integracion en el mismo espacio de contexto que el texto.
+- Ingenieria de software sobre bases de codigo existentes: resolucion de tareas multi-paso (DeepSWE).
+- Ejecucion de flujos de trabajo en terminal, incluidos escenarios cientificos (Terminal-Bench-Science 0.1).
+- Extraccion estructurada de documentos: texto, tablas y formulas a partir de paginas escaneadas o digitales.
+- Generacion de artefactos ofimaticos: hojas de calculo, presentaciones y memorandos a partir de ficheros fuente.
+- Llamadas a herramientas y funciones con parser dedicado (`ling3`) en servidores compatibles con OpenAI.
+- Procesamiento de contexto muy largo (hasta 1M tokens) para documentos y conversaciones extensas.
+- Capacidades multilingues: no se especifica la lista de idiomas soportados.
 
 ## Casos de uso
 
-- Ingenieria de software asistida en repositorios existentes: el modelo resuelve tareas multi-paso sobre codebases reales (72,1% en DeepSWE) y puede integrarse en pipelines de CI/CD para corregir bugs, refactorizar modulos o generar parches con contexto de hasta 1M tokens.
-- Automatizacion de agentes de terminal: con un 19,1% de exito en Terminal-Bench-Science 0.1, es adecuado para orquestar comandos, interpretar salidas y encadenar pasos en entornos cientificos o de administracion de sistemas.
-- Extraccion documental a gran escala: su puntuacion de 92,1 en OmniDocBench 1.5 lo hace idoneo para digitalizar facturas, articulos cientificos y formularios, extrayendo texto, tablas y formulas en una sola pasada.
-- Generacion de entregables de oficina a partir de fuentes: en AA-Briefcase v1.1 (Elo 1.534) convierte ficheros de entrada en hojas de calculo, presentaciones y memorandos, util para equipos de consultoria o analisis.
-- Analisis de documentos legales o financieros extensos: la ventana de 1M tokens permite cargar contratos o informes completos y verificar requisitos multiples (GDP.pdf, 24,8% all-pass) sin fragmentacion.
-- Atencion al cliente multimodal: puede procesar capturas de pantalla, imagenes de producto o video junto con texto en conversaciones multi-turno, aprovechando el contexto largo para mantener historial extenso.
-- Analisis de video para monitorizacion o catalogacion: la entrada video_url permite describir, resumir o extraer informacion de clips dentro de la misma ventana de contexto.
+- Agente de ingenieria de software: el modelo puede recibir un repositorio y una tarea de refactorizacion o correccion, planificar los pasos y aplicar cambios, aprovechando su 72,1% de exito en DeepSWE y el soporte de tool calling para ejecutar comandos y tests.
+- Automatizacion de terminal y entornos cientificos: integrado como agente que interpreta instrucciones, ejecuta comandos y valida resultados en flujos de laboratorio o simulacion, con un 19,1% de exito en Terminal-Bench-Science 0.1.
+- Digitalizacion de documentacion tecnica: extraccion de texto, tablas y formulas de PDFs y escaneos con 92,1 en OmniDocBench 1.5, adecuado para pipelines de ingesta en bases de conocimiento o sistemas de gestion documental.
+- Generacion de informes y presentaciones: a partir de ficheros fuente (CSV, PDF, notas), el modelo produce hojas de calculo, presentaciones y memorandos, con un Elo de 1.534 en AA-Briefcase v1.1.
+- Analisis de video para monitorizacion: al aceptar `video_url` en la API, puede describir o resumir secuencias y combinar la informacion visual con texto en una misma ventana de contexto.
+- Asistencia sobre contratos y expedientes largos: con 1M tokens de contexto, puede procesar expedientes completos y responder preguntas que requieran cruzar informacion entre secciones distantes, con una tasa de cumplimiento total de requisitos del 24,8% en GDP.pdf.
+- Copiloto de codigo en IDE o CI/CD: desplegado con SGLang o vLLM y parser de herramientas, puede integrarse en pipelines para revision automatica de parches y generacion de tests.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Ling-3.2-flash | Ling-3.1-flash-1019 | Otros |
-|---|---|---|---|
-| DeepSWE | 72,1% | 59,7% | no disponible |
-| Terminal-Bench-Science 0.1 | 19,1% | 4,3% | no disponible |
-| Artificial Analysis Intelligence Index v5.0.2 | 33 | 30 | no disponible |
-| GDP.pdf (all-pass) | 24,8% | 12,6% | no disponible |
-| OmniDocBench 1.5 | 92,1 | no disponible | mejor de 7 modelos comparados |
-| AA-Briefcase v1.1 (Elo) | 1.534 | no disponible | GLM-5.3-Flash: 1.448 |
+| Benchmark | Ling-3.2-flash | Referencia comparada |
+|---|---|---|
+| DeepSWE (tareas multi-paso) | 72,1% | Ling-3.1-flash-1019: 59,7% |
+| Terminal-Bench-Science 0.1 | 19,1% | Ling-3.1-flash-1019: 4,3% |
+| Artificial Analysis Intelligence Index v5.0.2 | 33 | Ling-3.1-flash-1019: 30 |
+| GDP.pdf (tasa de todos los requisitos cumplidos) | 24,8% | Ling-3.1-flash-1019: 12,6% |
+| OmniDocBench 1.5 | 92,1 | El mas alto de los siete modelos comparados |
+| AA-Briefcase v1.1 (Elo) | 1.534 | GLM-5.3-Flash (max effort): 1.448 |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 574,7 GB en FP8; el despliegue de referencia usa 8 GPUs de clase 141 GB (H20-3e o H200) o 4 nodos Blackwell (B300 / GB300) para contexto de 1M tokens con tensor parallelism 8.
-- En GPUs de 80 GB (H100 / H800) es necesario escalar a tp=8 para servir el modelo.
-- No cabe en GPUs de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola GPU de 80 GB con contexto completo.
-- Opciones de despliegue: SGLang (imagen oficial lmsysorg/sglang:ling-3.2-flash, receta verificada en el cookbook), vLLM (soporte indicado en la model card). No se mencionan llama.cpp ni Ollama, previsiblemente por el tamano y el formato FP8.
-- Parsers de razonamiento y tool calling: ling3, autodetectados desde la plantilla de chat o configurables con --reasoning-parser ling3 --tool-call-parser ling3.
+- VRAM estimada: el checkpoint en FP8 ocupa aproximadamente 574,7 GB, por lo que la inferencia requiere agregar memoria de varias GPU; no cabe en una sola GPU de 80 GB ni de 141 GB.
+- Configuracion recomendada por el autor: 8 GPU de clase 141 GB (H20-3e o H200) con `--tp 8`, o 4 GPU Blackwell (B300 o GB300) para el contexto de 1M con YaRN.
+- En tarjetas de 80 GB (H100/H800) se recomienda escalar a `--tp 8`.
+- No cabe en GPU de consumo (RTX 4090, 5090, etc.) en ninguna configuracion publicada.
+- Despliegue soportado: SGLang mediante la imagen `lmsysorg/sglang:ling-3.2-flash`, con receta verificada en el cookbook oficial; la model card menciona tambien vLLM, aunque el fragmento disponible no detalla la receta.
+- Parametros de muestreo recomendados: `temperature=1.0`, `top_p=0.95`, `top_k=20`.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | DeepSWE | AA-Briefcase (Elo) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Ling-3.2-flash | 560B totales / 25B activos | 1M | 72,1% | 1.534 | MIT | Hugging Face, ModelScope, Computrix |
-| Ling-3.1-flash-1019 | no disponible | no disponible | 59,7% | no disponible | no disponible | Hugging Face |
-| GLM-5.3-Flash (max effort) | no disponible | no disponible | no disponible | 1.448 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia |
+|---|---|---|---|---|
+| Ling-3.2-flash | 560B totales / 25B activos | 1M tokens | DeepSWE 72,1%; OmniDocBench 92,1; AA Index 33 | MIT |
+| Ling-3.1-flash-1019 | No disponible | No disponible | DeepSWE 59,7%; AA Index 30 | No disponible |
+| GLM-5.3-Flash (max effort) | No disponible | No disponible | AA-Briefcase Elo 1.448 | No disponible |
+
+Los datos de los modelos alternativos provienen unicamente de las comparaciones incluidas en la model card; no se dispone de sus especificaciones completas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, composicion del dataset ni procesos de alineacion (RLHF/DPO), lo que dificulta evaluar riesgos de sesgo sistematico.
-- Riesgo de alucinacion inherente a modelos generativos de este tamano; no se han publicado tasas de factualidad ni evaluaciones de calibracion.
-- Idiomas soportados no especificados: no hay garantia de rendimiento fuera de los idiomas cubiertos en el entrenamiento (previsiblemente chino e ingles por el origen del equipo).
-- El rendimiento en tareas de agente es parcial (19,1% en Terminal-Bench-Science 0.1), por lo que requiere supervision humana en flujos de produccion criticos.
-- El contexto de 1M tokens depende de configuracion YaRN explicita; sin ella, la ventana efectiva se reduce a 262.144 tokens.
-- El despliegue exige infraestructura multi-GPU de gama alta (8x H20/H200 o 4 nodos Blackwell); no es viable en hardware de consumo.
-- Aunque la licencia es MIT (permisiva para uso comercial), conviene verificar las licencias de los pesos base y de los datos de entrenamiento, no detalladas en la informacion disponible.
-- El tag custom_code implica que la carga requiere trust_remote_code, con el riesgo de seguridad asociado a ejecutar codigo del repositorio.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad o alineacion en la informacion disponible.
+- Riesgo de alucinacion inherente a los modelos generativos; los resultados de benchmarks agénticos (por ejemplo, 24,8% de cumplimiento total en GDP.pdf) indican que una parte sustancial de tareas complejas no se completa correctamente y requiere supervision.
+- No se especifican los idiomas soportados, por lo que el rendimiento en castellano no esta verificado.
+- El contexto de 1M tokens depende de la configuracion YaRN y de parametros de lanzamiento especificos; sin ellos, el maximo nativo es de 262.144 tokens.
+- El uso de `trust_remote_code` implica ejecutar codigo del autor del modelo; conviene auditar el repositorio antes de desplegarlo en produccion.
+- El modo de pensamiento esta activado por defecto en la plantilla de chat, lo que incrementa el consumo de tokens si no se desactiva por peticion.
+- La licencia MIT permite uso comercial, pero no se detallan terminos adicionales sobre datos de entrenamiento ni garantias.
+- El despliegue exige multiples GPU de alta gama, lo que limita su uso a entornos con infraestructura dedicada.
 
 ## Enlaces
 
@@ -94,5 +99,5 @@ El checkpoint incluye pesos de multi-token prediction (MTP), aunque esta desacti
 - Organizacion en Hugging Face: https://huggingface.co/inclusionAI
 - ModelScope: https://modelscope.cn/models/inclusionAI/Ling-3.2-flash
 - Computrix: https://computrix.ai/sg/models/modelservice-1793847516851001818
-- SGLang cookbook: https://docs.sglang.io/cookbook/autoregressive/InclusionAI/Ling-3.2-flash
-- Predecesor Ling-3.1-flash-1019: https://huggingface.co/inclusionAI/Ling-3.1-flash-1019
+- Cookbook de SGLang: https://docs.sglang.io/cookbook/autoregressive/InclusionAI/Ling-3.2-flash
+- Modelo predecesor: https://huggingface.co/inclusionAI/Ling-3.1-flash-1019

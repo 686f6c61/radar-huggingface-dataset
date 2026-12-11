@@ -38,29 +38,19 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "nara9951/so101-cube-pick-and-place · Hugging Face",
-      "url": "https://huggingface.co/nara9951/so101-cube-pick-and-place",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "title": "Luminia",
+      "url": "https://luminia.io/",
+      "snippet": "Luminia supports our marketing outreach, helps us identify prospects, and helps us close more deals quickly. We are seeing a major …"
     },
     {
-      "title": "so101_pick_black_cube_and_place_green_box_v3 - Hugging Face",
-      "url": "https://huggingface.co/datasets/kevinqyh0827/so101_pick_black_cube_and_place_green_box_v3",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "title": "Luminia — Culture générale : quiz, fiches & révision",
+      "url": "https://www.luminia-app.com/",
+      "snippet": "Luminia adapte le format pour transformer chaque découverte en apprentissage. Des chapitres qui s'enchaînent comme des …"
     },
     {
-      "title": "Fine-tuning SmolVLA for Cube Pick-and-Place on SO-101",
-      "url": "https://ggando.com/blog/smolvla-so101/",
-      "snippet": "The task: pick up a small cube from a randomized position and place it in a bowl. 10-second episodes, 30fps, recorded via teleoperation with the leader arm. SmolVLA vs ACT # SmolVLA is a 500M+ parameter model, but you only fine-tune ~50M (the action expert + projections). The vision encoder (SigLIP) and language model (SmolLM2) stay frozen."
-    },
-    {
-      "title": "PDF Collision-Free Pick and Place with the SO-101 Robot Arm",
-      "url": "https://yuxng.github.io/Courses/CS6341Fall2025/project_group_10.pdf",
-      "snippet": "This project aimed to implement an autonomous pick-and-place system using the SO-101 robotic arm to grasp colored cubes and place them on a target surface. We successfully completed robot calibration and collected 90 demonstration samples (30 samples per each cube color : Yellow, Green, Red) capturing manipulation trajectories."
-    },
-    {
-      "title": "Train a Pick and Place model on your SO100 (or SO101)",
-      "url": "https://www.youtube.com/watch?v=vC7E6ZmXBT8",
-      "snippet": "In this step-by-step tutorial, we&#x27;ll show you how to teach your SO100 or SO101 to perform pick and place tasks from scratch.Using the Phosphobot SO100 robot,..."
+      "title": "Luminia – Produit de nettoyage pour vitres – 750 ml - Amazon",
+      "url": "https://www.amazon.fr/luminia-Produit-nettoyage-pour-vitres/dp/B00U2QZVSI",
+      "snippet": "Luminia propose la meilleure variété de produits de bonne qualité. Il suit des normes plus élevées en matière de satisfaction des …"
     }
   ]
 }

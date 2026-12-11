@@ -2,113 +2,96 @@
 
 ## Resumen
 
-Darwin-31B-Opus es un modelo de lenguaje de 31.273 millones de parametros creado por FINAL-Bench mediante la fusion evolutiva de dos modelos de la familia Gemma 4: `google/gemma-4-31B-it` (denominado "Father") y `TeichAI/gemma-4-31B-it-Claude-Opus-Distill` (denominado "Mother"). El resultado es un modelo denso de tipo transformer orientado a razonamiento, con modo de pensamiento (thinking mode), contexto de 256K tokens y soporte declarado para mas de 140 idiomas. Su licencia es Apache 2.0, lo que facilita el uso comercial.
+Darwin-31B-Opus es un modelo de lenguaje de 31.273 millones de parámetros desarrollado por FINAL-Bench mediante fusión evolutiva de dos modelos derivados de la familia Gemma 4. Concretamente, se construye a partir de google/gemma-4-31B-it (modelo "padre") y TeichAI/gemma-4-31B-it-Claude-Opus-Distill (modelo "madre"), combinados con el motor propietario Darwin V6, que asigna un ratio de mezcla independiente a cada uno de los 1.188 tensores del modelo en lugar de aplicar una proporción uniforme.
 
-La propuesta tecnica diferencial es el motor de fusion "Darwin V6", que realiza un diagnostico a nivel de tensor de ambos modelos progenitores y asigna una proporcion de mezcla independiente a cada una de las 1.188 matrices de pesos, en lugar de aplicar un unico ratio uniforme como hacen las herramientas de merge convencionales. El autor lo presenta como una evolucion de las tecnicas DARE-TIES con guiado por diagnostico ("MRI-guided"). El objetivo declarado es combinar el conocimiento generalista y multimodal de Gemma 4 con la concentracion de capacidad de razonamiento (estilo Claude Opus) del modelo destilado.
+El modelo hereda del padre la arquitectura densa de Gemma 4 de 31B, su naturaleza multimodal (image-text-to-text) y una ventana de contexto de 256K tokens, mientras que de la madre incorpora la destilación de razonamiento de alta intensidad de Claude 4.6 Opus, orientada a código, ciencia y análisis. El resultado es un modelo con modo de razonamiento explícito (thinking) y soporte declarado de más de 140 idiomas, publicado bajo licencia Apache 2.0.
 
-El modelo es relevante en el contexto de la investigacion sobre fusion de modelos como alternativa de bajo coste al entrenamiento desde cero: parte de un modelo base multimodal con 256K de contexto y le superpone patrones de razonamiento especializados. El autor reporta un 85,9 % en GPQA Diamond, si bien ese resultado se obtiene con un motor de test-time denominado Darwin-DELPHI y esta marcado como no verificado en el model-index.
+Su relevancia actual radica en dos factores: por un lado, declara un 85,9 % de precisión en GPQA Diamond, un benchmark de preguntas científicas de nivel doctorado, lo que sitúa su rendimiento en razonamiento muy por encima de lo habitual en modelos densos de ~31B; por otro, mantiene una licencia permisiva y pesos abiertos en safetensors, lo que facilita su evaluación y despliegue por parte de desarrolladores e investigadores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Gemma 4 Dense 31B), multimodal imagen-texto |
+| Arquitectura | Transformer denso (familia Gemma 4), multimodal image-text-to-text |
 | Parametros totales | 31.273.088.876 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 256K tokens (segun model card del progenitor Gemma 4) |
-| Tipos de cuantizacion | no disponible para este modelo concreto (el ecosistema Gemma 4 dispone de GGUF Q8 oficial en la variante 35B-A3B; para 31B-Opus el autor no lista cuantizaciones) |
-| Idiomas soportados | en, ko, ja, zh y "multilingual" (la model card declara 140+ idiomas para la base Gemma 4) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 256K tokens (declarado en la model card) |
+| Tipos de cuantizacion | no disponible para este checkpoint (existen builds GGUF de otros modelos de la familia Darwin) |
+| Idiomas soportados | en, ko, ja, zh, multilingual (140+ idiomas declarados) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (BF16), libreria transformers |
-| Tamano del repositorio | 62,6 GB |
-| Pipeline / tags | text-generation, image-text-to-text, darwin-v6, evolutionary-merge, dare-ties, reasoning, thinking |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se entrena desde cero: es el producto de una fusion de pesos (model merging) entre dos checkpoints derivados de Gemma 4 Dense 31B. La arquitectura subyacente es un transformer denso con capacidades multimodales (pipeline `image-text-to-text`), pensado para generacion de texto y razonamiento con modo de pensamiento explicito. La innovacion central es el motor Darwin V6, que realiza un escaneo de diagnostico (MDS) de ambos progenitores a nivel de capa y tensor: segun la model card, detecta concentracion de activacion en razonamiento en las capas L50-L60 del modelo "Mother" (destilado de Claude 4.6 Opus), activacion de codigo en capas tardias y patrones de coreano al inicio y al final de la red. A partir de ese diagnostico asigna un ratio de mezcla distinto a cada una de las 1.188 matrices de pesos, en lugar de un ratio global.
+Darwin-31B-Opus no es un modelo entrenado desde cero, sino el resultado de una fusión de pesos (model merging) entre dos checkpoints de Gemma 4 de 31B. El motor Darwin V6 realiza un diagnóstico a nivel de tensor (Model Diagnostic Scan, MDS) de ambos progenitores antes de la mezcla y asigna a cada uno de los 1.188 tensores un ratio óptimo independiente. La model card menciona también técnicas de fusión tipo DARE-TIES y una guía basada en MRI, aunque no se detalla el procedimiento exacto ni los hiperparámetros empleados.
 
-El modelo "Mother" (`TeichAI/gemma-4-31B-it-Claude-Opus-Distill`) aporta destilacion de razonamiento de alta intensidad de Claude 4.6 Opus, con foco en codigo, ciencia y analisis; el "Father" aporta el conocimiento generalista y las capacidades multimodales de Gemma 4. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO posteriores al merge. El autor menciona un "Darwin-DELPHI test-time engine" como componente de inferencia que eleva el rendimiento en benchmarks de razonamiento cientifico, pero no se detalla su implementacion (posible decodificacion especulativa, muestreo multiple o seleccion de candidatos).
+El modelo padre aporta la base arquitectónica densa, el tokenizador multilingüe y la ventana de 256K tokens; el modelo madre aporta la destilación de razonamiento de Claude 4.6 Opus con "high-effort reasoning". No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset de destilación ni si hubo fases adicionales de RLHF o DPO posteriores a la fusión. Tampoco se documentan innovaciones de inferencia como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional multiturno con contexto de hasta 256K tokens.
-- Razonamiento con modo de pensamiento (thinking mode) y razonamiento cientifico de nivel posgrado (declarado a partir del resultado en GPQA Diamond).
-- Capacidades multimodales imagen-texto (heredadas de la base Gemma 4).
-- Generacion y analisis de codigo, con activacion reforzada en capas tardias segun el diagnostico del autor.
-- Capacidades multilingues: ingles, coreano, japones, chino y cobertura amplia declarada (140+ idiomas en la base).
-- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada (la base Gemma 4 suele soportarlo, pero no se confirma para este merge).
-- Soporte de agentes y razonamiento multi-paso: no confirmado de forma explicita; el motor Darwin-DELPHI opera en tiempo de inferencia sobre la respuesta.
-- Integracion con `transformers` y compatibilidad con endpoints HF (`endpoints_compatible`).
+- Generación de texto conversacional multi-turno con ventana de contexto de 256K tokens.
+- Razonamiento explícito en modo thinking, con etiquetas think para separar el razonamiento de la respuesta final.
+- Razonamiento científico y de nivel doctorado, evidenciado por el resultado declarado en GPQA Diamond.
+- Capacidades multimodales de entrada image-text-to-text heredadas de Gemma 4.
+- Generación y análisis de código, reforzado por la destilación de Claude Opus en código, ciencia y análisis.
+- Soporte multilingüe amplio: inglés, coreano, japonés, chino y más de 140 idiomas declarados.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling ni flujos de agentes multi-paso.
 
 ## Casos de uso
 
-- Razonamiento cientifico asistido: el modelo esta optimizado para preguntas de nivel doctorado (GPQA Diamond) y puede emplearse en asistentes de investigacion que requieran justificar respuestas tecnicas con cadenas de razonamiento explicitas en modo thinking.
-- Analisis de documentos largos: con 256K tokens de contexto se pueden procesar articulos completos, informes tecnicos o bases de codigo extensas en una sola pasada, extrayendo conclusiones y referencias cruzadas.
-- Asistencia a la programacion: la destilacion de razonamiento orientada a codigo permite usarlo en revisiones de PR, generacion de tests y explicacion de errores en pipelines de CI/CD, integrandolo via la API de `transformers`.
-- Atencion al cliente multilingue: la cobertura de en, ko, ja, zh y otros idiomas facilita despliegues de soporte en mercados asiaticos y occidentales con un unico modelo.
-- Procesamiento de documentos con imagenes: al soportar entrada imagen-texto, puede extraer informacion de capturas, diagramas y formularios escaneados en flujos de digitalizacion.
-- Generacion de contenido tecnico y divulgativo: redaccion de documentacion, resumenes ejecutivos y material formativo con control del nivel de detalle mediante el modo thinking.
-- Evaluacion y benchmarking interno: util como modelo de referencia en pipelines que comparen merges evolutivos frente al modelo base en tareas de razonamiento cientifico.
+- Razonamiento científico asistido: el modelo puede resolver preguntas de nivel doctorado en física, química y biología, lo que lo hace útil como asistente de investigación para revisión de hipótesis y explicación de conceptos avanzados.
+- Análisis de documentación técnica extensa: con 256K tokens de contexto puede ingerir manuales completos, especificaciones o bases de código y responder preguntas cruzadas sin truncar el material.
+- Asistente de programación: la destilación de Claude Opus en código permite generar, revisar y explicar fragmentos de código, así como depurar errores en pipelines de desarrollo.
+- Atención al cliente multilingüe: el soporte de más de 140 idiomas y su naturaleza conversacional permiten gestionar conversaciones multi-turno en inglés, coreano, japonés o chino con contexto largo de historial.
+- Procesamiento de documentos con imágenes: al ser image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados combinados con texto.
+- Evaluación comparativa de modelos: su licencia Apache 2.0 y pesos en safetensors lo hacen adecuado como baseline reproducible en estudios de razonamiento y fusión de modelos.
+- Generación de material didáctico técnico: puede producir explicaciones paso a paso con razonamiento visible, útil para tutoriales y formación interna.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y la model card. El resultado de GPQA Diamond esta marcado como `verified: false`.
+| Benchmark | Metrica | Darwin-31B-Opus | Notas |
+|---|---|---|---|
+| GPQA Diamond | Accuracy | 85,9 | Resultado declarado por el autor, no verificado de forma independiente |
 
-| Benchmark | Darwin-31B-Opus | Notas |
-|---|---|---|
-| GPQA Diamond (198 preguntas, nivel doctorado) | 85,9 % accuracy | Medido con el motor Darwin-DELPHI de test-time |
-| ARC-Challenge (200 preguntas, 0-shot, loglikelihood) | 82,89 % | Metrica de seleccion evolutiva |
-
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparaciones directas con otros modelos en la misma tabla. El dato de GPQA Diamond debe interpretarse con cautela: corresponde a un procedimiento de test-time especifico y no necesariamente a una evaluacion estandar de una sola pasada.
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks adicionales para este modelo.
 
 ## Requisitos de hardware
 
-- Pesos en BF16: aproximadamente 62,6 GB de repositorio, lo que exige al menos 64 GB de VRAM o memoria unificada para carga completa en precision nativa.
-- GPU recomendadas en BF16: A100 80 GB, H100 80 GB o dos GPU de 48 GB con tensor parallelism (por ejemplo, 2x L40S o 2x RTX 6000 Ada).
-- Cuantizacion a 8 bits: en torno a 31-33 GB, viable en una RTX 6000 Ada (48 GB) o A6000; a 4 bits, aproximadamente 17-19 GB, lo que permite ejecucion en una RTX 4090 (24 GB).
-- Cabe en GPU de consumo solo mediante cuantizacion: RTX 4090/5090 a 4-5 bits; en 24 GB no cabe en BF16.
-- En CPU/memoria unificada: posible con cuantizacion GGUF a 4 bits (unos 18 GB de RAM), aunque el autor no publica GGUF oficial para esta variante; si publica Q8 oficial para la variante 35B-A3B.
-- Opciones de despliegue: `transformers` con `device_map="auto"`, vLLM o TGI para BF16 en A100/H100; llama.cpp u Ollama si se generan cuantizaciones GGUF a partir de los safetensors.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en BF16: aproximadamente 62,6 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda un mínimo de 70-80 GB para inferencia cómoda.
+- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU (2x RTX 4090 24GB o 2x A6000 48GB) para BF16.
+- En consumer GPU: no cabe en una única RTX 4090 en BF16; sería necesario cuantizar a 8 bits o 4 bits, aunque no se documentan cuantizaciones oficiales de este checkpoint concreto.
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI son compatibles con arquitecturas Gemma; llama.cpp u Ollama requerirían una conversión GGUF no publicada para este modelo.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Darwin-31B-Opus | 31,27B denso | 256K | Apache 2.0 | Merge evolutivo Darwin V6; 85,9 % GPQA Diamond con Darwin-DELPHI |
-| google/gemma-4-31B-it (progenitor) | 31B denso | 256K | Gemma Terms (uso comercial con restricciones) | Base multimodal; LMArena 1452 segun el autor |
-| TeichAI/gemma-4-31B-it-Claude-Opus-Distill (progenitor) | 31B denso | 256K | no disponible | Destilacion de razonamiento de Claude 4.6 Opus |
-| Darwin-35B-A3B-Opus | 35B totales, 3B activos (MoE) | no disponible | Apache 2.0 | Variante MoE de la misma familia, con GGUF Q8 oficial |
+| Modelo | Parametros | Contexto | GPQA Diamond | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Darwin-31B-Opus | 31,27B | 256K | 85,9 (declarado) | Apache 2.0 | Hugging Face |
+| google/gemma-4-31B-it | ~31B | 256K | no disponible | Gemma license | Hugging Face |
+| TeichAI/gemma-4-31B-it-Claude-Opus-Distill | ~31B | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa directa con modelos de otros laboratorios (Llama, Qwen, Mistral) no esta disponible en la informacion proporcionada.
+La comparativa se limita a los dos modelos progenitores, ya que no se dispone de datos de benchmarks de alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El resultado de GPQA Diamond (85,9 %) se ha obtenido con el motor de test-time Darwin-DELPHI y esta marcado como no verificado; no equivale a una evaluacion estandar y puede no reproducirse con decodificacion convencional.
-- Es un merge de pesos, no un modelo entrenado de forma independiente: puede heredar sesgos y fallos de ambos progenitores, incluidos los del modelo destilado de Claude Opus.
-- La destilacion desde un modelo propietario (Claude 4.6 Opus) plantea dudas sobre las condiciones de uso del progenitor "Mother"; el autor no detalla la licencia de ese checkpoint.
-- Riesgo de alucinacion inherente a los modelos de 31B en tareas cientificas de nivel doctorado, especialmente fuera del modo thinking.
-- La cobertura multilingue declarada (140+ idiomas) proviene de la base Gemma 4 y no se ha verificado especificamente para este merge.
-- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ) para esta variante, lo que complica el despliegue en hardware de consumo.
-- No se confirma soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de Gemma 4 por si el merge arrastra obligaciones adicionales.
+- El resultado de GPQA Diamond (85,9) está declarado por el autor y marcado como no verificado; debe tratarse con cautela hasta que exista replicación independiente.
+- Al ser una fusión de pesos, puede heredar sesgos de ambos progenitores, incluidos los del corpus de destilación de Claude Opus y los de Gemma 4.
+- Riesgo de alucinación inherente a los modelos generativos, especialmente en dominios científicos donde el modelo puede producir razonamientos plausibles pero incorrectos.
+- El modo thinking puede aumentar la latencia y el consumo de tokens; en producción conviene evaluar cuándo activarlo.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines que requieran invocación de funciones.
+- Aunque declara más de 140 idiomas, la calidad fuera de inglés, coreano, japonés y chino no está validada en la información disponible.
+- El tamaño del repositorio (62,6 GB) y la ausencia de cuantizaciones oficiales dificultan el despliegue en hardware de consumo.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las obligaciones derivadas de los modelos progenitores, en particular las de Gemma 4.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-31B-Opus
-- Demo (Space): https://huggingface.co/spaces/FINAL-Bench/Darwin-31B-Opus
-- Progenitor Father: https://huggingface.co/google/gemma-4-31B-it
-- Progenitor Mother: https://huggingface.co/TeichAI/gemma-4-31B-it-Claude-Opus-Distill
-- Variante MoE: https://huggingface.co/FINAL-Bench/Darwin-35B-A3B-Opus
-- GGUF oficial de la variante MoE: https://huggingface.co/FINAL-Bench/Darwin-35B-A3B-Opus-Q8-GGUF
-- GGUF de bartowski (variante MoE): https://huggingface.co/bartowski/FINAL-Bench_Darwin-35B-A3B-Opus-GGUF
-- Variante 9B: https://huggingface.co/FINAL-Bench/Darwin-9B-Opus
-- Variante 4B Gen1: https://huggingface.co/FINAL-Bench/Darwin-4B-Opus
-- Variante 4B Gen2: https://huggingface.co/FINAL-Bench/Darwin-4B-David
-- Variante 4B Gen3: https://huggingface.co/FINAL-Bench/Darwin-4B-Genesis
-- Familia POCKET (on-device): https://huggingface.co/collections/FINAL-Bench/pocket-models-6a618ee5d23eafb7e185a5c6
-- Demo POCKET CPU: https://huggingface.co/spaces/FINAL-Bench/POCKET-35B-CPU
+- Demo Space: https://huggingface.co/spaces/FINAL-Bench/Darwin-31B-Opus
+- Modelo padre: https://huggingface.co/google/gemma-4-31B-it
+- Modelo madre: https://huggingface.co/TeichAI/gemma-4-31B-it-Claude-Opus-Distill
 - Leaderboard FINAL Bench: https://huggingface.co/spaces/FINAL-Bench/Leaderboard
 - Leaderboard ALL Bench: https://huggingface.co/spaces/FINAL-Bench/all-bench-leaderboard
-- Paper referenciado (arxiv:2311.03099): https://arxiv.org/abs/2311.03099
-- Paper referenciado (arxiv:2605.14386): https://arxiv.org/abs/2605.14386
+- Colección POCKET: https://huggingface.co/collections/FINAL-Bench/pocket-models-6a618ee5d23eafb7e185a5c6
+- Paper DARE (arXiv:2311.03099): https://arxiv.org/abs/2311.03099
+- Paper referenciado (arXiv:2605.14386): https://arxiv.org/abs/2605.14386

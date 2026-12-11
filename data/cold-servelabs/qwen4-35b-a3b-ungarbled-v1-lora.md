@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ungarbled-v1-LoRA es un adaptador LoRA de corrección multilingüe desarrollado por Cold-Serve Labs, un laboratorio independiente de pesos abiertos, sobre el modelo base Qwen/Qwen4-35B-A3B de Alibaba. El adaptador resuelve un problema concreto y bien documentado: las fugas de tokens entre idiomas y entre sistemas de escritura (caracteres chinos, hangul coreano) que el modelo base produce al generar texto en alemán, francés y japonés. Estas fugas degradan la calidad del texto en producción y son especialmente visibles en prosa europea y japonesa.
+Qwen4-35B-A3B-Ungarbled-v1-LoRA es un adaptador LoRA de corrección multilingüe desarrollado por Cold-Serve Labs, un laboratorio independiente de pesos abiertos, sobre el modelo base Qwen/Qwen4-35B-A3B (familia qwen4exp, licencia Apache-2.0). El adaptador resuelve un problema concreto y bien documentado del modelo base: la filtración de tokens en escrituras cruzadas (caracteres chinos o hangul en textos alemanes, franceses o japoneses) y de palabras extranjeras dentro de la misma escritura en la generación multilingüe.
 
-El adaptador tiene 46,35 millones de parámetros entrenables (r=32, 251 módulos: 250 proyecciones del cuerpo no experto más `lm_head`), lo que representa un 0,08% de los 56,8B de parámetros totales del modelo base. Todos los componentes del modelo base (256 expertos enrutados del MoE, tabla PLE de n-gramas de 20,5B, torre de visión y cabeza de borrador MTP) permanecen congelados al 100%. El adaptador generaliza de forma zero-shot a polaco y neerlandés, idiomas no vistos durante el entrenamiento.
+Técnicamente es un LoRA de solo pesos con rango r=32 que cubre 251 módulos (250 proyecciones del cuerpo no experto más la lm_head), con 46,35 millones de parámetros entrenables, lo que representa un 0,08% de los 56,8B totales del modelo base. Mantiene congelados al 100% los 256 expertos enrutados del MoE, la tabla de n-gramas PLE de 20,5B, la torre de visión y la cabeza de borrador MTP. El repositorio declara 58.146.816 parámetros en safetensors y un tamaño de 0,3 GB.
 
-La relevancia actual del modelo radica en que ofrece una corrección de calidad lingüística sin enmascaramiento de tokens en tiempo de ejecución, algo poco habitual en adaptadores de este tipo. Además, el autor documenta una advertencia crítica sobre sampling: con `presence_penalty=1.5` (el valor recomendado oficialmente por Qwen4) las fugas se disparan hasta un 70% en alemán, por lo que recomienda `presence_penalty=0.0`. Existe una versión posterior (Ungarbled-v2) que el autor marca como sucesora recomendada.
+Su relevancia actual radica en que corrige las filtraciones sin enmascaramiento de tokens en tiempo de ejecución, y generaliza de forma zero-shot a polaco y neerlandés, idiomas no vistos durante el entrenamiento. El autor advierte además de un hallazgo crítico: el preset oficial de Qwen4 con `presence_penalty=1.5` dispara las filtraciones, por lo que recomienda `presence_penalty=0.0`. Existe una versión v2 que reduce las filtraciones del 64,0% al 9,1% verificado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | LoRA (PEFT) sobre transformer MoE con tabla PLE de n-gramas y torre de visión |
-| Parametros totales | 58.146.816 (adaptador LoRA); modelo base: 56,8B |
-| Parametros activos | No disponible para el adaptador; el modelo base es MoE con 256 expertos enrutados (activos no especificados) |
+| Parámetros totales | 58.146.816 (adaptador); 56,8B en el modelo base |
+| Parámetros activos | No disponible para el adaptador; el modelo base es A3B (MoE con expertos enrutados) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (variantes standalone en repositorios asociados: Q2_K_XL, IQ3_XXS, IQ3_S, UD-Q4_K_XL, UD-Q6_K, Q8_0); adaptador en safetensors y GGUF LoRA |
+| Tipos de cuantización | GGUF en Q2_K_XL, IQ3_XXS, IQ3_S, UD-Q4_K_XL, UD-Q6_K, Q8_0 (en repos derivados) |
 | Idiomas soportados | de, fr, ja, pl, nl, en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT), GGUF LoRA, GGUF standalone |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT), GGUF (repos derivados) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE con 256 expertos enrutados, una tabla PLE (probabilistic lookup embedding) de n-gramas de 20,5B de parámetros, torre de visión y cabeza de borrador MTP para decodificación especulativa. El LoRA utiliza rango r=32 y se aplica a 251 módulos: 250 proyecciones del cuerpo no experto más la capa `lm_head`. No se modifican los expertos enrutados, la tabla PLE, la torre de visión ni la cabeza MTP, que permanecen congelados.
+El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE de la familia qwen4exp que incorpora 256 expertos enrutados, una tabla de n-gramas PLE de 20,5B parámetros, torre de visión y una cabeza de borrador MTP para decodificación especulativa. El LoRA tiene rango r=32 y actúa sobre 250 proyecciones del cuerpo no experto más la lm_head, dejando intactos todos los componentes anteriores. Esto implica que el adaptador no altera el conocimiento del modelo base ni sus capacidades de visión o razonamiento, sino únicamente la distribución de probabilidad en la capa de salida para penalizar tokens de escrituras ajenas.
 
-El entrenamiento se centra en corregir dos tipos de fuga: M1 (fuga entre sistemas de escritura, como caracteres chinos o hangul en texto alemán o francés) y M2 (fuga de palabras extranjeras dentro del mismo sistema de escritura, como palabras inglesas en texto alemán). El adaptador se entrena en alemán, francés y japonés, y generaliza zero-shot a polaco y neerlandés. La evaluación se realizó sin máscaras de logits ni post-filtros en tiempo de ejecución. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento se centró en alemán, francés y japonés, con generalización zero-shot a polaco y neerlandés. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación destacable es la corrección sin enmascaramiento de logits en tiempo de ejecución: el adaptador modifica los pesos en lugar de filtrar tokens durante la inferencia, lo que preserva la latencia y evita artefactos de post-procesado.
 
 ## Capacidades
 
-- Generación de texto multilingüe en alemán, francés, japonés, polaco, neerlandés, inglés y chino.
-- Corrección de fugas entre idiomas y entre sistemas de escritura en la salida, sin enmascaramiento de tokens en tiempo de ejecución.
-- Generalización zero-shot a idiomas no vistos durante el entrenamiento (polaco y neerlandés).
-- Hereda las capacidades del modelo base Qwen4-35B-A3B: razonamiento, código, matemáticas y visión (torre de visión congelada).
-- Soporte de modo thinking (etiquetas think) con niveles HIGH y OFF, evaluado en ambos modos.
-- Compatible con decodificación especulativa mediante la cabeza MTP del modelo base.
-- No se dispone de información sobre soporte de tool calling o function calling en la documentación del adaptador.
+- Generación de texto multilingüe corregida en alemán, francés y japonés, con generalización a polaco y neerlandés.
+- Reducción de filtraciones de escritura cruzada (chino, hangul, cirílico) y de palabras extranjeras dentro de la misma escritura.
+- Hereda del modelo base las capacidades de razonamiento, código, matemáticas y visión, aunque el adaptador no las modifica.
+- Soporte de modo thinking (etiquetas think) heredado del base, con evaluación separada en modos OFF y HIGH.
+- No se documenta soporte específico de tool calling o function calling en la información disponible.
+- No se documenta soporte de agentes o razonamiento multi-paso en la información disponible.
+- Compatible con despliegue GGUF mediante repos derivados con cuantizaciones de 2 a 8 bits.
 
 ## Casos de uso
 
-- Generación de contenido en alemán para producción editorial: el adaptador reduce las fugas de caracteres chinos y palabras inglesas en prosa alemana (de un 90% de cualquier fuga en el modelo base a un 25% en modo Think-OFF con `presence_penalty=0.0`), lo que lo hace adecuado para artículos, informes y documentación corporativa.
-- Atención al cliente en francés y japonés: la corrección de fugas entre sistemas de escritura evita respuestas con caracteres chinos o hangul en conversaciones multi-turno, un problema que el modelo base presenta en un 30% (francés) y un 85% (japonés) de los casos.
-- Localización de software al polaco y neerlandés: aunque no se entrenó en estos idiomas, la generalización zero-shot reduce las fugas a un 17,1% (polaco) y un 28,0% (neerlandés), útil para equipos de localización que necesitan texto limpio sin post-procesado.
-- Despliegue en entornos con VRAM limitada: los repositorios asociados ofrecen GGUFs standalone en cuantizaciones Q2_K_XL, IQ3_XXS e IQ3_S con MTP integrado, pensados para GPUs de 16 a 24 GB de VRAM.
-- Investigación en corrección lingüística de modelos MoE: el adaptador y sus evaluaciones (Stress20, Stratified30, ablación causal de `presence_penalty`) sirven como referencia reproducible para estudiar fugas de tokens en modelos multilingües.
-- Generación de código y matemáticas sin regresión: el autor documenta que la corrección no degrada HumanEval, GSM8K (94,0% de coincidencia exacta), IFEval ni coding creativo, por lo que puede integrarse en pipelines de generación de código en alemán, francés o japonés.
-- Procesamiento de documentos con imágenes: al mantener la torre de visión congelada, el adaptador conserva las capacidades multimodal del modelo base para tareas de extracción y descripción de documentos.
+- Generación de contenido editorial en alemán: el adaptador reduce las filtraciones de tokens chinos del 90,0% al 5,0% en M1 con `presence_penalty=0.0`, lo que lo hace adecuado para redacción de artículos y documentación en alemán sin caracteres espurios.
+- Localización de productos al francés: con filtraciones M1 del 0,0% y Any del 10,0% en modo OFF, sirve para traducir y adaptar interfaces, manuales y textos de marketing donde la limpieza de escritura es crítica.
+- Redacción en japonés para atención al cliente: la reducción de filtraciones del 85,0% al 30,0% (Any) y del 5,0% (M1) permite generar respuestas multi-turno en japonés con menor riesgo de kanji o hangul ajenos.
+- Procesamiento de textos en polaco sin entrenamiento previo: la generalización zero-shot reduce las filtraciones del 74,3% al 17,1% (Any), útil para pipelines de contenido en polaco que no disponen de un adaptador específico.
+- Despliegue en hardware de consumo: los GGUF GSQ-RCO en Q2_K_XL, IQ3_XXS e IQ3_S caben en 16-24 GB de VRAM, lo que permite ejecutar el modelo corregido en una RTX 4090 o similar.
+- Investigación sobre filtración multilingüe: el adaptador y su ablación causal sobre `presence_penalty` sirven como referencia reproducible para estudiar cómo los presets de muestreo afectan a la pureza de escritura en modelos bilingües EN/ZH.
+- Generación de documentación técnica en neerlandés: pese a no estar entrenado en ese idioma, la generalización zero-shot mantiene las filtraciones M1 en 0,0%, adecuado para borradores y resúmenes.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluación del adaptador con `presence_penalty=0.0` y sin enmascaramiento en tiempo de ejecución. M1 = fuga entre sistemas de escritura; M2 = fuga de palabra extranjera en el mismo sistema; Any = M1 o M2.
+Resultados verificados con `presence_penalty=0.0` y sin enmascaramiento en tiempo de ejecución. M1 = filtración de escritura cruzada; M2 = filtración de palabra extranjera en la misma escritura; Any = M1 o M2.
 
-| Idioma y suite | Split | Base Qwen4-35B-A3B (OFF, Any) | LoRA (OFF, M1 / Any / palabras por 1k) | LoRA (HIGH, M1 / Any / palabras por 1k) | Hangul (OFF) |
+| Idioma y suite | Split | Base (OFF, Any) | LoRA (OFF, M1 / Any / palabras por 1k) | LoRA (HIGH, M1 / Any / palabras por 1k) | Hangul (OFF) |
 |---|---|---:|---:|---:|---:|
 | Alemán (de, n=20) | Entrenado | 90,0% | 5,0% / 25,0% / 1,01 | 0,0% / 55,0% / 1,85 | 0,0% |
 | Francés (fr, n=20) | Entrenado | 30,0% | 0,0% / 10,0% / 0,25 | 0,0% / 20,0% / 0,64 | 0,0% |
@@ -59,55 +59,60 @@ Resultados de evaluación del adaptador con `presence_penalty=0.0` y sin enmasca
 | Polaco (pl, n=35) | Zero-shot | 74,3% | 0,0% / 17,1% / 0,83 | 8,8% / 47,1% / 2,17 | 0,0% |
 | Neerlandés (nl, n=25) | Zero-shot | No disponible | 0,0% / 28,0% / 3,21 | 8,3% / 33,3% / 3,66 | 0,0% |
 
-Ablación causal de `presence_penalty` (Stress20, Think-OFF, n=20):
+Ablación causal de `presence_penalty` sobre los mismos pesos (Stress20, Think-OFF, n=20 por idioma):
 
-| Idioma | pp=0.0 (Any / palabras por 1k) | pp=1.5 (Any / palabras por 1k) | Impacto |
+| Idioma | pp=0.0 (Any / palabras por 1k) | pp=1.5 (Any / palabras por 1k) | Impacto de pp=1.5 |
 |---|---:|---:|---|
-| Alemán | 25,0% / 1,01 | 70,0% / 2,89 | +45 pp (2,85× densidad de fuga) |
-| Japonés | 30,0% / 0,56 | 35,0% / 7,77 | 13,8× densidad de fuga |
-| Francés | 10,0% / 0,25 | 5,0% / 0,12 | Plano / ligeramente inferior |
+| Alemán | 25,0% / 1,01 | 70,0% / 2,89 | +45 pp (2,85× densidad) |
+| Japonés | 30,0% / 0,56 | 35,0% / 7,77 | 13,8× densidad |
+| Francés | 10,0% / 0,25 | 5,0% / 0,12 | Plano o ligeramente inferior |
 
-En la suite Stratified30 (n=30 por idioma, Think-OFF), el alemán presenta un 0,0% de M1 y un 20,0% de Any (6/30), todas ellas fugas M2. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, más allá de la mención de coincidencia exacta del 94,0% en GSM8K y ausencia de regresión en HumanEval e IFEval.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el adaptador LoRA: el adaptador pesa aproximadamente 0,3 GB (repo), pero requiere cargar el modelo base de 56,8B parámetros, por lo que la VRAM depende de la cuantización del base.
-- GGUFs standalone de bajo VRAM (Q2_K_XL, IQ3_XXS, IQ3_S con MTP integrado): pensados para GPUs de 16 a 24 GB de VRAM.
-- GGUFs standalone estándar (UD-Q4_K_XL, UD-Q6_K, Q8_0): pensados para GPUs de 24 a 48 GB de VRAM.
-- GPUs recomendadas: no especificadas en la información disponible; por el rango de VRAM, cabe en RTX 4090 (24 GB) con cuantizaciones Q2 a Q6, y en A100/H100 para cuantizaciones altas o FP16.
-- Opciones de despliegue: PEFT (librería declarada), llama.cpp y variantes GGUF; no se especifican vLLM, TGI u Ollama en la documentación.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 16-24 GB con GGUF GSQ-RCO (Q2_K_XL, IQ3_XXS, IQ3_S, con MTP integrado); 24-48 GB con GGUF estándar (UD-Q4_K_XL, UD-Q6_K, Q8_0).
+- El adaptador LoRA en safetensors ocupa 0,3 GB y requiere cargar el modelo base Qwen4-35B-A3B completo, con su tabla PLE de 20,5B y sus 256 expertos.
+- GPU recomendadas: RTX 4090 (24 GB) para las cuantizaciones GSQ-RCO; A100 o H100 para el modelo base en precisión completa o cuantizaciones altas.
+- Cabe en GPU de consumo con las cuantizaciones GSQ-RCO de 2-3 bits; las cuantizaciones UD-Q4_K_XL y superiores requieren 24-48 GB.
+- Opciones de despliegue: llama.cpp y Ollama para los GGUF; vLLM o TGI para el adaptador PEFT sobre el base en safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Corrección multilingüe | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Ungarbled-v1-LoRA | 46,35M (adaptador) sobre 56,8B | No disponible | Sí (de, fr, ja; zero-shot pl, nl) | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B (base) | 56,8B | No disponible | No (fugas del 30-90%) | Apache-2.0 | Hugging Face |
-| Qwen4-35B-A3B-Ungarbled-v2-LoRA | No disponible | No disponible | Sí, con fugas reducidas a 9,1% (HIGH) y 15,2% (OFF) | Apache-2.0 | Hugging Face |
-| Max77788990/Qwen4-35B-A3B-German-Fix-LoRA | No disponible | No disponible | Sí (solo alemán) | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Ungarbled-v1-LoRA | 58,1M (adaptador) sobre 56,8B | No disponible | Corrección multilingüe DE/FR/JA/PL/NL | apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Ungarbled-v2-LoRA | No disponible | No disponible | Corrección multilingüe con German-Fix-LoRA, filtraciones del 9,1% verificado | apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 56,8B | No disponible | Modelo MoE generalista con visión y MTP | apache-2.0 | Hugging Face |
+| Max77788990/Qwen4-35B-A3B-German-Fix-LoRA | No disponible | No disponible | Corrección específica de alemán | No disponible | Hugging Face |
+
+La v2 combina el presente adaptador con el German-Fix-LoRA y reduce las filtraciones del 64,0% al 9,1% verificado (15,2% sin filtrar) con 0,0% de filtraciones de escritura cruzada china/coreana, por lo que es la opción recomendada por el autor para nuevos usuarios.
 
 ## Limitaciones y advertencias
 
-- El autor marca esta versión v1 como superseded por Ungarbled-v2, que combina este adaptador con German-Fix-LoRA y reduce las fugas a un 9,1% en modo HIGH y un 15,2% en modo OFF; se recomienda v2 para nuevos usuarios.
-- `presence_penalty=1.5` (valor recomendado por Qwen4) dispara las fugas hasta un 70% en alemán y multiplica por 13,8 la densidad de fuga en japonés; es obligatorio usar `presence_penalty=0.0`.
-- El adaptador no elimina todas las fugas: en modo Think-OFF persisten tasas de Any-Leak del 25% (alemán), 30% (japonés), 17,1% (polaco) y 28% (neerlandés).
-- La corrección se entrena solo en alemán, francés y japonés; el rendimiento en polaco y neerlandés es zero-shot y menos consistente (3,21 palabras por 1k en neerlandés frente a 0,25 en francés).
-- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de contexto específicas del adaptador; estas dependen del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero el adaptador hereda las limitaciones y condiciones del modelo base Qwen4-35B-A3B.
-- No se especifican requisitos de hardware ni latencia para el adaptador en sí; el despliegue depende de la cuantización elegida del modelo base.
+- El autor marca este repositorio como superado por la v2; los usuarios nuevos deberían migrar a Ungarbled-v2-LoRA o a sus GGUF derivados.
+- El preset oficial de Qwen4 con `presence_penalty=1.5` dispara las filtraciones (hasta +45 pp en alemán y 13,8× en densidad en japonés); es obligatorio usar `presence_penalty=0.0`.
+- En modo thinking HIGH las filtraciones aumentan respecto a OFF en todos los idiomas evaluados (por ejemplo, alemán pasa de 25,0% a 55,0% en Any).
+- El adaptador no corrige el conocimiento ni las capacidades del modelo base; solo la distribución de tokens en la salida.
+- La generalización a polaco y neerlandés es zero-shot y no está garantizada en todos los registros; el neerlandés muestra una densidad de 3,21 palabras por 1k en OFF.
+- No se documentan sesgos específicos del adaptador; hereda los del modelo base Qwen4-35B-A3B.
+- Riesgo de alucinación heredado del modelo base, no evaluado en la información disponible.
+- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los repos GGUF derivados.
+- El repositorio tiene 131 descargas y 0 likes, lo que indica una validación comunitaria aún limitada.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v1-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Sucesor v2 (LoRA): https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-LoRA
-- Sucesor v2 (GGUF standalone): https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-GSQ-RCO-GGUF
-- GGUFs de bajo VRAM: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-GSQ-RCO-GGUF
-- GGUFs estándar: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-GGUF
+- Ungarbled-v2-LoRA: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-LoRA
+- Ungarbled-v2-GSQ-RCO-GGUF: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-GSQ-RCO-GGUF
+- Ungarbled-v2-GGUF: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v2-JP-DE-FR-PL-GGUF
+- GGUF GSQ-RCO v1: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v1-JP-DE-FR-PL-GSQ-RCO-GGUF
+- GGUF estándar v1: https://huggingface.co/Cold-ServeLabs/Qwen4-35B-A3B-Ungarbled-v1-JP-DE-FR-PL-GGUF
 - German-Fix-LoRA: https://huggingface.co/Max77788990/Qwen4-35B-A3B-German-Fix-LoRA
-- Investigación: https://coldservelabs.com/research
+- Investigación de Cold-Serve Labs: https://coldservelabs.com/research
 - Sitio web: https://coldservelabs.com
-- X: https://x.com/Coldservelabs
 - GitHub: https://github.com/Cold-Serve-Labs
+- X: https://x.com/Coldservelabs
 - Ko-fi: https://ko-fi.com/coldservelabs

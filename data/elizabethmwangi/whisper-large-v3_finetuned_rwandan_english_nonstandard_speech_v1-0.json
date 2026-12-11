@@ -5,9 +5,9 @@
   "author": "ElizabethMwangi",
   "url": "https://huggingface.co/ElizabethMwangi/whisper-large-v3_finetuned_rwandan_english_nonstandard_speech_v1.0",
   "created_at": "2026-08-21T11:18:40.000Z",
-  "updated_at": "2026-09-14T17:04:03.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-04T18:33:32.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
   "library": "transformers",
   "languages": [],
@@ -19,11 +19,12 @@
     "non-standard-speech",
     "en",
     "dataset:cdli/rwandan_english_nonstandard_speech_v1.0",
+    "license:cc-by-sa-4.0",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 14,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 1543490560,
   "parameters_human": "1.54B",
@@ -43,31 +44,5 @@
   "renamed_to": "cdli/whisper-large-v3_finetuned_rwandan_english_nonstandard_speech_v1.0",
   "renamed_at": "2026-11-13T02:49:49.507Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ElizabethMwangi/whisper-large-v3_finetuned_rwandan_english_nonstandard ...",
-      "url": "https://huggingface.co/ElizabethMwangi/whisper-large-v3_finetuned_rwandan_english_nonstandard_speech_v1.0",
-      "snippet": "ElizabethMwangi / whisper-large-v3_finetuned_rwandan_english_nonstandard_speech_v1. like 0 Automatic Speech Recognition Transformers Safetensors whisper arxiv:1910.09700 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "ElizabethMwangi/whisper-large-v3_finetuned_kinyarwanda_standard_speech ...",
-      "url": "https://huggingface.co/ElizabethMwangi/whisper-large-v3_finetuned_kinyarwanda_standard_speech_v2.0/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "whisper-large-v3 · Models",
-      "url": "https://www.modelscope.cn/models/mwei23/whisper-large-v3/summary",
-      "snippet": "Whisper Whisper is a pre-trained model for automatic speech recognition (ASR) and speech translation. Trained on 680k hours of labelled data, Whisper models demonstrate a strong ability to generalise to many datasets and domains without the need for fine-tuning. Whisper was proposed in the paper Robust Speech Recognition via Large-Scale Weak Supervision by Alec Radford et al. from OpenAI. The ..."
-    },
-    {
-      "title": "GitHub - inferless/whisper-large-v3: State‑of‑the‑art speech ...",
-      "url": "https://github.com/inferless/whisper-large-v3",
-      "snippet": "Whisper-large-v3 is a pre-trained model for automatic speech recognition (ASR) and speech translation. It is part of the Whisper series developed by OpenAI."
-    },
-    {
-      "title": "whisper-large-v3 Model by OpenAI | NVIDIA NIM",
-      "url": "https://build.nvidia.com/openai/whisper-large-v3",
-      "snippet": "Robust Speech Recognition via Large-Scale Weak Supervision."
-    }
-  ]
+  "sources": []
 }

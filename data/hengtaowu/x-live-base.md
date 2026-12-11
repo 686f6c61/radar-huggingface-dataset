@@ -2,89 +2,92 @@
 
 ## Resumen
 
-X-Live Base es un modelo de lenguaje conversacional bilingüe (chino e inglés) desarrollado por HengtaoWu, publicado en Hugging Face en noviembre de 2026. Se trata de un ajuste fino (finetune) del modelo Qwen/Qwen3-30B-A3B-Instruct-2507, por lo que hereda su arquitectura transformer con mezcla de expertos (MoE) y su ventana de contexto nativa. El modelo está diseñado específicamente para diálogo de frontend y coordinación asíncrona de tareas, con la particularidad de que puede conversar de forma natural o emitir llamadas a herramientas nativas.
+X-Live Base es un modelo de lenguaje conversacional bilingüe (chino e inglés) desarrollado por HengtaoWu, presentado en el artículo "X-Live: Concurrent Speaking and Acting in Real-Time Voice Agents". Se trata de un ajuste fino del modelo Qwen3-30B-A3B-Instruct-2507, sobre el que se construye un modelo de frontend para agentes de voz en tiempo real, capaz de mantener diálogo natural con el usuario mientras coordina tareas asíncronas en segundo plano.
 
-La propuesta diferencial de X-Live Base es su capacidad de emitir cuatro tool calls nativas predefinidas: `delegate` (iniciar una tarea en segundo plano), `update` (modificar una tarea activa), `inspect` (consultar el estado de una tarea) y `cancel` (detener una tarea). Todo ello se genera en un único flujo autorregresivo, de modo que el lenguaje natural y la llamada a herramienta comparten el mismo modelo y decodificador. Existe una variante hermana, X-Live Dual, que separa la decodificación del diálogo y de las herramientas en dos flujos independientes.
+El modelo resuelve el problema de la concurrencia entre conversación y acción en agentes de voz: en lugar de esperar a que termine una tarea para responder al usuario, X-Live Base puede emitir llamadas a herramientas nativas (`delegate`, `update`, `inspect`, `cancel`) que gestionan tareas en segundo plano mientras continúa la interacción. Emplea una única corriente autorregresiva en la que el lenguaje natural y las llamadas a herramientas se generan con el mismo modelo.
 
-El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con la librería transformers. Por su tamaño (30.500 millones de parámetros totales, con arquitectura MoE) y su enfoque en tool calling estructurado, resulta relevante para desarrolladores que construyen asistentes conversacionales con orquestación de tareas en segundo plano, aunque su adopción actual es todavía muy limitada (418 descargas y 2 likes en el momento de la consulta).
+Arquitectónicamente hereda la estructura MoE de Qwen3, con 30.532 millones de parámetros totales y aproximadamente 3 mil millones de parámetros activos por token (denominación A3B del modelo base). Su relevancia actual radica en que aborda la latencia y la coordinación en agentes de voz, un área donde los modelos conversacionales convencionales no gestionan bien la ejecución concurrente de tareas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), familia Qwen3 |
-| Parametros totales | 30.532.122.624 (30,5 B) |
-| Parametros activos | no disponible (el modelo base Qwen3-30B-A3B sugiere ~3 B activos, pero no se confirma en la informacion proporcionada) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-30B-A3B-Instruct-2507) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se listan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | chino (zh) e ingles (en) |
+| Arquitectura | Transformer MoE (hereda de Qwen3-30B-A3B-Instruct-2507) |
+| Parámetros totales | 30.532.122.624 |
+| Parámetros activos | aproximadamente 3 mil millones (denominación A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos publicados en bfloat16; cuantizaciones GGUF/AWQ no documentadas) |
+| Idiomas soportados | chino (zh), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (13 shards), tokenizer.json, chat_template.jinja, tools.json, system_prompt.txt, xlive_protocol.json |
+| Formato de pesos | safetensors (13 shards) |
 
 ## Arquitectura y entrenamiento
 
-X-Live Base es un finetune del modelo Qwen3-30B-A3B-Instruct-2507, un transformer con mezcla de expertos de la familia Qwen3. El repositorio confirma la arquitectura `qwen3_moe` en las etiquetas de Hugging Face y un total de 30.532.122.624 parámetros en safetensors. El modelo se distribuye como pesos fusionados (merged weights) en 13 shards de safetensors, junto con el tokenizer, la plantilla de chat, el system prompt de frontend, los cuatro esquemas de herramientas (`tools.json`) y metadatos del protocolo en tiempo de ejecución (`xlive_protocol.json`).
+X-Live Base es un ajuste fino del modelo Qwen3-30B-A3B-Instruct-2507, que emplea una arquitectura de mezcla de expertos (MoE) con 30.532 millones de parámetros totales y aproximadamente 3 mil millones activos por token. El ajuste se orienta a un caso de uso específico: el frontend de un agente de voz en tiempo real que debe conversar con el usuario y, simultáneamente, coordinar tareas en segundo plano mediante cuatro llamadas a herramientas nativas.
 
-No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset de ajuste ni si se emplearon técnicas de RLHF o DPO. La model card indica únicamente que se trata de un finetune conversacional orientado a tool calling y que el modelo base conserva sus términos upstream. La innovación técnica destacable es el uso de un único flujo autorregresivo para generar tanto lenguaje natural como tool calls, con cuatro herramientas nativas (`delegate`, `update`, `inspect`, `cancel`) y soporte de un modo de pensamiento desactivable mediante `enable_thinking=False` en la plantilla de chat.
+El modelo utiliza una única corriente autorregresiva: tanto el lenguaje natural como las llamadas a herramientas se generan con el mismo modelo, sin decodificación separada. El repositorio incluye el tokenizador, la plantilla de chat (`chat_template.jinja`), un system prompt de frontend en inglés, los esquemas de las cuatro herramientas (`tools.json`) y metadatos del protocolo en tiempo de ejecución (`xlive_protocol.json`). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el ajuste. La variante X-Live Dual ofrece corrientes de diálogo y herramientas decodificadas de forma independiente; X-Live Base, en cambio, las unifica en una sola corriente.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno en chino e inglés.
-- Emisión de cuatro tool calls nativas: `delegate`, `update`, `inspect` y `cancel`, para coordinar tareas asíncronas en segundo plano.
-- Diálogo natural y llamada a herramienta generados por el mismo modelo en un único flujo autorregresivo.
-- Soporte de function calling y tool use mediante esquemas JSON incluidos en el repositorio (`tools.json`).
-- Modo de pensamiento (thinking) configurable a través de la plantilla de chat; puede desactivarse con `enable_thinking=False`.
-- Compatibilidad con `endpoints_compatible` y despliegue en infraestructura de inferencia estándar de transformers.
-- Capacidad de razonamiento y generación de código heredada del modelo base Qwen3-30B-A3B-Instruct-2507 (no verificada de forma específica en la información proporcionada).
+- Emisión de cuatro llamadas a herramientas nativas: `delegate` (iniciar tarea en segundo plano), `update` (modificar tarea activa), `inspect` (consultar estado de tarea activa) y `cancel` (detener tarea activa).
+- Coordinación asíncrona de tareas mientras se mantiene el diálogo con el usuario.
+- Soporte de function calling y tool use, con esquemas de herramientas incluidos en el repositorio.
+- Plantilla de chat compatible con el formato de herramientas de Qwen3.
+- Modo de generación sin thinking (`enable_thinking=False` en el ejemplo de la model card).
+- Capacidad bilingüe limitada a chino e inglés; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Asistentes de frontend conversacional: el modelo puede mantener diálogos multi-turno con el usuario y, cuando la petición lo requiere, emitir una llamada `delegate` para lanzar una tarea en segundo plano, manteniendo la conversación fluida mientras la tarea se ejecuta.
-- Orquestación de tareas asíncronas: gracias a las herramientas `update`, `inspect` y `cancel`, el modelo puede gestionar el ciclo de vida completo de una tarea (crear, modificar, consultar y detener) sin salir del flujo conversacional.
-- Automatización de atención al cliente con escalado a backoffice: el modelo atiende la conversación y delega en segundo plano las acciones que requieren procesamiento largo, como consultas a sistemas externos o generación de documentos.
-- Integración en pipelines de agentes: al soportar tool calling estructurado y un protocolo de ejecución (`xlive_protocol.json`), puede integrarse como planificador en arquitecturas de agentes que necesitan coordinar subtareas.
-- Asistentes bilingües chino-inglés: adecuado para productos con usuarios en ambos idiomas, ya que el modelo está entrenado explícitamente para zh y en.
-- Prototipado de interfaces conversacionales con acciones: útil para equipos que construyen UIs donde el usuario pide algo y el sistema debe iniciar, monitorizar o cancelar procesos en segundo plano (por ejemplo, reservas, búsquedas o generación de informes).
-- Evaluación de tool calling en investigación: su diseño de flujo único frente a la variante Dual lo convierte en un objeto de estudio para comparar estrategias de decodificación de diálogo y herramientas.
+- Agentes de voz en tiempo real: el modelo actúa como frontend conversacional que responde al usuario mientras delega tareas pesadas (búsquedas, reservas, consultas) mediante `delegate`, evitando silencios en la interacción.
+- Asistentes de reservas y viajes: el ejemplo de la model card (buscar un vuelo sin escalas de Shanghái a Seattle) ilustra cómo el modelo conversa y lanza la búsqueda en segundo plano con `delegate`, consultando el estado con `inspect`.
+- Atención al cliente automatizada: gestión de conversaciones multi-turno con coordinación de tareas de backoffice (actualización de pedidos con `update`, cancelación con `cancel`).
+- Orquestación de tareas largas: el modelo puede iniciar procesos que tardan minutos u horas y seguir hablando con el usuario, consultando el progreso con `inspect` y cancelando con `cancel` si es necesario.
+- Integración en pipelines de agentes con tool calling: al exponer esquemas JSON de herramientas, puede conectarse a frameworks de agentes que interpreten las llamadas `delegate`/`update`/`inspect`/`cancel`.
+- Prototipado de interfaces de voz bilingües chino-inglés: adecuado para demos y productos dirigidos a esos dos mercados.
+- Investigación en agentes concurrentes: sirve como referencia para estudiar la generación unificada de diálogo y acciones frente a la decodificación separada de X-Live Dual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 61 GB solo para los pesos (el repositorio ocupa 61,1 GB), por lo que se requiere al menos una GPU de 80 GB (A100 80GB, H100 80GB) o varias GPUs con paralelismo de tensor.
-- Con cuantización a 8 bits, la huella se reduciría a unos 30-35 GB, y a 4 bits a unos 16-18 GB, aunque no se publican variantes cuantizadas oficiales en la información disponible.
-- GPU recomendadas: A100 80GB, H100 80GB, H200; en consumer GPU no cabe en bfloat16, y en 4 bits podría intentarse en RTX 4090 (24 GB) o RTX 3090 (24 GB) con cuantización no oficial, con riesgo de falta de memoria por el overhead de contexto.
-- Opciones de despliegue: transformers con `device_map="auto"` (soporte oficial documentado), y previsiblemente vLLM, TGI o llama.cpp si se generan conversiones compatibles, aunque no se confirman en la información proporcionada.
-- Latencia y throughput estimados: no disponibles. Al ser un MoE con ~3 B de parámetros activos (según el modelo base), el throughput debería ser superior al de un modelo denso de 30 B, pero no se aportan cifras.
+- VRAM estimada para inferencia: con pesos en bfloat16 (30.532 millones de parámetros), se requieren aproximadamente 61 GB solo para los pesos, más memoria para el contexto y las activaciones; el tamaño del repositorio es de 61,1 GB.
+- GPU recomendadas: A100 80 GB o H100 80 GB para inferencia en bfloat16 sin cuantizar; configuraciones multi-GPU también son viables.
+- GPU de consumo: no cabe en GPU de consumo de 24 GB en bfloat16; requeriría cuantización (no documentada en el repositorio) para acercarse a ese rango.
+- Opciones de despliegue: transformers con `device_map="auto"` y bfloat16 según el ejemplo de la model card; vLLM, TGI, llama.cpp u Ollama no están documentados para este modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Tool calling nativo | Disponibilidad |
-|---|---|---|---|---|---|
-| X-Live Base | 30,5 B (MoE) | no disponible | Apache 2.0 | Si (4 herramientas) | Hugging Face, ModelScope |
-| Qwen3-30B-A3B-Instruct-2507 | ~30 B (MoE) | no disponible | Apache 2.0 (upstream) | Si (generico) | Hugging Face |
-| X-Live Dual | no disponible | no disponible | Apache 2.0 | Si (flujos separados) | Hugging Face, ModelScope |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| X-Live Base | 30.532 M totales, ~3 M activos (MoE) | no disponible | Apache 2.0 | Hugging Face, ModelScope |
+| Qwen3-30B-A3B-Instruct-2507 (modelo base) | 30.532 M totales, ~3 M activos (MoE) | no disponible | Apache 2.0 | Hugging Face |
+| X-Live Dual | no disponible | no disponible | Apache 2.0 (según repositorio) | Hugging Face, ModelScope |
 
-La comparativa se limita a los modelos directamente relacionados en la información proporcionada. No se dispone de datos de benchmarks para comparar rendimiento con alternativas de la misma categoría.
+La comparación con el modelo base es directa: X-Live Base añade el protocolo de herramientas para agentes de voz concurrentes sobre Qwen3-30B-A3B-Instruct-2507. X-Live Dual es la variante del mismo proyecto con corrientes de diálogo y herramientas decodificadas de forma independiente. No se dispone de datos de rendimiento comparativo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información proporcionada; al derivar de Qwen3, hereda los sesgos del modelo base y de sus datos de entrenamiento.
-- Riesgo de alucinación: presente como en cualquier modelo generativo; especialmente relevante en la emisión de tool calls, donde una llamada mal formada o innecesaria puede romper la coordinación de tareas.
-- Limitaciones de idioma: solo se declaran chino e inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen y otros componentes conservan sus términos upstream, que deben revisarse.
-- Adopción muy limitada (418 descargas, 2 likes), lo que implica escasa validación comunitaria y pocos reportes de fallos en producción.
-- No se publican variantes cuantizadas oficiales, lo que dificulta el despliegue en hardware de consumo.
-- El modelo está especializado en un conjunto cerrado de cuatro herramientas; no es un tool calling genérico y puede no adaptarse bien a esquemas de herramientas arbitrarios.
-- No se documentan la longitud de contexto efectiva ni el número de tokens de entrenamiento del finetune, lo que limita la evaluación de su robustez en contextos largos.
+- Idiomas limitados a chino e inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas en la model card.
+- Sesgos conocidos: no documentados; al derivar de Qwen3, puede heredar sesgos del modelo base y de sus datos de entrenamiento.
+- La longitud de contexto no se especifica en la información disponible, lo que dificulta planificar despliegues con conversaciones largas.
+- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo.
+- El modelo está especializado en el rol de frontend de agentes de voz; su uso como modelo generalista puede no ser óptimo frente al modelo base.
+- Licencia Apache 2.0 para X-Live Base, pero el modelo Qwen subyacente y otros componentes conservan sus términos upstream; conviene revisarlos para uso comercial.
+- El ejemplo de la model card usa decodificación greedy (`do_sample=False`); no se documentan parámetros de muestreo recomendados.
+- El proyecto depende de archivos auxiliares (`tools.json`, `system_prompt.txt`, `xlive_protocol.json`) que deben usarse junto con los pesos para el funcionamiento previsto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HengtaoWu/X-Live-Base
+- Modelo en Hugging Face: https://huggingface.co/HengtaoWu/X-Live-Base
+- Artículo: https://huggingface.co/papers/2612.14829
+- Página del proyecto: https://hengtaowu.github.io/xlive/
+- Repositorio GitHub: https://github.com/HengtaoWu/xlive
 - ModelScope: https://www.modelscope.cn/models/HengtaoWu/X-Live-Base
-- GitHub: https://github.com/HengtaoWu/xlive
-- X-Live Dual en Hugging Face: https://huggingface.co/HengtaoWu/X-Live-Dual
-- X-Live Dual en ModelScope: https://www.modelscope.cn/models/HengtaoWu/X-Live-Dual
+- Variante X-Live Dual en Hugging Face: https://huggingface.co/HengtaoWu/X-Live-Dual
+- Variante X-Live Dual en ModelScope: https://www.modelscope.cn/models/HengtaoWu/X-Live-Dual
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507

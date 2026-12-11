@@ -2,109 +2,117 @@
 
 ## Resumen
 
-DeTars-PII-v1 es un modelo de detección y anonimización de datos personales (PII) desarrollado por DeTars, orientado a ejecución local en el escritorio del usuario. Se construye como un adaptador LoRA sobre el modelo base fastino/gliner2-privacy-filter-PII-multi y se distribuye como un paquete para el runtime propietario de DeTars (rt6): un codificador ONNX, cabezas en NumPy, tokenizador y un manifiesto de enrutado. No es un checkpoint estándar de Transformers, por lo que no se puede cargar con `AutoModel`.
+DeTars-PII-v1 es un modelo de clasificación de tokens (token classification) especializado en la detección y redacción de información personal identificable (PII). Lo desarrolla DeTars, el equipo detrás de la aplicación de escritorio DeTars, y se distribuye como un adaptador LoRA sobre el modelo base `fastino/gliner2-privacy-filter-PII-multi`, empaquetado principalmente como un bundle ONNX con cabezas NumPy para inferencia en CPU. Resuelve un problema concreto: eliminar nombres, empresas, direcciones, teléfonos, correos, identificadores y números de tarjeta antes de que el texto salga del dispositivo del usuario hacia un modelo en la nube.
 
-El modelo resuelve un problema concreto: identificar nombres, empresas, direcciones, teléfonos, correos, identificadores fiscales, tarjetas bancarias, IPs y claves de API en 27 idiomas antes de que el texto salga hacia un modelo en la nube. Forma parte de la función Auto-Privacy de la aplicación de escritorio DeTars, que sustituye los datos reales por marcadores de posición y los restaura al recibir la respuesta.
+La propuesta diferencial es la ejecución local sin GPU ni llamadas de red, con un pico de memoria de aproximadamente 0,8 GB y un rendimiento de unos 850 caracteres por segundo en una CPU Apple M2. Cubre 27 idiomas con un único encoder compartido y se integra con Presidio, con un servidor MCP y con la librería propia `detars-pii`. Su licencia Apache-2.0 facilita el uso comercial y la auditoría del código.
 
-Su relevancia actual radica en la combinación de cobertura multilingüe amplia (23 lenguas europeas más chino, japonés y coreano), un consumo de memoria bajo (unos 0,8 GB en CPU, sin GPU) y unos resultados de evaluación que el autor sitúa por delante de alternativas como Fastino GLiNER2-PII, NVIDIA GLiNER-PII y OpenAI Privacy Filter en las métricas de fuga y F1 estricto. La licencia Apache 2.0 facilita su integración, aunque el formato de despliegue está atado al runtime de DeTars.
+El modelo se presenta como la versión 3.1 de la familia DeTars-PII y está pensado para el flujo "Auto-Privacy" de la app DeTars: sustituir nombres reales por marcadores de posición antes de enviar una petición y restaurarlos cuando llega la respuesta. La relevancia actual radica en que ofrece una alternativa open source y on-device a los filtros de privacidad propietarios, con métricas de fuga de PII y de sobremascarado publicadas frente a competidores como Fastino, NVIDIA, Urchade y OpenAI Privacy Filter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador ONNX con cabezas NumPy; adaptador LoRA (rango 16) sobre GLiNER2; enrutado por escritura (ruta Han para chino, ruta multilingüe para el resto) |
+| Arquitectura | Encoder tipo GLiNER2 (token classification) con adaptador LoRA; bundle ONNX con cabezas NumPy |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuye como bundle ONNX; no se documentan variantes cuantizadas) |
+| Tipos de cuantizacion | no disponible (se distribuye como bundle ONNX) |
 | Idiomas soportados | 27: en, de, fr, es, it, nl, pt, bg, pl, cs, sv, ro, lt, et, hr, fi, lv, hu, sk, sl, da, el, sr, ja, ko, zh, ru |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (codificador) + cabezas NumPy + tokenizador + manifiesto de enrutado; no es un checkpoint Transformers |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (bundle principal), safetensors (checkpoints GLiNER2), adaptador LoRA sobre el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un enfoque de token-classification basado en GLiNER2, un modelo de reconocimiento de entidades que trabaja con prompts de tipos de entidad. Sobre el modelo base fastino/gliner2-privacy-filter-PII-multi se aplica un adaptador LoRA de rango 16 con umbral de decisión 0,65, entrenado específicamente para lenguas europeas en la release 3.1. La inferencia se organiza en dos rutas que comparten un único codificador: una ruta Han dedicada al chino y una ruta multilingüe para el resto de idiomas. El texto se enruta según su escritura.
+El modelo parte de `fastino/gliner2-privacy-filter-PII-multi` y se distribuye como un adaptador LoRA afinado para la tarea de detección de PII. La inferencia en producción se realiza mediante un encoder ONNX compartido para todos los idiomas más cabezas implementadas en NumPy, lo que permite ejecución en CPU con un pico de memoria de aproximadamente 0,8 GB y sin dependencia de GPU ni de red. El repositorio incluye además checkpoints GLiNER2 en formato safetensors con dos rutas: `multilingual` y `han-address`, esta última ajustada específicamente para direcciones en escrituras han y con un divisor de palabras por carácter (`word_splitter: char`).
 
-El entrenamiento utiliza el dataset ai4privacy/pii-masking-openpii-1.5m. La model card indica que el conjunto de evaluación europeo se mantuvo reservado y congelado antes del entrenamiento y se puntuó una sola vez, y que los resultados provienen de una única semilla de entrenamiento. La release 3.1 introduce el nuevo adaptador multilingüe y, según el autor, reduce las falsas activaciones sobre negativos difíciles de 4/40 a 1/40, baja el sobre-enmascarado en coreano un 31 % y mejora el throughput un 7 % sin cambiar el consumo de memoria. La ruta china es idéntica a la de la versión 3.0.
+El entrenamiento utiliza el dataset `ai4privacy/pii-masking-openpii-1.5m`. La model card no detalla el número exacto de tokens, la composición interna del dataset ni si hubo fases de RLHF o DPO; esos datos figuran como no disponibles. Sí se documenta un proceso de evaluación riguroso con conjuntos retenidos y un test independiente de 600 documentos en 10 idiomas, con etiquetado desde cero por dos LLM de proveedores distintos y congelado antes de puntuar. La innovación técnica destacable es el enrutamiento multiidioma con un único encoder y el diseño orientado a escritorio (ONNX + NumPy, ~850 caracteres/s en Apple M2).
 
 ## Capacidades
 
-- Detección de nombres completos de personas, empresas y organizaciones, direcciones postales con número de portal, teléfonos, correos electrónicos, identificadores gubernamentales, tarjetas y cuentas bancarias, identificadores fiscales y de organización, fechas de nacimiento, direcciones IP y claves de API.
-- Anonimización con marcadores de posición y restauración posterior de los valores originales (flujo de Auto-Privacy).
-- Procesamiento multilingüe en 27 idiomas con un único codificador compartido.
-- Enrutado automático por escritura: ruta Han para chino y ruta multilingüe para el resto.
-- Ejecución local en CPU sin GPU y sin llamadas de red, con un pico de memoria de aproximadamente 0,8 GB.
-- Rendimiento aproximado de 850 caracteres por segundo en una CPU Apple M2.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento; el modelo es exclusivamente de clasificación de tokens para PII.
+- Detección y redacción de PII: nombres, empresas, direcciones, teléfonos, correos electrónicos, identificadores y números de tarjeta.
+- Clasificación de tokens multilingüe en 27 idiomas con un encoder compartido.
+- Ejecución on-device en CPU, sin GPU y sin llamadas de red, con ~0,8 GB de memoria pico.
+- Integración con Presidio mediante `DeTarsRecognizer` para pipelines de análisis y anonimización existentes.
+- Servidor MCP (`detars-pii-mcp`) como herramienta explícita invocable por clientes MCP.
+- Flujo de sustitución y restauración de marcadores de posición (Auto-Privacy): reemplaza entidades por placeholders antes de enviar y las restaura al recibir la respuesta.
+- API Python (`Detector.from_pretrained()`, `detector.redact(text)`) y checkpoints GLiNER2 con API estándar.
+- Capacidad de distinguir documentos señuelo que parecen sensibles pero no contienen datos personales (según el conjunto de test independiente).
+- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión ni audio: es un modelo exclusivamente de token classification.
 
 ## Casos de uso
 
-- Redacción de PII antes de enviar prompts a un LLM en la nube: la aplicación intercepta el texto, sustituye nombres, correos y teléfonos por marcadores y los restaura en la respuesta, de modo que el proveedor del modelo nunca ve los datos reales.
-- Cumplimiento de RGPD en herramientas internas: integración en formularios, chats de soporte o sistemas de tickets para enmascarar datos personales antes de almacenarlos o registrarlos en logs.
-- Procesamiento de documentos en el escritorio: análisis local de contratos, facturas o currículos para extraer y anonimizar identificadores fiscales, cuentas bancarias y direcciones sin subir el documento a un servidor.
-- Saneado de datasets para entrenamiento: eliminación de PII de corpus multilingües antes de compartirlos o publicarlos, aprovechando la cobertura de 27 idiomas.
-- Filtrado de correos y mensajes: detección de direcciones, teléfonos y claves de API en cuerpos de correo antes de reenviarlos o archivarlos en sistemas externos.
-- Protección de registros de atención al cliente: anonimización de conversaciones multi-idioma antes de enviarlas a herramientas de analítica o de control de calidad.
-- Detección de secretos en repositorios y pipelines: identificación de claves de API e IPs en textos generados o registrados por aplicaciones, con ejecución local que evita exponer el contenido a terceros.
+- Redacción previa a la nube en asistentes de escritorio: el modelo sustituye nombres, correos y direcciones por placeholders antes de enviar una petición a un LLM remoto y los restaura al recibir la respuesta, gracias a su ejecución local en CPU y su bajo consumo de memoria (~0,8 GB).
+- Cumplimiento de RGPD en pipelines de datos: integrado con Presidio, permite anonimizar textos de clientes en 23 lenguas europeas antes de almacenarlos o procesarlos, con una tasa de fuga reportada del 1,7 % en el conjunto retenido europeo.
+- Atención al cliente automatizada: filtra PII de tickets y conversaciones multi-turno antes de que se registren en sistemas de terceros, usando el reconocedor de Presidio para etiquetar entidades como `EMAIL_ADDRESS` o `PHONE_NUMBER`.
+- Procesamiento de documentación clínica y de RR. HH.: redacta notas de clínicas y expedientes de recursos humanos (casos incluidos en el test independiente) para compartir datos sin exponer identidades.
+- Anonimización de logs y código: detecta datos personales en logs de aplicaciones y en registros de código antes de enviarlos a herramientas de observabilidad o de soporte.
+- Despliegue en entornos sin conectividad o con requisitos de soberanía del dato: al no requerir red ni GPU, encaja en portátiles, estaciones de trabajo y entornos air-gapped.
+- Integración como herramienta MCP en agentes: un cliente MCP puede invocar `detars-pii-mcp` como paso explícito de saneamiento antes de que el agente procese texto del usuario.
+- Preprocesado para datasets de entrenamiento: limpieza de PII en corpus multilingües antes de reutilizarlos, con soporte para 27 idiomas y un único modelo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card. En las métricas de fuga (leak) y sobre-enmascarado (over-mask) menor es mejor; en F1 estricto mayor es mejor.
+Test independiente con 600 documentos nuevos (10 idiomas × 60, más 100 señuelos), nunca vistos en entrenamiento:
 
-Chino, japonés y coreano:
+| Idioma | F1 estricto DeTars-PII | Mejor F1 estricto alternativo | Ventaja | Fuga DeTars-PII % | Menor fuga alternativa % |
+|---|---:|---:|---:|---:|---:|
+| Chino | 78,9 | 69,8 (OpenAI PF) | +9,1 | 4,4 | 16,7 (Urchade) |
+| Japonés | 75,8 | 63,5 (Urchade) | +12,2 | 4,3 | 16,0 (Urchade) |
+| Coreano | 68,3 | 61,4 (OpenAI PF) | +7,0 | 15,5 | 8,6 (Urchade) |
+| Inglés | 89,7 | 79,8 (OpenAI PF) | +9,9 | 3,5 | 4,6 (Urchade) |
+| Alemán | 90,4 | 86,2 (Urchade) | +4,2 | no disponible | no disponible |
 
-| Metrica | DeTars-PII | Fastino | NVIDIA | Urchade | OpenAI PF |
-|---|---|---|---|---|---|
-| Chino (pii-bench-zh), F1 estricto | 92,1 | 46,1 | 18,6 | 28,2 | 56,2 |
-| Japonés, fuga % / sobre-enmascarado | 7,4 / 25,5 | 34,7 / 94,9 | 33,0 / 100,5 | 33,9 / 131,9 | 12,7 / 39,6 |
-| Coreano, fuga % con sobre-enmascarado equiparado | 8,2 | 9,2 | 13,1 | 46,0 | 14,7 |
+Resultados agregados publicados en la model card:
 
-Lenguas europeas (23 idiomas, 2.300 documentos reservados):
+| Prueba | DeTars-PII | Mejor alternativa open |
+|---|---|---|
+| Test independiente, 10 idiomas (F1 estricto medio) | 86,0 | 77,0 (Urchade) |
+| Test independiente, fuga media | 4,0 % | 7,2 % (Urchade), que además sobremascara 2,5× más texto |
+| 23 lenguas europeas, 2.300 documentos retenidos (F1 estricto) | 91,5 | 68,2 (Fastino) |
+| 23 lenguas europeas, fuga | 1,7 % | 6,0 % (Fastino) |
+| Chino, `wan9yu/pii-bench-zh` (F1 estricto) | 92,1 | 56,2 (OpenAI PF) |
 
-| Metrica | DeTars-PII 3.1 | Fastino | NVIDIA | OpenAI PF |
-|---|---:|---:|---:|---:|
-| Fuga % | 1,69 | 5,97 | 9,91 | 23,41 |
-| F1 estricto % | 91,5 | 68,2 | 55,6 | 67,7 |
-| Sobre-enmascarado por 1.000 | 9,5 | 5,5 | 12,0 | 6,8 |
-
-El autor señala que estos resultados son autoevaluados y reproducibles, con fuentes y hashes SHA256 en `evaluation-sources.json`, y advierte que la mayoría de los conjuntos de prueba son sintéticos o públicos y que los resultados provienen de una única semilla de entrenamiento.
+Rendimiento medido: ~850 caracteres/s en CPU Apple M2 y ~0,8 GB de memoria pico. La model card afirma el menor nivel de fuga y el mayor F1 estricto en los 26 idiomas evaluados, pero no se publican resultados de MMLU, HumanEval ni GSM8K por tratarse de un modelo de token classification.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el pico de memoria en CPU es de aproximadamente 0,8 GB.
-- GPU recomendadas: no aplica; el modelo está diseñado para ejecución en CPU.
-- Cabe en cualquier equipo de consumo: se ejecuta en CPU, con rendimiento medido de unos 850 caracteres por segundo en un Apple M2.
-- Opciones de despliegue: runtime propietario de DeTars (rt6) mediante el paquete `packages/privacy-detector`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que no es un checkpoint Transformers.
-- Latencia y throughput: aproximadamente 850 caracteres por segundo en CPU Apple M2; no se publican cifras para otras plataformas.
+- VRAM estimada: no aplica; la inferencia principal es en CPU con ~0,8 GB de memoria RAM pico.
+- GPU: no requerida. No se documentan requisitos ni aceleraciones por GPU.
+- Cabe en cualquier equipo de consumo: probado en Apple M2; por su huella de memoria, es apto para portátiles y estaciones de trabajo convencionales.
+- Opciones de despliegue: bundle ONNX con cabezas NumPy vía `detars-pii`, integración con Presidio (`detars-pii[presidio]`), servidor MCP (`uvx --from "detars-pii[mcp]" detars-pii-mcp`) y checkpoints GLiNER2 con `gliner2[local]==2.1.0` y `sentencepiece`.
+- Latencia y throughput: ~850 caracteres/s en Apple M2; no se publican cifras para otras plataformas.
+- El `config.json` raíz describe el bundle ONNX, no un checkpoint de Transformers ni de GLiNER2; el contrato de ejecución está en `manifest.json`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| DeTars-PII-v1 | GLiNER2 + LoRA, token-classification | 27 | Apache 2.0 | ONNX + NumPy, runtime propio | F1 estricto 91,5 en 23 lenguas europeas; fuga 1,69 % |
-| Fastino GLiNER2-PII | GLiNER2, token-classification | Multilingüe (no detallado) | no disponible | no disponible | F1 estricto 68,2; fuga 5,97 % en la misma evaluación |
-| NVIDIA GLiNER-PII | GLiNER, token-classification | no disponible | no disponible | no disponible | F1 estricto 55,6; fuga 9,91 % |
-| OpenAI Privacy Filter | Filtro de privacidad | no disponible | no disponible | no disponible | F1 estricto 67,7; fuga 23,41 % |
+| Modelo | Parámetros | Contexto | F1 estricto (test independiente, media) | Fuga media | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DeTars-PII-v1 | no disponible | no disponible | 86,0 | 4,0 % | Apache-2.0 | Hugging Face, ONNX, GLiNER2, Presidio, MCP |
+| Urchade GLiNER multi-PII | no disponible | no disponible | 77,0 | 7,2 % (sobremascara 2,5× más) | no disponible | Hugging Face |
+| Fastino GLiNER2-PII | no disponible | no disponible | 68,2 (en 23 lenguas europeas) | 6,0 % (en 23 lenguas europeas) | no disponible | Hugging Face (modelo base de DeTars-PII) |
+| OpenAI Privacy Filter | no disponible | no disponible | no disponible (mejor en varias lenguas del test) | 21,3 % en el test independiente | no disponible | no disponible |
 
-Los datos de los modelos comparados proceden de la evaluación del autor de DeTars-PII; no se dispone de especificaciones independientes de parámetros, contexto o licencia para las alternativas en la información proporcionada.
+Los datos de la comparativa proceden de la model card del autor; no se dispone de parámetros, contexto ni licencias de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo se distribuye como bundle para el runtime rt6 de DeTars y no como checkpoint Transformers; integrarlo fuera de la aplicación requiere el paquete `privacy-detector` en una revisión compatible con el contrato `detars-pii-v3.1-rt6`.
-- Los benchmarks son autoevaluados por el autor; parte de los conjuntos de prueba son sintéticos o públicos y el material de validación de Ai4Privacy OpenPII pertenece a la misma familia que parte de los datos de entrenamiento, lo que puede inflar los resultados.
-- Los resultados provienen de una única semilla de entrenamiento, por lo que no se documenta la variabilidad entre ejecuciones.
-- El modelo trata nombres de empresas y organizaciones como datos privados, una categoría que otras alternativas no incluyen; esto puede producir un sobre-enmascarado mayor en algunos contextos respecto a definiciones más estrechas de PII.
-- El sobre-enmascarado es superior al de Fastino (9,5 frente a 5,5 por 1.000 caracteres), lo que puede degradar el contexto en textos con muchas mayúsculas o nombres de producto.
-- No se documentan sesgos por idioma, género o procedencia de los nombres; al entrenarse sobre un dataset mayoritariamente sintético, el rendimiento en dominios reales muy específicos (jurídico, médico, técnico) no está validado.
-- No se especifican la longitud de contexto ni los parámetros totales, lo que dificulta estimar el comportamiento con documentos muy largos.
-- La licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime propietario de DeTars puede condicionar la portabilidad y el soporte a largo plazo.
+- El modelo solo realiza token classification: no genera texto, no razona ni responde preguntas; debe combinarse con otro modelo para tareas generativas.
+- Riesgo de fuga residual: incluso en el mejor caso se reporta un 1,7 % de fuga en lenguas europeas y hasta un 15,5 % en coreano en el test independiente; no es un filtro infalible.
+- Riesgo de sobremascarado: puede marcar texto ordinario como PII, lo que degrada la utilidad del texto redactado.
+- Los conjuntos de validación europeo y japonés/coreano provienen de la misma familia de fuentes que parte del entrenamiento, lo que puede inflar los resultados frente al test independiente.
+- No se documentan sesgos por idioma, género o dominio; la cobertura de 27 idiomas no garantiza el mismo rendimiento en todos ellos (el coreano muestra una fuga notablemente superior).
+- El `config.json` raíz no es un checkpoint de Transformers ni de GLiNER2; usarlo con esas librerías directamente no funcionará. Hay que respetar el contrato de `manifest.json` o usar los checkpoints GLiNER2.
+- El checkpoint `han-address` es solo el componente ajustado a direcciones, no la ruta Han completa; la lógica de enrutamiento de producción vive en el paquete `detars-pii`.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las licencias del modelo base y del dataset de entrenamiento antes de redistribuir.
+- No se publican datos de entrenamiento (tokens, composición) ni detalles de alineación, lo que limita la reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DeTars/DeTars-PII-v1
+- Demo Leak Test (Space): https://huggingface.co/spaces/DeTars/DeTars-PII-Compare
 - Aplicación DeTars: https://detars.xyz
+- Código fuente, integraciones y benchmarks: https://github.com/rrmars/detars-pii
 - Modelo base: https://huggingface.co/fastino/gliner2-privacy-filter-PII-multi
 - Dataset de entrenamiento: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
-- Benchmark chino: https://huggingface.co/datasets/wan9yu/pii-bench-zh
-- Documento de evaluación del autor: `EVALUATION.md` en el repositorio del modelo
-- Fuentes de evaluación: `evaluation-sources.json` en el repositorio del modelo
+- Benchmark chino público: https://huggingface.co/datasets/wan9yu/pii-bench-zh
+- Manifiesto de ejecución: https://huggingface.co/DeTars/DeTars-PII-v1/blob/main/manifest.json

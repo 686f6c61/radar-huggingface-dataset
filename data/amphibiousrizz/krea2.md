@@ -2,97 +2,88 @@
 
 ## Resumen
 
-Krea2 es un modelo publicado en Hugging Face por el usuario amphibiousrizz bajo el identificador `amphibiousrizz/Krea2`. La informacion disponible en la ficha del repositorio es muy limitada: no se declara pipeline, licencia, idiomas soportados ni arquitectura, y el autor no ha publicado documentacion tecnica asociada. El repositorio ocupa 21,9 GB y acumula 28 likes y 4 descargas desde su creacion el 13 de septiembre de 2026, con ultima actualizacion el 8 de octubre de 2026.
+Krea2 (identificador `amphibiousrizz/Krea2`) no es un modelo de lenguaje, sino una biblioteca de adaptadores LoRA orientados a la generación de imágenes de personajes sobre Krea 2, un modelo de difusión para texto-a-imagen. El repositorio lo mantiene el usuario de Hugging Face amphibiousrizz y agrupa adaptadores de bajo rango que permiten reproducir con consistencia el rostro y el estilo de actores, músicos, deportistas y personalidades de internet. Cada adaptador se distribuye como archivo `.safetensors` con una palabra de activación (trigger word) y una fuerza recomendada.
 
-El unico tag publico es `region:us`, que en Hugging Face indica la region de almacenamiento del repositorio y no aporta informacion sobre el modelo en si. Esto significa que cualquier evaluacion tecnica seria sobre arquitectura, entrenamiento o capacidades queda fuera del alcance de esta ficha, ya que no existe informacion verificable al respecto.
+La relevancia del proyecto es práctica: resolver el problema de la consistencia de personaje en flujos de generación de imágenes, uno de los puntos débiles de los modelos de difusión base. En lugar de entrenar desde cero, el autor publica LoRAs ligeros que se cargan sobre un checkpoint Krea 2 compatible dentro de ComfyUI, de modo que el usuario puede mantener la identidad visual de un personaje entre generaciones con un coste de entrenamiento ya amortizado.
 
-La relevancia de esta ficha es, por tanto, principalmente documental: sirve como registro de que el modelo existe, de su tamano en disco y de la ausencia de metadatos publicos. Se recomienda a cualquier equipo que considere usarlo que inspeccione directamente el repositorio (nombre de los ficheros de pesos, presencia de `config.json`, plantilla de chat, etc.) antes de tomar decisiones de integracion.
+El repositorio ocupa 25,0 GB, un tamaño coherente con una colección de adaptadores acumulados más que con un único modelo. No se especifican en la información disponible la arquitectura del modelo base, el número de parámetros, la longitud de contexto (no aplica en difusión) ni la licencia. El proyecto registra 64 likes y 4 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo de difusión Krea 2; arquitectura del base no disponible |
+| Parametros totales | no disponible (depende del rango y del número de módulos adaptados de cada LoRA) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de generación de imágenes) |
+| Tipos de cuantizacion | no disponible; los adaptadores se distribuyen en precisión nativa dentro de archivos `.safetensors` |
+| Idiomas soportados | no disponible; las palabras de activación y prompts se usan habitualmente en inglés |
 | Licencia | no disponible |
-| Formato de pesos | no disponible |
-| Tamano del repositorio | 21,9 GB |
-| Pipeline declarado | no disponible |
-| Tags publicos | region:us |
+| Formato de pesos | `.safetensors` (LoRA) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La ficha de Hugging Face no declara arquitectura (transformer, MoE, SSM o hibrida), numero de parametros, volumen de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o RLVR. Tampoco se documenta ninguna innovacion tecnica de atencion o decodificacion.
+Cada entrada de la colección es un adaptador LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base Krea 2 para modificar su comportamiento sin reentrenar los pesos completos. El autor no documenta en la model card el rango utilizado, las capas objetivo (atención, cross-attention, MLP) ni el dataset de imágenes empleado para cada personaje. Tampoco se indica si los adaptadores se entrenaron con regularización, captions automáticos o técnicas de aumento de datos.
 
-El unico dato objetivo relacionado con el despliegue es el tamano del repositorio, 21,9 GB. A modo de estimacion orientativa y no confirmada, ese volumen seria compatible con pesos en precision media (por ejemplo, fp16/bf16) de un modelo de aproximadamente 10 000-11 000 millones de parametros, o con un modelo menor almacenado en varias precisiones y ficheros auxiliares. Esta estimacion es especulativa y no debe tomarse como especificacion del modelo.
+El material disponible tampoco detalla el proceso de curación: número de imágenes por personaje, resolución de entrenamiento, pasos, learning rate ni si hubo validación cruzada entre checkpoints. La model card sí advierte que los resultados varían según el checkpoint base, el flujo de trabajo, el prompt y la fuerza del LoRA, lo que sugiere que los adaptadores se han probado en un conjunto limitado de configuraciones y no se garantiza su compatibilidad con modelos base no relacionados.
 
 ## Capacidades
 
-No disponible. No hay informacion publicada sobre:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de vision, audio u otras modalidades.
-- Tool calling o function calling.
-- Comportamiento agentico o razonamiento multi-paso.
-- Cobertura multilingue.
-- Modos especiales (thinking mode, decodificacion especulativa, etc.).
-
-Se recomienda validar cualquiera de estas capacidades mediante pruebas directas antes de asumir que el modelo las posee.
+- Generación de imágenes de personajes con identidad visual consistente mediante LoRA sobre Krea 2.
+- Reproducción de rasgos faciales y estilo de actores, músicos, deportistas y personalidades de internet incluidas en la colección.
+- Control de intensidad del efecto mediante la fuerza del LoRA, ajustable por prompt y flujo de trabajo.
+- Uso de palabras de activación específicas por personaje para invocar el adaptador.
+- Integración con ComfyUI mediante carga desde el directorio `models/loras`.
+- Exploración visual de la colección a través de un Space de Hugging Face con previsualizaciones, trigger words y fuerzas recomendadas.
+- Compatibilidad declarada con flujos de trabajo Krea 2; no se garantiza con otros modelos base.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento, ya que no es un modelo de lenguaje.
 
 ## Casos de uso
 
-No es posible enumerar casos de uso concretos y realistas sin conocer el tipo de modelo, su licencia y sus capacidades. Cualquier listado seria especulativo. Los unicos escenarios que pueden plantearse de forma generica son:
-
-- Evaluacion interna: descargar el repositorio y determinar el formato real de los pesos y la tarea para la que fue entrenado antes de cualquier integracion.
-- Auditoria de licencia: revisar el repositorio en busca de ficheros `LICENSE`, `README` o modelos de tarjeta que aclaren las condiciones de uso comercial.
-- Analisis de procedencia: comprobar con que modelos o datasets guarda relacion, dado que no hay documentacion de entrenamiento.
-- Pruebas de reproducibilidad: verificar que los ficheros publicados cargan correctamente en las librerias habituales.
-- Investigacion sobre modelos sin documentacion: usar este repositorio como caso de estudio de publicaciones opacas en Hugging Face.
-- Descartado para produccion: sin licencia ni documentacion, no es apto para despliegues comerciales sin un analisis legal previo.
+- Creación de personajes recurrentes en cómic e ilustración: cargar el LoRA del personaje y mantener su rostro entre viñetas usando la misma trigger word y una fuerza estable, lo que reduce el retrabajo manual de corrección de identidad.
+- Previsualización de casting para proyectos audiovisuales: generar variaciones de un actor concreto en distintos vestuarios y escenarios para explorar direcciones de arte antes de rodar.
+- Contenido para redes sociales con personalidades conocidas: producir imágenes estilizadas de músicos o deportistas con fines de entretenimiento, respetando las advertencias de uso responsable de la model card.
+- Prototipado de avatares para videojuegos o experiencias interactivas: usar el LoRA como referencia de consistencia facial mientras se define el pipeline de assets definitivo.
+- Ilustración editorial y fan art: combinar el adaptador con prompts de escena para generar ilustraciones de personajes reconocibles en contextos nuevos.
+- Pruebas de concepto en investigación sobre difusión: estudiar cómo un LoRA de personaje afecta a la fidelidad y a la deriva de identidad en función de la fuerza y del checkpoint base.
+- Flujos de trabajo en ComfyUI para equipos pequeños: integrar los adaptadores en grafos nodales reutilizables que automaticen la carga del LoRA y la inyección de la trigger word.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No existen datos de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion estandar para este modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas de fidelidad de identidad (por ejemplo, similitud facial), FID, CLIP score ni comparaciones numéricas con otros LoRAs de personaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende por completo del numero de parametros y de la precision, datos ambos no publicados.
-- Referencia de disco: el repositorio ocupa 21,9 GB, por lo que se necesita al menos ese espacio libre para la descarga, mas espacio adicional para cache y ficheros temporales.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. Si la estimacion de ~10-11B parametros en fp16 fuese correcta, la inferencia completa no cabria en una GPU de 24 GB sin cuantizacion, pero requeriria una variante GGUF/AWQ/GPTQ que no consta como publicada.
-- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible para los LoRAs en concreto; depende del checkpoint Krea 2 y de la resolución de generación, no del adaptador, que añade una sobrecarga pequeña.
+- GPU recomendadas: no disponible en la información proporcionada; en flujos de difusión comparables se suelen emplear RTX 3090, RTX 4090, A100 o H100 según resolución y batch.
+- Compatibilidad con GPU de consumo: no confirmada; la viabilidad depende del modelo base Krea 2 y de la cuantización de este, no del LoRA.
+- Opciones de despliegue: ComfyUI es el entorno documentado por el autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a difusión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al desconocerse el dominio, el tamano y la licencia del modelo, no es posible identificar alternativas comparables de forma fundamentada.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| amphibiousrizz/Krea2 | Colección de LoRAs de personaje para Krea 2 | no disponible | no aplica | no disponible | Hugging Face, 4 descargas |
+| LoRAs de personaje para Flux | Adaptadores LoRA sobre Flux | no disponible | no aplica | variable según autor | Amplia en Hugging Face y Civitai |
+| LoRAs de personaje para Stable Diffusion XL | Adaptadores LoRA sobre SDXL | no disponible | no aplica | variable según autor | Muy amplia en Hugging Face y Civitai |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| amphibiousrizz/Krea2 | no disponible | no disponible | no disponible | Hugging Face, 4 descargas |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible |
+La comparación cuantitativa con alternativas no está disponible porque la model card no publica métricas ni detalles de entrenamiento que permitan contrastar fidelidad, robustez o coste. La diferencia principal frente a otras colecciones es el modelo base objetivo (Krea 2) y la existencia de un navegador visual propio para consultar trigger words y fuerzas recomendadas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay tarjeta de modelo con arquitectura, datos de entrenamiento ni evaluaciones.
-- Licencia no declarada: sin licencia explicita no se concede permiso de uso, copia ni redistribucion; el uso comercial queda en situacion de incertidumbre legal.
-- Idiomas no declarados: imposible anticipar cobertura linguistica ni calidad en castellano.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni pruebas.
-- Sesgos: no documentados; ningun modelo puede asumirse libre de sesgos sin auditoria.
-- Reputacion del repositorio: 4 descargas y 28 likes indican una adopcion muy limitada, sin senales de validacion por parte de la comunidad.
-- Fecha de creacion posterior a la actual: la ficha indica creacion en septiembre de 2026, lo que puede apuntar a metadatos incorrectos o a un entorno de pruebas; conviene verificar la procedencia.
-- Resultados de la busqueda web: las consultas realizadas no devolvieron informacion tecnica relevante sobre este modelo; los resultados obtenidos no guardan relacion con el repositorio y no se han utilizado como fuente.
-- No apto para produccion sin auditoria previa de pesos, licencia y comportamiento.
+- La licencia no está especificada, por lo que no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de integrarlo en producción.
+- Varios LoRAs representan a personas reales identificables; la model card exige respetar la imagen y la privacidad de esas personas, la legislación aplicable y las políticas de las plataformas donde se publique el contenido.
+- Riesgo de uso engañoso: la propia model card prohíbe emplear las imágenes generadas para hacer creer que son auténticas.
+- Compatibilidad limitada: los adaptadores están pensados para flujos Krea 2 y pueden no funcionar con modelos base no relacionados.
+- Variabilidad de resultados según checkpoint, prompt, fuerza del LoRA y flujo de trabajo; no hay garantía de consistencia entre configuraciones.
+- No se documentan sesgos, dataset de entrenamiento ni procesos de filtrado, lo que dificulta evaluar la representación y los posibles sesgos de los personajes incluidos.
+- Riesgo de alucinación visual: el modelo base puede generar rasgos inventados o deformaciones anatómicas, y el LoRA no corrige esos fallos.
+- El repositorio de 25,0 GB puede implicar descargas pesadas y requisitos de almacenamiento considerables si se quiere la colección completa.
+- Solo 4 descargas registradas: la validación por parte de la comunidad es muy limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/amphibiousrizz/Krea2
-
-No se han encontrado otros enlaces relevantes (papers, blogs, repositorios de codigo o demos) en la busqueda web realizada.
+- Repositorio en Hugging Face: https://huggingface.co/amphibiousrizz/Krea2
+- Archivos del repositorio: https://huggingface.co/amphibiousrizz/Krea2/tree/main
+- Navegador visual de LoRAs (Space): https://huggingface.co/spaces/amphibiousrizz/Browser

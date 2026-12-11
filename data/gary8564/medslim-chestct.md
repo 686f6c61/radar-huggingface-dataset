@@ -2,55 +2,52 @@
 
 ## Resumen
 
-MedSliM (Medical Slice-level Representation Learning with Mamba) es un modelo de extraccion de caracteristicas para imagen medica volumetrica, desarrollado por Chia-Hao Chang, Patrick Wienholt, Daniel Truhn y Dennis Eschweiler. El checkpoint publicado en este repositorio, `MedSliM-chestCT`, esta especializado en tomografia computarizada (CT) de torax y produce representaciones a nivel de volumen a partir de embeddings de cortes (slices) generados por modelos fundacionales 2D medicos congelados. Resuelve el problema de agregar senales heterogeneas de varios modelos fundacionales en una unica representacion volumetrica utilizable en tareas posteriores (clasificacion, recuperacion, segmentacion ligera, etc.) sin necesidad de reentrenar los codificadores 2D.
+MedSliM (Medical Slice-level Representation Learning with Mamba) es un modelo de extracción de características para volúmenes de TC torácica desarrollado por Chia-Hao Chang, Patrick Wienholt, Daniel Truhn y Dennis Eschweiler. En concreto, este repositorio (`gary8564/MedSliM-chestCT`) contiene el codificador de momento (*momentum encoder*) preentrenado sobre el subconjunto de entrenamiento de CT-RATE. A diferencia de un modelo generativo, MedSliM no produce texto: aprende representaciones vectoriales de volúmenes médicos 3D a partir de embeddings de cortes 2D ya calculados por modelos fundacionales médicos congelados.
 
-La arquitectura combina un proyector de caracteristicas heterogeneas a un espacio compartido, un enrutador suave (soft router) que combina adaptativamente subconjuntos de modelos fundacionales, un modelado secuencial de los cortes con Mamba-2 y una agregacion final mediante pooling de atencion multi-cabeza con compuertas. El preentrenamiento es auto-supervisado con MoCo-v3 en espacio de caracteristicas, usando pares contrastivos que contienen los mismos cortes pero distintos subconjuntos de modelos fundacionales.
+La innovación principal reside en su enfoque de agregación: proyecta características heterogéneas de varias fundaciones 2D (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MedImageInsight, Curia, MedDINOv3, FlexiCT-2D) a un espacio compartido, las combina de forma adaptativa mediante un *soft router*, modela la secuencia de cortes con Mamba-2 y agrega el volumen con *gated multi-head attention pooling*. El preentrenamiento usa MoCo-v3 en espacio de características, con vistas positivas que comparten cortes pero usan subconjuntos disjuntos de modelos fundacionales.
 
-El modelo es relevante porque permite reutilizar codificadores 2D medicos ya existentes (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MedImageInsight, Curia, MedDINOv3, FlexiCT-2D) para construir representaciones 3D con un coste computacional muy inferior al de entrenar un transformer volumetrico desde cero. El repositorio ocupa 0,6 GB y se distribuye bajo licencia Apache 2.0.
+Es relevante porque demuestra que se puede obtener una representación volumétrica potente sin entrenar un modelo 3D desde cero: reutiliza fundaciones 2D congeladas y solo entrena el agregador secuencial. Esto reduce drásticamente el coste computacional y permite combinar varios modelos en inferencia, incluso uno excluido del preentrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: proyector de caracteristicas + soft router + Mamba-2 (modelado secuencial de cortes) + pooling de atencion multi-cabeza con compuertas |
+| Arquitectura | Agregador de características con Mamba-2 + soft router + gated multi-head attention pooling (sobre embeddings de fundaciones 2D congeladas) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 128 cortes por volumen (muestreo maximo del eje axial) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de imagen medica, no linguistico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.pth.tar` (PyTorch) + `config.yaml` |
-| Dimension de caracteristicas de entrada | 512, 768, 864, 1024, 1152, 1376 segun modelo fundacional |
-| Dataset de preentrenamiento | CT-RATE (subconjunto de entrenamiento) |
+| Longitud de contexto | hasta 128 cortes axiales por volumen (muestreo del stack completo) |
+| Tipos de cuantizacion | no disponible (checkpoint en `pth.tar`, sin versiones GGUF/ONNX publicadas) |
+| Idiomas soportados | no aplica (modelo de visión médica, sin capacidades lingüísticas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `medslim-chest-ct.pth.tar` (PyTorch) + `config.yaml` |
+| Dimension de caracteristicas de entrada | 512, 768, 864, 1024, 1152, 1376 (segun fundacion 2D) |
 | Tamano del repositorio | 0,6 GB |
-| Framework | PyTorch, `mamba-ssm`, CUDA |
+| Dataset de preentrenamiento | ibrahimhamamci/CT-RATE (subconjunto de entrenamiento) |
 
 ## Arquitectura y entrenamiento
 
-MedSliM opera sobre un cache de caracteristicas: para cada volumen se precalculan embeddings de corte con uno o varios modelos fundacionales 2D congelados (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MedImageInsight, Curia, MedDINOv3, FlexiCT-2D), cada uno con su dimension de salida (768, 1152, 512, 1376, 1024, 768, 768 y 864 respectivamente). El modelo proyecta esas caracteristicas heterogeneas a un espacio compartido, aplica un soft router que pondera subconjuntos de modelos fundacionales de forma adaptativa, modela la secuencia ordenada de cortes con Mamba-2 (state space model) y agrega la secuencia con pooling de atencion multi-cabeza con compuertas para producir un unico vector de volumen.
+MedSliM opera en dos fases. Primero, un conjunto de modelos fundacionales 2D médicos congelados (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MedImageInsight, Curia, MedDINOv3, FlexiCT-2D) procesa cada corte axial y produce un tensor de características por corte, con dimensiones que van de 512 a 1376 según el modelo. Esos embeddings se cachean en ficheros `.safetensors` con forma `[num_slices, feature_dim]`. Después, MedSliM proyecta cada conjunto de características a un espacio compartido, aplica un *soft router* que combina adaptativamente subconjuntos de fundaciones, modela la secuencia ordenada de cortes con Mamba-2 y agrega el volumen completo mediante *gated multi-head attention pooling*.
 
-El preentrenamiento es auto-supervisado con MoCo-v3 en el espacio de caracteristicas: cada par contrastivo contiene los mismos cortes pero dos subconjuntos disjuntos de tres modelos fundacionales, lo que fuerza al modelo a aprender invariancia a la eleccion del codificador 2D. Se entrenó sobre el subconjunto de entrenamiento de CT-RATE, muestreando hasta 128 cortes del eje axial completo por volumen. Una propiedad destacable es que la atencion de cortes aprendida puede agregar caracteristicas de un modelo fundacional no visto durante el preentrenamiento, habilitando inferencia con un solo modelo fundacional, con varios o en modo hibrido. El checkpoint publicado contiene el codificador de momento (momentum encoder) que se usa en evaluacion posterior.
+El preentrenamiento es auto-supervisado con MoCo-v3 en espacio de características: cada par contrastivo contiene los mismos cortes pero emplea dos subconjuntos disjuntos de tres modelos fundacionales, de modo que el modelo aprende invariancia a la elección de fundación. Se muestrean hasta 128 cortes del stack axial completo. Una propiedad destacable es que, en inferencia, los pesos de atención de cortes aprendidos pueden agregar características de una fundación que no participó en el preentrenamiento, habilitando inferencia con una sola fundación, con varias o híbrida. El checkpoint liberado corresponde al codificador de momento, que es el que se usa en evaluación downstream.
 
 ## Capacidades
 
-- Extraccion de caracteristicas a nivel de volumen para CT de torax (pipeline `feature-extraction`).
-- Agregacion de embeddings de corte de multiples modelos fundacionales 2D medicos en una representacion 3D unica.
-- Inferencia con un solo modelo fundacional (single-FM), con varios (multi-FM) o hibrida (hybrid-FM).
-- Generalizacion a codificadores 2D no vistos durante el preentrenamiento mediante la atencion de cortes aprendida.
-- Manejo de secuencias axiales de hasta 128 cortes con modelado secuencial Mamba-2.
-- Produccion de pesos de atencion por corte interpretables (utilizables para analisis de relevancia).
-- No genera texto, no hace tool calling, no soporta agentes ni razonamiento multi-paso: es exclusivamente un extractor de representaciones visuales.
-- No soporta vision general ni audio: el dominio es imagen medica CT.
+- Extracción de representaciones vectoriales a nivel de volumen para TC torácica.
+- Agregación de características de múltiples modelos fundacionales 2D heterogéneos en un único embedding volumétrico.
+- Enrutamiento adaptativo (*soft router*) para ponderar subconjuntos de fundaciones según el volumen de entrada.
+- Modelado de secuencias largas de cortes (hasta 128) mediante Mamba-2, preservando el orden anatómico axial.
+- Inferencia con una sola fundación, con varias o híbrida, incluyendo fundaciones no vistas en preentrenamiento.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: es un extractor de características puro (pipeline `feature-extraction`).
 
 ## Casos de uso
 
-- Recuperacion de casos similares (content-based retrieval): usar el vector de volumen para buscar estudios de CT de torax con patrones radiologicos parecidos en una base de datos hospitalaria, aprovechando que el modelo agrega senales de varios codificadores 2D en un espacio comun.
-- Clasificacion debilmente supervisada de patologias: entrenar un clasificador lineal o MLP ligero sobre los embeddings de volumen para tareas como deteccion de nodulos, derrame pleural o fibrosis, sin reentrenar el backbone.
-- Preentrenamiento de modelos 3D con recursos limitados: reutilizar los codificadores 2D existentes y el cache de caracteristicas para obtener representaciones 3D sin coste de entrenamiento de un transformer volumetrico completo.
-- Analisis de relevancia por corte: explotar los pesos de atencion por corte para identificar que slices contribuyen mas a la representacion, util para inspeccion radiologica o para reducir el numero de cortes procesados en produccion.
-- Aumento de robustez frente a cambios de codificador: si un hospital migra de un modelo fundacional 2D a otro, MedSliM puede agregar caracteristicas del nuevo codificador en modo hibrido sin reentrenar el backbone.
-- Investigacion en representaciones medicas multimodelo: comparar experimentalmente el efecto de distintos codificadores 2D (RAD-DINO, BiomedCLIP, MedSigLIP, etc.) sobre tareas posteriores usando el mismo agregador congelado.
-- Segmentacion o deteccion ligera downstream: usar los embeddings de volumen como entrada a cabezas ligeras para tareas de segmentacion gruesa o localizacion de hallazgos, con menos datos anotados.
+- Búsqueda por similitud de estudios de TC torácica: usar el embedding volumétrico para indexar cohortes y recuperar casos anatómicamente o patológicamente similares, aprovechando que el modelo condensa hasta 128 cortes en un vector fijo.
+- Clasificación downstream de patologías torácicas: entrenar una cabeza lineal o MLP sobre los embeddings congelados de MedSliM para tareas como detección de nódulos o enfermedad pulmonar intersticial, con coste de entrenamiento bajo.
+- Preentrenamiento de modelos 3D ligeros: emplear los embeddings como inicialización o como destilación de un modelo 3D que luego se ajuste con datos propios.
+- Aprendizaje auto-supervisado con múltiples fundaciones: reutilizar el esquema MoCo-v3 en espacio de características para alinear nuevas fundaciones 2D con las existentes sin reentrenar desde cero.
+- Control de calidad y armonización de cohortes: comparar embeddings de volúmenes adquiridos con distintos protocolos para detectar outliers o derivas de dominio.
+- Investigación en representación médica multimodal: usar la capacidad de agregar fundaciones heterogéneas (RAD-DINO, BiomedCLIP, MedSigLIP, etc.) para estudiar qué fundación aporta más información por tipo de hallazgo.
+- Evaluación comparativa de fundaciones 2D: fijar MedSliM como agregador y medir el rendimiento downstream de cada fundación por separado, gracias al soporte de inferencia con una sola fundación.
 
 ## Benchmarks y rendimiento
 
@@ -58,40 +55,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; el checkpoint pesa aproximadamente 0,6 GB, por lo que el modelo en si cabe en GPUs consumer, pero el coste dominante es el precalculo de embeddings de corte con los modelos fundacionales 2D (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MedImageInsight, Curia, MedDINOv3, FlexiCT-2D).
-- GPU recomendadas: no especificadas por el autor. Por el tamano del checkpoint y el uso de Mamba-2 (`mamba-ssm`), se requiere una GPU CUDA; el precalculo de caracteristicas de los codificadores 2D es el paso mas costoso en memoria.
-- Cabe en GPU consumer: probablemente si para el agregador MedSliM, pero el pipeline completo depende de los codificadores 2D y del tamano de lote de cortes.
-- Opciones de despliegue: PyTorch con `mamba-ssm` y CUDA; el repositorio oficial usa `uv` con Python 3.12. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible con precisión; el checkpoint ocupa 0,6 GB, pero el coste real depende de la caché de características y del modelo fundacional 2D usado para generarla.
+- GPU recomendadas: no disponibles de forma explícita. La instalación requiere CUDA y `mamba-ssm`, lo que implica una GPU NVIDIA compatible.
+- Cabe en GPU de consumo: probablemente sí para el agregador MedSliM, pero el pipeline completo exige ejecutar además las fundaciones 2D (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MedImageInsight, Curia, MedDINOv3, FlexiCT-2D), cuyo coste agregado es mayor.
+- Opciones de despliegue: PyTorch nativo con `mamba-ssm`; no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI (no es un modelo generativo).
 - Latencia y throughput: no disponibles.
-- Requisito de almacenamiento: cache de caracteristicas por volumen en `.safetensors` con forma `[num_slices, feature_dim]`, lo que puede ocupar varios MB por estudio segun el codificador usado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MedSliM-chestCT | Agregador de caracteristicas 2D a volumen (Mamba-2 + atencion) | no disponible | Cache de slices de CT | Apache 2.0 | Hugging Face (gary8564/MedSliM-chestCT) |
-| RAD-DINO | Codificador 2D de radiologia (ViT) | no disponible en la informacion | Imagen 2D | no disponible en la informacion | Usado como codificador base por MedSliM |
-| BiomedCLIP | Codificador vision-lenguaje biomedico | no disponible en la informacion | Imagen 2D + texto | no disponible en la informacion | Usado como codificador base por MedSliM |
-| MedSigLIP | Codificador vision-lenguaje medico | no disponible en la informacion | Imagen 2D + texto | no disponible en la informacion | Usado como codificador base por MedSliM |
+| Modelo | Tipo | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MedSliM-chestCT | Agregador Mamba-2 sobre fundaciones 2D | hasta 128 cortes axiales | Apache-2.0 | Hugging Face + GitHub |
+| RAD-DINO | Fundación 2D de radiología | imagen 2D | no disponible en esta ficha | usada como componente |
+| MedSigLIP | Fundación 2D multimodal médica | imagen 2D + texto | no disponible en esta ficha | usada como componente |
+| BiomedCLIP | Fundación 2D biomédica | imagen 2D + texto | no disponible en esta ficha | usada como componente |
 
-No se dispone de datos de rendimiento comparativo entre MedSliM y alternativas volumetricas (por ejemplo, CT-ViT o modelos 3D auto-supervisados) en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre MedSliM y alternativas de representación volumétrica (por ejemplo, modelos 3D entrenados desde cero) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido a CT de torax; el comportamiento fuera de ese tipo de estudio no esta garantizado.
-- Depende criticamente del cohorte, la adquisicion y el codificador 2D congelado usado para construir el cache; cambios en el protocolo de imagen pueden degradar las representaciones.
-- Requiere precalcular los embeddings de corte con modelos fundacionales 2D, lo que anade complejidad de pipeline y coste computacional.
-- Exige que los embeddings de varios codificadores describan los mismos cortes en el mismo orden anatomico; un desalineamiento invalida la agregacion.
-- El checkpoint publicado es el codificador de momento (momentum encoder); usar el codificador online puede dar resultados distintos.
-- Los terminos de uso de CT-RATE y de cada modelo fundacional (RAD-DINO, MedSigLIP, BiomedCLIP, Ark, MedImageInsight, Curia, MedDINOv3, FlexiCT-2D) siguen aplicando y pueden ser mas restrictivos que la licencia Apache 2.0 del checkpoint.
-- No es un modelo generativo ni linguistico: no produce texto, diagnosticos ni informes; cualquier uso clinico requiere validacion externa y supervision profesional.
-- Riesgo de sesgo derivado del dataset CT-RATE y de los codificadores 2D subyacentes (poblacion, equipos, protocolos de adquisicion).
-- No se han publicado benchmarks ni metricas de rendimiento en la informacion disponible, por lo que la evaluacion comparativa queda pendiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto de investigacion reciente (creado en diciembre de 2026) sin validacion comunitaria amplia.
+- Modelo de investigación: el autor indica que está liberado para investigación en TC torácica; su comportamiento depende de la cohorte, la adquisición y el codificador de cortes congelado empleado.
+- No es un modelo generativo: no produce texto ni respuestas; solo extrae embeddings. No debe evaluarse con benchmarks de lenguaje.
+- Dependencia de la caché de características: el rendimiento está condicionado por la calidad y la coherencia de los embeddings 2D precalculados; si varias fundaciones se usan para atención, sus embeddings deben describir los mismos cortes en el mismo orden anatómico.
+- Sesgos potenciales: heredados de las fundaciones 2D y de CT-RATE, que puede no representar poblaciones, equipos o protocolos de adquisición diversos.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de representaciones poco fiables en volúmenes fuera de distribución.
+- Restricciones de licencia: el checkpoint es Apache-2.0, pero los propietarios del dataset CT-RATE y de cada fundación 2D conservan sus propios términos de uso, que deben respetarse.
+- Idiomas: no aplica; el modelo no procesa texto.
+- Requisitos de instalación no triviales: CUDA y `mamba-ssm` deben instalarse correctamente; el repositorio documenta el proceso en su README.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/gary8564/MedSliM-chestCT
-- Codigo fuente: https://github.com/gary8564/MedSliM
-- Dataset de preentrenamiento: https://huggingface.co/datasets/ibrahimhamamci/CT-RATE
-- Paper (preprint citado, sin URL directa en la model card): Chang, Wienholt, Truhn, Eschweiler, "MedSliM: Adaptive Routing of Heterogeneous 2D Foundation Model Features for Volumetric Representation Learning in Medicine", 2026.
+- Repositorio de código: https://github.com/gary8564/MedSliM
+- Dataset CT-RATE: https://huggingface.co/datasets/ibrahimhamamci/CT-RATE
+- Documentación de modelos del repositorio: `docs/models.md`
+- Documentación de datos del repositorio: `docs/data.md`
+- Paper: preprint citado como Chang et al., 2026 (no se proporciona URL directa en la información disponible)

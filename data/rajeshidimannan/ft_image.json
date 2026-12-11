@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "eBay Kleinanzeigen",
-      "url": "https://www.ebay-kleinanzeigen.de/s-autoteile-reifen/51766/c223l1514r10",
-      "snippet": "Hier sollte eine Beschreibung angezeigt werden, diese Seite lässt dies jedoch nicht zu."
-    }
-  ]
+  "sources": []
 }

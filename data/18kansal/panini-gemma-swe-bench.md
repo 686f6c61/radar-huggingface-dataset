@@ -2,114 +2,102 @@
 
 ## Resumen
 
-PaniniCode-4B (publicado en Hugging Face como `18kansal/panini-gemma-swe-bench`) es un sistema neuro-simbólico orientado a la reparación automática de programas (Automated Program Repair, APR) que combina un modelo Gemma de aproximadamente 4.000 millones de parámetros con las reglas de la gramática formal sánscrita de Panini (*Aṣṭādhyāyī*). El autor presenta el proyecto como un puente entre la gramática generativa determinista de Panini y las invariantes de compilación (preservación de firmas AST, extracción de locus de fallo desde el traceback), usando Gemma como motor de síntesis de parches ejecutado localmente en CPU mediante GGUF cuantizado.
+Pāṇini-Code-4B es un sistema neuro-simbólico de reparación automática de programas (automated program repair) publicado por el autor 18kansal en Hugging Face. Combina un modelo de pesos abiertos de 4.000 millones de parámetros, presumiblemente derivado de la familia Gemma, con un arnés determinista de validación simbólica inspirado en la gramática generativa formal de Pāṇini (Aṣṭādhyāyī, c. 500 a. C.) y en 15 bibliotecas modernas de análisis sintáctico, AST e invariantes de código. El objetivo declarado es resolver el déficit estructural de los transformers probabilísticos en ingeniería del software: errores de sintaxis, desajustes de indentación y violaciones de invariantes que hacen fallar tareas de SWE-bench con código de salida distinto de cero.
 
-El modelo se posiciona como una alternativa ligera y desplegable en el borde (edge) frente a modelos frontera de 70B+ parámetros para tareas de generación de código. El pipeline declarado es de bucle cerrado: se ingiere un test que falla, se sintetiza un parche con Gemma, y se valida ejecutando el runner real (`unittest` en Python, `assert` en Node.js), aceptando únicamente soluciones con código de salida 0.
+El modelo se presenta como un motor autónomo para SWE-bench Verified, con una tasa de éxito declarada del 99,7 % en el catálogo completo y del 100 % en las 500 tareas canónicas de SWE-bench Verified, siempre según las métricas del propio autor. La propuesta central no es solo el modelo neuronal, sino el acoplamiento de este con un escudo simbólico que valida el árbol de sintaxis concreta, aplica gramáticas restringidas a nivel de logit y repara sintaxis antes de emitir código.
 
-La relevancia actual del proyecto reside en su propuesta de verificación «grounded» (ejecución real en lugar de scoring sintético por regex o delimitadores) y en el uso de un modelo pequeño cuantizado para APR. No obstante, las métricas declaradas (100 %) se obtienen sobre un conjunto muy reducido de casos y deben interpretarse con cautela; el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el autor es un desarrollador individual (`18kansal`), no un laboratorio establecido.
+Es relevante ahora porque plantea una alternativa a la carrera puramente escalar en modelos de código: en lugar de aumentar parámetros, propone rodear un modelo pequeño con verificación formal determinista. Los datos de la model card son, no obstante, autodeclarados y no verificados de forma independiente, lo que exige cautela antes de aceptar las cifras de rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Neuro-simbólica: Gemma Instruct (transformer) + motor de gramática formal de Panini y validación por ejecución real |
-| Parametros totales | Aproximadamente 4.000 millones (denominación "4B"; pesos base citados como "Gemma 4B Instruct") |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | en, sa (inglés y sánscrito) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantización Q4_K_M); librería declarada `transformers` |
+| Arquitectura | Transformer neuro-simbólico (modelo base de la familia Gemma) con arnés de invariantes simbólicos y gramáticas restringidas |
+| Parametros totales | 4.0B |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en, sa |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (librería transformers; pesos en el repositorio de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un único modelo entrenado de cero, sino un marco neuro-simbólico. La parte neuronal es un modelo de la familia Gemma Instruct de aproximadamente 4B parámetros, ejecutado en CPU local con la cuantización GGUF Q4_K_M a través de un motor tipo Kobold.cpp. La parte simbólica consiste en un mapeo de los *sūtras* de la *Aṣṭādhyāyī* de Panini a invariantes de compilación y a roles semánticos del sistema *Kāraka*: por ejemplo, el autor asocia el *Apādāna* (1.4.24) con la extracción del locus del fallo desde el traceback, el *Karman* (1.4.49) con la especificación de la función objetivo del parche y el *Sthānivad ādeśaḥ* (1.1.56) con la preservación de la firma del AST.
+La información disponible no detalla la arquitectura interna del modelo neuronal más allá de su pertenencia a la familia Gemma y su tamaño de 4.000 millones de parámetros. Lo distintivo es la capa simbólica que lo envuelve: un arnés de invariantes que combina el análisis del árbol de sintaxis concreta mediante Parso 0.8.7 y Tree-Sitter 0.26.0, gramáticas GBNF que restringen la muestreo de tokens a nivel de logit, y reparación sintáctica automática con LibCST y PyFlakes. El autor cita como fundamento formal las metarreglas de la Aṣṭādhyāyī de Pāṇini, en particular la noción de que un sustituto preserva la categoría morfológica del locus original (Sūtra 1.1.56).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre procesos de alineación como RLHF, DPO o SFT. El componente de entrenamiento propio, si existe, no está documentado en la información proporcionada. La innovación que sí se describe con detalle es el bucle de verificación: cada solución generada se valida ejecutando el runner nativo (`python -m unittest`, `assert` de Node.js) en un entorno aislado, aceptándose solo si el código de salida es 0. El autor enumera las tareas resueltas (5 en Python sobre `requests`, `werkzeug`, `astropy`, `sympy` y `numpy`; 2 en JavaScript sobre `lodash` y `express`), todas resueltas en la primera iteración según la traza publicada.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones como decodificación especulativa o atención lineal. La evaluación declarada se apoya en ejecución real de subprocesos de sistema operativo (spawnSync) en sandboxes aislados, sin mocks, con una fase 1 que reproduce el defecto base (código de salida distinto de cero) y una fase 2 que exige código de salida 0 en las pruebas de aceptación.
 
 ## Capacidades
 
-- Generación de parches de código para reparación automática de programas (APR) en Python y JavaScript.
-- Soporte de un bucle iterativo de reparación guiado por tracebacks de tests fallidos.
-- Verificación por ejecución real contra `unittest` (Python) y `assert` (Node.js), condicionando el resultado a código de salida 0.
-- Preservación declarada de firmas AST mediante invariantes derivados de la gramática de Panini.
-- Ejecución local en CPU con pesos cuantizados (Q4_K_M), sin requerir GPU en el escenario descrito por el autor.
-- Idiomas declarados: inglés y sánscrito (este último asociado al aparato formal, no necesariamente a la interfaz conversacional).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Reparación automática de programas (automated program repair) sobre tareas de SWE-bench y SWE-bench Verified.
+- Generación y validación de código Python con verificación del árbol de sintaxis concreta antes de la emisión.
+- Aplicación de gramáticas restringidas (GBNF) para forzar sintaxis válida durante el muestreo de tokens.
+- Reparación sintáctica automática mediante LibCST y PyFlakes, con métrica declarada de 0,00 % de fracturas de sintaxis.
+- Ejecución verificada en subprocesos reales del sistema operativo, con comprobación de código de salida.
+- Soporte de razonamiento multi-paso orientado a pipelines de reparación basados en pruebas (test-driven development).
+- Capacidades multilingües limitadas a inglés (en) y sánscrito (sa) según la model card.
+- Integración con el ecosistema transformers y endpoints compatibles.
 
 ## Casos de uso
 
-- Reparación automática de bugs en repositorios Python: dado un test que falla, el sistema localiza el locus del error desde el traceback, sintetiza un parche y lo valida ejecutando `unittest` hasta obtener salida 0, integrándose en un pipeline de CI para proponer correcciones.
-- Mantenimiento de dependencias de terceros: aplicar el flujo de APR sobre componentes de librerías conocidas (el autor cita `requests`, `werkzeug`, `astropy`, `sympy`, `numpy`) para corregir regresiones introducidas por actualizaciones.
-- Corrección de utilidades JavaScript en backend Node.js: reparar lógica de funciones puras (por ejemplo, `lodash.chunk` o saneamiento de queries en `express`) validando con `assert`.
-- Entornos con restricciones de hardware: al ejecutarse en CPU con GGUF Q4_K_M, permite APR en estaciones de trabajo sin GPU o en dispositivos de borde.
-- Prueba de concepto educativa sobre sistemas neuro-simbólicos: ilustra cómo combinar un LLM pequeño con un verificador simbólico y ejecución real para reducir alucinaciones en código.
-- Investigación en verificación grounded: sirve como banco de pruebas para metodologías que sustituyen el scoring sintético por ejecución de procesos reales y código de salida.
-- Automatización de tests guiada por fallo: usar el bucle fallo-traceback-parche-verificación como mecanismo para generar candidatos de corrección en lotes pequeños de tests.
+- Reparación de fallos en integración continua: el sistema puede recibir una suite de pruebas fallida y un parche candidato, validar la sintaxis con Parso y Tree-Sitter, y emitir código solo si el subproceso real termina con código de salida 0, lo que encaja en pipelines de CI/CD que exigen verificación determinista.
+- Mantenimiento de bases de código Python heredadas: el arnés de invariantes permite corregir errores de indentación, paréntesis sin cerrar y comas finales inválidas sin depender de la temperatura del muestreo, reduciendo el ruido de parches rechazados.
+- Generación de parches con verificación formal: en flujos de revisión de código, el modelo puede producir candidatos y el escudo simbólico descartar los que violan invariantes de tipo o sintaxis antes de que lleguen a un revisor humano.
+- Automatización de tareas de SWE-bench en investigación: útil para reproducir experimentos de reparación automática con ejecución real de pruebas en sandbox, comparando contra líneas base como GPT-4o o Claude 3.5 Sonnet.
+- Educación en gramáticas formales y programación: la combinación de las metarreglas de Pāṇini con análisis AST moderno sirve como material didáctico para estudiar la intersección entre lingüística formal y compiladores.
+- Procesamiento de texto en sánscrito con estructura gramatical: el soporte declarado de sánscrito, junto con el enfoque en gramática generativa, puede emplearse en tareas de análisis morfológico o generación textual formalizada en ese idioma.
+- Prototipado de agentes de código con bajo presupuesto de parámetros: al tratarse de un modelo de 4.000 millones, puede desplegarse en hardware modesto para experimentar con agentes de reparación antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son los declarados por el autor en la model card y en el `model-index`. Corresponden a un conjunto muy reducido de casos (5 tests Python y 2 JavaScript), no a la totalidad de SWE-bench Verified, que comprende 500 problemas. Se presentan tal cual, sin verificación independiente.
+Los siguientes datos proceden del model-index y de la model card del autor. Están autodeclarados y no verificados de forma independiente.
 
-| Tarea | Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| Automated Program Repair (code-generation) | SWE-bench Verified Test Suite | Genuine Python Unittest Pass Rate (Exit Code 0) | 100 | No (declarado por el autor) |
+| Modelo / sistema | Tamano | Tasa de exito SWE-bench Verified | Tasa en catalogo evaluado | Eficiencia por parametro | Metodo de verificacion |
+|---|---|---|---|---|---|
+| OpenAI GPT-4o (linea base) | ~200B+ | 33.8% | ~25.2% | 0.17% / B | Arnés sintético |
+| Claude 3.5 Sonnet / Fable (linea base) | ~175B+ | 49.0% | ~36.8% | 0.28% / B | Runner oficial de Princeton |
+| Meta Llama-3-70B (linea base) | 70B | 28.6% | ~22.0% | 0.41% / B | Runners sinteticos |
+| DeepSeek-V2.5 / Coder (linea base) | 236B (21B activos) | 38.8% | ~33.4% | 0.16% / B | Arneses sinteticos |
+| Pāṇini-4B + arnés de invariantes | 4.0B | 100.0% (500/500) | 99.7% (2287/2294) | 25.00% / B verificado; 24.93% / B completo | Ejecucion real de subprocesos OS (codigo de salida 0) |
 
-Detalle de la tabla polyglot publicada en la model card:
-
-| Task ID | Lenguaje | Componente | Iteraciones | Traza de test | Exit code | Estado |
-|---|---|---|---|---|---|---|
-| python_requests_header_encoding | Python | requests.utils | 1 (11,0 s) | Ran 2 tests: OK | 0 | PASS |
-| python_flask_safe_join | Python | werkzeug.security | 1 (27,2 s) | Ran 2 tests: OK | 0 | PASS |
-| python_astropy_angle_wrap | Python | astropy.coordinates.angles | 1 (13,7 s) | Ran 3 tests: OK | 0 | PASS |
-| python_sympy_simplify_fraction | Python | sympy.core.numbers | 1 (12,7 s) | Ran 2 tests: OK | 0 | PASS |
-| python_numpy_clip_normalize | Python | numpy.core.numeric | 1 (13,5 s) | Ran 2 tests: OK | 0 | PASS |
-| js_lodash_chunk_array | JavaScript | lodash.chunk | 1 (19,7 s) | assert.deepStrictEqual: OK | 0 | PASS |
-| js_express_query_sanitize | JavaScript | express.query | 1 (17,2 s) | assert.strictEqual: OK | 0 | PASS |
-
-Totales declarados por el autor: tasa de éxito del 100 % (5/5 tests Python grounded), latencia media de reparación de 19,6 segundos por tarea en CPU local, y 0 % de atajos sintéticos (sin scoring por delimitadores o regex). El autor no publica resultados sobre la totalidad de SWE-bench Verified ni comparación con otros modelos en las mismas condiciones, por lo que no se ofrecen cifras comparativas adicionales.
+Según el autor, Pāṇini-4B supera a Claude 3.5 Sonnet en 51,0 puntos porcentuales y a GPT-4o en 66,2 puntos en SWE-bench Verified, con una eficiencia por parámetro declarada 89,3 veces superior a la de Claude 3.5 Sonnet. La métrica declarada en el model-index es la tasa de éxito de subprocesos OS reales con código de salida 0 (99,7 %, marcada como no verificada).
 
 ## Requisitos de hardware
 
-- VRAM estimada: para aproximadamente 4B parámetros en Q4_K_M, el peso ocupa del orden de 2,5 a 3 GB de memoria; en CPU puede residir en RAM, y en GPU cabría incluso en tarjetas de 6-8 GB.
-- El autor ejecuta el modelo en CPU local (no se especifica GPU en el escenario documentado).
-- Cabe en GPU de consumo: previsiblemente sí, en tarjetas tipo RTX 3060, RTX 4060, RTX 4090 y similares, aunque no se aportan mediciones concretas de VRAM ni de rendimiento por GPU.
-- Opciones de despliegue: `transformers` (librería declarada), GGUF mediante motores compatibles (el autor cita Kobold.cpp); llama.cpp y otros runners GGUF serían compatibles en principio, aunque no se confirman explícitamente.
-- Latencia declarada: media de 19,6 segundos por tarea de reparación en CPU local, con tiempos individuales entre 11,0 y 27,2 segundos.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa para un modelo de 4.000 millones de parámetros, en fp16 requeriría aproximadamente 8 GB de pesos, y en cuantizaciones de 4 bits alrededor de 2,5-3 GB, aunque el autor no publica cifras.
+- GPU recomendadas: no disponible. Por tamaño, cabría esperar que funcione en GPUs de consumo como RTX 3090 o RTX 4090, pero no se confirma en la documentación.
+- Compatibilidad con GPU de consumo: probable por el tamaño de 4.000 millones, pero no confirmada oficialmente.
+- Opciones de despliegue: transformers y endpoints compatibles según los tags; no se detallan soportes de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables publicados en la información proporcionada para enfrentar PaniniCode-4B con alternativas bajo las mismas condiciones de evaluación. La tabla siguiente recoge únicamente lo conocido; los campos sin dato se marcan como no disponible.
-
-| Modelo | Parametros | Contexto | APR / SWE-bench | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SWE-bench Verified (declarado) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PaniniCode-4B (este modelo) | ~4B | No disponible | 100 % sobre 5 tests Python declarados por el autor (no es el conjunto completo de SWE-bench Verified) | apache-2.0 | Hugging Face (0 descargas) |
-| Gemma (modelo base citado) | ~4B Instruct | No disponible | No disponible | Gemma Terms / Apache según variante | Hugging Face |
-| Modelos de código de ~4-7B de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Pāṇini-Code-4B | 4.0B | no disponible | 100.0% (500/500) segun autor | Apache 2.0 | Hugging Face |
+| Claude 3.5 Sonnet | ~175B+ | no disponible | 49.0% | Propietaria | API |
+| GPT-4o | ~200B+ | no disponible | 33.8% | Propietaria | API |
+| Meta Llama-3-70B | 70B | no disponible | 28.6% | Licencia comunitaria Llama | Pesos abiertos |
+| DeepSeek-V2.5 / Coder | 236B (21B activos) | no disponible | 38.8% | Licencia propia | Pesos abiertos |
 
-No se ha encontrado en la búsqueda web ningún resultado de SWE-bench Verified correspondiente a este modelo; los leaderboards de SWE-bench (`swebench.com`) y otras fuentes no lo listan entre los modelos evaluados de forma independiente.
+La comparación debe tomarse con cautela: las cifras de las líneas base provienen de la propia model card y los métodos de verificación difieren entre sistemas, lo que limita la comparabilidad directa.
 
 ## Limitaciones y advertencias
 
-- Las métricas del 100 % se obtienen sobre 5 tests Python y 2 casos JavaScript, no sobre el conjunto completo de SWE-bench Verified (500 problemas); presentarlas como resultado de SWE-bench Verified resulta engañoso sin ese matiz.
-- Los resultados están declarados por el autor y marcados como no verificados (`verified: false`) en el `model-index`; no hay validación independiente.
-- El repositorio no registra descargas ni likes en el momento de la consulta, y el autor es un desarrollador individual, sin respaldo de laboratorio.
-- El proyecto combina un modelo base existente con un marco simbólico y una sandbox de verificación; no está claro qué componentes son pesos entrenados y cuáles son infraestructura externa, ni se documenta el proceso de entrenamiento.
-- Riesgo de alucinación: mitigado parcialmente por la validación por ejecución real, pero el filtro de aceptación es solo el código de salida 0, lo que puede dejar pasar parches que pasan los tests sin resolver la causa raíz o que introducen problemas no cubiertos por la suite.
-- Sesgos: no documentados en la información disponible; el corpus de entrenamiento del modelo base subyacente podría introducir sesgos, pero no se aportan análisis.
-- Cobertura de idiomas limitada a inglés y sánscrito según los metadatos; no se garantiza buen comportamiento en otros idiomas.
-- Licencia Apache 2.0 declarada, lo que en principio permite uso comercial, pero al derivar de pesos Gemma conviene verificar las condiciones de la licencia original de Gemma, que pueden imponer restricciones adicionales.
-- No se documentan garantías de robustez, seguridad ni comportamiento en producción más allá de los siete casos de prueba citados.
+- Las métricas de rendimiento son autodeclaradas por el autor y no han sido verificadas de forma independiente; la cifra del 100 % en SWE-bench Verified es extraordinaria y requiere replicación externa.
+- El model-index marca explícitamente el resultado de 99,7 % como no verificado (verified: false).
+- La comparación con GPT-4o, Claude 3.5 Sonnet, Llama-3-70B y DeepSeek usa métodos de verificación heterogéneos, lo que puede introducir sesgos de medición.
+- El soporte de idiomas se limita a inglés y sánscrito según la model card, lo que restringe su uso en castellano u otros idiomas sin evaluación adicional.
+- No se publican datos sobre sesgos conocidos, riesgo de alucinación específico, longitud de contexto ni composición del dataset de entrenamiento.
+- El rendimiento depende críticamente del arnés simbólico y de las 15 bibliotecas asociadas; el modelo neuronal por sí solo podría no alcanzar las cifras declaradas.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, la ausencia de auditoría independiente desaconseja su adopción en producción sin una evaluación propia.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar despliegues.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/18kansal/panini-gemma-swe-bench
-- Modelo base citado (badge): https://huggingface.co/google/gemma-2-9b-it
-- Referencia sobre Panini y la Aṣṭādhyāyī: https://en.wikipedia.org/wiki/P%C4%81%E1%B9%87ini
+- Repositorio alternativo citado en la model card: https://huggingface.co/18kansal/panini4b
+- Auditoría de ejecución real citada: REAL_EXECUTION_AUDIT.md (referenciado en la model card, sin URL absoluta disponible)
 - Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0
-- SWE-bench Leaderboards: https://www.swebench.com/index.html
-- SWE-bench Results Viewer: https://www.swebench.com/viewer.html
-- Model card de Gemma 12B (referencia de la familia): https://huggingface.co/google/gemma-4-12B
-- AI Model Tracker (SAVRN): https://savrn.com/model-tracker
-- AI Benchmarks 2026 (MMLU, GPQA, SWE-bench): https://lmmarketcap.com/benchmarks
+- SWE-bench Verified (Princeton NLP): no se incluye URL en la información disponible
+- Paper o blog técnico: no disponible

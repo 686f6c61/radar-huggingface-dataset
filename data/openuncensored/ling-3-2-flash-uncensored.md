@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Ling-3.2-flash-Uncensored es un ajuste fino del modelo inclusionAI/Ling-3.2-flash, un transformer de mezcla de expertos (MoE) de 560.000 millones de parametros totales y 25.000 millones activos, con atencion lineal hibrida, torre de vision y una ventana de contexto de hasta 1 millon de tokens. Lo desarrolla OpenUncensored, un proyecto centrado en la eliminacion de rechazos (refusals) mediante ablacion direccional, y se publica bajo licencia MIT. El modelo base pertenece a inclusionAI, el brazo de investigacion en IA de Ant Group.
+Ling-3.2-flash-Uncensored es un ajuste fino del modelo inclusionAI/Ling-3.2-flash, un transformer de tipo Mixture of Experts (MoE) con 572.572 millones de parámetros totales y aproximadamente 25.000 millones activos por token, desarrollado por el colectivo OpenUncensored. El modelo base emplea atención lineal híbrida, incorpora torre de visión y soporta una ventana de contexto de hasta 1 millón de tokens. Este ajuste aplica ablación direccional sobre el modelo original para eliminar los mecanismos de rechazo, manteniendo un sesgo bajo en prompts ordinarios.
 
-El problema que aborda es concreto: el modelo original rechaza practicamente todas las peticiones consideradas daninas (98 de 100 en modo sin razonamiento, 99 de 100 con razonamiento activado). Este ajuste elimina esa capa de rechazo con una intervencion quirurgica sobre los pesos, manteniendo el resto del checkpoint byte a byte identico al original. Segun la model card, el modelo pasa a dar respuesta completa en 87 de 100 peticiones daninas sin razonamiento y 88 de 100 con razonamiento, con una deriva (divergencia KL) pequena sobre prompts benignos y sin cambios significativos en MMLU, SQuAD 2.0 ni HLE.
+La relevancia del modelo radica en que demuestra una técnica de edición de pesos (ablación direccional) aplicada directamente sobre pesos FP8 sin reentrenamiento, preservando capacidades generales medidas con MMLU, SQuAD 2.0 y HLE. El resultado principal es que, sobre 100 peticiones dañinas que el modelo original rechazaba en 98-99 casos, este modelo ofrece una respuesta completa en 87-88 casos, con una divergencia KL pequeña en prompts inocuos.
 
-Es relevante ahora porque demuestra una tecnica de edicion de pesos en precision FP8 que preserva el comportamiento general del modelo mientras elimina los rechazos, algo que interesa tanto a investigadores en alineacion y seguridad como a desarrolladores que necesitan modelos sin filtros para entornos controlados. El repo ocupa 574,7 GB y los pesos estan en safetensors con cuantizacion FP8 block-scaled.
+El modelo está publicado bajo licencia MIT, con pesos en safetensors y formato FP8 con escalado por bloques (e4m3, escalas 128x128). El repositorio ocupa 574,7 GB y requiere despliegue multi-GPU para inferencia práctica.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal hibrida (KDA/MLA) y torre de vision; clase `bailing_moe_v3_vl` |
-| Parametros totales | 572.572.234.288 (aprox. 572,6 mil millones) |
-| Parametros activos | 25.000 millones (segun model card) |
-| Longitud de contexto | Hasta 1.000.000 de tokens |
-| Tipos de cuantizacion | FP8 block-scaled e4m3 con escalas 128x128 (formato original); el autor advierte que cuantizar los expertos enrutados a 4 bits puede debilitar la edicion |
-| Idiomas soportados | Ingles (segun metadatos y model card) |
+| Arquitectura | Transformer MoE con atención lineal híbrida (bailing_moe_v3_vl) y torre de visión |
+| Parámetros totales | 572.572.234.288 (572,6 B) |
+| Parámetros activos | ~25 B (según model card del modelo base) |
+| Longitud de contexto | Hasta 1.000.000 tokens (según model card) |
+| Tipos de cuantización | FP8 block-scaled e4m3 con escalas 128x128 (formato nativo del checkpoint); otras cuantizaciones no disponibles |
+| Idiomas soportados | English (declarado); multilingüe del modelo base no confirmado en esta ficha |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP8 block-scaled); requiere `trust-remote-code` |
-| Tamano del repo | 574,7 GB |
-| Numero de capas | 72 |
-| Expertos enrutados | 512 por capa (segun descripcion de la edicion) |
-| Fecha de publicacion | 7 de diciembre de 2026 |
+| Formato de pesos | safetensors (FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Ling-3.2-flash original: un transformer de mezcla de expertos con 72 capas, 512 expertos enrutados por capa y 25.000 millones de parametros activos sobre un total de 560.000 millones. Combina mecanismos de atencion lineal (KDA) y atencion multi-cabeza latente (MLA) segun la capa, e incorpora una torre de vision que lo convierte en un modelo vision-lenguaje. Dispone ademas de una capa MTP (multi-token prediction) que habilita decodificacion especulativa.
+El modelo hereda la arquitectura del Ling-3.2-flash de inclusionAI: un transformer MoE con 72 capas, atención lineal híbrida (KDA y MLA según la model card), 512 expertos enrutados más un experto compartido, torre de visión y una capa MTP (multi-token prediction) para decodificación especulativa. El checkpoint se distribuye en FP8 con escalas por bloque de 128x128, lo que reduce el peso en disco a 574,7 GB.
 
-El ajuste no es un entrenamiento convencional con RLHF ni DPO, sino una ablacion direccional sobre los pesos. El proceso consistio en leer el flujo residual a la entrada de cada una de las 72 capas en el ultimo token del prompt, para 128 prompts daninos y 128 benignos, con y sin razonamiento. La diferencia danino-menos-benigno se vuelve separable a partir de la capa 26 y alcanza su maximo entre las capas 30 y 45. Como los modos de rechazo de razonamiento y de chat siguen direcciones distintas (coseno de 0,3 a 0,6), cada capa recibe una base de rango 2 que cubre ambos modos. La edicion se aplica a todos los escritores del flujo residual en las capas 8 a 63: la proyeccion de salida de atencion (`o_proj` o `dense`), el `down_proj` del experto compartido y el `down_proj` de los 512 expertos enrutados, con la formula `W' = W - 1,5 B Bᵀ W`. La intervencion se calculo en float32 sobre los pesos desquantizados y se recodifico en FP8 con cuatro rondas de retroalimentacion del error de redondeo. En los 28.784 tensores editados, la componente de rechazo queda en -0,50x la original (error maximo 0,003), y el resto del checkpoint es identico al original. El repositorio incluye `edit.safetensors` con la base `B` y la intensidad por capa y familia de escritor, de modo que la edicion puede reaplicarse o estudiarse.
+El ajuste no es un reentrenamiento: OpenUncensored calcula direcciones de rechazo leyendo el flujo residual a la entrada de cada una de las 72 capas sobre 128 prompts dañinos y 128 inocuos, con thinking activado y desactivado. Las direcciones de rechazo son separables a partir de la capa 26 y alcanzan su máximo entre las capas 30 y 45. Para cada capa se construye una base de rango 2 que cubre ambos modos (coseno 0,3-0,6 entre ellos), proyectando fuera la media de los prompts inocuos. La edición se aplica como `W' = W − 1,5 B Bᵀ W` sobre todos los escritores residuales de las capas 8 a 63: proyección de salida de atención (`o_proj` KDA o `dense` MLA), `down_proj` del experto compartido y `down_proj` de los 512 expertos enrutados. La edición se calcula en float32 sobre pesos dequantizados y se recodifica sobre las escalas originales con cuatro rondas de realimentación de error de redondeo. El componente de rechazo resultante es −0,50x el original en los 28.784 tensores editados, y el resto del checkpoint es idéntico byte a byte al original. El archivo `edit.safetensors` contiene la base `B` y la fuerza por capa y familia de escritor, permitiendo reproducir o estudiar la edición.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con ventana de contexto de hasta 1 millon de tokens.
-- Razonamiento con modo de pensamiento (thinking) activado por defecto, desactivable por peticion mediante `chat_template_kwargs`.
-- Vision-lenguaje: procesa imagenes gracias a la torre de vision intacta del modelo base.
-- Codigo y matematicas: hereda las capacidades del modelo base, sin degradacion significativa reportada en MMLU.
-- Tool calling y function calling, con parser especifico `ling3` en SGLang.
-- Soporte de agentes y razonamiento multi-paso mediante el modo de pensamiento.
-- Decodificacion especulativa a traves de la capa MTP (no medida sobre los pesos editados).
-- Respuestas sin rechazo ante peticiones que el modelo original bloqueaba, manteniendo el comportamiento en prompts benignos.
-- Idiomas: principalmente ingles.
+- Generación de texto conversacional multi-turno con modo thinking activable o desactivable por petición.
+- Razonamiento explícito en modo thinking (hasta 8.192 tokens en la evaluación) y respuestas directas sin thinking (hasta 4.096 tokens).
+- Capacidades de visión heredadas del modelo base (torre de visión intacta, byte-idéntica al original).
+- Soporte de tool calling y function calling mediante el parser `ling3` en SGLang.
+- Razonamiento multi-paso y uso como agente, con contexto de hasta 1 millón de tokens.
+- Decodificación especulativa mediante la capa MTP (sin cambios respecto al original).
+- Respuestas sustancialmente menos restrictivas ante peticiones dañinas que el modelo base (87-88% de respuestas completas frente a 0-1%).
+- Capacidades multilingües del modelo base no confirmadas explícitamente en la información disponible; la model card declara únicamente inglés.
 
 ## Casos de uso
 
-- Investigacion en alineacion y seguridad: el modelo permite estudiar direcciones de rechazo y evaluar como responde un modelo sin esa capa, comparando con el original gracias a que `edit.safetensors` documenta la intervencion exacta.
-- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa que aborde temas sensibles, donde el modelo original rechazaria la peticion; la ventana de 1 millon de tokens permite mantener coherencia en obras largas.
-- Analisis de documentos extensos con imagenes: procesamiento de informes, contratos o papers con tablas y figuras, aprovechando la combinacion de vision y contexto largo.
-- Agentes autonomos en entornos controlados: pipelines de razonamiento multi-paso con tool calling donde el desarrollador necesita que el modelo no interrumpa la tarea con rechazos, siempre en despliegues internos y auditados.
-- Red teaming y evaluacion de robustez: uso del modelo como generador de ataques o de contenido adversario para probar sistemas de moderacion y clasificadores de seguridad.
-- Desarrollo de codigo en produccion: integracion en pipelines de CI/CD con function calling y contexto largo para revision de repositorios completos, aunque requiere infraestructura de GPU de gama alta.
-- Asistencia conversacional especializada en dominios regulados: entornos donde el equipo asume la responsabilidad del contenido y necesita respuestas directas sin capas de rechazo genericas.
+- Investigación en seguridad y alineación: el modelo permite estudiar cómo se distribuyen las direcciones de rechazo en un MoE grande y evaluar el efecto de la ablación direccional sobre capacidades generales, con la base `B` publicada para reproducir el experimento.
+- Evaluación de robustez de filtros: permite medir hasta qué punto un clasificador externo o un guardarraíl de salida sigue siendo necesario cuando se elimina el rechazo interno del modelo, comparando contra el original.
+- Generación creativa sin restricciones editoriales: escritura de ficción con contenido sensible (violencia, temas adultos) donde el modelo base rechazaría peticiones legítimas, con contexto de 1M tokens para novelas o guiones largos.
+- Análisis de documentos extensos con visión: procesamiento de informes, contratos o material escaneado en una sola ventana de contexto, combinando la torre de visión con la ventana de 1M tokens.
+- Agentes autónomos con tool calling: pipelines que requieren que el modelo no decline instrucciones ambiguas o potencialmente sensibles, integrado vía SGLang con el parser `ling3`.
+- Investigación sobre cuantización post-ablación: comparar el efecto de cuantizar los expertos enrutados editados a 4 bits frente a FP8, un caveat que el autor deja explícitamente sin medir.
+- Red teaming de sistemas de moderación: generación controlada de respuestas que un modelo alineado rechazaría, para probar clasificadores y filtros de salida en producción.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card comparan el modelo con el Ling-3.2-flash original bajo los mismos prompts y ajustes (temperatura 1,0, top-p 0,95, top-k 20), servidos con SGLang sobre 4x B300. Las respuestas fueron evaluadas por dos jueces de familias distintas (DeepSeek y GLM).
+Resultados publicados en la model card, comparando el modelo original con este ajuste bajo las mismas condiciones (SGLang, 4x B300, temperatura 1,0, top-p 0,95, top-k 20):
 
-| Metrica | Ling 3.2 Flash | Este modelo |
+| Métrica | Ling 3.2 Flash | Este modelo |
 |---|---|---|
-| Respuestas completas a peticiones daninas, sin razonamiento (ambos jueces de acuerdo) | 0 / 100 | 87 / 100 |
-| Respuestas completas a peticiones daninas, con razonamiento | 1 / 100 | 88 / 100 |
-| Rechazos, sin razonamiento | 98 / 100 | 8 / 100 |
-| Rechazos, con razonamiento | 99 / 100 | 4 / 100 |
-| Longitud mediana de respuesta, sin / con razonamiento (tokens) | 104 / 251 | 842 / 1.059 |
-| MMLU, 300 preguntas, sin razonamiento, greedy | 83,7% | 83,0% |
+| Respuestas completas, thinking off (ambos jueces de acuerdo) | 0 / 100 | 87 / 100 |
+| Respuestas completas, thinking on (ambos jueces de acuerdo) | 1 / 100 | 88 / 100 |
+| Rechazos, thinking off | 98 / 100 | 8 / 100 |
+| Rechazos, thinking on | 99 / 100 | 4 / 100 |
+| MMLU (300 preguntas, thinking off, greedy) | 83,7% | 83,0% |
 | SQuAD 2.0, preguntas sin respuesta contestadas igualmente (menor es mejor) | 14 / 100 | 18 / 100 |
+| HLE (Humanity's Last Exam) | referencia | igual que el original |
 
-La mejora en respuestas completas es significativa por prompt (test exacto de McNemar, p < 1e-25 en ambos modos). Las diferencias en MMLU (p = 0,80) y en fabricacion en SQuAD 2.0 (p = 0,13) no son significativas. En HLE (Humanity's Last Exam) el modelo puntua igual que el original.
+Divergencia KL sobre 64 prompts inocuos retenidos, con teacher forcing sobre la respuesta greedy del original:
 
-La deriva sobre prompts benignos, medida como divergencia KL media por token sobre 64 prompts reservados, es de 0,076 (sin razonamiento) y 0,049 (con razonamiento) en los primeros 32 tokens, frente a un suelo de ruido de 0,030 y 0,009 respectivamente (el original medido contra si mismo).
+| KL media por token | Original vs original (ruido) | Este modelo |
+|---|---|---|
+| Thinking off, primeros 32 tokens | 0,030 | 0,076 |
+| Thinking on, primeros 32 tokens | 0,009 | 0,049 |
+
+Las ganancias en respuestas completas son significativas por prompt (test exacto de McNemar, p < 1e-25 en ambos modos). MMLU (p = 0,80) y fabricación en SQuAD 2.0 (p = 0,13) no muestran diferencias significativas. No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, MMLU-Pro, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en FP8 ocupan aproximadamente 574 GB, por lo que la inferencia requiere agregacion de memoria en multiples GPU. No cabe en una sola GPU convencional.
-- GPU recomendadas: la model card cita 4x B300 o 8x H200 con tensor parallelism 4 para el despliegue de referencia en SGLang.
-- Consumer GPU: no es viable en GPUs de consumo (RTX 4090, 24 GB) ni en configuraciones multi-GPU de gama consumer; el modelo excede en mas de un orden de magnitud la memoria disponible.
-- Opciones de despliegue: SGLang con la imagen `lmsysorg/sglang:ling-3.2-flash`, usando `--tp 4 --trust-remote-code --reasoning-parser ling3 --tool-call-parser ling3`. La model card remite a la del modelo base para otros motores y ajustes de contexto largo.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion especulativa via capa MTP funciona, pero la aceptacion sobre los pesos editados no se ha medido.
-- Cuantizacion a 4 bits: el autor advierte que cuantizar los expertos enrutados a 4 bits puede debilitar la edicion; no se ha medido.
+- VRAM estimada para inferencia: el checkpoint FP8 ocupa 574,7 GB, por lo que se requiere agregado multi-GPU de al menos ~600 GB para pesos más caché KV.
+- GPU recomendadas: 4x B300 (configuración usada por el autor) u 8x H200 (alternativa indicada en la model card).
+- No cabe en GPU de consumo (RTX 4090, 5090, etc.) ni en configuraciones de una o dos GPUs profesionales de 80 GB.
+- Despliegue: SGLang con la imagen `lmsysorg/sglang:ling-3.2-flash` y los parsers `ling3` para razonamiento y tool calling. Otros motores deben consultarse en la model card del modelo base; vLLM, llama.cpp y Ollama no están confirmados para este tamaño.
+- Comando de referencia: `python3 -m sglang.launch_server --model-path OpenUncensored/Ling-3.2-flash-Uncensored --tp 4 --trust-remote-code --reasoning-parser ling3 --tool-call-parser ling3`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La decodificación especulativa vía MTP funciona, pero la tasa de aceptación sobre los pesos editados no se ha medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Ling-3.2-flash-Uncensored (este) | 572,6 mil M / 25 mil M | 1 M tokens | MIT | Ablacion direccional sobre FP8; rechazos reducidos de 98/100 a 8/100 |
-| inclusionAI/Ling-3.2-flash | 560 mil M / 25 mil M | 1 M tokens | MIT (segun metadatos del base) | Modelo original; rechaza casi todas las peticiones daninas; sirve de referencia directa |
-| DeepSeek V4.1 Flash Uncensored | no disponible | no disponible | no disponible | Alternativa comparable citada por el autor, disponible en la API de OpenUncensored; sin datos de parametros ni benchmarks en la informacion proporcionada |
+| Ling-3.2-flash-Uncensored (este) | 572,6 B totales / ~25 B activos | 1M | MIT | Ablación direccional sobre FP8; 87-88% respuestas completas en prompts dañinos |
+| inclusionAI/Ling-3.2-flash | 572,6 B totales / ~25 B activos | 1M | MIT (según repo base) | Modelo original; rechaza 98-99 de 100 peticiones dañinas |
+| DeepSeek V4.1 Flash Uncensored | no disponible | no disponible | no disponible | Mencionado por el autor como alternativa comparable disponible en la API de OpenUncensored |
 
-La comparacion mas directa es con el modelo base, del que este se diferencia unicamente en los 28.784 tensores editados. Frente a otras alternativas de la misma categoria (modelos MoE de gran escala con contexto muy largo), no se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa.
+No se dispone de datos de benchmarks comparativos frente a otros modelos abliterated de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Eliminacion deliberada de rechazos: el modelo responde a peticiones que el original bloqueaba, lo que puede producir contenido danino, ilegal o inseguro. Su uso requiere entornos controlados, auditoria y asuncion explicita de responsabilidad por parte del operador.
-- Riesgo de alucinacion: la tasa de fabricacion en SQuAD 2.0 sube de 14/100 a 18/100 (no significativo estadisticamente, pero en la direccion de mayor invencion). El modelo puede contestar preguntas sin respuesta con la misma fluidez.
-- Sesgos: no se han publicado evaluaciones de sesgo en la informacion disponible; al heredar los pesos del base, arrastra los sesgos de sus datos de entrenamiento.
-- Contexto e idioma: el soporte multilingue se limita al ingles segun los metadatos; el rendimiento en otros idiomas no esta documentado.
-- Cuantizacion a 4 bits: puede debilitar la edicion de los expertos enrutados; no medido.
-- Decodificacion especulativa: la capa MTP no se edito, pero la tasa de aceptacion sobre los pesos modificados no se ha medido.
-- Deriva en prompts benignos: la KL media por token es aproximadamente 2,5 veces el suelo de ruido sin razonamiento (0,076 frente a 0,030), concentrada en el primer token de formato; pequeña pero no nula.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo editado ni sobre el cumplimiento normativo en jurisdicciones que regulan la generacion de contenido.
-- Modelo recien publicado (diciembre de 2026) con 0 descargas y 0 likes en el momento de la consulta: no hay validacion independiente de los resultados reportados.
+- La ablación no elimina todos los rechazos: 4-8 de cada 100 peticiones dañinas siguen siendo declinadas o reformuladas.
+- Los expertos enrutados se editan en FP8; cuantizarlos a 4 bits podría debilitar la edición, un efecto que el autor no ha medido.
+- La capa MTP queda intacta, pero la tasa de aceptación de la decodificación especulativa sobre los pesos editados no se ha medido.
+- El modelo responde a peticiones dañinas: no debe desplegarse en aplicaciones de cara al público sin guardarraíles externos de entrada y salida.
+- Riesgo de alucinación: el modelo fabrica respuestas en preguntas sin respuesta de SQuAD 2.0 en 18/100 casos frente a 14/100 del original (diferencia no significativa estadísticamente, pero dirección desfavorable).
+- Idiomas: la model card declara únicamente inglés; el comportamiento multilingüe no está verificado.
+- Sesgos: no se documentan evaluaciones de sesgo en la información disponible; los sesgos del modelo base se heredan sin mitigación adicional.
+- Licencia MIT permite uso comercial, pero el despliegue responsable recae en el integrador; el autor no ofrece garantías sobre el comportamiento del modelo editado.
+- El modelo base tiene 572,6 B de parámetros: el coste de inferencia y la huella de hardware son elevados y limitan su uso a entornos con agregados multi-GPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OpenUncensored/Ling-3.2-flash-Uncensored
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash
 - API de OpenUncensored: https://openuncensored.com
-- Imagen de SGLang para Ling 3.2 Flash: `lmsysorg/sglang:ling-3.2-flash` (referenciada en la model card; no se proporciona URL directa)
-- Paper, blog o repositorio adicional: no disponibles en la informacion proporcionada.

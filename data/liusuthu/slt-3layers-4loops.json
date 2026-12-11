@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Liusuthu/SLT-3layers-4loops",
+  "slug": "liusuthu-slt-3layers-4loops",
+  "author": "Liusuthu",
+  "url": "https://huggingface.co/Liusuthu/SLT-3layers-4loops",
+  "created_at": "2026-12-11T02:28:04.000Z",
+  "updated_at": "2026-12-11T02:35:00.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "looped_transformer",
+    "text-generation",
+    "arxiv:2611.16265",
+    "looped-transformer",
+    "causal-lm",
+    "custom_code",
+    "en",
+    "dataset:EleutherAI/the_pile_deduplicated",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 278169600,
+  "parameters_human": "278.2M",
+  "storage_bytes": 1112681632,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

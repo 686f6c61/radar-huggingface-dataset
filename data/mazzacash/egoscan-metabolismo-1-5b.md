@@ -2,34 +2,49 @@
 
 ## Resumen
 
-El modelo `mazzacash/egoscan-metabolismo-1.5b` es un modelo publicado en Hugging Face por el usuario mazzacash bajo licencia Apache 2.0. El nombre sugiere una posible relacion con el analisis de metabolismo o composicion corporal, aunque no existe informacion tecnica en la model card que permita confirmarlo. El repositorio no contiene descripcion alguna del modelo mas alla de la licencia, no se han publicado pesos, arquitectura ni documentacion tecnica.
+Egoscan-metabolismo-1.5b es un modelo de lenguaje conversacional publicado por el usuario mazzacash en Hugging Face. Se distribuye principalmente en formato GGUF, lo que lo orienta a inferencia local con llama.cpp y herramientas compatibles, y cuenta con 1.543.714.304 parámetros según los pesos en safetensors del repositorio. El nombre sugiere una especialización temática en metabolismo, aunque la model card no documenta el proceso de entrenamiento ni el corpus utilizado.
 
-Este modelo es relevante unicamente como caso de estudio de publicaciones sin documentacion: registra cero descargas y cero likes, y su model card esta vacia. Cualquier evaluacion tecnica seria imposible sin informacion adicional sobre arquitectura, pesos o tareas soportadas.
+La información pública disponible es muy escasa: la model card se limita a la declaración de licencia Apache 2.0, sin datos sobre arquitectura, contexto, idiomas o benchmarks. El repositorio tiene 2,0 GB y apenas 20 descargas, lo que indica un proyecto de nicho y sin validación comunitaria significativa.
+
+Por su tamaño y licencia permisiva, el modelo es relevante únicamente como base experimental para despliegue local en hardware de consumo, no como alternativa validada a modelos de referencia. Cualquier evaluación de calidad debe realizarse por cuenta del usuario antes de considerarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere 1.5B, no confirmado) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (presumiblemente transformer decoder-only, sin confirmar) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (no hay indicios de MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | GGUF (el repositorio incluye pesos en formato GGUF); niveles concretos no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF y safetensors (tamano del repo: 2,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo, el dataset de entrenamiento, el numero de tokens procesados ni las tecnicas de alineacion empleadas (RLHF, DPO, etc.). La model card no contiene ninguna seccion tecnica. El unico dato disponible es la licencia Apache 2.0, que permite uso comercial y modificacion con atribucion, pero no hay evidencias de que los pesos esten publicados.
+No se ha publicado información sobre la arquitectura interna del modelo. Por el número de parámetros (aproximadamente 1,5 mil millones) y el tag `conversational`, es plausible que se trate de un transformer decoder-only ajustado para diálogo, pero no hay confirmación en la model card. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+
+El único dato técnico verificable es el recuento de parámetros en safetensors y la presencia de pesos GGUF, lo que sugiere que el autor preparó el modelo para inferencia cuantizada en CPU o GPU de gama baja. No hay información sobre innovaciones técnicas, tokenizador, vocabulario o estrategias de atención.
 
 ## Capacidades
 
-No se ha publicado ninguna informacion sobre capacidades del modelo. No se puede confirmar si es un modelo de lenguaje, un modelo multimodal, un clasificador o cualquier otra arquitectura. Tampoco se conocen capacidades de generacion de texto, razonamiento, codigo, vision, tool calling o agentes.
+- Generación de texto conversacional: el tag `conversational` indica un ajuste orientado a diálogo multi-turno, sin detalles sobre calidad o formato de prompt.
+- Especialización temática probable en metabolismo, inferida únicamente del nombre del modelo; no confirmada por la model card.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere que puede desplegarse mediante infraestructura de inferencia compatible con la API de Hugging Face.
+- Tool calling y function calling: no disponible.
+- Razonamiento multi-paso y uso como agente: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-No se pueden describir casos de uso concretos debido a la ausencia total de informacion sobre el modelo. Cualquier aplicacion practica seria especulativa. Se recomienda contactar con el autor o esperar a que se publique documentacion tecnica antes de considerar su uso en cualquier escenario.
+- Prototipado local de asistentes conversacionales: al ser un modelo de 1,5B en GGUF, puede ejecutarse en un portátil para validar flujos de diálogo antes de migrar a un modelo mayor.
+- Experimentación académica sobre dominio sanitario: el nombre sugiere uso en consultas relacionadas con metabolismo, pero requiere evaluación previa con un conjunto de validación propio.
+- Despliegue en entornos con recursos limitados: su tamaño permite inferencia en CPU o en GPU de consumo, útil para demos offline.
+- Base para fine-tuning específico: la licencia Apache 2.0 permite adaptarlo con datasets propios de nutrición o endocrinología.
+- Generación de texto asistida en aplicaciones de escritorio: integrable mediante llama.cpp u Ollama para tareas de redacción breve.
+- Evaluación comparativa de modelos pequeños: sirve como punto de referencia en pruebas internas de latencia y calidad frente a otros modelos de 1-2B.
 
 ## Benchmarks y rendimiento
 
@@ -37,23 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de informacion sobre requisitos de hardware. Al no conocerse la arquitectura ni el tamano real del modelo, no es posible estimar VRAM, GPUs compatibles, opciones de despliegue ni latencia. El nombre sugiere 1.5 mil millones de parametros, lo que en un modelo denso podria caber en GPUs consumer de 8-12 GB con cuantizacion, pero esto es una especulacion sin base tecnica confirmada.
+- VRAM estimada: aproximadamente 1 GB en cuantización de 4 bits, unos 2 GB en 8 bits y alrededor de 3 GB en FP16 para los 1,54B parámetros.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; RTX 3060, RTX 4060, RTX 4090 y A100 son suficientes, aunque las de gama alta estarán infrautilizadas.
+- GPU de consumo: sí, cabe holgadamente en GTX 1650, RTX 3050 y superiores.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con la API de Hugging Face por el tag `endpoints_compatible`; vLLM y TGI no están confirmados para este formato.
+- Latencia y throughput: no disponibles; en un modelo de este tamaño se espera un throughput alto en GPU de consumo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe informacion suficiente para identificar la categoria del modelo ni compararlo con alternativas de tamano o tarea similar. Los resultados de busqueda web relacionados con modelos de 1.5B (Security-SLM-1.5B, VibeThinker-1.5B, Qwen2.5-Coder-1.5B) no tienen ninguna conexion verificable con este repositorio.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| egoscan-metabolismo-1.5b | 1,54B | no disponible | Apache 2.0 | Hugging Face, GGUF y safetensors |
+| Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens | Apache 2.0 | Hugging Face, múltiples formatos |
+| SmolLM2-1.7B-Instruct | 1,7B | 8.192 tokens | Apache 2.0 | Hugging Face, GGUF y safetensors |
+| Llama-3.2-1B-Instruct | 1,24B | 131.072 tokens | Llama 3.2 Community License | Hugging Face, GGUF y safetensors |
+
+La comparación se limita a parámetros, contexto y licencia: no hay datos de rendimiento del modelo de mazzacash que permitan contrastar calidad frente a estas alternativas, que sí cuentan con evaluaciones públicas.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene model card, documentacion tecnica ni pesos publicados, lo que impide su uso o evaluacion.
-- No se puede confirmar la existencia real de los pesos del modelo.
-- El nombre del modelo sugiere una posible aplicacion en el ambito de metabolismo o composicion corporal, pero no hay evidencia que lo respalde.
-- La licencia Apache 2.0 permite uso comercial, pero sin pesos o documentacion la licencia es irrelevante en la practica.
-- No se recomienda su uso en produccion hasta que el autor publique informacion tecnica completa.
-- Se desconocen sesgos, riesgos de alucinacion o limitaciones de idioma.
+- Ausencia total de documentación sobre entrenamiento, datos y evaluación; no es posible estimar sesgos ni fiabilidad.
+- Riesgo elevado de alucinación en dominio sanitario, especialmente si se usa para consultas de metabolismo sin validación profesional.
+- Contexto e idiomas desconocidos; no se puede garantizar un rendimiento aceptable en castellano.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario asume toda la responsabilidad sobre la calidad y seguridad de las respuestas.
+- Proyecto con 20 descargas y sin likes: no hay evidencia de uso comunitario ni de mantenimiento activo.
+- No debe emplearse en producción sin una evaluación propia con datos representativos del caso de uso.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mazzacash/egoscan-metabolismo-1.5b
-
-No se han encontrado papers, blogs, repositorios de codigo o demos asociados a este modelo.
+- Modelo en Hugging Face: https://huggingface.co/mazzacash/egoscan-metabolismo-1.5b

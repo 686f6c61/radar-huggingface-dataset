@@ -2,79 +2,95 @@
 
 ## Resumen
 
-`dehanns/whisper-small-lora-codeswitch` es un adaptador LoRA (Low-Rank Adaptation) diseñado para especializar el modelo de reconocimiento de voz `openai/whisper-small`. El nombre del repositorio sugiere que el adaptador está orientado al cambio de código lingüístico (codeswitching), es decir, a transcribir audio que alterna entre dos o más idiomas dentro de una misma conversación. Sin embargo, la model card publicada por el autor no contiene ninguna información concreta sobre el entrenamiento, los datos utilizados, el rendimiento o las lenguas cubiertas.
+Whisper-small-lora-codeswitch es un adaptador LoRA de rango 16 entrenado sobre el modelo base openai/whisper-small para reconocimiento automatico del habla (ASR) en escenarios de cambio de codigo (code-switching) entre singales y ingles. Lo desarrolla el usuario dehanns y se distribuye como un adaptador independiente PEFT, no como un modelo completo: los pesos del modelo base permanecen congelados y el adaptador se carga encima de openai/whisper-small en tiempo de inferencia. El repositorio ocupa aproximadamente 0,1 GB y contiene unicamente los pesos del adaptador en formato safetensors.
 
-El repositorio fue creado en septiembre de 2026 y no registra descargas ni valoraciones. El tamaño del repositorio es de 0.0 GB, lo que indica que el adaptador es muy ligero, como es habitual en los adaptadores LoRA. La librería declarada es `peft` (Parameter-Efficient Fine-Tuning), y el formato de pesos es `safetensors`. No se especifica licencia, idiomas soportados ni ningún otro detalle técnico.
+El modelo aborda un problema concreto: la transcripcion de audio en el que los hablantes alternan entre singales e ingles dentro de una misma intervencion, un fenomeno frecuente en contextos bilingues de Sri Lanka. El autor indica que el adaptador se entreno directamente desde el modelo base congelado usando el split rich-codeswitched/train.csv, sin cargar ni modificar un adaptador previo de rango 32 para singales. La seleccion de la mejor epoca se hizo exclusivamente por WER de validacion y el split de test se evaluo una sola vez tras la seleccion.
 
-La relevancia de este modelo es limitada en su estado actual: al carecer de documentación, de resultados de evaluación y de una licencia clara, no es recomendable para uso en producción. Su interés principal reside en ser un ejemplo de adaptación eficiente de Whisper mediante LoRA, pero sin datos que respalden su calidad, cualquier uso debe considerarse experimental.
+El interes practico del modelo es limitado pero especifico: sirve como pieza de un experimento de combinacion de adaptadores (este de rango 16 para code-switching y otro de rango 32 para singales) con pesos alpha/beta seleccionados en validacion. No es un modelo listo para produccion general, sino un artefacto de investigacion con metricas publicadas sobre un conjunto de test muy pequeno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre `openai/whisper-small` (Whisper: transformer encoder-decoder) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (al ser LoRA, solo se actualizan los pesos de bajo rango) |
-| Longitud de contexto | no disponible (Whisper-small procesa ventanas de audio de 30 segundos, pero no se confirma para este adaptador) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre sugiere cambio de codigo, pero no se especifican lenguas) |
+| Arquitectura | Transformer encoder-decoder (Whisper) con adaptador LoRA de rango 16 |
+| Parametros totales | no disponible para el adaptador; el modelo base openai/whisper-small tiene 244 millones de parametros |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper-small procesa ventanas de audio de 30 segundos) |
+| Tipos de cuantizacion | no disponible para el adaptador; el modelo base admite cuantizacion en GGUF/INT8 mediante herramientas externas |
+| Idiomas soportados | singales (si) e ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (segun los tags del repositorio) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA que se aplica sobre el checkpoint base `openai/whisper-small`. Whisper-small es un transformer encoder-decoder con aproximadamente 244 millones de parametros, entrenado por OpenAI sobre 680.000 horas de audio debilmente etiquetado. La tecnica LoRA congela los pesos originales e introduce matrices de bajo rango en las capas de atencion, lo que permite fine-tuning con un coste computacional y de almacenamiento muy reducido.
+El adaptador se aplica sobre openai/whisper-small, un transformer encoder-decoder de tipo Whisper con 244 millones de parametros, disenado originalmente para transcripcion multilingue y traduccion de voz. El adaptador es un LoRA de rango 16 entrenado con PEFT sobre el modelo base congelado, por lo que no modifica los pesos originales y anade un numero reducido de parametros entrenables en las capas de atencion y proyeccion.
 
-No se dispone de informacion sobre el proceso de entrenamiento de este adaptador concreto: no se documentan los datos utilizados, el numero de tokens de entrenamiento, el regimen de entrenamiento (precision, hiperparametros) ni si se aplicaron tecnicas como RLHF o DPO. El tag `arxiv:1910.09700` hace referencia al articulo de Lacoste et al. sobre estimacion de emisiones de carbono en machine learning, no a un paper sobre el modelo. La unica version de framework declarada es PEFT 0.14.0.
+El entrenamiento utiliza el split rich-codeswitched/train.csv de un corpus de code-switching singales-ingles. El autor declara que la mejor epoca se selecciono unicamente por WER de validacion y que el split de test no se toco hasta la evaluacion final, lo que reduce el riesgo de fuga de datos en las metricas reportadas. No se especifican en la informacion disponible el numero de tokens de audio, la composicion exacta del dataset, ni si se aplicaron tecnicas de aumento de datos o RLHF (no aplicable en ASR). Tampoco se detalla la configuracion de entrenamiento (learning rate, batch size, numero de epocas).
 
 ## Capacidades
 
-- Reconocimiento de voz automatico (ASR) basado en Whisper-small, al ser un adaptador sobre dicho modelo base.
-- Posible especializacion en transcripcion de audio con cambio de codigo (codeswitching), segun el nombre del repositorio, aunque no hay evidencia publicada que lo confirme.
-- No se documentan capacidades adicionales como traduccion, diarizacion de hablantes, tool calling o procesamiento multimodal.
+- Reconocimiento automatico del habla para audio con cambio de codigo entre singales e ingles.
+- Transcripcion de intervenciones bilingues en las que se alternan ambos idiomas dentro de una misma frase.
+- Integracion como adaptador PEFT cargable sobre openai/whisper-small sin duplicar el modelo base.
+- Combinacion en tiempo de inferencia con un adaptador separado de rango 32 para singales, ponderando con pesos alpha/beta seleccionados en validacion.
+- No soporta tool calling, function calling, agentes, vision, audio generativo ni modo de razonamiento explicito; es exclusivamente un modelo ASR.
+- Capacidades multilingues limitadas a los dos idiomas del corpus de entrenamiento.
 
 ## Casos de uso
 
-Dado que no existe documentacion sobre el entrenamiento ni evaluacion del adaptador, los siguientes casos de uso son hipoteticos y deben considerarse con cautela. No hay garantia de que el modelo funcione correctamente en ninguno de ellos.
-
-- Transcripcion de reuniones bilingues: podria emplearse para transcribir conversaciones donde los participantes alternan entre dos idiomas, por ejemplo espanol e ingles. Sin embargo, sin datos de entrenamiento conocidos, no se puede asegurar que el adaptador generalice a este escenario.
-- Subtitulado automatico de contenido audiovisual con mezcla de lenguas: un caso tipico de codeswitching en medios. Requiere validacion previa del modelo sobre el dominio especifico.
-- Analisis de interacciones de atencion al cliente en contextos multilingues: podria integrarse en un pipeline de ASR para transcribir llamadas donde el cliente y el agente cambian de idioma. La falta de licencia impide su uso comercial sin aclaracion legal.
-- Investigacion academica sobre cambio de codigo: el adaptador podria servir como punto de partida para estudiar tecnicas de adaptacion eficiente en ASR multilingue, siempre que se documente su entrenamiento.
-- Prototipado rapido de sistemas de transcripcion especializados: al ser un adaptador LoRA, es facil de cargar y probar con la libreria `peft`, lo que permite experimentar sin necesidad de un modelo completo.
-- Benchmarking de adaptadores LoRA para Whisper: podria compararse con otros adaptadores similares, aunque no hay datos publicados para establecer una comparativa rigurosa.
+- Transcripcion de reuniones bilingues en Sri Lanka: el adaptador puede procesar audio en el que los participantes alternan singales e ingles, un escenario frecuente en entornos corporativos y academicos donde el vocabulario tecnico se dice en ingles.
+- Subtitulado de contenido audiovisual local: util para medios que producen programas con habla mixta y necesitan subtitulos en texto latino y singales.
+- Investigacion sobre code-switching en ASR: sirve como punto de partida reproducible para comparar estrategias de adaptadores (rango 16 frente a rango 32) y esquemas de ponderacion en inferencia.
+- Atencion al cliente en centros de contacto bilingues: permite transcribir llamadas donde el cliente mezcla idiomas, siempre que se valide el WER en el dominio concreto antes de desplegar.
+- Documentacion clinica o legal dictada: en contextos donde el profesional alterna terminologia en ingles y explicaciones en singales, el adaptador puede generar borradores de transcripcion para revision humana.
+- Experimentos de combinacion de adaptadores: el propio autor lo plantea como componente de un montaje con el adaptador de singales de rango 32, util para estudiar el equilibrio entre especializacion por idioma y robustez ante el cambio de codigo.
+- Generacion de datos de entrenamiento: las transcripciones pueden usarse para etiquetar audio adicional y ampliar corpus de code-switching, con supervision humana obligatoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de WER (Word Error Rate), MMLU, HumanEval ni ninguna otra metrica de evaluacion para este adaptador.
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| WER | 25,6550 % | Rich code-switched test (62 muestras) |
+| CER | 11,5635 % | Rich code-switched test (62 muestras) |
+
+No se han publicado resultados comparativos con otros modelos ni metricas sobre el split de validacion en la informacion disponible.
 
 ## Requisitos de hardware
 
-Al ser un adaptador LoRA, los requisitos de hardware dependen del modelo base `whisper-small`. Para cargar el adaptador sobre Whisper-small se necesita:
-
-- VRAM estimada para inferencia: Whisper-small en precision fp16 requiere aproximadamente 1.5-2 GB de VRAM. El adaptador LoRA anade un coste minimo adicional (del orden de decenas de MB). Sin embargo, no se ha verificado el comportamiento de este adaptador concreto.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar Whisper-small, por ejemplo NVIDIA GTX 1650, RTX 3060, RTX 4090, o GPUs de datacenter como A10, A100 o H100.
-- Compatibilidad con hardware de consumo: si, es viable en GPUs de consumo medio-bajo.
-- Opciones de despliegue: al usar `peft`, se puede integrar con la libreria `transformers` de Hugging Face. Para inferencia en produccion, se podria combinar con `vLLM` (aunque Whisper no es un LLM puro, vLLM soporta modelos de audio), `TGI` (Text Generation Inference) o `llama.cpp` (si se convierte a GGUF, aunque no es el formato habitual para Whisper). No se ha probado ninguna de estas opciones con este adaptador.
-- Latencia y throughput: no disponibles. Dependen del hardware y de la optimizacion del modelo base.
+- El adaptador en si ocupa aproximadamente 0,1 GB, por lo que el requisito real lo marca el modelo base whisper-small (244 millones de parametros).
+- Inferencia en FP16 del modelo base: alrededor de 1 GB de VRAM, sumando el adaptador.
+- Cabe en cualquier GPU de consumo con al menos 4 GB de VRAM, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores.
+- GPU recomendadas para lotes grandes o baja latencia: RTX 4090, A100 o H100, aunque para whisper-small son sobredimensionadas salvo que se procesen muchos flujos en paralelo.
+- Despliegue mediante la libreria transformers con PEFT, o exportando el modelo fusionado a CTranslate2 (faster-whisper) para inferencia optimizada en CPU y GPU.
+- Tambien es posible convertir el modelo fusionado a GGUF para whisper.cpp, aunque la informacion disponible no confirma que se haya probado.
+- No se dispone de datos de latencia ni throughput medidos para este adaptador.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre adaptadores LoRA comparables para Whisper-small con fines de codeswitching. Existen otros adaptadores LoRA para Whisper en Hugging Face, como `ephm3ral/whisper-small-lora-transcribe-WaxalNLP-v0`, pero no se han encontrado datos publicados que permitan una comparacion objetiva. Por tanto, la comparativa no esta disponible.
+| Modelo | Parametros | Idiomas | Contexto de audio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dehanns/whisper-small-lora-codeswitch | 244 M (base) + LoRA rango 16 | si, en | ventanas de 30 s | no disponible | Hugging Face, 4 descargas |
+| openai/whisper-small | 244 M | multilingue (99 idiomas) | ventanas de 30 s | Apache 2.0 | Hugging Face, ampliamente usado |
+| Adaptador de singales de rango 32 (mismo autor) | 244 M (base) + LoRA rango 32 | si | ventanas de 30 s | no disponible | Referenciado en la model card, no verificado |
+| whisper-medium | 769 M | multilingue | ventanas de 30 s | Apache 2.0 | Hugging Face |
+
+La comparacion directa de rendimiento no es posible porque solo se dispone del WER y CER de este adaptador sobre 62 muestras y no hay cifras equivalentes para las alternativas en el mismo conjunto de test.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no proporciona informacion sobre el entrenamiento, los datos, la evaluacion ni el uso previsto.
-- Licencia no especificada: no se puede determinar si el modelo es de codigo abierto, si permite uso comercial o si tiene restricciones. Esto impide su adopcion en entornos empresariales.
-- Sin datos de rendimiento: no hay metricas de WER ni de ninguna otra tarea, por lo que no se puede evaluar su calidad.
-- Riesgo de sobreajuste: al ser un adaptador LoRA, es probable que este especializado en un dominio o conjunto de datos concreto, pero se desconoce cual. Su generalizacion a otros dominios es incierta.
-- Sesgos del modelo base: Whisper-small tiene sesgos conocidos en cuanto a acentos, dialectos y lenguas minoritarias. El adaptador podria heredar o amplificar estos sesgos, pero no hay forma de verificarlo sin evaluacion.
-- Repositorio vacio: el tamano de 0.0 GB sugiere que el adaptador podria no estar completo o que los pesos no se han subido correctamente. Se recomienda verificar la integridad del repositorio antes de cualquier uso.
-- Fecha de creacion futura: el modelo fue creado en septiembre de 2026, lo que podria indicar un error en la fecha o un repositorio de caracter experimental.
+- El conjunto de evaluacion tiene solo 62 muestras, por lo que el WER de 25,6550 % tiene un intervalo de confianza amplio y no debe extrapolarse a produccion sin validacion adicional.
+- El modelo solo cubre singales e ingles; cualquier otro idioma producira transcripciones degradadas.
+- No se especifica la licencia, lo que impide confirmar si el uso comercial esta permitido; hay que contactar con el autor antes de desplegarlo en productos.
+- Al ser un adaptador PEFT, requiere cargar openai/whisper-small como base; no es un modelo autonomo y hereda las limitaciones y sesgos del modelo base.
+- Riesgo de alucinacion tipico de Whisper en audio con ruido, silencios largos o habla solapada, especialmente en segmentos donde el cambio de idioma no esta bien representado en entrenamiento.
+- El autor no documenta la composicion del corpus ni el origen de los datos, por lo que no se puede evaluar el sesgo demografico ni la representatividad de acentos y registros.
+- La combinacion con el adaptador de singales de rango 32 se plantea solo como experimento de inferencia con pesos alpha/beta; no hay guia publicada sobre valores recomendados ni sobre estabilidad de la mezcla.
+- El numero de descargas (4) y la ausencia de likes indican que el modelo no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dehanns/whisper-small-lora-codeswitch
+- Modelo en Hugging Face: https://huggingface.co/dehanns/whisper-small-lora-codeswitch
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Repositorio oficial de Whisper: https://github.com/openai/whisper
-- Model card de Whisper: https://github.com/openai/whisper/blob/main/model-card.md
+- Libreria PEFT: https://huggingface.co/docs/peft
+- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
+- Repositorio de Whisper de OpenAI: https://github.com/openai/whisper

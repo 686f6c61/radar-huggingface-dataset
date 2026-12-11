@@ -5,7 +5,7 @@
   "author": "GrillingWithJorge",
   "url": "https://huggingface.co/GrillingWithJorge/Ornith-1.5-9B-oQ8e-fp16-mtp",
   "created_at": "2026-10-13T15:36:07.000Z",
-  "updated_at": "2026-10-14T02:10:15.000Z",
+  "updated_at": "2026-12-11T01:12:48.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 32,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": 9653104368,
   "parameters_human": "9.65B",

@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-DGX-Spark es un checkpoint de investigación publicado por el usuario piconv (bajo el paraguas PicoNVIDIA) que empaqueta el modelo Qwen4-35B-A3B de Qwen en cuantización NVFP4 (W4A16) junto con un drafter especulativo DFlash2 y un shortlist de vocabulario, todo optimizado para servir en una única NVIDIA DGX Spark (GB10, arquitectura SM121) usando exclusivamente SGLang. No es una versión oficial de Qwen ni de NVIDIA, sino un build experimental personal.
+Qwen4-35B-A3B-NVFP4-DGX-Spark es un checkpoint experimental publicado por el usuario piconv, que empaqueta en un único repositorio una versión cuantizada en NVFP4 del modelo base Qwen/Qwen4-35B-A3B junto con un drafter de decodificación especulativa DFlash2 de 5 capas y una shortlist empaquetada de 64K. No se trata de un modelo entrenado desde cero, sino de un bundle de artefactos orientado a maximizar el rendimiento de inferencia en hardware NVIDIA DGX Spark mediante SGLang y el formato NVFP4.
 
-Se trata de un modelo de arquitectura MoE con 55.686.081.171 parámetros totales en safetensors (aunque el nombre comercial indica 35B-A3B, es decir, 35 mil millones de parámetros totales y 3 mil millones activos por token según la nomenclatura del modelo base). El checkpoint aplica NVFP4 a las capas MoE y a las 415 capas densas/GDN/QSA/hyper-connection/lm_head, y ha sido destilado mediante KL-QAT con currículum hasta dejar activos solo los top-4 expertos enrutados.
+El modelo subyacente es un transformer de tipo mixture-of-experts (MoE) con la etiqueta de arquitectura qwen4_moe, que declara 35B parámetros nominales aunque el recuento real de safetensors asciende a 55.686.081.171 parámetros totales. La cuantización NVFP4 (4 bits de coma flotante con escalado por bloques) reduce el peso del repositorio a 44,7 GB, lo que lo hace viable en plataformas con memoria unificada como DGX Spark.
 
-Su relevancia es acotada pero específica: demuestra una receta de despliegue de un MoE grande en hardware de escritorio con formato FP4, incluyendo decodificación especulativa DFlash2 entrenada sobre el propio target. Está marcado explícitamente como RESEARCH BUILD ONLY, sin soporte oficial, con licencia Apache 2.0 heredada del modelo base.
+La relevancia de esta ficha es doble: por un lado documenta una técnica de despliegue (NVFP4 + decodificación especulativa con drafter DFlash2) cada vez más común para servir modelos MoE grandes en hardware de borde; por otro, advierte de que se trata de un artefacto experimental, sin pipeline declarado, sin idiomas especificados y con un número muy reducido de descargas (325) y likes (2), lo que desaconseja su uso en producción sin una validación propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), con capas densas, GDN, QSA y hyper-connection |
-| Parametros totales | 55.686.081.171 (55,69 B) |
-| Parametros activos | 3 B (top-4 expertos enrutados tras destilación KL-QAT) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16) en MoE y 415 capas densas; BF16 en lm_head pre-sliced; drafter DFlash2 en 5 capas |
+| Arquitectura | Transformer MoE (etiqueta qwen4_moe) |
+| Parametros totales | 55.686.081.171 (recuento real de safetensors); 35B nominales en el nombre del modelo |
+| Parametros activos | A3B segun nomenclatura (aproximadamente 3B activos por token); no disponible el desglose exacto |
+| Longitud de contexto | 64K (shortlist empaquetada de 64K); no disponible el máximo nativo del modelo base |
+| Tipos de cuantizacion | NVFP4 (4 bits float con escalado por bloques), etiquetado como 8-bit y modelopt en los tags |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors (repo de 44,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) que combina capas densas convencionales con capas GDN (probablemente gated delta network o similar), QSA y hyper-connection, según la descripción del autor. El checkpoint de piconv cuantiza a NVFP4 tanto el bloque MoE como las 415 capas densas, GDN, QSA, hyper-connection y lm_head, usando el formato W4A16 (pesos en 4 bits, activaciones en 16 bits). Además, aplica una destilación KL-QAT con currículum para reducir el enrutamiento a los top-4 expertos activos, lo que explica el conteo de 3 B parámetros activos.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura mixture-of-experts: la nomenclatura A3B indica que se activan aproximadamente 3.000 millones de parámetros por token sobre un total nominal de 35.000 millones. El checkpoint aquí publicado no reentrena el modelo, sino que aplica una cuantización NVFP4 con una técnica descrita en la model card como "NVFP4 KL-QAT top-4 target", es decir, una cuantización consciente de entrenamiento (QAT) guiada por divergencia KL y orientada a los 4 expertos principales. Los pesos derivan de RadixArk/Qwen4-35B-A3B-NVFP4 y RadixArk/Qwen4-35B-A3B-Dflash2.
 
-El bundle incluye dos artefactos adicionales. Por un lado, un drafter especulativo DFlash2 de 5 capas, entrenado on-policy con 37.396 rollouts generados por este mismo checkpoint target, lo que lo convierte en un drafter ajustado al dominio del modelo cuantizado. Por otro, un shortlist de vocabulario de 65.536 tokens junto con las filas del lm_head pre-sliced en BF16 (268 MB), que elimina la necesidad de cargar el overlay completo de 4,4 GB. El autor reporta métricas de validación del proceso de destilación: 389/400 en arith, 200/200 en hard_arith, 19/20 en eval_quality y 16/16 en la suite Spark.
+El bundle incorpora además un drafter de decodificación especulativa DFlash2 de 5 capas, que propone tokens candidatos que el modelo principal verifica en paralelo, y una shortlist empaquetada de 64K. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset, ni si hubo fases de RLHF o DPO. La innovación técnica destacable es la combinación de cuantización NVFP4 con decodificación especulativa y un runtime SGLang optimizado para DGX Spark.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredadas del modelo base Qwen4-35B-A3B.
-- Razonamiento aritmético, con resultados de validación reportados por el autor (389/400 en arith, 200/200 en hard_arith).
-- Decodificación especulativa mediante el drafter DFlash2 incluido, que acelera la generación en SGLang.
-- Serving optimizado para una DGX Spark con SGLang, incluyendo decodificación, concurrencia, cold prefill y gestión de KV-cache.
-- Soporte de KV-cache en BF16 (1,03 M tokens), FP8 (2,04 M) y FP4 (3,45 M) según el repositorio de serving.
-- Capacidades de tool calling, agentes o multilingüismo: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
+- Capacidad de código y matemáticas presumible en la familia Qwen4, aunque no verificada en este checkpoint.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; el campo de idiomas no está declarado.
+- Modo thinking con etiquetas think: no disponible en la información proporcionada.
+- Decodificación especulativa mediante drafter DFlash2 de 5 capas integrado en el bundle.
+- Capacidad de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Despliegue de un MoE de gran tamaño en hardware de escritorio: el checkpoint NVFP4 cabe en una única DGX Spark (GB10) y permite servir un modelo de 55,69 B parámetros totales en 44,7 GB de pesos, algo inviable en BF16 en ese hardware.
-- Investigación en cuantización FP4: sirve como referencia reproducible para estudiar el impacto de NVFP4 W4A16 sobre capas MoE y densas, con métricas de validación publicadas por el autor.
-- Estudio de decodificación especulativa: el drafter DFlash2 entrenado on-policy sobre el target permite medir ganancias de throughput en SGLang y comparar con drafters genéricos.
-- Prototipado de asistentes de razonamiento aritmético: los resultados en arith y hard_arith sugieren uso en tareas de cálculo y validación numérica dentro de pipelines de investigación.
-- Evaluación de recetas KL-QAT con currículum: el checkpoint documenta la reducción a top-4 expertos, útil para replicar experimentos de poda de enrutamiento en MoE.
-- Benchmarking de serving en SGLang: el repositorio de serving incluye pruebas de concurrencia, cold prefill y KV-cache, útiles para comparar configuraciones de memoria y latencia en un solo nodo.
-- Educación y divulgación: como build autocontenido con scripts de arranque, facilita demostraciones de MoE cuantizado en entornos con una sola GPU.
+- Despliegue en DGX Spark para experimentación con modelos MoE de gran tamaño: el bundle está empaquetado específicamente para esta plataforma y para SGLang, de modo que un investigador puede levantar el servicio sin tener que componer manualmente la cuantización NVFP4 y el drafter.
+- Evaluación de decodificación especulativa: el drafter DFlash2 de 5 capas permite medir la ganancia de throughput frente a la generación autoregresiva estándar en un MoE con unos 3B parámetros activos por token.
+- Pruebas de cuantización NVFP4: sirve como banco de pruebas para comparar la calidad de la cuantización KL-QAT top-4 frente a FP8 o BF16 en tareas de razonamiento y código.
+- Prototipado de asistentes conversacionales con contexto largo: la shortlist de 64K permite mantener conversaciones multi-turno extensas, aunque la calidad real debe validarse antes de usarla en producción.
+- Investigación en serving de bajo consumo: el tamaño de 44,7 GB y el formato NVFP4 son adecuados para estudiar latencia y memoria en hardware con memoria unificada.
+- Reproducción de pipelines de inferencia con SGLang: útil para equipos que quieran replicar configuraciones de serving con drafter especulativo y comparar métricas de tokens por segundo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta métricas internas de validación del proceso de destilación (389/400 en arith, 200/200 en hard_arith, 19/20 en eval_quality, 16/16 en la suite Spark), que no son comparables directamente con MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 44,7 GB en safetensors NVFP4; se necesita al menos esa cantidad para pesos, más overhead de KV-cache y activaciones. El autor reporta KV-cache de 1,03 M tokens en BF16, 2,04 M en FP8 y 3,45 M en FP4.
-- GPU recomendada: 1x NVIDIA DGX Spark (GB10, SM121), único hardware para el que está diseñado el build.
-- ¿Cabe en consumer GPU? No hay información sobre otras GPUs; el build está marcado como específico para DGX Spark y no se garantiza su funcionamiento en RTX 4090 u otras.
-- Opciones de despliegue: SGLang exclusivamente, mediante el repositorio PicoNVIDIA/qwen4-35b-dgx-spark-sglang y el script serve.sh.
-- Latencia y throughput: no disponibles en la información proporcionada; el repositorio de serving menciona benchmarks de decode, concurrencia y cold prefill, pero no se incluyen cifras.
+- VRAM estimada: el repo pesa 44,7 GB en NVFP4, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos, más overhead de KV cache y del drafter.
+- GPU recomendadas: NVIDIA DGX Spark (plataforma objetivo declarada); no se documentan otras GPU compatibles con NVFP4 en esta ficha.
+- GPU de consumo: no disponible; NVFP4 requiere soporte de hardware específico y no se garantiza en RTX 4090 u otras consumer.
+- Opciones de despliegue: SGLang (runtime mencionado en los tags); no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; la presencia del drafter DFlash2 sugiere una mejora de throughput frente a decodificación estándar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| piconv/Qwen4-35B-A3B-NVFP4-DGX-Spark | 55,69 B | 3 B (top-4) | no disponible | NVFP4 W4A16 | Apache 2.0 | Hugging Face, build de investigación |
-| Qwen/Qwen4-35B-A3B (base) | 35 B (según nombre) | 3 B | no disponible | BF16 y otras | Apache 2.0 | Hugging Face, oficial |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | no disponible | no disponible | no disponible | NVFP4 | no disponible | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| piconv/Qwen4-35B-A3B-NVFP4-DGX-Spark | 55,7B reales (35B nominales, ~3B activos) | 64K (shortlist) | NVFP4 | apache-2.0 | Hugging Face, experimental |
+| Qwen/Qwen4-35B-A3B (base) | 35B nominales (~3B activos) | no disponible | BF16/FP16 | apache-2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B nominales (~3B activos) | no disponible | NVFP4 | no disponible | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B nominales (~3B activos) | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa se limita a los modelos citados como base en la información disponible; no se dispone de datos de rendimiento para contrastar.
+Los tres modelos comparables son el modelo base y los dos artefactos de RadixArk de los que deriva este bundle. No se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Build de investigación no oficial: el autor lo marca como RESEARCH BUILD ONLY y UNOFFICIAL NVIDIA BUILD; no es un producto soportado por NVIDIA ni por Qwen.
-- Hardware específico: diseñado para 1x DGX Spark (GB10, SM121) con SGLang; no se garantiza su funcionamiento en otras GPUs o frameworks.
-- Sin benchmarks estándar: no hay resultados de MMLU, HumanEval, GSM8K ni comparativas públicas; las métricas reportadas son internas del proceso de destilación.
-- Contexto e idiomas no documentados: se desconoce la longitud de contexto nativa y los idiomas soportados.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluación específica en la información disponible.
-- Sesgos: no documentados.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero el carácter experimental y la falta de validación externa desaconsejan su uso en producción sin evaluación propia.
-- Dependencia del shortlist de vocabulario: el uso del shortlist de 65.536 tokens y el lm_head pre-sliced puede limitar la cobertura léxica frente al vocabulario completo del modelo base.
+- Checkpoint experimental: la propia model card lo describe como "personal experimental" y se ofrece "as-is", sin afiliación ni respaldo del equipo de Qwen.
+- Sin pipeline declarado y sin idiomas especificados, lo que impide garantizar comportamiento multilingüe.
+- Riesgo de degradación por cuantización NVFP4: la técnica KL-QAT top-4 puede afectar a la precisión en tareas sensibles (matemáticas, código, razonamiento largo) y no se aportan evaluaciones.
+- Riesgo de alucinación: no se documentan mitigaciones ni evaluaciones de fidelidad.
+- La shortlist de 64K puede no equivaler al contexto nativo máximo del modelo base; conviene verificar el comportamiento más allá de esa ventana.
+- Compatibilidad limitada: el bundle está orientado a SGLang y DGX Spark; no se confirma funcionamiento en otros runtimes.
+- Licencia apache-2.0 en el bundle, pero conviene revisar las condiciones del modelo base y de los artefactos de RadixArk antes de uso comercial.
+- Adopción muy baja (325 descargas, 2 likes) y fecha de creación reciente (diciembre de 2026), sin comunidad que haya validado su calidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/piconv/Qwen4-35B-A3B-NVFP4-DGX-Spark
-- Repositorio de serving: https://github.com/PicoNVIDIA/qwen4-35b-dgx-spark-sglang
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint NVFP4 de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Cuantización NVFP4 de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
 - Drafter DFlash2 de referencia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

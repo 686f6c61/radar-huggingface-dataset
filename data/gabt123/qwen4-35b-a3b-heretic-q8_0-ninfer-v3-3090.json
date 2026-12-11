@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Gabt123/synthetic0x-Qwen4-35B-A3B-Heretic-Q8_0-NInfer-V3-3090",
+  "renamed_at": "2026-12-11T03:27:11.473Z",
   "benchmarks": [],
   "sources": []
 }

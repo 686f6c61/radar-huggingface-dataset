@@ -2,98 +2,97 @@
 
 ## Resumen
 
-qwenputer-0.8b-chip8-mlx es un modelo derivado de Qwen/Qwen3.5-0.8B en el que se ha fusionado un circuito compilado que implementa una máquina CHIP-8 y una BIOS de aritmética de precisión arbitraria. Lo publica John T. Halloran (johnhalloran) como port a MLX del trabajo upstream de Divyansh Agrawal (proyecto qwenputer). El modelo resuelve un problema muy concreto: la aritmética exacta con enteros grandes en modelos pequeños, sustituyendo el cálculo aproximado por la ejecución determinista de rutinas compiladas dentro del propio grafo de la red.
+qwenputer-0.8b-chip8-mlx es un modelo derivado de Qwen/Qwen3.5-0.8B en el que se ha fusionado un circuito compilado que implementa una máquina CHIP-8 junto con una BIOS de aritmética de precisión arbitraria (bignum). El desarrollo corre a cargo de John T. Halloran, que parte del método y las herramientas de fusión del proyecto upstream Qwenputer de Divyansh Agrawal (licencia MIT). El resultado es un modelo de unos 1,7 mil millones de parámetros en bf16, sin cuantizar, empaquetado en formato MLX para ejecutarse en Apple Silicon.
 
-La arquitectura parte de un transformer Qwen3.5 de 0,8B (24 capas, hidden size 1024) al que se anteponen 13 capas compiladas Gated-DeltaNet y SwiGLU, elevando el total a 37 capas y ensanchando el hidden size a 1664. El vocabulario crece en 8708 tokens de circuito (offset 248320, vocab con padding 257088). El resultado son aproximadamente 1,7B de parámetros en bf16, sin cuantizar, y solo texto.
+El interés del modelo es que la aritmética exacta no se delega a un intérprete externo: cuando el modelo emite una llamada de herramienta nativa (`add`, `sub`, `mul`, etc.), el circuito compilado se activa en el token `</tool_call>`, ejecuta la rutina y devuelve el resultado como tokens `<tool_response>...</tool_response>`, todo dentro del mismo bucle de forward pass. Esto convierte una tarea de cálculo de varios dígitos, donde los modelos pequeños fallan sistemáticamente, en una operación determinista resuelta por capas compiladas.
 
-Es relevante porque demuestra un patrón poco habitual: en lugar de depender de un ejecutor de herramientas externo, el modelo invoca funciones nativas (`add`, `sub`, `mul`) y el circuito las ejecuta en el mismo forward pass, devolviendo `<tool_response>`. Esta versión es la base fusionada antes de cualquier RL; existe una variante entrenada con RL en el mismo espacio de nombres.
+Esta ficha corresponde a la versión base fusionada, antes de cualquier entrenamiento por refuerzo; el autor publica por separado una variante con RL. La relevancia práctica es doble: demuestra que se puede incrustar cómputo exacto en los pesos de un transformer pequeño, y ofrece un banco de pruebas reproducible para medir hasta qué punto el modelo base aprende a invocar correctamente la herramienta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 13 capas compiladas (Gated-DeltaNet + SwiGLU) + 24 capas Qwen3.5 |
-| Parámetros totales | 1.692.104.416 (aprox. 1,7B) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer híbrido Qwen3.5 (Gated-DeltaNet) con 13 capas CHIP-8 compiladas antepuestas a las 24 capas de Qwen; hidden size ampliado de 1024 a 1664 |
+| Parametros totales | 1.692.104.416 (aprox. 1,7B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | ninguno recomendado; bf16 obligatorio (el circuito requiere aritmética exacta) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (layout MLX); requiere cargador propio, no compatible con `mlx_lm.load` estándar |
+| Tipos de cuantizacion | ninguna; bf16 sin cuantizar (el autor advierte que cuantizar rompe el circuito) |
+| Idiomas soportados | no disponible (texto; heredado de Qwen3.5-0.8B) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors en layout MLX (librería mlx); requiere runtime propio `qwenputer_mlx.merged_mlx.load_merged` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye mediante un paso de merge (`python -m chipformer.q35.merge Qwen3.5-0.8B`) ejecutado en CPU durante aproximadamente 1h25 en un solo hilo. Se insertan 13 capas compiladas antes de las 24 capas de Qwen, se ensancha el hidden size de 1024 a 1664 (las dimensiones de Qwen ocupan `[0, 1024)`, seguidas de dimensiones de lastre y de circuito) y las matrices de Qwen se rellenan con ceros. El vocabulario incorpora 8708 tokens de circuito y se eliminan la cabeza MTP y, en el layout MLX, la torre de visión. Las capas de Qwen quedan "silenciadas" sobre los tokens de circuito, de modo que el comportamiento textual se mantiene intacto.
+El modelo parte de Qwen3.5-0.8B, un transformer con capas Gated-DeltaNet y SwiGLU. Sobre esa base, el paso de fusión del proyecto upstream inserta 13 capas compiladas que implementan una máquina CHIP-8 y una BIOS de aritmética bignum, colocadas antes de las 24 capas originales de Qwen (37 capas en total). El hidden size se ensancha de 1024 a 1664: las dimensiones propias de Qwen ocupan `[0, 1024)`, el resto aloja lastre y las dimensiones del circuito. Las matrices de Qwen se rellenan con ceros y las dimensiones del chip se superponen solo donde las necesitan los tokens de chip. El vocabulario crece en 8.708 tokens de chip con offset 248320 (vocabulario con padding de 257.088), y se eliminan la cabeza MTP y, en el layout MLX, la torre de visión.
 
-No hay entrenamiento adicional en esta versión: es la base fusionada antes de RL. El circuito implementa una máquina CHIP-8 más una BIOS de aritmética bignum. Cuando Qwen emite una llamada de herramienta nativa, el circuito toma el control tras `</tool_call>`, ejecuta la rutina y emite `<tool_response>...</tool_response>` como tokens normales, y Qwen continúa. Todo ocurre en un bucle de forward pass, sin ejecutor externo. El port MLX incluye `MergedRMSNorm` (ganancias en fp32 pero activaciones bf16 reales), `MergedGatedDeltaNet` (norma L2 estilo Hugging Face, gate/beta/state en fp32 y kernel Metal) y un exportador que reordena los safetensors al naming de MLX con verificación bit a bit (502 parámetros comparados, 0 discrepancias). Cada prompt debe comenzar con la BIOS de 5392 tokens como tokens de circuito, que se prellena una vez y se reutiliza.
+La fusión se ejecutó en CPU en aproximadamente 1 hora y 25 minutos en un solo hilo. Las capas de Qwen quedan "silenciadas" sobre los tokens de chip, de modo que el comportamiento de texto no cambia. El autor señala que este layout (hidden 1664, 13 + 24 capas) difiere del documentado en el repositorio upstream (hidden 2048, 24 + 15) y no investigó la causa. No se documenta entrenamiento adicional en esta versión: es la base fusionada antes de RL. La conversión a MLX reimplementa `MergedRMSNorm` (ganancias en fp32 pero activaciones en bf16 real), `MergedGatedDeltaNet` (normalización L2 estilo Hugging Face, puerta/beta/estado en fp32 y kernel Metal) y un exportador que reordena los safetensors verificando 502 parámetros con 0 discrepancias y logits idénticos bit a bit. La validación frente a transformers en bf16 sobre MPS da una diferencia máxima de 4e-4 en las 13 capas de chip, con un 99,49% de coincidencia de argmax en teacher forcing sobre 6.908 posiciones y el 100% en las 3.853 posiciones de tokens de chip.
 
 ## Capacidades
 
-- Aritmética exacta de enteros grandes mediante llamadas de herramienta nativas (`add`, `sub`, `mul`) ejecutadas por el circuito.
-- Generación de texto estándar heredada de Qwen3.5-0.8B (el texto no se ve alterado por el merge).
-- Tool calling interno sin ejecutor externo: el propio modelo ejecuta la rutina y devuelve la respuesta.
-- Razonamiento multi-paso dentro de un único forward pass loop (llamada, ejecución, respuesta, continuación).
-- Soporte de enteros de 2 a 12 dígitos en suma, resta y multiplicación (evaluado en ese rango).
-- Capacidades multilingües: no disponible (no se documentan).
-- Sin visión: la torre de visión se elimina en el layout MLX.
-- Sin modo thinking documentado.
+- Generación de texto y razonamiento heredados de Qwen3.5-0.8B, con el comportamiento de texto preservado por el silenciado de las capas de chip.
+- Llamada a herramientas nativa para operaciones aritméticas (`add`, `sub`, `mul`, etc.) resuelta por el circuito compilado, sin ejecutor externo.
+- Aritmética exacta de enteros de varios dígitos (evaluada de 2 a 12 dígitos) mediante la BIOS bignum del circuito.
+- Ejecución de rutinas CHIP-8 dentro del propio forward pass, con la respuesta emitida como tokens `<tool_response>`.
+- Soporte de tool calling en el sentido de que el modelo emite llamadas y recibe respuestas en el mismo flujo de decodificación.
+- Capacidades multilingües: no disponibles de forma específica en la información.
+- Sin visión (la torre de visión se elimina en el layout MLX) y sin modo thinking documentado.
 
 ## Casos de uso
 
-- Calculadora determinista embebida: integrar el modelo en un asistente que necesite sumar, restar o multiplicar enteros largos sin depender de un intérprete Python externo; el circuito garantiza el resultado exacto en bf16.
-- Verificación de pipelines aritméticos: usar el modelo como comprobador de operaciones en flujos de datos donde un LLM pequeño convencional fallaría por imprecisión numérica.
-- Investigación en neuro-simbólico: estudiar cómo un circuito compilado se integra en un transformer y cómo se comporta la interfaz de tool calling a nivel de tokens.
-- Evaluación de despliegue en Apple Silicon: banco de pruebas para runtimes MLX con capas híbridas y kernels Metal personalizados.
-- Enseñanza de arquitecturas híbridas: ejemplo reproducible de merge de capas, ensanchado de hidden size y ampliación de vocabulario.
-- Prototipos de agentes con herramientas nativas: base para experimentar con RL sobre tool use (existe la variante RL en el mismo espacio de nombres).
-- Benchmarking de exactitud aritmética en modelos pequeños: comparar contra Qwen3.5-0.8B base con prompt neutro (31,6% en el mismo conjunto).
+- Verificación aritmética exacta en pipelines: el modelo puede resolver sumas, restas y multiplicaciones de hasta 12 dígitos con precisión determinista, útil para validar cálculos en flujos de datos donde un LLM pequeño alucinaría cifras.
+- Investigación sobre tool use en modelos pequeños: sirve como banco de pruebas controlado para medir la tasa de acierto al elegir la herramienta correcta, con el circuito garantizando que el resultado, si la llamada es correcta, es exacto.
+- Evaluación de arquitecturas híbridas: permite estudiar cómo interactúan capas compiladas con capas de transformer y hasta qué punto el modelo base aprende a explotarlas.
+- Prototipado en Apple Silicon: al estar en layout MLX y ejecutarse con unos 3,2-3,4 GB en bf16, es viable en un Mac con memoria unificada para experimentos locales de decodificación a unos 70 tok/s en un M2.
+- Docencia y demostraciones de cómputo incrustado: ilustra de forma tangible cómo incrustar un intérprete en los pesos de un modelo y comparar su comportamiento con el modelo base sin circuito.
+- Generación de problemas sintéticos de aritmética con corrección automática: el harness del repositorio permite generar y puntuar conjuntos de problemas por longitud de dígitos, reutilizable para evaluar otros modelos.
 
 ## Benchmarks y rendimiento
 
-Evaluación greedy sobre 440 problemas sintéticos (40 por longitud de dígitos, de 2 a 12 dígitos, suma/resta/multiplicación de enteros de igual longitud):
+Evaluación del autor con decodificación greedy sobre 440 problemas sintéticos (40 por longitud de dígitos, de 2 a 12 dígitos, sumas, restas y multiplicaciones de enteros de igual longitud), con el prompt de tool use:
 
-| Dígitos | Exactitud |
+| Digitos | Precision |
 |---|---|
 | 2 / 3 / 4 / 5 / 6 | 95% / 95% / 95% / 98% / 100% |
 | 7 / 8 / 9 / 10 / 11 / 12 | 90% / 95% / 92% / 75% / 68% / 68% |
-| Global | 88,2% |
+| Total | 88,2% |
 
-Los 52 errores fueron todos de resta (suma y multiplicación al 100%). Qwen3.5-0.8B base con prompt neutro obtuvo 31,6% en el mismo conjunto. En ejecución libre sobre 40 problemas de tool-call (3-6 dígitos): MLX 32/40 correctos, Hugging Face 34/40; el circuito devolvió el resultado correcto en todas las llamadas que Qwen realizó (41/41 en MLX), y los fallos se debieron a elección errónea de herramienta. Verificación contra transformers (bf16, MPS): las 13 capas de circuito coinciden con diferencia máxima 4e-4 sobre valores hasta 1e12; acuerdo argmax teacher-forced del 99,49% en 6908 posiciones, con coincidencia total en las 3853 posiciones de tokens de circuito.
+Comparación con el modelo base sin circuito: Qwen3.5-0.8B con prompt neutro obtiene un 31,6% en el mismo conjunto. Los 52 errores fueron todos restas (suma y multiplicación al 100%), atribuidos a que Qwen elige la herramienta equivocada o reformula un resultado incorrecto. En la verificación de ejecución libre sobre 40 problemas de 3 a 6 dígitos, MLX obtuvo 32/40 y Hugging Face 34/40; el circuito devolvió el resultado correcto en las 41 llamadas realizadas en MLX. Es una única ejecución y cada problema equivale a 2,5 puntos porcentuales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3,2-3,4 GB en bf16 (pesos); sin cuantización posible.
-- GPU recomendadas: Apple Silicon (M2 y superiores) para el runtime MLX; Hugging Face MPS validado. CUDA no fue probado por el autor.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 4-6 GB de memoria efectiva, siempre que se use bf16.
-- Despliegue: runtime propio `qwenputer_mlx.merged_mlx.load_merged`; `mlx_lm.load` estándar no funciona. Requiere el paquete upstream `chipformer` para los ids de BIOS. No compatible con vLLM, llama.cpp, Ollama ni TGI en el estado actual.
-- Latencia y throughput: prellenado de BIOS de aproximadamente 6 s una vez (cache reutilizable); decodificación de aproximadamente 70 tok/s en un M2.
+- VRAM/memoria: aproximadamente 3,2-3,4 GB en bf16; no se recomienda cuantizar porque el circuito depende de aritmética bf16 exacta.
+- GPU recomendadas: Apple Silicon (M1/M2/M3 y posteriores) con memoria unificada suficiente; validado en M2 y en Hugging Face con backend MPS. CUDA no está validado según la información disponible.
+- Cabe en GPU de consumo: sí, en cualquier Mac con al menos unos 6-8 GB de memoria unificada; en GPU NVIDIA de consumo no hay validación documentada.
+- Despliegue: no funciona con `mlx_lm.load` estándar; requiere `qwenputer_mlx.merged_mlx.load_merged` del repositorio del autor y el paquete upstream `chipformer` para los identificadores de la BIOS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de la BIOS (5.392 tokens) una sola vez, unos 6 segundos, con caché reutilizada; decodificación de aproximadamente 70 tok/s en un M2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Aritmética exacta | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Aritmetica multi-digito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwenputer-0.8b-chip8-mlx | ~1,7B | no disponible | Sí (vía circuito, add/sub/mul) | Apache 2.0 | MLX, safetensors |
-| Qwen/Qwen3.5-0.8B | ~0,8B | no disponible | No (31,6% en el set de referencia) | no disponible | Transformers, safetensors |
-| qwenputer-0.8b-chip8-mlx-rl | ~1,7B | no disponible | Sí, con RL adicional | Apache 2.0 | MLX, safetensors |
+| qwenputer-0.8b-chip8-mlx | 1,7B (37 capas) | no disponible | 88,2% (2-12 digitos) | apache-2.0 | Hugging Face, MLX |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | 31,6% (mismo conjunto) | no disponible en la informacion | Hugging Face |
+| qwenputer-0.8b-chip8-mlx-rl | 1,7B (37 capas) | no disponible | no disponible en la informacion | apache-2.0 | Hugging Face, MLX |
 
-La comparación directa con otros modelos de 0,8B en aritmética de enteros largos no está disponible en la información proporcionada.
+La comparativa se limita al modelo base y a la variante con RL del mismo autor, que son las referencias documentadas. No se dispone de datos de otros modelos pequeños con cómputo aritmético incrustado para una comparación adicional.
 
 ## Limitaciones y advertencias
 
-- No cuantizar: el circuito depende de aritmética exacta en bf16; se espera que la cuantización lo rompa.
-- Requiere el paquete upstream `chipformer` para los ids de BIOS; el repositorio upstream no tiene versión etiquetada ni commit fijado (se usó `main` descargado el 2026-12-06).
-- La exactitud se validó solo en MLX (Apple Silicon) y Hugging Face MPS; CUDA no se probó.
-- Solo se evaluó el uso de herramientas add/sub/mul; no se evaluaron GSM8K, división, módulo, gcd, problemas verbales ni regresiones de calidad de texto.
-- Cada token de circuito cuesta un forward pass completo, lo que encarece la inferencia en comparación con un modelo base del mismo tamaño.
-- El layout documentado (hidden 1664, 13+24 capas) difiere de las cifras del 0.8B en `docs/q35.md` upstream (hidden 2048, 24+15); el autor no investigó la discrepancia.
-- Todos los errores observados fueron restas, atribuibles a elección incorrecta de herramienta por parte de Qwen-0.8B.
-- Riesgo de alucinación en texto: no evaluado en esta ficha; el modelo base Qwen3.5-0.8B puede presentar los sesgos habituales de modelos pequeños.
-- Licencia Apache 2.0 permite uso comercial, pero la dependencia del paquete upstream sin versión fijada añade riesgo de reproducibilidad en producción.
+- No cuantizar: el circuito depende de aritmética bf16 exacta y el autor espera que la cuantización lo rompa; no se ha probado.
+- Requiere el paquete upstream `chipformer` para los identificadores de la BIOS, sin versión etiquetada ni commit fijado (se usó `main` descargado el 2026-12-06), lo que compromete la reproducibilidad.
+- La exactitud se validó en MLX (Apple Silicon) y en Hugging Face con MPS; CUDA no está validado.
+- Dependencia de un runtime propio: `mlx_lm.load` estándar no puede cargarlo.
+- Todos los errores observados fueron restas, por elección incorrecta de herramienta del modelo base; el circuito no corrige una llamada equivocada.
+- Los resultados provienen de una única ejecución sobre problemas sintéticos, no de benchmarks estándar como MMLU o GSM8K.
+- El modelo es texto únicamente; la torre de visión se elimina en el layout MLX.
+- La discrepancia entre el layout documentado upstream y el construido (hidden 1664 frente a 2048) no está explicada y puede afectar a la comparación con otras variantes.
+- El autor advierte de un fallo conocido en mlx 0.31.2 con `x.at[:4,:4].add(...)` en rebanadas 2D, sorteado en las herramientas de fusión.
+- Licencia apache-2.0 para este port, pero el método upstream es MIT y se debe respetar el aviso `NOTICE.md`; el modelo no está afiliado ni respaldado por el autor de Qwenputer.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/johnhalloran/qwenputer-0.8b-chip8-mlx
-- Variante RL: https://huggingface.co/johnhalloran/qwenputer-0.8b-chip8-mlx-rl
-- Repositorio del autor (código, harness, tests, resultados): https://github.com/johnhalloran321/qwenputer-rl
-- Método y herramientas de merge upstream: https://github.com/divagr18/qwenputer
+- Variante con RL: https://huggingface.co/johnhalloran/qwenputer-0.8b-chip8-mlx-rl
+- Repositorio del port, harness y tests: https://github.com/johnhalloran321/qwenputer-rl
+- Proyecto upstream Qwenputer (MIT, Divyansh Agrawal): https://github.com/divagr18/qwenputer
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

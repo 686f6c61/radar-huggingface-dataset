@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Gargantua Pi es un modelo de lenguaje de 270 millones de parametros derivado de google/functiongemma-270m-it mediante fine-tuning por parte de MastLLM. Forma parte del asistente openTARS y esta disenado especificamente para ejecutarse en placas de bajo consumo como Raspberry Pi, Orange Pi o cualquier ordenador sin tarjeta grafica. Su proposito no es la generacion de texto general, sino la seleccion de herramientas (tool calling) entre cuatro funciones concretas: ejecutar comandos de terminal, buscar en la web, recordar un dato y olvidar un dato.
+Gargantua Pi es un modelo de lenguaje de 268 millones de parámetros desarrollado por MastLLM, una empresa brasileña de ingeniería e inteligencia artificial. Se trata de un ajuste fino (fine-tuning) del modelo FunctionGemma 270M de Google, especializado en el uso de herramientas (tool calling) para el asistente openTARS Pi, orientado a placas de bajo consumo como Raspberry Pi y Orange Pi. El modelo elige entre cuatro herramientas concretas: ejecutar un comando de terminal, buscar en la web, recordar un hecho y olvidar un hecho.
 
-El modelo se distribuye unicamente en formato GGUF cuantizado a Q8_0 (unos 300 MB), lo que permite cargarlo en memoria y responder en CPU con un rendimiento medido de aproximadamente 9 tokens por segundo en una Orange Pi Zero 2W con cuatro nucleos Cortex-A53 y 1 GB de RAM. La relevancia actual reside en su tamano extremo y su enfoque en function calling local para dispositivos embebidos, un nicho poco cubierto por los modelos frontier.
+Su relevancia radica en su extrema ligereza: el archivo GGUF en cuantización Q8_0 ocupa unos 0,3 GB y se ejecuta íntegramente en CPU, sin necesidad de GPU. Está pensado para despliegues locales en hardware embebido y de bajo consumo, donde modelos mayores no caben ni en memoria ni en presupuesto de cómputo. Responde en portugués e inglés y declina educadamente las peticiones que no puede atender.
 
-Esta construido sobre la arquitectura Gemma 3 (heredada del modelo base FunctionGemma) y soporta portugues e ingles. La licencia es Gemma Terms of Use, heredada del modelo base, con obligacion de transmitir los terminos en cualquier redistribucion.
+La arquitectura subyacente es la de Gemma 3 (etiquetada como gemma3 en la model card), heredada del modelo base de Google, con licencia Gemma Terms of Use. El modelo se distribuye exclusivamente en formato GGUF para llama.cpp y Ollama.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 3, heredada de FunctionGemma 270M) |
-| Parametros totales | 268.098.176 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer (familia Gemma 3, según la model card) |
+| Parámetros totales | 268.098.176 (≈270M) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unica publicada en el repo) |
-| Idiomas soportados | portugues, ingles |
+| Tipos de cuantización | Q8_0 (única publicada) |
+| Idiomas soportados | Portugués (pt), inglés (en) |
 | Licencia | Gemma Terms of Use |
-| Formato de pesos | GGUF (llama.cpp); no se distribuyen safetensors en el repo |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/functiongemma-270m-it, un modelo base de la familia Gemma 3 orientado a function calling con 268 millones de parametros. MastLLM aplico un fine-tuning sobre datos propios de uso de herramientas para el asistente openTARS, restringido a cuatro funciones: `execute_terminal`, `search_web`, `remember` y `forget`. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo parte de google/functiongemma-270m-it, un modelo de la familia Gemma 3 de 270 millones de parámetros ya ajustado para instrucciones y uso de funciones. MastLLM realizó un fine-tuning adicional sobre datos propios de uso de herramientas del asistente openTARS, centrados en cuatro funciones: `execute_terminal`, `search_web`, `remember` y `forget`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-La innovacion principal no es arquitectonica sino de despliegue: el modelo se empaqueta en un unico GGUF Q8_0 de 0,3 GB que llama.cpp y Ollama pueden cargar con el renderer y el parser `functiongemma` integrados. El fine-tuning esta orientado a mejorar la seleccion del programa o herramienta correcta en peticiones de comando, un problema que la version anterior resolvia mal (6 aciertos frente a 150 en la version actual sobre 198 peticiones no vistas).
+La innovación principal es la especialización extrema en una tarea acotada (selección y llamada de cuatro herramientas) con un modelo de tamaño mínimo, lo que permite ejecutarlo en placas de 1 GB de RAM. El modelo incorpora el renderer y parser `functiongemma` en Ollama, lo que facilita el formateo de llamadas a herramientas sin infraestructura adicional.
 
 ## Capacidades
 
-- Seleccion de herramientas (tool calling) entre cuatro funciones predefinidas: ejecutar comando de terminal, buscar en la web, recordar un hecho y olvidar un hecho.
-- Generacion de texto conversacional breve en portugues e ingles.
-- Respuesta educada de rechazo cuando la peticion queda fuera de sus capacidades (por ejemplo, mirar la pantalla).
-- Integracion con llama.cpp y Ollama mediante renderer y parser `functiongemma`.
-- Ejecucion en CPU sin GPU, con el fichero mapeado en memoria.
-- No dispone de vision, audio, modo thinking explicito ni razonamiento multi-paso general; su funcion es la seleccion de herramienta.
+- Selección de herramientas entre cuatro opciones: ejecutar terminal, buscar en la web, recordar un hecho y olvidar un hecho.
+- Generación de llamadas a funciones (function calling / tool use) en formato compatible con el renderer y parser `functiongemma`.
+- Conversación multi-turno básica en portugués e inglés.
+- Declinación explícita de peticiones fuera de su alcance (por ejemplo, mirar la pantalla).
+- Ejecución en CPU sin GPU, con pesos mapeados en memoria.
+- No se documentan capacidades de razonamiento complejo, matemáticas avanzadas, código general, visión ni audio.
 
 ## Casos de uso
 
-- Asistente de terminal en placas SBC: el modelo recibe la peticion del usuario y decide invocar `execute_terminal` con el comando adecuado, lo que permite controlar una Raspberry Pi u Orange Pi por lenguaje natural sin GPU.
-- Busqueda web asistida en dispositivos embebidos: ante una pregunta factual, el modelo selecciona `search_web` y delega la respuesta en el resultado de la busqueda, evitando que el modelo pequeño invente datos.
-- Memoria persistente de hechos: el usuario puede pedir "recuerda que la contrasena del router es X" y el modelo invoca `remember`; posteriormente `forget` permite eliminar esa entrada.
-- Automatizacion de tareas de administracion en laboratorios o aulas con hardware de bajo coste: el modelo actua como capa de intencion sobre scripts preexistentes, sin necesidad de infraestructura cloud.
-- Prototipado rapido de agentes locales: al ser un GGUF de 300 MB, sirve para validar pipelines de function calling en Ollama antes de escalar a modelos mayores.
-- Kioscos o dispositivos de voz en los que un modelo mayor no cabe: el modelo resuelve la fase de enrutamiento de intencion y delega la respuesta final en codigo o en la busqueda web.
-- Educacion y demostraciones de tool calling: su tamano permite ejecutarlo en portatiles modestos y mostrar el ciclo completo peticion-herramienta-respuesta.
+- Asistente de terminal en placas SBC: el modelo interpreta peticiones en lenguaje natural ("¿cuánta memoria libre hay?") y las traduce en llamadas a `execute_terminal`, adecuado por su huella de 0,3 GB y ejecución en CPU.
+- Automatización doméstica y de laboratorio sobre Raspberry Pi u Orange Pi: gestión de comandos del sistema y consultas de estado sin depender de la nube, gracias a su funcionamiento local.
+- Búsqueda web asistida desde dispositivos embebidos: el modelo decide cuándo invocar `search_web`, útil en asistentes de bajo consumo que necesitan información actualizada.
+- Memoria persistente de hechos: uso de `remember` y `forget` para mantener un almacén de datos del usuario en asistentes personales locales.
+- Kioscos y dispositivos de interfaz por voz o texto: integración como capa de enrutamiento de intenciones hacia herramientas, con latencia baja y sin GPU.
+- Prototipado de agentes de tool calling en entornos con recursos limitados: sirve como banco de pruebas para pipelines de agentes antes de escalar a modelos mayores.
+- Educación y demostraciones de IA local: ejemplo práctico de fine-tuning de un modelo tiny para una tarea concreta, ejecutable en hardware asequible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible. El autor reporta pruebas propias, no comparables con MMLU, HumanEval o GSM8K:
+Los datos disponibles son pruebas propias del autor, no benchmarks públicos.
 
 | Prueba | Resultado |
 |---|---|
-| Seleccion del programa correcto (198 peticiones no vistas) | 150 aciertos |
-| Invocacion de terminal en esas peticiones | 196 de 198 |
-| Version anterior en la misma prueba | 6 aciertos |
-| Throughput en Orange Pi Zero 2W (4x Cortex-A53, 1 GB) | ~9 tokens/s en CPU |
+| Selección del programa correcto (198 peticiones no vistas en entrenamiento) | 150 aciertos |
+| Llamada al terminal (198 peticiones no vistas) | 196 aciertos |
+| Versión anterior (misma prueba de selección) | 6 aciertos |
+| Generación en Orange Pi Zero 2W (4x Cortex-A53, 1 GB) | ≈9 tokens/s en CPU |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB; el modelo esta pensado para CPU. Con Q8_0 ocupa unos 0,3 GB de RAM.
-- GPU recomendadas: no requiere GPU; funciona en cualquier CPU x86 o ARM.
-- Cabe en GPU consumer (RTX 4090, etc.) sobradamente, aunque no es su objetivo.
-- Despliegue: llama.cpp y Ollama con renderer y parser `functiongemma`. El autor proporciona un Modelfile de ejemplo con temperatura 0.1.
-- Latencia y throughput: aproximadamente 9 tokens/s en Orange Pi Zero 2W; en hardware x86 el rendimiento sera notablemente superior, aunque no se publican cifras.
+- VRAM estimada: 0 GB (inferencia en CPU); el archivo Q8_0 ocupa unos 0,3 GB y se mapea en memoria.
+- RAM recomendada: al menos 1 GB para el modelo y el runtime (probado en Orange Pi Zero 2W con 1 GB).
+- GPU recomendadas: no necesarias; funciona en CPU. Cualquier GPU compatible con llama.cpp puede acelerar la inferencia, pero no es requisito.
+- Cabe en cualquier consumer GPU y en placas SBC de gama baja (Raspberry Pi, Orange Pi).
+- Opciones de despliegue: llama.cpp y Ollama (con renderer y parser `functiongemma` integrados).
+- Latencia y throughput: ≈9 tokens/s en Orange Pi Zero 2W (4x Cortex-A53, 1 GB) en CPU; no se documentan cifras para otros hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gargantua Pi | 268 M | no disponible | Tool calling en 4 funciones, PT/EN | Gemma Terms of Use | GGUF en HF |
-| google/functiongemma-270m-it | 270 M | no disponible | Function calling general | Gemma Terms of Use | HF |
-| Qwen2.5-0.5B-Instruct | 0,5 B | 32 K (segun familia) | Instrucciones generales, multilingue | Apache 2.0 | HF, GGUF |
-| SmolLM2-360M-Instruct | 360 M | 8 K (segun familia) | Instrucciones generales | Apache 2.0 | HF, GGUF |
+| Gargantua Pi | ≈270M | no disponible | Tool calling (4 herramientas) | Gemma Terms of Use | GGUF en HF |
+| google/functiongemma-270m-it | ≈270M | no disponible | Instrucciones y funciones (base) | Gemma Terms of Use | HF |
+| Modelos tiny de propósito general (p. ej. familia Qwen 0.5B) | ≈500M | variable | Propósito general | variable | HF |
 
-La comparativa con FunctionGemma es directa porque Gargantua Pi es un fine-tuning del mismo; frente a Qwen2.5-0.5B y SmolLM2-360M, Gargantua Pi sacrifica generalidad y cobertura de idiomas a cambio de un tamano menor y un entrenamiento especifico para cuatro herramientas.
+La comparación con alternativas de propósito general no está documentada en la información proporcionada; los datos de contexto y rendimiento de los modelos comparables no están disponibles.
 
 ## Limitaciones y advertencias
 
-- No debe usarse como fuente de hechos ni para rutas de ficheros: el propio autor advierte que a este tamano no es fiable y que openTARS resuelve esos datos por codigo o busqueda.
-- Cobertura linguistica limitada a portugues e ingles; no se garantiza comportamiento en castellano.
-- Solo soporta cuatro herramientas; cualquier function calling fuera de ese conjunto no esta entrenado.
-- Riesgo de alucinacion alto en generacion libre de texto, inherente a un modelo de 270 M.
-- La licencia Gemma Terms of Use impone obligaciones de redistribucion de los terminos y posibles restricciones de uso comercial; conviene revisarlas antes de produccion.
-- No se publican datos sobre sesgos, contexto maximo ni evaluaciones de seguridad.
-- La unica cuantizacion publicada es Q8_0; no hay variantes Q4 o Q5 para reducir aun mas el consumo.
-- El modelo esta disenado para ejecutar acciones en el dispositivo; en produccion debe acompanarse de confirmacion del usuario antes de ejecutar comandos que modifiquen el sistema.
+- No debe confiarse en él para hechos ni rutas de archivos: el propio autor advierte que openTARS Pi responde esos casos mediante código y búsqueda.
+- Riesgo de alucinación elevado por su tamaño (270M); no apto para generación de contenido factual sin verificación.
+- Solo soporta portugués e inglés; no se documentan otros idiomas.
+- Longitud de contexto no especificada; probablemente limitada por el modelo base.
+- Especializado en cuatro herramientas concretas; fuera de ese ámbito su utilidad es muy reducida.
+- Licencia Gemma Terms of Use: quien lo redistribuya debe transmitir esas condiciones; revisar restricciones de uso comercial antes de producción.
+- Solo se publica cuantización Q8_0; no hay variantes Q4 ni otras.
+- El autor recomienda pedir confirmación antes de ejecutar comandos que modifiquen el sistema.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Mast-LLM/Gargantua-Pi
+- Modelo en Hugging Face: https://huggingface.co/Mast-LLM/Gargantua-Pi
 - Modelo base: https://huggingface.co/google/functiongemma-270m-it
 - Proyecto openTARS: https://mastllm.github.io/OpenTARS/
 - Repositorio openTARS Pi: https://github.com/MastLLM/OpenTARS-Pi
-- Perfil del autor: https://huggingface.co/Mast-LLM
+- Web de MastLLM: https://mastllm.com

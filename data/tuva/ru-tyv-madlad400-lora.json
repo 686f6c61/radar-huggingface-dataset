@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tuva - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/Tuva",
-      "snippet": "Tuva[a] or Tyva, [b] officially the Republic of Tyva, [c] is a republic of Russia. [9] Tuva lies at the geographical center of Asia, in …"
-    },
-    {
-      "title": "Touva — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/Touva",
-      "snippet": "Touva (nom local : /tʰ ɯ ˈ ʋ a/), en forme longue la république de Touva (en russe : Республика Тыва, transcription Respublika Tyva …"
-    },
-    {
-      "title": "Tannou-Touva — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/Tannou-Touva",
-      "snippet": "Le Tannou-Touva, également appelé République populaire touvaine ou république populaire de Tannou-Touva (en touvain : Тыва …"
-    },
-    {
-      "title": "TOUVA ou TUVA | Géographie - Encyclopédie Universalis",
-      "url": "https://www.universalis.fr/encyclopedie/touva-tuva/",
-      "snippet": "République de la fédération de Russie située au cœur de l'Asie, entre la Sibérie (territoires de l'Altaï à l'ouest et de Krasnoïarsk au …"
-    },
-    {
-      "title": "Tuva — Data Literacy Tools for K-12 Math & Science | Tuva",
-      "url": "https://tuvalabs.com/",
-      "snippet": "Tuva helps K-12 students build data literacy skills with interactive graphing tools, real-world datasets, and curriculum-aligned math …"
-    }
-  ]
+  "sources": []
 }

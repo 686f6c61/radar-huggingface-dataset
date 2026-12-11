@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 43,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",
@@ -50,5 +50,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "The Ultimate Guide to FPS Performance Improvements In Lethal …",
+      "url": "https://steamcommunity.com/sharedfiles/filedetails/?id=3261159388",
+      "snippet": "Jun 4, 2024 · After having modded the game like crazy I recently noticed there's not really a big collection of information on various …"
+    }
+  ]
 }

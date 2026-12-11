@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Himel3-E4B-Uncensored es un ajuste fino (finetune) del modelo google/gemma-4-E4B-it, desarrollado por Philiaxis y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de una variante "uncensored", es decir, un modelo al que se le han relajado los filtros de rechazo y alineación del modelo base, orientado a generación de texto y conversación. El modelo declara soporte para japones (ja) e ingles (en) y se distribuye en formato MLX y safetensors con precision bf16.
+Himel3-E4B-Uncensored es un ajuste fino (finetune) del modelo google/gemma-4-E4B-it, desarrollado por el usuario Philiaxis y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de una variante "uncensored", es decir, un modelo al que se le han relajado total o parcialmente las restricciones de alineamiento y rechazo de contenido del modelo base, orientado a generacion de texto conversacional sin las capas habituales de moderacion. El modelo declara soporte para japones (ja) e ingles (en).
 
-El modelo cuenta con 7.941.100.874 parametros totales segun los pesos en safetensors, lo que lo situa en la franja de los 8B. El repositorio ocupa 15,9 GB, coherente con pesos en bf16 (aproximadamente 2 bytes por parametro). La nomenclatura "E4B" del modelo base sugiere una variante de eficiencia dentro de la familia Gemma 4, aunque no se dispone de documentacion tecnica detallada en la informacion proporcionada.
+El modelo cuenta con 7.941.100.874 parametros totales segun los pesos en safetensors, lo que lo situa en la franja de los 8B. Deriva de la familia Gemma 4 de Google (arquitectura transformer, variante E4B-it) y se distribuye en formato MLX con precision bf16, lo que lo hace especialmente adecuado para inferencia en hardware Apple Silicon mediante el framework MLX. El repositorio ocupa 15,9 GB.
 
-La relevancia de este modelo radica en su caracter de finetune sin censura sobre una base reciente (Gemma 4), lo que interesa a desarrolladores e investigadores que necesitan un modelo sin rechazos para tareas de generacion creativa, roleplay o investigacion sobre alineacion. No obstante, la ausencia de benchmarks publicados y su condicion de acceso restringido limitan su evaluacion objetiva.
+Es relevante ahora por dos motivos: por un lado, la aparicion de la familia Gemma 4 como base abierta de Google y, por otro, la practica extendida de publicar variantes sin censura para investigacion sobre alineamiento, evaluacion de sesgos y experimentacion con modelos conversacionales. No obstante, la informacion publicada es muy escasa (2 descargas, 0 likes, sin model card detallada ni benchmarks), y el acceso esta restringido: requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de google/gemma-4-E4B-it; familia transformer) |
-| Parametros totales | 7.941.100.874 |
+| Arquitectura | Transformer (familia Gemma 4, variante E4B-it) |
+| Parametros totales | 7.941.100.874 (~7,9B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (pesos publicados); no se detallan otras cuantizaciones |
+| Tipos de cuantizacion | bf16 (pesos publicados); no se documentan otras cuantizaciones |
 | Idiomas soportados | japones (ja), ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, MLX |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. El modelo es un finetune de google/gemma-4-E4B-it, por lo que hereda la arquitectura del modelo base de la familia Gemma 4, presumiblemente un transformer decoder-only, aunque no se confirma en los datos disponibles. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset de ajuste fino ni si se emplearon tecnicas de RLHF o DPO en el proceso de "uncensoring".
+El modelo es un finetune del checkpoint google/gemma-4-E4B-it, por lo que hereda la arquitectura transformer de la familia Gemma 4 en su variante E4B. Los pesos se distribuyen en formato MLX con precision bf16, lo que indica que el autor preparo el modelo especificamente para el ecosistema MLX de Apple (Apple Silicon), y no para CUDA. El repositorio incluye plantilla de chat (chat-template), lo que sugiere que el ajuste se realizo sobre el formato conversacional del modelo base.
 
-La unica innovacion documentada implicitamente es el propio proceso de finetune orientado a eliminar los rechazos del modelo base. No se detallan tecnicas como decodificacion especulativa, atencion lineal ni otras optimizaciones. El modelo se distribuye en formato MLX, lo que indica compatibilidad con el ecosistema de Apple Silicon para inferencia local.
+No se dispone de informacion sobre el dataset de ajuste fino, el numero de tokens utilizados, la composicion de los datos ni si se emplearon tecnicas de RLHF, DPO o similares. Tampoco se documenta la metodologia concreta de "uncensoring" (si fue mediante ablacion de direcciones de rechazo, finetune supervisado con datos sin moderar, o ambas). Toda esta informacion debe considerarse no disponible.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun la pipeline declarada (text-generation, conversational).
-- Modelo "uncensored": se ha relajado la alineacion del modelo base para reducir rechazos ante peticiones sensibles.
-- Soporte de japones e ingles como idiomas declarados.
-- No se documenta soporte de tool calling ni function calling en la informacion disponible.
-- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
-- No se documenta capacidad de vision, audio ni modo "thinking" en la informacion disponible.
-- No se documentan capacidades de codigo o matematicas de forma especifica.
+- Generacion de texto conversacional multi-turno, heredada del modelo base Gemma 4 E4B-it.
+- Razonamiento y respuesta a instrucciones en japones e ingles.
+- Soporte de plantilla de chat para conversaciones estructuradas.
+- Comportamiento "uncensored": se espera una menor tasa de rechazos ante peticiones que el modelo base rechazaria, si bien no hay documentacion que cuantifique este extremo.
+- Capacidades de codigo y matematicas: no verificadas en la informacion disponible, aunque plausibles por herencia del modelo base.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas.
+- Capacidades multimodales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Generacion creativa sin restricciones: el modelo puede emplearse para escritura de ficcion, narrativa o guiones donde los filtros del modelo base resultan demasiado restrictivos, gracias a su ajuste "uncensored".
-- Roleplay y personajes conversacionales: su naturaleza conversacional y la reduccion de rechazos lo hacen adecuado para chatbots de personaje en entornos controlados y con supervision adulta.
-- Investigacion sobre alineacion y seguridad: util como contrapunto para estudiar el comportamiento de modelos sin censura frente a modelos alineados, comparando tasas de rechazo y respuestas.
-- Procesamiento de texto en japones e ingles: util para tareas de generacion y resumen bilingue en esos dos idiomas declarados.
-- Inferencia local en Apple Silicon: al distribuirse en formato MLX, puede ejecutarse en equipos Mac con chip Apple para prototipado y experimentacion offline.
-- Generacion de contenido para entornos de sandbox o pruebas internas: donde se requiere un modelo sin politicas de rechazo y el riesgo esta acotado por el aislamiento del entorno.
-- Experimentacion con finetunes sobre Gemma 4: sirve como punto de partida o referencia para quien investigue variantes de la familia Gemma 4.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como varia la tasa de rechazo y el comportamiento ante prompts sensibles respecto al modelo base Gemma 4 E4B-it, sirviendo como caso de control en experimentos de red teaming.
+- Evaluacion de sesgos y toxicidad: al ser una variante sin censura, es util para medir la prevalencia de contenido sesgado o toxico en modelos no alineados y comparar con la version oficial.
+- Desarrollo y prototipado en Apple Silicon: gracias al formato MLX y bf16, se puede cargar y ejecutar en Macs con chip M-series mediante el framework MLX, ideal para pruebas locales de pipelines conversacionales sin GPU dedicada.
+- Generacion creativa de ficcion y narrativa: el modelo puede emplearse para escritura de relatos con tematicas adultas o controvertidas que el modelo base rechazaria, en entornos controlados y con supervision humana.
+- Experimentos de destilacion y merging: al ser un finetune de Gemma 4 E4B, puede servir como componente en tecnicas de model merging o como profesor/estudiante en experimentos de destilacion.
+- Traduccion y conversacion japones-ingles: el modelo declara soporte para ambos idiomas, por lo que puede usarse en tareas de traduccion informal o asistencia conversacional bilingue, siempre con validacion humana.
+- Benchmarking de robustez: comparar su rendimiento en tareas estandar frente al modelo base para cuantificar la perdida de capacidades tras el proceso de uncensoring.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 16 GB solo para pesos (7,94B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda 20-24 GB o mas.
-- Cuantizacion a 8 bits: aproximadamente 8 GB de pesos; a 4 bits: aproximadamente 4 GB, aunque no se confirma la disponibilidad de estos formatos en el repo.
-- GPU recomendadas para bf16: A100 40GB, H100, L40S o RTX 4090 (24 GB) para caber con margen.
-- Consumer GPU: cabe en RTX 4090 (24 GB) en bf16; en GPUs de 16 GB requeriria cuantizacion, no confirmada en el repo.
-- Despliegue: el repo esta en formato MLX, orientado a Apple Silicon (mlx-lm). Para GPU NVIDIA/AMD se requeriria conversion a safetensors/GGUF; no se confirma soporte directo de vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia en bf16: aproximadamente 16 GB para los pesos (7,9B parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda al menos 18-20 GB de memoria unificada o VRAM.
+- GPU recomendadas: no se documentan; al estar en formato MLX, el destino principal es Apple Silicon (M1/M2/M3/M4 con 16 GB o mas de memoria unificada). Para CUDA seria necesario convertir los pesos a otro formato (por ejemplo, GGUF o safetensors estandar), lo cual no esta documentado.
+- Cabe en GPU de consumo: si se convierte a cuantizacion de 4 bits, cabria en GPUs con 6-8 GB de VRAM (RTX 3060, RTX 4060), aunque dicha conversion no se distribuye oficialmente.
+- Opciones de despliegue: MLX (libreria nativa del repo), y potencialmente llama.cpp/Ollama/vLLM tras conversion manual de pesos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Himel3-E4B-Uncensored | 7,94B | no disponible | apache-2.0 | gated | Finetune uncensored de Gemma 4 E4B; ja/en |
-| google/gemma-4-E4B-it | no disponible | no disponible | no disponible | no disponible | Modelo base alineado del que deriva |
-| Alternativas uncensored de ~8B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Philiaxis/Himel3-E4B-Uncensored | ~7,9B | no disponible | Apache 2.0 | MLX safetensors (bf16) | Finetune uncensored de Gemma 4 E4B-it, acceso restringido |
+| google/gemma-4-E4B-it | no disponible | no disponible | Gemma license (uso condicionado) | safetensors | Modelo base oficial, alineado y con moderacion |
+| Otras variantes uncensored de la familia Gemma | no disponible | no disponible | variable | variable | No se dispone de datos verificables en la informacion proporcionada |
 
 No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la relajacion de filtros implica mayor riesgo de generar contenido ofensivo, ilegal o danino; requiere supervision y politicas de uso estrictas en produccion.
-- Riesgo de alucinacion: no se documenta mitigacion especifica; como todo modelo generativo, puede producir informacion falsa con aparente seguridad.
-- Idiomas limitados: solo japones e ingles declarados; el rendimiento en castellano no esta garantizado.
-- Longitud de contexto no documentada: no es posible planificar casos de uso con contexto largo sin ese dato.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para despliegues automatizados.
-- Sin benchmarks publicados: no hay evidencia objetiva de calidad ni de degradacion respecto al modelo base.
-- Formato MLX: la disponibilidad para stacks de produccion convencionales (vLLM, TGI) no esta confirmada y podria requerir conversion.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad sobre el contenido generado por un modelo sin censura.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: madurez y soporte comunitario inexistentes.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
+- Ausencia de documentacion: no hay model card detallada, ni datos de entrenamiento, ni benchmarks; esto impide evaluar su calidad de forma rigurosa.
+- Riesgo elevado de contenido nocivo: al ser una variante uncensored, puede generar contenido violento, sexual, ilegal o danino sin las salvaguardas del modelo base; no es apto para produccion orientada al publico general sin filtros adicionales.
+- Riesgo de alucinacion: no cuantificado, pero inherente a modelos de ~8B; el proceso de uncensoring puede agravar la generacion de afirmaciones no veraces.
+- Sesgos conocidos: no documentados; se heredan los del modelo base Gemma 4, mas los introducidos por el dataset de ajuste (desconocido).
+- Limitaciones de idioma: solo se declaran japones e ingles; el rendimiento en castellano no esta garantizado.
+- Licencia: Apache 2.0 en el repositorio, pero conviene verificar la compatibilidad con la licencia del modelo base Gemma 4 de Google, que puede imponer condiciones adicionales de uso.
+- Formato MLX: no es directamente compatible con stacks CUDA habituales (vLLM, TGI); requiere conversion para despliegue en GPU NVIDIA.
+- Escasa adopcion: 2 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Philiaxis/Himel3-E4B-Uncensored
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Framework MLX: https://github.com/ml-explore/mlx
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

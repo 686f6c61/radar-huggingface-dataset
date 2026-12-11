@@ -45,21 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "litert-community/Nemotron-H-4B-Instruct-128K · Hugging Face",
-      "url": "https://huggingface.co/litert-community/Nemotron-H-4B-Instruct-128K",
-      "snippet": "Nemotron-H-4B-Instruct — LiteRT-LM nvidia/Nemotron-H-4B-Instruct-128K converted to the LiteRT-LM (.litertlm) format for on-device inference with Google's LiteRT-LM runtime. Requires litert-lm ≥ 0.15. To our knowledge this is the first Nemotron-H in LiteRT form — a three-kind hybrid: 24 Mamba2 selective-scan layers + 24 plain MLP layers + 4 grouped-query attention layers (52 layers total ..."
-    },
-    {
-      "title": "README.md · litert-community/Nemotron-H-4B-Instruct-128K at main",
-      "url": "https://huggingface.co/litert-community/Nemotron-H-4B-Instruct-128K/blob/main/README.md",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "LiteRT Community (FKA TFLite) - Hugging Face",
-      "url": "https://huggingface.co/litert-community",
-      "snippet": "litert-community/Qwen3-4B • • • LiteRT models in the Gemma Family LiteRT models in the Qwen Family Text Generation • Updated …"
-    }
-  ]
+  "sources": []
 }

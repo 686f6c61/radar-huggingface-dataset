@@ -71,7 +71,20 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy (0-shot, CKA-Q4_K_M)",
+      "value": 95
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval",
+      "metric": "Pass@1 (CKA-Q4_K_M)",
+      "value": 96.67
+    }
+  ],
   "sources": [
     {
       "title": "Tenet - Wikipedia",

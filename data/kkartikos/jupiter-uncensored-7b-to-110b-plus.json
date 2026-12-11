@@ -5,7 +5,7 @@
   "author": "KKartikos",
   "url": "https://huggingface.co/KKartikos/JUPITER-UNCENSORED-7B-TO-110B-PLUS",
   "created_at": "2026-12-06T04:00:06.000Z",
-  "updated_at": "2026-12-10T03:40:41.000Z",
+  "updated_at": "2026-12-10T04:16:41.000Z",
   "license": "per-file-upstream-terms",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 4935,
+  "downloads_30d": 5946,
   "trending_score": 0,
   "parameters": 7241748480,
   "parameters_human": "7.24B",

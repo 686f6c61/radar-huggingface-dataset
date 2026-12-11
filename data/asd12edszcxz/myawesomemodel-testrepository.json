@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Bankinter Empresas",
-      "url": "https://empresas.bankinter.pt/",
-      "snippet": "O Bankinter, S.A., Sucursal em Portugal encontra-se registado na Comissão do Mercado de Valores Mobiliários, estando autorizado …"
-    },
-    {
-      "title": "Bankinter Empresas | Bankinter - Bankinter",
-      "url": "https://www.bankinter.pt/empresas",
-      "snippet": "Conheça as nossas Soluções especializadas, para todos os tipos de empresas. Efetue a gestão dos seus negócios de forma simples …"
-    },
-    {
-      "title": "Bankinter Empresas",
-      "url": "https://empresas.bankinter.com/secure/es/",
-      "snippet": "Access Bankinter Empresas for secure online banking, manage corporate accounts, and perform business transactions with ease."
-    },
-    {
-      "title": "Bankinter Empresas",
-      "url": "https://empresas.bankinter.pt/empresas/index_pt.html",
-      "snippet": "O Bankinter, S.A., Sucursal em Portugal encontra-se registado na Comissão do Mercado de Valores Mobiliários, estando autorizado …"
-    },
-    {
-      "title": "Banca online - PLAN Empresas | Bankinter",
-      "url": "https://www.bankinter.com/empresas/",
-      "snippet": "En Bankinter tenemos un plan para las empresas. Conoce todas nuestras cuentas remuneradas, sin comisiones, tarjetas, gestión de …"
-    }
-  ]
+  "sources": []
 }

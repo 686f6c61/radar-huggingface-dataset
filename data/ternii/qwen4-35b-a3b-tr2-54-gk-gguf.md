@@ -2,107 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B TR2.54-GK es una cuantización ternaria del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario Ternii (Wai Chung) bajo licencia Apache-2.0. Se distribuye en formato GGUF y emplea el esquema propietario TR Quantisation, que representa los pesos con una media de 2,54 trits por peso sobre los 55,1B pesos traducidos, combinando tensores de 2 y 3 trits. El objetivo es reducir el espacio en disco y el ancho de banda de memoria manteniendo una fidelidad alta respecto al modelo original en BF16.
+Qwen4-35B-A3B-TR2.54-GK es una cuantización ternaria extrema del modelo Qwen4-35B-A3B de Alibaba (equipo Qwen), publicada por el desarrollador independiente Ternii (Wai Chung) bajo licencia Apache-2.0. El modelo base es un transformer de tipo MoE (mixture of experts) con 55.518.065.792 parámetros totales, de los cuales se activan aproximadamente 3.000 millones por token (la designación "A3B" indica 3B activos). La cuantización reduce el peso en disco a 31,1 GB y emplea una media de 2,54 trits por peso, lo que permite ejecutar un modelo de 55B parámetros en hardware de consumo como un MacBook Air de 16 GB mediante caché de expertos.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 55.518.065.792 parámetros totales en safetensors, de los cuales una parte corresponde a una tabla de embeddings n-gram de 20,5B pesos que Qwen4 incorpora. El archivo GGUF ocupa 31,10 GB, frente a los 36,01 GB de una cuantización estándar Q4_K_M del mismo modelo. Es relevante ahora porque demuestra que la cuantización ternaria puede acercarse a la calidad de un 4-bit estándar con un tamaño menor, aunque a costa de requerir un runtime parcheado.
+La innovación principal es el formato TR Quantisation (trits ternarios, valores -1, 0, +1 por peso), con escalas por grupo calibradas mediante GPTQ (sufijo -G) y ajustadas a datos de calibración (sufijo K). El resultado es una fidelidad superior a la versión anterior TR2.53-G: la divergencia KL media frente a la referencia BF16 baja de 0,168 a 0,132, y el modelo coincide con el token top del original el 85,3 % de las veces. Es relevante ahora porque demuestra que es viable comprimir modelos MoE de gran tamaño a ~2,3 bits por peso manteniendo métricas de razonamiento y código cercanas al original, aunque requiere un fork parcheado de llama.cpp.
 
-La limitación principal es operativa: los tipos de tensor `TQ9_128` y `TQ27_128` no existen en llama.cpp upstream, por lo que LM Studio, Ollama y las compilaciones estándar de llama.cpp no pueden cargar el archivo. Solo funciona con la serie de parches publicada por el autor sobre llama.cpp, con binarios listos para macOS arm64 (Metal) y Linux arm64 (CPU y CUDA para DGX Spark). Es un modelo solo de texto, sin codificador de visión ni cabeza MTP.
+La contrapartida es la incompatibilidad con el ecosistema estándar: los tipos de tensor TQ9_128 y TQ27_128 no existen en llama.cpp upstream, por lo que LM Studio, Ollama y las compilaciones estándar no pueden cargar el modelo. Solo funciona con los binarios publicados por el autor (llama.cpp-tr-b11721-r12) para macOS arm64 (Metal) y Linux arm64 (CPU y CUDA).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen4-35B-A3B), con mezcladores hyper-connection |
-| Parametros totales | 55.518.065.792 (incluye tabla de embeddings n-gram de 20,5B) |
-| Parametros activos | 3B (según el nombre A3B del modelo base) |
+| Arquitectura | Transformer MoE (mixture of experts) con hyper-connection mixers y tabla de embeddings n-gram |
+| Parámetros totales | 55.518.065.792 (55,1B pesos cuantizados; 34,7B excluyendo la tabla n-gram de 20,5B) |
+| Parámetros activos | ~3B (designación A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TR Quantisation ternaria: media de 2,54 trits/peso global, 2,27 trits/peso en el subconjunto no-embedding; mezcla de 2 y 3 trits, Q8_0 para hyper-connection mixers, 16/32 bits para routers, norms y tensores pequeños |
-| Idiomas soportados | en (según la model card) |
+| Tipos de cuantización | Ternaria TR Quantisation: media de 2,54 trits por peso (2,27 trits en el cuerpo no-embedding); tensores TQ9_128 / TQ27_128; hyper-connections en Q8_0; routers y norms en 16/32 bits |
+| Idiomas soportados | en (inglés declarado); evaluación multilingüe MGSM en 11 idiomas |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (solo GGUF; no hay checkpoint vLLM ni modelo Ollama) |
+| Formato de pesos | GGUF (exclusivamente; sin checkpoint vLLM ni modelo Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 55,5B parámetros totales y aproximadamente 3B activos por token, según indica el sufijo A3B. Incluye una tabla de embeddings n-gram de 20,5B pesos que se almacena a 3 trits y se lee fila a fila desde el archivo durante la inferencia, lo que supone unos 14 GB del total del GGUF. Los mezcladores hyper-connection propios de Qwen4 se guardan en Q8_0.
+El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) que incorpora dos componentes distintivos de la familia Qwen4: los hyper-connection mixers (almacenados aquí en Q8_0) y una tabla de embeddings n-gram de 20,5B pesos que se almacena a 3 trits y se lee fila a fila directamente desde el fichero durante la inferencia (unos 14 GB del fichero corresponden a esta tabla). El resto del modelo —expertos, atención, embedding y cabeza de salida— promedia 2,27 trits por peso, el mismo presupuesto que la cuantización Qwen3.6-35B-A3B TR2.27-GK del mismo autor.
 
-Esta versión no implica reentrenamiento: se construye a partir de los pesos BF16 de Qwen mediante cuantización post-entrenamiento con el esquema TR Quantisation. Los códigos se calibran con GPTQ (sufijo -G) y los escalares por grupo se ajustan a los datos de calibración (sufijo K). Respecto a la versión anterior TR2.53-G, la cabeza de salida está calibrada y más tensores no-expertos usan 3 trits, lo que reduce la divergencia respecto al original. Los datasets citados en la model card son nvidia/OpenCodeInstruct, EleutherAI/hendrycks_math, openai/gsm8k, OpenAssistant/oasst2 y CohereLabs/aya_dataset.
+No hay reentrenamiento: la cuantización se construye a partir de los pesos BF16 de Qwen (revisión 849378c8) y no deriva de ningún checkpoint de NVIDIA. Las escalas por grupo se calibran con GPTQ y se ajustan a datos de calibración; la cabeza de salida está calibrada y más tensores no-expertos usan 3 trits respecto a TR2.53-G. Los datasets de calibración declarados son nvidia/OpenCodeInstruct, EleutherAI/hendrycks_math, openai/gsm8k, OpenAssistant/oasst2 y CohereLabs/aya_dataset. El runtime es una serie de parches sobre ggml-org/llama.cpp en el commit ff5a233, publicada en el repositorio tritq-vllm del autor. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con pipeline text-generation.
-- Razonamiento matemático: evaluado en GSM8K y MGSM (media de 11 idiomas).
-- Generación y corrección de código: evaluado en HumanEval+ y MBPP+.
-- Seguimiento de instrucciones: evaluado en IFEval.
-- Capacidades multilingües parciales: la model card reporta evaluaciones en MGSM con 11 idiomas y pruebas de fidelidad en telugu y bengalí, aunque el campo language del repo declara solo en.
-- No incluye visión ni cabeza MTP.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Modo thinking o etiquetas think: no disponible en la información proporcionada.
+- Generación de texto conversacional y razonamiento de propósito general (pipeline text-generation, tag conversational).
+- Razonamiento matemático: evaluado en GSM8K (91,05) y MGSM en 11 idiomas (83,93 de media).
+- Generación y evaluación de código: HumanEval+ (89,63) y MBPP+ (77,25), con calibración sobre OpenCodeInstruct.
+- Seguimiento de instrucciones: IFEval (80,04).
+- Capacidades multilingües parciales: MGSM en 11 idiomas y evaluación de KLD en telugu y bengalí (0,142), aunque la model card solo declara inglés.
+- Modelo exclusivamente de texto: sin codificador de visión y sin cabeza MTP (multi-token prediction).
+- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso en la información disponible.
+- No se documenta modo thinking ni etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en DGX Spark con CUDA: el modelo decodifica a 64,3 tokens/s en un único usuario y procesa prompts de 512 y 2.048 tokens a 2.344 y 2.310 tokens/s respectivamente, lo que permite servir asistentes conversacionales en hardware de borde con aceleración GPU.
-- Estación de trabajo macOS con Apple Silicon: en un MacBook Pro M5 Max alcanza 100,0 tokens/s de decodificación y 1.802/1.527 tokens/s de prompt, adecuado para prototipado local de agentes de texto sin depender de la nube.
-- Evaluación de matemáticas y código en pipelines de investigación: con GSM8K en 91,05 y HumanEval+ en 89,63 sobre DGX Spark, sirve para experimentar con modelos MoE de 3B activos en tareas de razonamiento sin el coste de un BF16 completo.
-- Generación de código asistida en entornos con memoria limitada: el archivo de 31,10 GB cabe en configuraciones de 32 GB o más y permite integrar el modelo en flujos de autocompletado o revisión de código vía llama-server.
-- Investigación sobre cuantización ternaria: el modelo es un caso de estudio reproducible para comparar KLD, perplejidad y acuerdo de top token frente a Q4_K_M y BF16, con métricas publicadas y harness detallado.
-- Procesamiento multilingüe controlado: aunque la ficha declara solo inglés, las pruebas en telugu y bengalí (KLD 0,142) permiten explorar degradación en idiomas no calibrados antes de desplegar en producción.
-- Servicio de texto en Linux arm64 sin GPU dedicada: los binarios r12 incluyen CPU para Linux arm64, lo que permite ejecutar el modelo en servidores ARM con suficiente RAM.
+- Despliegue en estación de trabajo DGX Spark: con los binarios CUDA del autor se obtienen 64,3 tokens/s de decodificación en un solo usuario y 2.344 tokens/s de prefill a 512 tokens, suficiente para asistentes interactivos de código o documentación en local.
+- Inferencia en portátil de gama alta: en un MacBook Pro M5 Max (Metal) alcanza 100,0 tokens/s de decodificación y 1.802 tokens/s de prefill a 512 tokens, lo que permite usar el modelo como asistente de escritura o revisión de código sin conexión a la nube.
+- Ejecución en MacBook Air de 16 GB: mediante caché de expertos y memoria cableada de hasta 12,7 GB, decodifica a 33,8 tokens/s (36,3 con drafting n-gram) y procesa prompts de 512 tokens a 439 tokens/s; adecuado para prototipado y pruebas de concepto en hardware de consumo.
+- Evaluación de técnicas de cuantización extrema: sirve como referencia reproducible para investigadores que comparan formatos ternarios (TR2.54-GK frente a TR2.53-G y Q4_K_M) con métricas de KLD, perplejidad y coincidencia de token top.
+- Razonamiento matemático multilingüe en local: con MGSM de 83,93 de media en 11 idiomas, puede emplearse para resolver problemas aritméticos y de word problems en entornos sin conectividad.
+- Generación de código asistida en pipelines internos: HumanEval+ de 89,63 y MBPP+ de 77,25 permiten integrarlo en herramientas de autocompletado o generación de tests siempre que el pipeline acepte el runtime parcheado de llama.cpp.
+- Investigación sobre eficiencia de memoria: la tabla n-gram leída desde disco y la caché de expertos ofrecen un caso de estudio práctico sobre cómo gestionar modelos MoE de 55B en 16 GB de RAM.
 
 ## Benchmarks y rendimiento
 
-| Metrica | TR2.54-GK (este) | TR2.53-G | Q4_K_M (ggml-org) |
+| Métrica | TR2.54-GK (este) | TR2.53-G | Q4_K_M (ggml-org) |
 |---|---|---|---|
-| Tamano de archivo | 31,10 GB | 30,94 GB | 36,01 GB |
-| KLD medio vs BF16 llama.cpp (menor es mejor) | 0,132 | 0,168 | 0,071 |
-| Mismo top token que el original | 85,3 % | 83,4 % | 89,2 % |
-| Ratio de perplejidad vs original | x1,033 | x1,071 | x1,015 |
-| KLD en telugu/bengali vs transformers BF16 | 0,142 | 0,185 | no medido |
-| GSM8K (DGX Spark, CUDA) | 91,05 | 91,89 | 91,13 |
-| IFEval (DGX Spark, CUDA) | 80,04 | 79,11 | 78,93 |
-| HumanEval+ (DGX Spark, CUDA) | 89,63 | 87,80 | 89,63 |
-| MBPP+ (DGX Spark, CUDA) | 77,25 | 75,13 | 76,72 |
-| MGSM, media de 11 idiomas | 83,93 | 83,78 | 84,95 |
-| Decodificacion monousuario, DGX Spark (tokens/s) | 64,3 | 65,0 | 64,4 |
-| Prompt 512 / 2.048 tokens, DGX Spark (tokens/s) | 2.344 / 2.310 | 2.323 / 2.310 | 2.259 / 2.449 |
-| Decodificacion / prompt 512 / prompt 2.048, MacBook Pro M5 Max (tokens/s) | 100,0 / 1.802 / 1.527 | 101,1 / 1.787 / 1.539 | no medido en esta sesion |
+| Tamaño de fichero | 31,10 GB | 30,94 GB | 36,01 GB |
+| KLD media vs BF16 (menor mejor) | 0,132 | 0,168 | 0,071 |
+| Coincidencia token top | 85,3 % | 83,4 % | 89,2 % |
+| Ratio de perplejidad vs original | ×1,033 | ×1,071 | ×1,015 |
+| KLD telugu/bengalí | 0,142 | 0,185 | no medido |
+| GSM8K | 91,05 | 91,89 | 91,13 |
+| IFEval | 80,04 | 79,11 | 78,93 |
+| HumanEval+ | 89,63 | 87,80 | 89,63 |
+| MBPP+ | 77,25 | 75,13 | 76,72 |
+| MGSM (media 11 idiomas) | 83,93 | 83,78 | 84,95 |
+| Decodificación DGX Spark (tok/s) | 64,3 | 65,0 | 64,4 |
+| Prefill 512 / 2.048 tok DGX Spark (tok/s) | 2.344 / 2.310 | 2.323 / 2.310 | 2.259 / 2.449 |
+| Decodificación / prefill 512 / prefill 2.048 M5 Max (tok/s) | 100,0 / 1.802 / 1.527 | 101,1 / 1.787 / 1.539 | no medido |
+| MacBook Air M5 16 GB: decodificación / con drafting / prefill 512 (tok/s) | 33,8 / 36,3 / 439 | 34,2 / 36,6 / 470 | no cabe |
 
-Las métricas de KLD, top token y perplejidad se obtuvieron con 40 x 2.048 tokens de WikiText-2 frente a una conversión BF16 del original en llama.cpp, en texto inglés fuera del dominio de calibración. Frente a la referencia BF16 de transformers, el KLD es 0,133 para este archivo y 0,169 para TR2.53-G. Las filas de Q4_K_M proceden de la model card de TR2.53-G con el mismo harness.
+Las métricas de KLD, token top y perplejidad se calculan sobre 40 secuencias de 2.048 tokens de WikiText-2 frente a una conversión BF16 propia del original en llama.cpp; frente a la referencia BF16 de transformers los valores son 0,133 frente a 0,169. La fila de telugu/bengalí usa 64 secuencias de 1.023 tokens no incluidas en la calibración. Los datos de Q4_K_M provienen de la model card de TR2.53-G con el mismo harness.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el archivo pesa 31,10 GB; se necesita al menos esa cantidad de memoria unificada o de sistema para cargarlo completo, más overhead del runtime.
-- GPU recomendadas: DGX Spark (CUDA, Linux arm64) es el entorno medido y recomendado por el autor; Apple Silicon con Metal (MacBook Pro M5 Max) también está soportado.
-- Cabe en GPU de consumo: no se han publicado mediciones para RTX 4090, RTX 5090 u otras GPU consumer; la model card solo cubre DGX Spark y MacBook Pro M5 Max.
-- Opciones de despliegue: exclusivamente llama.cpp parcheado por el autor (serie sobre ggml-org/llama.cpp @ff5a233), con binarios llama.cpp-tr-b11721-r12 para macOS arm64 (Metal) y Linux arm64 (CPU y CUDA). No funciona en LM Studio, Ollama ni compilaciones estándar de llama.cpp. No hay checkpoint vLLM.
-- Latencia y throughput: 64,3 tokens/s de decodificación en DGX Spark y 100,0 tokens/s en MacBook Pro M5 Max; procesamiento de prompt de 2.344/2.310 tokens/s (DGX Spark) y 1.802/1.527 tokens/s (MacBook Pro M5 Max) para 512/2.048 tokens.
+- VRAM/RAM estimada: el fichero GGUF ocupa 31,10 GB; en un MacBook Air de 16 GB se ejecuta con caché de expertos y hasta 12,7 GB de memoria cableada.
+- GPU recomendadas: DGX Spark (CUDA, Linux arm64) con decodificación de 64,3 tok/s; Apple Silicon (Metal) con M5 Max a 100,0 tok/s.
+- Cabe en GPU de consumo: sí, en MacBook Air M5 de 16 GB (33,8 tok/s de decodificación); no se documenta soporte para RTX 4090 u otras GPU consumer x86.
+- Opciones de despliegue: exclusivamente llama.cpp parcheado (binarios llama.cpp-tr-b11721-r12 para macOS arm64 Metal y Linux arm64 CPU/CUDA). No funciona en LM Studio, Ollama ni llama.cpp estándar. No hay checkpoint para vLLM.
+- Latencia y throughput: prefill de 2.344 tok/s (512 tokens) y 2.310 tok/s (2.048 tokens) en DGX Spark; 1.802 y 1.527 tok/s respectivamente en M5 Max; 439 tok/s de prefill a 512 tokens en MacBook Air M5 de 16 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KLD vs BF16 | GSM8K | Licencia | Disponibilidad |
+| Modelo | Parámetros | Formato | Tamaño | KLD vs BF16 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen4-35B-A3B TR2.54-GK (este) | 55,5B totales / 3B activos | no disponible | 0,132 | 91,05 | Apache-2.0 | GGUF con llama.cpp parcheado |
-| Qwen4-35B-A3B TR2.53-G | 55,5B totales / 3B activos | no disponible | 0,168 | 91,89 | Apache-2.0 | GGUF con llama.cpp parcheado; instalador para Mac y modo expert-cache de 16-24 GB |
-| Qwen4-35B-A3B Q4_K_M (ggml-org) | 55,5B totales / 3B activos | no disponible | 0,071 | 91,13 | Apache-2.0 | GGUF estándar; compatible con LM Studio, Ollama y llama.cpp upstream |
+| Qwen4-35B-A3B TR2.54-GK (este) | 55,5B (MoE, ~3B activos) | GGUF ternario TR | 31,10 GB | 0,132 | Apache-2.0 | llama.cpp parcheado |
+| Qwen4-35B-A3B TR2.53-G | 55,5B (MoE, ~3B activos) | GGUF ternario TR | 30,94 GB | 0,168 | Apache-2.0 | llama.cpp parcheado |
+| Qwen4-35B-A3B Q4_K_M | 55,5B (MoE, ~3B activos) | GGUF 4-bit | 36,01 GB | 0,071 | Apache-2.0 | LM Studio, Ollama, llama.cpp estándar |
+| Qwen3.6-35B-A3B TR2.27-GK | ~35B (MoE) | GGUF ternario TR | no disponible | no disponible | Apache-2.0 | llama.cpp parcheado |
 
 ## Limitaciones y advertencias
 
-- Requiere un runtime parcheado: los tipos `TQ9_128` y `TQ27_128` no existen en llama.cpp upstream, por lo que las compilaciones estándar, LM Studio y Ollama no pueden cargar el archivo.
+- Requiere obligatoriamente el fork parcheado de llama.cpp del autor: los tipos TQ9_128 y TQ27_128 no existen en upstream, por lo que LM Studio, Ollama y las builds estándar no pueden cargarlo.
 - Solo se distribuye en GGUF; no hay checkpoint para vLLM ni modelo en Ollama.
-- Es un modelo solo de texto: no incluye codificador de visión ni cabeza MTP.
-- El campo language del repo declara únicamente inglés; las capacidades multilingües no están garantizadas y la model card solo reporta pruebas de fidelidad en telugu y bengalí, no evaluaciones de calidad en esos idiomas.
-- La fidelidad al original es inferior a la de Q4_K_M: KLD 0,132 frente a 0,071, acuerdo de top token 85,3 % frente a 89,2 % y ratio de perplejidad x1,033 frente a x1,015.
-- El consumo de memoria y el modo expert-cache de 16-24 GB no se midieron para este archivo; el autor remite a TR2.53-G para Macs por debajo de 32 GB.
-- No se han publicado mediciones en GPU consumer (RTX 4090, etc.), por lo que el rendimiento en ese hardware es desconocido.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; al ser una cuantización del modelo base, hereda los del original, que no se detallan en la model card.
-- La licencia Apache-2.0 del archivo es la misma que la del modelo base Qwen4-35B-A3B, pero conviene verificar los términos del modelo original antes de uso comercial.
+- Modelo solo de texto: sin codificador de visión y sin cabeza MTP.
+- La model card solo declara inglés como idioma soportado; el rendimiento multilingüe se limita a la evaluación MGSM y a las pruebas de KLD en telugu y bengalí.
+- Riesgo de alucinación inherente al modelo base y acentuado por la cuantización agresiva a ~2,3 bits por peso en el cuerpo no-embedding.
+- La fidelidad al original es inferior a la de una cuantización Q4_K_M estándar (KLD 0,132 frente a 0,071; coincidencia de token top 85,3 % frente a 89,2 %), aunque ocupa 4,9 GB menos.
+- La tabla n-gram de 20,5B pesos se lee desde disco fila a fila, lo que puede penalizar en almacenamiento lento.
+- No se documentan sesgos específicos ni restricciones adicionales de uso comercial más allá de la licencia Apache-2.0 del modelo base.
+- El autor recomienda TR2.53-G para Macs de menos de 32 GB con instalador de una línea y para Ollama; este fichero está pensado para DGX Spark/CUDA o Macs configurados a mano.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ternii/Qwen4-35B-A3B-TR2.54-GK-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Versión anterior TR2.53-G: https://huggingface.co/Ternii/Qwen4-35B-A3B-TR2.53-G-GGUF
-- Cuantización Qwen3.8-Flash-Next (180B): https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR2.31-G-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Cuantización Qwen3.6-35B-A3B TR2.27-GK: https://huggingface.co/Ternii/Qwen3.6-35B-A3B-TR2.27-GK-GGUF
-- Runtime parcheado (repositorio): https://github.com/ternii-ai/tritq-vllm/tree/main/runtime/llama.cpp
-- Binarios llama.cpp-tr-b11721-r12: https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r12
-- llama.cpp upstream: https://github.com/ggml-org/llama.cpp
+- Cuantización Qwen3.8-Flash-Next (180B): https://huggingface.co/Ternii/Qwen3.8-Flash-Next-TR2.31-G-GGUF
+- Repositorio de runtime (parches llama.cpp): https://github.com/ternii-ai/tritq-vllm/tree/main/runtime/llama.cpp
+- Binarios precompilados: https://github.com/ternii-ai/tritq-vllm/releases/tag/llama.cpp-tr-b11721-r12

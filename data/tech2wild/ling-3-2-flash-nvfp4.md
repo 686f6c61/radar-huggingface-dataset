@@ -1,59 +1,50 @@
 # Tech2wild/Ling-3.2-flash-NVFP4
 
 ## Resumen
+Ling-3.2-flash-NVFP4 es una compilación cuantizada en NVFP4 del modelo inclusionAI/Ling-3.2-flash, un MoE multimodal nativo (texto, imagen y vídeo) de 560B parámetros totales y 25B activos. La desarrolla el usuario Tech2wild como adaptación práctica del release oficial en FP8, con el objetivo explícito de que el modelo quepa en cuatro máquinas NVIDIA DGX Spark (GB10), algo imposible con los 574,7 GB del checkpoint original.
 
-Ling-3.2-flash-NVFP4 es una compilación cuantizada en formato NVFP4 del modelo inclusionAI/Ling-3.2-flash, un transformer de tipo mixture-of-experts (MoE) nativo multimodal desarrollado por InclusionAI (Ant Group). El modelo base procesa entradas de texto, imagen y vídeo y cuenta con 560 mil millones de parámetros totales, de los cuales unos 25 mil millones están activos por token. Esta versión, publicada por el usuario Tech2wild, reencoda únicamente los pesos de los expertos enrutados a 4 bits (E2M1) con activaciones en BF16 (W4A16), manteniendo el resto de pesos en FP8 o BF16 exactamente como en la release oficial.
+La intervención es quirúrgica: solo se recodifican los pesos de los expertos enrutados (W4A16, pesos NVFP4 con activaciones BF16), mientras que atención, capas densas, experto compartido, router, embeddings, lm_head y codificador de visión se mantienen byte a byte como en el release oficial. El resultado ocupa 331,4 GB en disco, un 42 % menos, y conserva la licencia MIT del modelo base.
 
-El objetivo de esta build es reducir el peso en disco de 574,7 GB a 331,4 GB para que el modelo pueda ejecutarse en cuatro máquinas NVIDIA DGX Spark (GB10) mediante paralelismo tensorial de grado 4. Se conservan los 54 shards con la misma disposición de tensores y se aplican tres correcciones de configuración, entre ellas la activación explícita de la capa MTP (multi-token prediction) que la release original dejaba desactivada por defecto.
-
-Es relevante ahora porque demuestra que un MoE multimodal de 560B puede desplegarse en hardware de escritorio de gama alta (cuatro nodos GB10) con una pérdida de calidad a nivel de pesos cuantificada en un NMSE medio de 0,00709 (aproximadamente 21,5 dB de SNR). No obstante, el autor advierte explícitamente de que estas métricas son solo a nivel de pesos y no dicen nada sobre la calidad en tareas finales.
+Es relevante ahora porque demuestra que un MoE multimodal de escala frontera puede desplegarse en hardware de escritorio de gama alta mediante cuantización selectiva de expertos y un pequeño parche de ~25 líneas sobre vLLM. No es un modelo nuevo, sino un artefacto de despliegue reproducible con métricas de error de pesos documentadas por el autor.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (bailing_moe_v3_vl) con atención KDA y gated MLA |
-| Parametros totales | 572.572.234.288 (según safetensors) |
-| Parametros activos | 25 mil millones (aproximado, según model card del autor) |
+| Arquitectura | Transformer MoE multimodal (bailing_moe_v3_vl) con atención KDA y MLA con puerta |
+| Parametros totales | 572.572.234.288 (~572,6B) |
+| Parametros activos | ~25B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16) en expertos enrutados; FP8 E4M3 con bloques 128x128 en atención, capas densas, shared expert, router, embeddings, lm_head y encoder visual; BF16 en `eh_proj` de la capa MTP |
+| Tipos de cuantizacion | NVFP4 (W4A16) en expertos enrutados; FP8 E4M3 con bloques 128x128 y BF16 en el resto |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (54 shards, 331,4 GB en disco) |
+| Formato de pesos | safetensors (54 shards), cargable con vLLM |
 
 ## Arquitectura y entrenamiento
+El modelo base es un MoE multimodal nativo con 512 expertos enrutados por capa en las capas 4 a 71, más una capa MTP (multi-token prediction) en la capa 72. Incluye 4 capas densas, un experto compartido, router con sesgo por experto, atención KDA y MLA con puerta, y un codificador de visión con proyector. Admite entrada de texto, imagen y vídeo.
 
-El modelo base Ling-3.2-flash es un transformer MoE con 72 capas, de las cuales las capas 4 a 71 son MoE y las 4 primeras son densas. Cada capa MoE contiene 512 expertos enrutados más un shared expert. La atención combina KDA y gated MLA (multi-head latent attention), y el modelo incorpora una capa MTP (multi-token prediction) en la posición 72 que permite decodificación especulativa. El encoder visual y el proyector son multimodales nativos, con soporte de entrada de imagen y vídeo además de texto.
-
-En esta build NVFP4, los 35.328 expertos enrutados (105.984 matrices de peso) se reencodaron a 4 bits E2M1 con una escala FP8 E4M3 por cada 16 valores de entrada y una escala global FP32 por matriz. El proceso de conversión probó 8 candidatos de escala por bloque (absmax multiplicado por 1,0 a 1,5) y conservó el de menor error cuadrático, lo que redujo el error en aproximadamente un 21 % frente al redondeo absmax simple. El resto de pesos se mantiene byte a byte igual que en la release oficial FP8.
-
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo base. Las correcciones de configuración aplicadas incluyen fijar `text_config.num_nextn_predict_layers: 1`, añadir `model.layers.72.eh_proj` y `model.layers.72.mlp.gate` a `modules_to_not_convert`, y declarar `store_dtype: "nvfp4a16"` en la configuración de cuantización.
+Esta compilación no reentrena nada: recodifica los pesos de los 35.328 expertos (105.984 matrices) desde el FP8 oficial. Cada matriz se almacena como valores E2M1 de 4 bits (dos por byte), con una escala FP8 E4M3 por cada 16 valores de entrada y una escala global FP32 por matriz. Para elegir escalas, el conversor prueba 8 candidatos (absmax multiplicado por 1,0 a 1,5) y conserva el de menor error cuadrático, lo que reduce el error ~21 % frente al redondeo absmax simple. Las activaciones permanecen en BF16, por lo que no requiere calibración. Además, el autor corrige tres parámetros de configuración: activa `num_nextn_predict_layers: 1` (el release lo dejaba desactivado), añade `eh_proj` y `mlp.gate` de la capa 72 a `modules_to_not_convert`, y declara `store_dtype: "nvfp4a16"` junto con un bloque `routed_experts_format` que describe el layout de tensores.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multimodal: acepta entradas de texto, imagen y vídeo (pipeline `image-text-to-text`).
-- Procesamiento de imágenes y vídeo de forma nativa a través de encoder visual y proyector propios.
-- Decodificación especulativa mediante capa MTP, activada explícitamente en esta build.
-- Razonamiento multi-paso y conversación multi-turno (etiqueta `conversational`).
-- Compatibilidad con vLLM como motor de inferencia, incluyendo kernels Marlin NVFP4 para expertos en GB10.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente autónomo: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes y vídeo (pipeline image-text-to-text).
+- Razonamiento y matemáticas (heredado del modelo base; sin benchmarks publicados en esta compilación).
+- Generación de código.
+- Capacidad de predicción multi-token (MTP) activada explícitamente en esta build.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Modo thinking o razonamiento extendido: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Despliegue en clúster de cuatro DGX Spark: el caso de uso principal documentado por el autor. El modelo cabe en cuatro nodos GB10 con unos 80 GiB de pesos por nodo en TP4, lo que permite ejecutar un MoE de 560B en hardware de escritorio de gama alta con ConnectX-7 para la comunicación NCCL.
-- Análisis de documentos con imágenes: gracias al encoder visual nativo, se puede usar para extraer información estructurada de capturas, diagramas o documentos escaneados en pipelines de automatización.
-- Procesamiento de vídeo a texto: el soporte nativo de entrada de vídeo permite resumir, etiquetar o transcribir contenido audiovisual en flujos de moderación o catalogación.
-- Investigación en cuantización: la build incluye métricas detalladas de NMSE por capa y por proyección (gate, up, down) que la hacen útil como referencia para estudiar el impacto de NVFP4 en MoE de gran escala.
-- Asistente conversacional multimodal de contexto largo: aunque la longitud de contexto no está documentada, la arquitectura MoE con 25B activos permite servir conversaciones multi-turno con razonamiento sobre imágenes en entornos con recursos limitados.
-- Prototipado de agentes multimodales en local: al ejecutarse en hardware propio con licencia MIT, es adecuado para experimentar con flujos de razonamiento multi-paso sobre entradas visuales sin depender de APIs externas.
-- Evaluación comparativa de kernels: las instrucciones de configuración de kernels en GB10 (desactivación de DeepGEMM, uso de B12x y Marlin) sirven como caso práctico para optimizar despliegues vLLM en arquitecturas Blackwell.
+- Despliegue en clúster de cuatro DGX Spark: el caso de uso principal documentado por el autor; permite ejecutar un MoE de 560B con TP4 y ~80 GiB de pesos por nodo en hardware compacto.
+- Análisis de documentos con imágenes: al aceptar entrada image-text-to-text, puede procesar capturas, diagramas o páginas escaneadas junto con instrucciones textuales.
+- Procesamiento de vídeo para descripción y resumen: el modelo base admite entrada de vídeo, útil para pipelines de catalogación o moderación de contenido audiovisual.
+- Asistentes conversacionales de contexto largo: la arquitectura MoE con 25B activos reduce el coste por token frente a un denso equivalente, adecuado para chat multi-turno.
+- Generación de código asistida en entornos con hardware limitado: al caber en estaciones DGX Spark, permite servir un modelo de gran escala en infraestructura local sin depender de la nube.
+- Investigación en cuantización: el artefacto incluye métricas de error por matriz (NMSE, SNR, coseno), lo que lo convierte en un caso de estudio reproducible para evaluar NVFP4 sobre MoE multimodales.
+- Prototipado de agentes multimodales: combinable con vLLM para servir endpoints compatibles con OpenAI en un clúster pequeño.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks de tareas finales (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor proporciona únicamente métricas de error a nivel de pesos:
+No se han publicado resultados de benchmarks de tarea final en la información disponible. El autor solo documenta métricas de error de pesos frente al FP8 oficial:
 
 | Capa | Matrices | NMSE medio | Peor NMSE | SNR mínima (dB) | Coseno mínimo |
 |---|---|---|---|---|---|
@@ -62,39 +53,39 @@ No se han publicado resultados de benchmarks de tareas finales (MMLU, HumanEval,
 | 70 (tardía) | 12 | 0,00716 | 0,00735 | 21,3 | 0,99635 |
 | 72 (MTP) | 12 | 0,00710 | 0,00717 | 21,4 | 0,99641 |
 
-Desglose por proyección: gate 0,00712, up 0,00712, down 0,00704. No se detectaron valores no finitos en el origen.
+Medición global durante la conversión de las 105.984 matrices: NMSE medio 0,00709 (~21,5 dB SNR); por proyección, gate 0,00712, up 0,00712, down 0,00704. El autor advierte explícitamente que son cifras a nivel de pesos y no dicen nada sobre la calidad en tareas finales.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 80 GiB de pesos por nodo en configuración TP4 sobre cuatro DGX Spark. En una sola máquina no cabe en VRAM consumer.
-- GPU recomendadas: cuatro NVIDIA DGX Spark (GB10) con ConnectX-7 para NCCL; el autor no documenta otras configuraciones.
-- ¿Cabe en GPU consumer? No. El peso total en disco es de 331,4 GB y requiere al menos 80 GiB por nodo en TP4.
-- Opciones de despliegue: vLLM con el parche `vllm_patch/fp8_nvfp4a16.patch` (unas 25 líneas) aplicado sobre `vllm/model_executor/layers/quantization/fp8.py`, escrito contra vLLM nightly `eff4de9` (0.34.0rc1.dev1163). Se recomienda montar el fichero parcheado sobre el contenedor.
-- Variables de entorno necesarias en GB10: `VLLM_DISABLED_KERNELS=DeepGemmFp8BlockScaledMMKernel,CutlassFp8BlockScaledMMKernel,FlashInferFp8DeepGEMMDynamicBlockScaledKernel`, `VLLM_MOE_USE_DEEP_GEMM=0` y `VLLM_DEEP_GEMM_WARMUP=skip`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: ~80 GiB de pesos por nodo en TP4 sobre cuatro DGX Spark; el checkpoint completo ocupa 331,4 GB en disco.
+- GPU recomendadas: cuatro NVIDIA DGX Spark (GB10) con ConnectX-7 para TP4. No se documenta funcionamiento en A100, H100 ni RTX 4090.
+- Consumer GPU: no cabe en una GPU de consumo individual; el diseño apunta a clúster de cuatro nodos.
+- Opciones de despliegue: vLLM nightly `eff4de9` (0.34.0rc1.dev1163) con el parche `vllm_patch/fp8_nvfp4a16.patch` aplicado sobre `vllm/model_executor/layers/quantization/fp8.py`, o montando una copia parcheada sobre el contenedor.
+- Variables de entorno necesarias en GB10: `VLLM_DISABLED_KERNELS=DeepGemmFp8BlockScaledMMKernel,CutlassFp8BlockScaledMMKernel,FlashInferFp8DeepGEMMDynamicBlockScaledKernel`, `VLLM_MOE_USE_DEEP_GEMM=0` y `VLLM_DEEP_GEMM_WARMUP=skip`. Sin ellas, vLLM compila ~11.800 kernels DeepGEMM a ~2 s cada uno en el arranque; con DeepGEMM desactivado sin estas variables se selecciona un kernel CUTLASS que falla en `fused_qkv_a_proj` (ancho de salida 2112).
+- Kernels en GB10: expertos en Marlin NVFP4, lineales FP8 en B12x block-FP8 y `fused_qkv_a_proj` en Marlin FP8.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Activos | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ling-3.2-flash-NVFP4 (esta build) | ~572,6B | ~25B | no disponible | NVFP4 W4A16 + FP8/BF16 | MIT | Hugging Face, vLLM parcheado |
+| inclusionAI/Ling-3.2-flash (FP8 oficial) | ~560B | ~25B | no disponible | FP8 128x128 | MIT | Hugging Face |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Ling-3.2-flash-NVFP4 (esta build) | 572,6B | ~25B | no disponible | MIT | NVFP4 + FP8 + BF16 |
-| inclusionAI/Ling-3.2-flash (base) | 560B | ~25B | no disponible | MIT | FP8 (574,7 GB) |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada. La comparación más directa es con la release oficial FP8 del mismo modelo base, que ocupa 574,7 GB frente a los 331,4 GB de esta build.
+La única comparación documentada es contra el release oficial FP8: 574,7 GB frente a 331,4 GB en disco, mismos 54 shards y mismo layout tensor-a-shard, con 320.342 tensores frente a 214.358.
 
 ## Limitaciones y advertencias
-
-- Las métricas de error publicadas son exclusivamente a nivel de pesos (NMSE, SNR, coseno). El autor advierte que no dicen nada sobre la calidad en tareas finales; no hay evaluación de benchmarks downstream.
-- La build requiere un parche no oficial de vLLM de unas 25 líneas aplicado sobre una versión nightly concreta (`eff4de9`). Cualquier actualización de vLLM puede romper la compatibilidad.
-- La configuración de kernels en GB10 es frágil: sin las variables de entorno indicadas, vLLM intenta compilar unos 11.800 kernels DeepGEMM a ~2 segundos cada uno, o selecciona un kernel CUTLASS que falla en `fused_qkv_a_proj` (ancho de salida 2112).
-- Solo se cuantificaron los expertos enrutados; atención, capas densas, shared expert, router, embeddings, lm_head y encoder visual permanecen en FP8 o BF16, por lo que el ahorro de memoria es parcial.
-- La licencia MIT se hereda del modelo base, pero conviene verificar las condiciones de uso comercial del modelo original InclusionAI/Ling-3.2-flash antes de desplegarlo en producción.
-- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto, lo que limita la evaluación de riesgos en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una build reciente y sin validación comunitaria.
-- Los resultados de búsqueda web proporcionados no contienen información relevante sobre el modelo (son resultados sobre WhatsApp), por lo que no se han podido contrastar datos externos.
+- Solo se han publicado métricas de error de pesos; no hay evaluación de calidad en tareas finales, por lo que el impacto real de la cuantización NVFP4 es desconocido.
+- Requiere un parche no oficial de vLLM (~25 líneas) y una versión nightly concreta; no funciona con vLLM estándar sin modificaciones.
+- Dependencia de kernels y variables de entorno específicas de GB10; el comportamiento en otras GPU no está documentado.
+- El autor no garantiza soporte ni mantenimiento del parche frente a futuras versiones de vLLM.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado para esta build.
+- Idiomas soportados: no disponibles.
+- Longitud de contexto: no disponible.
+- Uso comercial: permitido por la licencia MIT, pero conviene verificar las condiciones del modelo base inclusionAI/Ling-3.2-flash.
+- El despliegue en producción exige validación propia de calidad, latencia y estabilidad antes de adoptarlo.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Tech2wild/Ling-3.2-flash-NVFP4
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash
+- Repositorio de vLLM (referencia del parche): https://github.com/vllm-project/vllm

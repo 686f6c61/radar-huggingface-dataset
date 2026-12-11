@@ -2,87 +2,86 @@
 
 ## Resumen
 
-piper-tts-pt_BR-helena-medium es un modelo de síntesis de voz (text-to-speech) empaquetado en formato ONNX y publicado en Hugging Face por el usuario brunodbarros. Por su identificador y estructura, se trata de una voz Piper correspondiente al sistema de TTS neuronal Piper, desarrollado originalmente por Rhasspy, que emplea arquitecturas ligeras tipo VITS entrenadas para inferencia rápida en CPU. La voz concreta se denomina "helena" y está orientada al portugués de Brasil (pt_BR), con un perfil de calidad "medium".
+Piper TTS Helena es un modelo de síntesis de voz (text-to-speech) para portugués de Brasil con voz femenina, entrenado específicamente para el motor Piper de Rhasspy. Lo publica el usuario brunodbarros en Hugging Face bajo licencia MIT y está pensado para inferencia local ligera: el repositorio ocupa apenas 0,1 GB y los pesos se distribuyen en formato ONNX, lo que permite ejecutarlo en CPU sin dependencias pesadas de GPU.
 
-El modelo resuelve el problema de convertir texto en audio de forma local y de baja latencia, sin necesidad de GPU ni de servicios en la nube. Su tamaño de repositorio (0,1 GB) es coherente con los pesos ONNX compactos típicos de Piper, pensados para ejecutarse en dispositivos de recursos limitados como Raspberry Pi, navegadores o servidores modestos. La licencia MIT facilita su integración en productos comerciales.
+El modelo resuelve el problema de generar voz sintética en portugués brasileño de forma offline y de baja latencia, algo relevante para asistentes domésticos, sistemas de accesibilidad, generación de audiolibros o integración en pipelines de automatización que no pueden depender de APIs en la nube. Se apoya en la arquitectura VITS exportada a ONNX y se ha entrenado durante 1093 epochs (21 880 pasos) a una calidad "medium" con frecuencia de muestreo de 22 050 Hz.
 
-La relevancia de esta ficha es acotada: se trata de una publicación reciente (creada en diciembre de 2026 según los metadatos), sin descargas ni likes, y con una model card mínima que solo declara la licencia. No hay información publicada sobre arquitectura exacta, dataset de entrenamiento ni métricas de calidad, por lo que muchos campos de esta ficha se marcan como no disponibles.
+Es relevante ahora porque Piper se ha consolidado como una de las opciones de referencia para TTS embebido y self-hosted, y este checkpoint concreto añade una voz femenina pt-BR adicional al ecosistema. La información pública disponible es limitada: no se detallan el dataset de entrenamiento, los parámetros totales ni los idiomas exactos más allá del portugués brasileño.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neuronal basada en Piper (familia VITS); no confirmado en la model card |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | VITS exportado a ONNX |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo TTS, no de lenguaje) |
-| Tipos de cuantización | no disponible; pesos distribuidos en ONNX |
-| Idiomas soportados | portugués de Brasil (pt_BR), inferido del identificador |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX; Piper suele emplear pesos en FP32/FP16 según exportación) |
+| Idiomas soportados | portugues de Brasil (pt-BR) |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (`.onnx` + `.onnx.json`) |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada en la model card sobre la arquitectura interna, el número de parámetros ni el proceso de entrenamiento. Por el identificador y el ecosistema Piper, es razonable situarla en la familia de modelos VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), que combina un encoder de texto, un decoder acústico y un vocoder integrado, entrenados de forma adversarial y con alineamiento monotónico. Esta apreciación es inferencial y no está confirmada por el autor.
+El modelo sigue la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un esquema end-to-end que combina un codificador de texto, un prior variacional, un decoder generativo y un discriminador adversarial durante el entrenamiento. Para el despliegue se ha exportado a ONNX, lo que permite ejecutarlo con el runtime de Piper en CPU y con un grafo estático optimizado para inferencia de baja latencia.
 
-Tampoco se documentan el número de horas de audio, la composición del dataset, el hablante de origen ni si hubo ajuste fino o destilación. El tamaño de repositorio de 0,1 GB sugiere pesos cuantizados o de precisión reducida, habituales en Piper para inferencia en CPU. Cualquier dato adicional sobre entrenamiento debe considerarse no disponible.
+El entrenamiento se realizó durante 1093 epochs, equivalentes a 21 880 pasos, sobre un corpus de voz femenina en portugués brasileño cuya composición, tamaño y procedencia no se detallan en la model card. No se documenta el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo TTS. La calidad declarada es "medium" con muestreo a 22 050 Hz, lo que sitúa al modelo en el rango habitual de Piper para voces de calidad media: suficiente para lectura de texto y asistentes, pero por debajo de los 44 100 Hz de las voces "high".
 
 ## Capacidades
 
-- Síntesis de voz a partir de texto en portugués de Brasil, con una voz femenina denominada "helena".
-- Inferencia local en CPU mediante el runtime ONNX, sin dependencia de servicios externos.
-- Generación de audio de forma rápida y con huella de memoria reducida, adecuada para dispositivos embebidos.
-- Integración con el ecosistema Piper (CLI, bibliotecas Python y bindings) para pipelines de TTS.
-- No se documentan capacidades de clonación de voz, control de emociones, multilingüismo ni streaming explícito.
-- No dispone de tool calling, razonamiento multi-paso ni otras capacidades de modelos de lenguaje, al no ser un LLM.
+- Síntesis de voz femenina en portugués brasileño a partir de texto plano.
+- Generación de audio a 22 050 Hz en formato WAV mediante la CLI de Piper.
+- Inferencia local en CPU sin necesidad de GPU, gracias a la exportación ONNX.
+- Integración con el ecosistema Piper (CLI, librerías Python y bindings de terceros).
+- Salida determinista y de baja latencia, adecuada para aplicaciones en tiempo real.
+- No soporta clonación de voz, control de emoción ni SSML avanzado más allá de lo que permite Piper.
+- No es un modelo multimodal: no procesa audio de entrada ni genera texto.
 
 ## Casos de uso
 
-- Lectura de artículos y documentos: el modelo puede convertir texto plano en audio para aplicaciones de accesibilidad o lectura por voz, gracias a su bajo consumo y a la licencia MIT.
-- Asistentes de voz locales: integrado en un asistente doméstico (por ejemplo, sobre Raspberry Pi) para responder en portugués de Brasil sin conexión a internet.
-- Audiolibros y pódcast automatizados: generación por lotes de narraciones a partir de guiones, con la ventaja de ejecutarse en CPU y abaratar costes frente a APIs comerciales.
-- Sistemas de megafonía y avisos: anuncios dinámicos en comercios, transporte o edificios, donde la latencia baja y la ejecución local son prioritarias.
-- Videojuegos y aplicaciones interactivas: diálogos de personajes no jugadores generados en tiempo de ejecución, con pesos ligeros que caben en el presupuesto de memoria de un título indie.
-- Preprocesado para pipelines de datos: generación de audio sintético para aumentar datasets de ASR en portugués de Brasil, siempre que se valide la calidad de la voz.
-- Prototipado de interfaces conversacionales: pruebas rápidas de UX de voz en portugués brasileño antes de invertir en una voz comercial.
+- Asistentes de voz domésticos autoalojados: el modelo puede integrarse en Home Assistant u otros sistemas basados en Rhasspy para responder en portugués brasileño sin enviar datos a la nube, aprovechando su ejecución en CPU.
+- Lectura de textos largos y audiolibros: la CLI de Piper permite convertir documentos de texto a WAV por lotes, y el tamaño reducido del modelo (0,1 GB) facilita el despliegue en servidores modestos.
+- Accesibilidad web: generar locuciones pregrabadas o bajo demanda para sitios y aplicaciones dirigidos a usuarios con discapacidad visual en Brasil.
+- Sistemas de anuncios y megafonía: síntesis de avisos dinámicos en comercios, transporte o aeropuertos donde se requiere una voz femenina clara y consistente.
+- Generación de contenido multimedia: narración de vídeos, pódcast o tutoriales en portugués brasileño dentro de pipelines automatizados de edición.
+- Pruebas y prototipado de productos de voz: al tener licencia MIT y pesos ONNX, es sencillo incorporarlo a entornos de desarrollo y CI para validar flujos de TTS antes de pasar a una voz de mayor calidad.
+- Educación y aprendizaje de idiomas: producir material de escucha en portugués brasileño con una voz natural y reproducible localmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo está pensado para CPU y los pesos ocupan aproximadamente 0,1 GB en disco.
-- GPU recomendadas: no necesarias; puede ejecutarse en CPU. Cualquier GPU moderna (RTX 4090, A100, H100) aceleraría la inferencia si el runtime ONNX lo permite, pero no es un requisito.
-- Compatibilidad con GPU de consumo: sí, aunque el caso de uso natural es CPU; cabe en cualquier equipo con unos pocos cientos de MB de RAM libre.
-- Opciones de despliegue: runtime ONNX (onnxruntime), CLI de Piper, bibliotecas Python de Piper y contenedores ligeros. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS de este tipo.
-- Latencia y throughput: no disponibles; en Piper los modelos "medium" suelen sintetizar audio más rápido que tiempo real en CPU, pero no hay cifras publicadas para esta voz concreta.
+- VRAM estimada para inferencia: no aplica; el modelo está pensado para ejecución en CPU. En GPU, el consumo sería inferior a 1 GB, pero no es el escenario recomendado por Piper.
+- GPU recomendadas: no necesarias. Cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero no aporta ventajas significativas frente a CPU para este tamaño.
+- Cabe en cualquier equipo consumer: el repositorio pesa 0,1 GB y el modelo ONNX se ejecuta en CPU de portátiles y Raspberry Pi.
+- Opciones de despliegue: CLI oficial de Piper, librería `piper-tts` de Python, integraciones con Home Assistant y Rhasspy, y cualquier runtime compatible con ONNX (ONNX Runtime, etc.).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; en la práctica, Piper con voces medium suele generar audio más rápido que tiempo real en CPU moderna, pero no se aportan cifras oficiales para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Formato | Licencia | Disponibilidad |
+| Modelo | Idioma | Arquitectura | Frecuencia | Licencia | Formato |
 |---|---|---|---|---|---|
-| piper-tts-pt_BR-helena-medium | TTS Piper | pt_BR | ONNX | MIT | Hugging Face |
-| Otras voces Piper pt_BR (p. ej. edresson, faber) | TTS Piper | pt_BR | ONNX | MIT / otras | Hugging Face |
-| Coqui TTS (modelos multilingües) | TTS neuronal | varios | PyTorch | MPL 2.0 / otras | GitHub, Hugging Face |
-| Voces comerciales (ElevenLabs, Azure) | TTS en la nube | varios | API | propietaria | servicios cloud |
+| Piper Helena (este modelo) | pt-BR | VITS + ONNX | 22 050 Hz | MIT | ONNX |
+| Piper voces pt-BR oficiales (p. ej. `pt_BR-faber-medium`) | pt-BR | VITS + ONNX | 22 050 Hz | MIT | ONNX |
+| Coqui TTS (voces pt) | pt / multi | VITS / Tacotron | variable | MPL-2.0 / otras | PyTorch |
+| XTTS v2 (Coqui) | multi (incluye pt) | GPT-based TTS | 24 000 Hz | Coqui Public Model License | PyTorch |
 
-No se dispone de datos de rendimiento comparativo para esta voz concreta, por lo que la comparación se limita a formato, licencia y disponibilidad.
+La comparación con voces oficiales de Piper es la más directa: mismo motor, misma arquitectura y misma licencia, con la diferencia de que este checkpoint añade una voz femenina concreta (Helena) entrenada por un tercero. Frente a Coqui TTS o XTTS v2, Piper sacrifica clonación de voz y expresividad a cambio de un despliegue mucho más ligero y una latencia inferior en CPU. No se dispone de métricas objetivas (MOS, WER) para comparar la calidad de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Model card mínima: no hay documentación sobre arquitectura, entrenamiento ni evaluación, lo que dificulta validar su calidad antes de usarla en producción.
-- Sesgos desconocidos: al no documentarse el dataset, no puede evaluarse el sesgo de género, acento o registro de la voz.
-- Riesgo de alucinación acústica: como todo TTS neuronal, puede producir pronunciaciones erróneas en palabras poco frecuentes, siglas o nombres propios.
-- Cobertura limitada al portugués de Brasil; no se declara soporte para otras variantes del portugués ni otros idiomas.
-- Sin métricas de calidad (MOS, WER de ASR de ida y vuelta) publicadas; se recomienda una evaluación propia antes de desplegarla.
-- Licencia MIT: permite uso comercial y modificación, pero conviene conservar el aviso de copyright y verificar que los pesos no arrastren restricciones adicionales no declaradas.
-- Publicación sin tracción (0 descargas, 0 likes) y sin pipeline declarado en Hugging Face, lo que reduce la confianza en su mantenimiento.
-- No apta para clonación de voz ni control expresivo, al no documentarse esas capacidades.
+- La model card no documenta el dataset de entrenamiento, por lo que se desconocen los sesgos de prosodia, acento regional o registro que pueda arrastrar la voz.
+- Al ser un modelo TTS, puede generar pronunciaciones incorrectas en nombres propios, siglas, números o palabras poco frecuentes; no hay mecanismo de corrección más allá de la normalización de texto de Piper.
+- Solo cubre portugués brasileño; no se ha validado su comportamiento con otras variantes del portugués ni con texto mixto en otros idiomas.
+- La licencia MIT permite uso comercial, pero conviene verificar que la voz no reproduzca identidad de una persona real sin consentimiento, ya que no se especifica el origen de los datos de entrenamiento.
+- La calidad "medium" a 22 050 Hz puede resultar insuficiente para producción de audiolibros o doblaje profesional; para esos casos conviene evaluar voces "high" o modelos neuronales más grandes.
+- No se han publicado evaluaciones subjetivas (MOS) ni comparativas oficiales, por lo que la calidad percibida debe validarse en el caso de uso concreto.
+- El repositorio tiene pocas descargas y likes, lo que sugiere poca validación comunitaria; conviene probar el modelo antes de adoptarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/brunodbarros/piper-tts-pt_BR-helena-medium
-- Repositorio de Piper (Rhasspy): https://github.com/rhasspy/piper
-- Documentación de voces Piper: https://github.com/rhasspy/piper/blob/master/VOICES.md
-- Runtime ONNX: https://onnxruntime.ai/
+- Repositorio de Piper (motor): https://github.com/rhasspy/piper
+- Muestra de audio: https://huggingface.co/brunodbarros/piper-tts-pt_BR-helena-medium/resolve/main/sample.wav

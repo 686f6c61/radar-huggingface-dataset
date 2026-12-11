@@ -22,8 +22,8 @@
     "unsloth",
     "conversational",
     "en",
-    "base_model:Launchmetrics/Prometheus-industry-gemma4-26B-A4B-TEST",
-    "base_model:finetune:Launchmetrics/Prometheus-industry-gemma4-26B-A4B-TEST",
+    "base_model:Launchmetrics/Prometheus-industry-gemma4-26B-A4B-GSPO-v9",
+    "base_model:finetune:Launchmetrics/Prometheus-industry-gemma4-26B-A4B-GSPO-v9",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Launchmetrics/Prometheus-industry-gemma4-26B-A4B-GSPO-v9",
+  "renamed_at": "2026-12-11T04:12:07.253Z",
   "benchmarks": [],
   "sources": [
     {

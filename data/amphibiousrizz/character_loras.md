@@ -2,101 +2,86 @@
 
 ## Resumen
 
-Character_Loras es un adaptador LoRA (Low-Rank Adaptation) para generacion de imagenes por texto, publicado en Hugging Face por el usuario amphibiousrizz bajo el identificador amphibiousrizz/Character_Loras. Se distribuye como repositorio de la libreria diffusers y esta etiquetado con la plantilla template:diffusion-lora, lo que indica que su uso previsto es la personalizacion de un modelo de difusion base ya entrenado, no la inferencia autonoma.
+Character_Loras es una coleccion de adaptadores LoRA para generacion de imagenes con Krea 2, un modelo base de difusion orientado a text-to-image. El repositorio lo mantiene el usuario amphibiousrizz y agrupa LoRAs centrados en personajes concretos (actores, musicos, deportistas y personalidades de internet), con el objetivo de mantener consistencia visual de un mismo rostro o identidad a traves de multiples generaciones. No se trata de un modelo fundacional, sino de un conjunto de pesos de ajuste fino que se cargan sobre un checkpoint compatible de Krea 2.
 
-El adaptador declara como modelo base krea/Krea-2-Turbo, mediante las etiquetas base_model:krea/Krea-2-Turbo y base_model:adapter:krea/Krea-2-Turbo. Esto implica que, para utilizarlo, es necesario cargar primero dicho modelo base y aplicar despues los pesos del LoRA. El repositorio no documenta la arquitectura interna del modelo base, el numero de parametros del adaptador ni el proceso de entrenamiento seguido.
+El problema que resuelve es la inconsistencia de identidad tipica en los modelos de difusion: sin un adaptador especifico, un mismo personaje cambia de rasgos entre imagenes. Cada LoRA del repositorio incorpora palabras de activacion (trigger words) y fuerzas recomendadas para reproducir la apariencia del personaje de forma estable. El repositorio incluye ademas un navegador visual alojado en Hugging Face Spaces que permite explorar previsualizaciones, consultar las trigger words y descargar los ficheros `.safetensors`.
 
-La relevancia de esta ficha es limitada y conviene ser explicito: el repositorio acumula 0 descargas y 0 "me gusta", no incluye model card descriptiva, no especifica palabras de activacion (trigger words) ni proporciona ejemplos de resultados. Se trata, por tanto, de una publicacion sin validacion por parte de la comunidad y con informacion tecnica muy incompleta. La busqueda web realizada no devolvio ningun resultado relacionado con el modelo.
+La relevancia actual del repositorio es practica y acotada: sirve a flujos de trabajo de ComfyUI que ya utilizan Krea 2 y necesitan personajes recurrentes para ilustracion, storyboards o contenido audiovisual. No se dispone de informacion sobre arquitectura interna de los LoRA, numero de parametros, contexto o datos de entrenamiento, ya que la model card solo describe el uso y la organizacion de la coleccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un modelo de difusion; arquitectura del modelo base no disponible |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo base Krea 2; arquitectura del base no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image) |
-| Tipos de cuantizacion | no disponible en el repositorio; los adaptadores LoRA de diffusers se distribuyen habitualmente en fp16 o bf16 |
-| Idiomas soportados | no disponible (depende del codificador de texto del modelo base) |
-| Licencia | MIT, segun la etiqueta license:mit del repositorio; el campo de licencia no aparece informado en los metadatos |
-| Formato de pesos | no disponible; el repositorio declara la libreria diffusers y los LoRA de esta libreria suelen publicarse en safetensors |
-| Modelo base | krea/Krea-2-Turbo |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion text-to-image) |
+| Tipos de cuantizacion | no disponible; los ficheros se distribuyen en `.safetensors` |
+| Idiomas soportados | no disponible (los prompts dependen del codificador de texto del modelo base) |
+| Licencia | no disponible |
+| Formato de pesos | `.safetensors` |
+| Tamano del repositorio | 25,0 GB |
 | Pipeline | text-to-image |
-| Descargas | 0 |
-| Me gusta | 0 |
-| Fecha de creacion | 2026-09-13 |
-| Ultima actualizacion | 2026-09-13 |
+| Libreria declarada | diffusers |
+| Descargas | 4 |
+| Likes | 64 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del adaptador ni del modelo base krea/Krea-2-Turbo en la informacion proporcionada. Por las etiquetas del repositorio se sabe unicamente que se trata de un LoRA para difusion de texto a imagen, entrenado como adaptador de bajo rango sobre el modelo base citado. No se documentan el rango de las matrices LoRA, las dimensiones de las capas adaptadas ni si el entrenamiento afecto a las proyecciones de atencion, a las capas de alimentacion hacia delante o al codificador de texto.
+No se ha publicado informacion sobre la arquitectura del modelo base Krea 2 ni sobre el metodo de entrenamiento de los LoRA. Por la naturaleza del repositorio (tags `lora`, `character-lora`, `character-consistency`, `flux`), se trata de adaptadores de bajo rango entrenados sobre un checkpoint de difusion para text-to-image, probablemente con un conjunto de imagenes por personaje y tecnicas de ajuste fino supervisado. No consta el numero de imagenes, el numero de pasos de entrenamiento, el rango de los adaptadores ni si se aplicaron tecnicas de regularizacion o de preservacion de estilo.
 
-Tampoco se especifican los datos de entrenamiento: no hay informacion sobre el numero de imagenes utilizadas, su resolucion, la composicion del dataset, los personajes representados, el metodo de anotacion (captioning) ni si se aplicaron tecnicas de regularizacion como el entrenamiento con imagenes de clase. No consta el uso de RLHF, DPO ni tecnicas equivalentes, que por otro lado no son habituales en el ajuste de adaptadores de difusion.
+La unica innovacion documentada es de caracter operativo: la coleccion se organiza mediante un navegador visual que expone previsualizaciones, trigger words y fuerzas recomendadas por personaje, lo que reduce el ensayo y error al integrar cada LoRA en un flujo de ComfyUI. No hay informacion sobre el uso de decodificacion especulativa, atencion lineal u otras optimizaciones, ya que estas corresponderian al modelo base y no al adaptador.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales, condicionada al modelo base krea/Krea-2-Turbo.
-- Personalizacion de personajes: por su nombre (Character_Loras) se infiere que el objetivo es reproducir uno o varios personajes concretos, aunque el repositorio no documenta cuales ni con que palabras clave deben invocarse.
-- Composicion con otras tecnicas del ecosistema diffusers, como img2img, inpainting o ControlNet, siempre que el pipeline del modelo base lo permita.
-- Combinacion con otros adaptadores LoRA, supeditada a la compatibilidad tecnica y a la ponderacion de pesos que se configure.
-- No se ha documentado soporte de tool calling, function calling, razonamiento multi-paso ni capacidades de agente, por tratarse de un modelo generativo de imagen.
-- No se ha documentado capacidad multilingue ni de vision, audio o video.
-- No se ha documentado ningun modo especial de inferencia (thinking mode, decodificacion especulativa ni similares).
+- Generacion de imagenes text-to-image condicionada por un personaje concreto, manteniendo consistencia de identidad entre generaciones.
+- Reproduccion de rasgos faciales, estilo y apariencia de actores, musicos, deportistas y personalidades de internet incluidos en la coleccion.
+- Integracion en flujos de ComfyUI mediante carga del fichero `.safetensors` en el directorio `models/loras`.
+- Control de intensidad del efecto mediante la fuerza del LoRA, con valores recomendados por personaje en el navegador visual.
+- Uso de trigger words especificas para activar cada personaje.
+- Compatibilidad declarada con flujos de Krea 2; no garantizada con modelos base no relacionados.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni modo de pensamiento, por tratarse de un modelo de generacion de imagenes.
 
 ## Casos de uso
 
-- Consistencia de personaje en narrativa visual: el adaptador permitiria generar el mismo personaje en distintas escenas y poses dentro de una misma obra, algo util para novelas graficas o libros ilustrados, siempre que el LoRA reproduzca fielmente el personaje objetivo.
-- Preproduccion de storyboards: generar viñetas rapidas de referencia para cine, animacion o publicidad, iterando sobre encuadres y expresiones antes de producir el material definitivo.
-- Prototipado de assets para videojuegos: crear retratos, iconos o ilustraciones promocionales de un personaje antes de encargar el modelado 3D o el arte final.
-- Generacion de avatares y material para redes: producir imagenes de perfil coherentes de un personaje ficticio o de marca a lo largo de multiples publicaciones.
-- Ilustracion editorial y de marca: mantener la identidad visual de una mascota corporativa en banners, articulos y piezas de campana generadas por lotes.
-- Aumento de datos para otros entrenamientos: generar variaciones controladas de un personaje para alimentar clasificadores, detectores o futuros ajustes de difusion.
-- Exploracion creativa y fan art: generar versiones estilizadas del personaje en contextos alternativos, sujeto a las condiciones de licencia del modelo base y a los derechos sobre el personaje original.
-- Integracion en API de generacion de imagen: exponer el pipeline mediante un servicio interno (por ejemplo, con la propia libreria diffusers o un servidor compatible con la API de diffusers) para que equipos de diseno soliciten imagenes bajo demanda.
-
-En todos los casos, la viabilidad practica depende de factores no documentados en el repositorio, como la palabra de activacion correcta, la ponderacion optima del adaptador y la calidad real de los resultados.
+- Ilustracion de personajes recurrentes en comic o novela grafica: cargar el LoRA del personaje y mantener el mismo rostro a lo largo de decenas de paginas, ajustando la fuerza segun el encuadre.
+- Storyboards y previsualizacion audiovisual: generar fotogramas coherentes de un mismo actor o presentador para presentar una idea a un cliente antes de rodar.
+- Contenido para redes sociales con identidad fija: crear una serie de imagenes de un personaje concreto manteniendo la coherencia visual entre publicaciones.
+- Prototipado de campanas publicitarias: explorar variaciones de vestuario, iluminacion y encuadre de un personaje conocido sin cambiar sus rasgos.
+- Creacion de avatares y material de marca personal: generar retratos consistentes de una personalidad para web, perfiles y material promocional, con las cautelas legales correspondientes.
+- Pruebas de concepto en pipelines de ComfyUI: evaluar rapidamente distintos personajes de la coleccion sobre un mismo workflow para decidir cual encaja en un proyecto.
+- Docencia y experimentacion con LoRA: estudiar como la fuerza del adaptador y la trigger word afectan a la consistencia de identidad en un modelo de difusion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los benchmarks habituales de modelos de lenguaje (MMLU, HumanEval, GSM8K) no son aplicables a un adaptador de generacion de imagen, y el repositorio no incluye metricas propias del dominio visual como FID, CLIP score ni evaluaciones de similitud de personaje.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas de similitud facial, FID, CLIP score ni comparaciones con otros adaptadores de personaje.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible para este modelo concreto. Depende exclusivamente del modelo base krea/Krea-2-Turbo y de la precision de carga, no del adaptador LoRA, cuyo peso adicional es normalmente de decenas o cientos de megabytes.
-- GPU recomendadas: no disponible. La eleccion depende del modelo base; en el ecosistema diffusers, los modelos de imagen de gran tamano suelen requerir GPUs con 16 GB de VRAM o mas, mientras que las variantes optimizadas pueden ejecutarse en GPUs de consumo.
-- GPU de consumo: no confirmado. No hay informacion que permita afirmar si el modelo base cabe en una RTX 4090, RTX 4080 o tarjetas de gama inferior.
-- Opciones de despliegue: la libreria declarada es diffusers, por lo que el uso esperado es mediante DiffusersPipeline (por ejemplo, aplicando load_lora_weights sobre el pipeline del modelo base) o mediante interfaces graficas construidas sobre Diffusers. No consta compatibilidad con llama.cpp, Ollama, vLLM ni TGI, herramientas orientadas a modelos de lenguaje o a otros formatos.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible para los LoRA de forma aislada; depende enteramente del checkpoint base Krea 2 y de la precision de carga.
+- GPU recomendadas: no disponibles. Al tratarse de adaptadores sobre un modelo de difusion, se aplican los requisitos del modelo base, que no se documentan en el repositorio.
+- Cabe en GPU de consumo: no disponible; depende del modelo base y de la cuantizacion aplicada al mismo.
+- Opciones de despliegue: ComfyUI es el flujo documentado por el autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de imagen.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 25,0 GB, por lo que conviene prever espacio en disco suficiente si se descarga la coleccion completa.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificables sobre adaptadores comparables, ni de metricas del modelo base krea/Krea-2-Turbo, por lo que la comparacion se limita a los datos declarados en el repositorio.
-
-| Modelo | Tipo | Modelo base | Descargas | Licencia | Datos de rendimiento |
-|---|---|---|---|---|---|
-| amphibiousrizz/Character_Loras | LoRA text-to-image | krea/Krea-2-Turbo | 0 | MIT (segun etiqueta) | no disponible |
-| Alternativas de la misma categoria | LoRA text-to-image para personajes | no disponible | no disponible | no disponible | no disponible |
-| Modelo base krea/Krea-2-Turbo | Modelo de difusion de texto a imagen | no aplica | no disponible | no disponible | no disponible |
-
-No se identificaron en la busqueda web modelos comparables ni informacion publicada sobre Krea-2-Turbo.
+No disponible. La informacion proporcionada no incluye otros repositorios de LoRA de personajes para Krea 2 ni datos de rendimiento que permitan una comparacion rigurosa de parametros, contexto, licencia o calidad.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin validacion: 0 descargas y 0 "me gusta" en la fecha de consulta, sin ejemplos visuales ni resultados de terceros que permitan estimar su calidad.
-- Ausencia de model card: no se documentan la palabra de activacion, la ponderacion recomendada del adaptador, la resolucion de entrenamiento ni las tecnicas de muestreo aconsejadas, lo que dificulta su uso reproducible.
-- Dependencia estricta del modelo base: el adaptador solo es aplicable sobre krea/Krea-2-Turbo; cargarlo sobre otro modelo producira resultados incorrectos o fallos de carga.
-- Riesgo de sobreajuste: al tratarse de un LoRA de personaje sin datos de entrenamiento declarados, es probable que reproduzca los sesgos de las imagenes originales (pose, fondo, iluminacion, estilo), algo habitual en este tipo de adaptadores.
-- Sesgos: no documentados. Los modelos de difusion tienden a reproducir sesgos de genero, etnia y cuerpo presentes en sus datos de entrenamiento, y este repositorio no aporta informacion que permita evaluarlos.
-- Alucinacion visual: como todo modelo generativo de imagen, puede producir anatomia incorrecta, texto ilegible y detalles incoherentes, especialmente en escenas complejas o con varios personajes.
-- Idioma de los prompts: no disponible. El rendimiento con prompts en castellano dependera del codificador de texto del modelo base y no esta documentado.
-- Licencia: la etiqueta indica MIT, pero conviene verificar la licencia del modelo base, que puede imponer restricciones adicionales al uso comercial y a la redistribucion de las imagenes generadas. Ante la discrepancia entre la etiqueta y el campo de licencia no informado, se recomienda contactar con el autor antes de un uso comercial.
-- Derechos sobre personajes: el nombre del repositorio sugiere la reproduccion de personajes concretos; si estos estan protegidos por derechos de autor o marcas registradas, su uso comercial puede conllevar riesgo legal, con independencia de la licencia del adaptador.
-- Fecha de publicacion: los metadatos indican 2026-09-13 tanto para la creacion como para la ultima actualizacion; no consta mantenimiento posterior ni respuesta del autor a posibles incidencias.
-- Para produccion: no se recomienda su integracion en un sistema en produccion sin una evaluacion previa propia, dado que no existe documentacion tecnica ni evidencia publica de funcionamiento.
+- La licencia no esta especificada, lo que impide confirmar si el uso comercial esta permitido. Conviene contactar con el autor antes de utilizarlo en produccion.
+- Algunos LoRA representan a personas reales identificables. Su uso puede vulnerar derechos de imagen, privacidad y normativa aplicable, ademas de las politicas de las plataformas donde se publique el contenido.
+- El autor advierte explicitamente contra el uso de las imagenes generadas para hacer creer que son autenticas; existe riesgo de desinformacion y de suplantacion.
+- La compatibilidad esta limitada a flujos de Krea 2; los resultados pueden variar segun el checkpoint, el workflow, el prompt y la fuerza del LoRA, y no se garantiza su funcionamiento con modelos base no relacionados.
+- No hay informacion sobre sesgos del modelo base ni sobre la representatividad de los personajes incluidos.
+- Riesgo de alucinacion visual: el adaptador puede generar rasgos plausibles pero incorrectos del personaje, especialmente con fuerzas bajas o prompts poco especificos.
+- El repositorio tiene un volumen de descargas muy bajo (4), por lo que no hay evidencia comunitaria suficiente sobre estabilidad o calidad.
+- No se documentan limitaciones de idioma en los prompts, pero al depender del codificador de texto del modelo base, el rendimiento multilingue es incierto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/amphibiousrizz/Character_Loras
-- Modelo base declarado: https://huggingface.co/krea/Krea-2-Turbo
-
-Nota: la busqueda web realizada no devolvio ningun resultado relacionado con este modelo. Los unicos resultados obtenidos fueron listados de empresas de fontaneria en Portland (Oregon), sin ninguna relacion con el repositorio. No se han encontrado papers, blogs, demos ni repositorios de codigo asociados.
+- Navegador visual de LoRA (Hugging Face Spaces): https://huggingface.co/spaces/amphibiousrizz/Browser
+- Ficheros del repositorio Krea2: https://huggingface.co/amphibiousrizz/Krea2/tree/main

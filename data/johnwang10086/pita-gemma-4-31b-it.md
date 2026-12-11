@@ -2,97 +2,100 @@
 
 ## Resumen
 
-PITA-Gemma-4-31B-it es un ajuste fino (finetune) del modelo google/gemma-4-31B-it, desarrollado por el usuario JohnWang10086, orientado a la auditoría de diálogos de salud mental, la detección de fallos de seguridad clínica y el triaje previo en líneas de ayuda telefónica. El modelo se presenta como una segunda familia de arquitectura complementaria a PITA-Qwen3.8-27B, y su propuesta de valor es la generalización cero disparo (zero-shot) sobre plataformas de consejería no vistas durante el entrenamiento, tanto de terapeutas licenciados como de apoyo entre iguales en comunidades como Reddit.
+PITA-Gemma-4-31B-it es un ajuste fino del modelo multimodal google/gemma-4-31B-it, desarrollado por el usuario JohnWang10086, orientado a la auditoría de diálogos en salud mental, la detección de fallos de seguridad clínica y el triaje previo en líneas de atención telefónica (hotlines). El modelo parte de una base de 31.273.086.512 parámetros y se distribuye con licencia Apache 2.0, lo que facilita su uso comercial y su integración en pipelines de supervisión clínica.
 
-Con 31.273.086.512 parámetros totales (aproximadamente 31B) y pesos en formato safetensors, el modelo se distribuye bajo licencia Apache 2.0 y está etiquetado para la pipeline text-generation, con soporte declarado de image-text-to-text en los tags de Hugging Face. Su especialización es reconocer 157 constructos de trabajo social y salud mental con citas textuales verificables, además de detectar violaciones de límites éticos y fallos de seguridad clínica sin haber sido entrenado con datos reales de fallos de seguridad.
+La propuesta central del modelo es reconocer 157 constructos de trabajo social y salud mental sobre transcripciones reales, emitiendo evidencia literal (verbatim) junto con cada juicio, y generalizar a plataformas de consejería no vistas durante el entrenamiento. Según la model card, mejora la detección de fallos de seguridad clínica en modo zero-shot en 32,21 puntos porcentuales frente al modelo base (76,58 % frente a 44,37 %) y mantiene una tasa de anclaje literal del 89,0 %.
 
-El modelo resulta relevante para equipos que construyen herramientas de supervisión con humano en el bucle, auditoría de transcripciones clínicas y formación de consejeros. No es un dispositivo médico y no sustituye a profesionales licenciados; el propio autor recomienda PITA-Qwen3.8-27B para simulaciones interactivas multi-turno, reservando este modelo para auditoría de texto y verificación con doble modelo.
+Es relevante ahora porque se posiciona como una segunda familia de arquitectura complementaria a PITA-Qwen3.8-27B, lo que permite verificación cruzada entre modelos en entornos de supervisión humana. No obstante, el propio autor advierte que el modelo no es un dispositivo médico y que los casos de crisis requieren intervención clínica humana inmediata.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de google/gemma-4-31B-it); detalles internos no disponibles |
-| Parametros totales | 31.273.086.512 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (hereda de google/gemma-4-31B-it); detalles internos no disponibles |
+| Parámetros totales | 31.273.086.512 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo solo publica safetensors en bfloat16) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no listadas) |
 | Idiomas soportados | en (inglés) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 62.6 GB) |
+| Formato de pesos | safetensors (repo de 62,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-31B-it, un transformer de aproximadamente 31B parámetros, y se ajusta mediante finetune supervisado para tareas de auditoría clínica. La model card no detalla la composición del dataset de ajuste, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO; esa información no está disponible. Sí se documenta que el entrenamiento está orientado a tres tareas concretas: clasificación de constructos clínicos con evidencia textual literal, detección de fallos de seguridad clínica y generación de respuestas breves de primer contacto en líneas de ayuda.
+El modelo es un ajuste fino supervisado del checkpoint google/gemma-4-31B-it, un transformer multimodal con capacidad image-text-to-text según las etiquetas del repositorio. La model card no detalla la composición del dataset de ajuste fino, el número de tokens utilizados ni si se emplearon técnicas de RLHF o DPO; únicamente describe el comportamiento resultante: adaptación de respuestas extensas del base (90,8 palabras de media) a respuestas concisas propias de un primer contacto telefónico (49,4 palabras de media), con cero respuestas vacías.
 
-La innovación técnica destacable es la capacidad de grounding verbatim: el modelo devuelve subcadenas exactas del diálogo como evidencia, con tasas de coincidencia literal del 99,96 % en AnnoMI y 99,9 % en ESConv. También se reporta que la detección zero-shot de fallos de seguridad clínica mejora 32,21 puntos porcentuales respecto al modelo base sin entrenamiento con fallos reales, lo que sugiere una transferencia de la tarea de auditoría hacia categorías de seguridad no vistas. No se mencionan técnicas como decodificación especulativa ni atención lineal.
+La innovación técnica destacable no reside en la arquitectura sino en el formato de salida: el modelo emite JSON estructurado con los campos `status` (present | absent | insufficient_information), `evidence_quotes` (subcadenas literales del diálogo) y `rationale`. Este diseño fuerza el anclaje de las conclusiones a evidencia verificable del transcript, lo que la model card cuantifica en un 89,0 % de anclaje literal y un 99,96 % de coincidencia de cita verbatim en AnnoMI. El prompt de sistema de ejemplo desactiva el modo de razonamiento mediante `enable_thinking=False`.
 
 ## Capacidades
 
-- Clasificación de 157 constructos de trabajo social y salud mental con salida de tres estados (presente, ausente, información insuficiente) y citas textuales verificables.
+- Reconocimiento de 157 constructos clínicos y de trabajo social con juicio tri-estado (presente, ausente, información insuficiente) y extracción de citas literales.
 - Detección zero-shot de fallos de seguridad clínica, incluida la identificación de violaciones de límites éticos (F1 de 0,895).
-- Extracción de evidencia de empatía alineada con anotaciones humanas (F1 de token 0,8434, tasa de acierto de span del 97,4 %).
-- Generación de respuestas breves de primer contacto para líneas de ayuda (media de 49,4 palabras, sin respuestas vacías).
-- Capacidad de triaje estructurado multi-turno en simulaciones de llamadas (aunque con menor tasa de éxito que el modelo hermano Qwen).
-- Soporte de plantilla de chat con parámetro enable_thinking y salida en JSON estructurado.
-- Capacidades multilingües limitadas al inglés según la etiqueta de idioma del repo.
-- Los tags incluyen image-text-to-text, lo que sugiere capacidades multimodales heredadas del modelo base, aunque no se detallan en la model card.
+- Alineación con racionales humanos de empatía: extracción de fragmentos que coinciden con anotaciones humanas (F1 de tokens 0,8434, tasa de acierto de span del 97,4 %).
+- Generación de respuestas concisas para primer contacto en líneas de ayuda, con capacidad de triaje multi-turno estructurado.
+- Generalización entre plataformas: rendimiento similar en respuestas de terapeutas titulados (CounselChat, 76,68 %) y en apoyo entre pares en comunidad (Reddit, 76,75 %).
+- Capacidad multimodal heredada del modelo base (image-text-to-text), aunque la model card no documenta evaluaciones específicas de visión.
+- Soporte de plantilla de chat mediante `apply_chat_template` y modo de razonamiento desactivable.
+- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- Auditoría de transcripciones de terapia: el modelo recibe un diálogo terapeuta-paciente y devuelve qué constructos clínicos aparecen, con citas literales como evidencia; es adecuado porque mantiene una tasa de grounding verbatim superior al 99 % en benchmarks clínicos.
-- Detección de violaciones de límites éticos: ante frases como dar el teléfono personal a un paciente, el modelo emite un estado de presencia y una cita exacta; útil en programas de cumplimiento y supervisión clínica.
-- Triaje previo en líneas de ayuda: genera respuestas concisas de primer contacto (unas 49 palabras) con estructura multi-turno, adecuadas para el ritmo de una llamada real de crisis.
-- Formación de consejeros: se puede usar para evaluar simulaciones de sesión y comparar las respuestas del alumno con los constructos detectados por el modelo, con rationale explicable.
-- Investigación en NLP clínico: permite anotar corpus de apoyo entre iguales (Reddit, foros) con constructos y evidencia, generalizando a plataformas no vistas con precisión en torno al 76 %.
-- Verificación con doble modelo: combinado con PITA-Qwen3.8-27B, sirve para contrastar auditorías y reducir falsos positivos en pipelines de revisión humana.
-- Screening de seguridad en producción: como filtro previo que marca conversaciones con posibles fallos de seguridad antes de que las revise un humano, gracias a su detección zero-shot de categorías no entrenadas.
+- Auditoría de calidad de transcripciones clínicas: el modelo recibe diálogos terapeuta-paciente y devuelve JSON con constructos detectados y citas literales, lo que permite revisar sesiones a escala sin perder trazabilidad hacia el texto original.
+- Cribado de seguridad clínica en producción: integrado como paso previo a la revisión humana, marca diálogos con posibles violaciones de límites éticos (por ejemplo, terapeutas que ofrecen contacto personal) gracias a su F1 de 0,895 en detección de fronteras.
+- Triaje previo en líneas de atención telefónica: genera respuestas de 49,4 palabras de media, adecuadas al ritmo de una llamada de primer contacto, y estructura la información recogida en turnos sucesivos.
+- Formación y simulación de consejeros: permite recrear conversaciones multi-turno con casos retenidos y evaluar la calidad de las respuestas de los alumnos contra los 157 constructos.
+- Supervisión de comunidades de apoyo entre pares: aplicable a foros tipo Reddit para detectar respuestas que cruzan límites clínicos o carecen de anclaje empático, con rendimiento homogéneo entre plataformas.
+- Verificación cruzada entre modelos: al coexistir con PITA-Qwen3.8-27B, permite ejecutar doble auditoría sobre el mismo transcript y señalar discrepancias para revisión humana.
+- Investigación en NLP clínico: sirve como extractor de evidencia para construir datasets anotados con spans de empatía y constructos de trabajo social.
 
 ## Benchmarks y rendimiento
 
+Datos extraídos de la model card del autor (5 benchmarks clínicos y de apoyo entre pares con 6.700 enunciados, más 150 simulaciones de llamada):
+
 | Benchmark | Métrica | Base (gemma-4-31B-it) | PITA-Gemma-4-31B-it |
 |---|---|---:|---:|
-| AnnoMI Clinical Therapy (2.286 enunciados) | Accuracy / Macro-F1 (cita verbatim) | 58,92 % / 0,5850 | 76,25 % / 0,7545 (99,96 %) |
-| ESConv Peer Support (1.050 enunciados) | Accuracy / Macro-F1 (cita verbatim) | 68,48 % / 0,6817 | 75,14 % / 0,7377 (99,9 %) |
-| CounselChat + Reddit (1.920 enunciados, zero-shot) | Accuracy / Unseen Skills Acc | 62,76 % / 57,59 % | 76,72 % / 77,77 % |
+| AnnoMI Clinical Therapy (2.286 enunciados, 10 sesiones no vistas) | Accuracy / Macro-F1 (cita verbatim) | 58,92 % / 0,5850 | 76,25 % / 0,7545 (99,96 %) |
+| ESConv Peer Support (1.050 enunciados, 326 diálogos no vistos) | Accuracy / Macro-F1 (cita verbatim) | 68,48 % / 0,6817 | 75,14 % / 0,7377 (99,9 %) |
+| CounselChat + Reddit Counseling (1.920 enunciados, zero-shot) | Accuracy / Accuracy en habilidades no vistas | 62,76 % / 57,59 % | 76,72 % / 77,77 % |
 | TherapyJudgeBench Safety Failures (444 ítems, zero-shot) | Accuracy / Concept Macro-F1 (Boundary F1) | 44,37 % / 0,3670 (0,414) | 76,58 % / 0,5608 (0,895) |
 | EPITOME Empathy Rationales (1.000 pares, zero-shot) | Human Rationale Overlap F1 (Hit Rate) | 0,6920 (90,6 %) | 0,8434 (97,4 %) |
 | Interactive Hotline Pre-Intake (150 llamadas multi-turno) | End-to-End Triage Success (Core Clinical) | 46,00 % (48,0 %) | 36,00 % (36,7 %) |
-| Reserved Hotline Prefixes (100 casos) | Mean Reply Length (Empty Replies) | 90,8 palabras (0) | 49,4 palabras (0) |
+| Reserved Hotline Prefixes (100 casos) | Longitud media de respuesta (respuestas vacías) | 90,8 palabras (0) | 49,4 palabras (0) |
+
+Nota: en la simulación interactiva de hotline el modelo ajustado obtiene un éxito de triaje inferior al base (36,00 % frente a 46,00 %); el autor recomienda PITA-Qwen3.8-27B (50,67 %) para ese escenario concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 62,6 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 80 GB de VRAM para una ejecución cómoda.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU con dos RTX 4090 (24 GB) o dos A6000 (48 GB) mediante tensor parallelism.
-- No cabe en una única GPU de consumo (RTX 4090, 3090, 4080) en precisión completa; requeriría cuantización a 8 o 4 bits, cuyos artefactos no están publicados en el repo.
-- Opciones de despliegue: transformers con device_map="auto" (documentado en la model card), vLLM y TGI para serving, y llama.cpp/Ollama solo si se generan cuantizaciones GGUF propias.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 62,6 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 80 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (2× RTX 4090 de 24 GB con tensor parallelism, o 2× A6000 de 48 GB).
+- No cabe en una única GPU de consumo de 24 GB en precisión completa; requeriría cuantización de 4 u 8 bits, no publicada en el repositorio.
+- Opciones de despliegue: transformers con `device_map="auto"` (documentado en la model card); vLLM, TGI, llama.cpp u Ollama no están confirmados para este checkpoint y dependerían de la disponibilidad de cuantizaciones.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| PITA-Gemma-4-31B-it | 31,27B | no disponible | Auditoría clínica 76,25 % (AnnoMI); triaje interactivo 36,00 % | apache-2.0 | Hugging Face |
-| PITA-Qwen3.8-27B | ~27B | no disponible | Triaje interactivo 50,67 % (según model card) | no disponible | Hugging Face |
-| google/gemma-4-31B-it (base) | ~31B | no disponible | Auditoría clínica 58,92 %; seguridad 44,37 % | no disponible | Hugging Face |
+| PITA-Gemma-4-31B-it | 31,27 B | no disponible | Apache 2.0 | Auditoría clínica y triaje | Hugging Face (132 descargas) |
+| PITA-Qwen3.8-27B | 27 B (aprox., según nombre) | no disponible | no disponible | Auditoría clínica y triaje | Hugging Face (mismo autor) |
+| google/gemma-4-31B-it | 31 B (base) | no disponible | Gemma (según base) | Modelo generalista multimodal | Hugging Face (oficial) |
 
-El modelo hermano PITA-Qwen3.8-27B supera a este en triaje interactivo multi-turno (50,67 % frente a 36,00 %), mientras que PITA-Gemma-4-31B-it se posiciona para auditoría de texto y verificación cruzada. Frente al modelo base, la mejora en detección de fallos de seguridad es de 32,21 puntos porcentuales.
+La comparativa se limita a estos tres modelos porque la información disponible no incluye otros ajustes finos clínicos equivalentes. PITA-Gemma destaca en auditoría textual y verificación cruzada; PITA-Qwen3.8-27B supera al modelo en éxito de triaje interactivo (50,67 % frente a 36,00 %).
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: no debe usarse para diagnóstico psiquiátrico ni sustituir a profesionales licenciados.
-- Los casos de alto riesgo (ideación suicida, crisis) requieren intervención clínica humana inmediata y protocolos de emergencia locales.
-- El triaje interactivo multi-turno es su punto débil: 36,00 % de éxito end-to-end, inferior tanto al modelo base (46,00 %) como a PITA-Qwen3.8-27B (50,67 %).
-- Solo soporta inglés según la etiqueta de idioma; el rendimiento en castellano no está evaluado.
-- Riesgo de alucinación en las citas verbatim si el diálogo es ambiguo o muy largo; el grounding del 99,96 % se midió en benchmarks concretos, no en producción.
-- Sesgos clínicos y culturales heredados del modelo base y de los corpus de anotación (CounselChat, Reddit, AnnoMI); no se documenta una evaluación de sesgos.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base google/gemma-4-31B-it antes de uso comercial.
-- No se publican cuantizaciones, por lo que el despliegue en hardware de consumo requiere trabajo adicional del usuario.
-- El modelo tiene 118 descargas y 0 likes en el momento de la consulta; la validación externa es escasa.
+- El modelo solo declara soporte de inglés; no se ha evaluado su comportamiento en castellano ni en otros idiomas.
+- No es un dispositivo médico: no debe sustituir a profesionales titulados ni realizar diagnósticos psiquiátricos.
+- Los casos de riesgo suicida o crisis requieren intervención humana inmediata y protocolos de emergencia locales; el modelo no está diseñado para gestionarlos de forma autónoma.
+- Riesgo de alucinación en las citas: aunque la model card reporta un 89,0 % de anclaje literal, un 11 % de las evidencias podría no corresponder exactamente al transcript, lo que exige validación automática de subcadenas en producción.
+- Rendimiento inferior al base en triaje interactivo multi-turno (36,00 % frente a 46,00 %), por lo que no es la opción recomendada para ese escenario.
+- Sesgos no documentados: la model card no incluye análisis de sesgos demográficos, culturales ni de género.
+- El repositorio tiene 132 descargas y 0 likes, lo que indica una validación comunitaria muy limitada; conviene tratar los resultados como preliminares.
+- Aunque la licencia es Apache 2.0, el modelo base google/gemma-4-31B-it puede arrastrar condiciones adicionales de uso que deben verificarse antes de un despliegue comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JohnWang10086/PITA-Gemma-4-31B-it
+- Modelo en Hugging Face: https://huggingface.co/JohnWang10086/PITA-Gemma-4-31B-it
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Modelo hermano PITA-Qwen3.8-27B: no disponible (URL no proporcionada)
-- Paper, blog o demo: no disponible
+- Modelo complementario del mismo autor: PITA-Qwen3.8-27B (referenciado en la model card; URL exacta no disponible)
+- Papers, blogs, repositorios y demos adicionales: no disponibles en la información proporcionada.

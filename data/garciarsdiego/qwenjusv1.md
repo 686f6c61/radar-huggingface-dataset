@@ -2,49 +2,50 @@
 
 ## Resumen
 
-qwenjusv1 es un modelo de lenguaje y vision (vision-language model) publicado por el usuario garciarsdiego en Hugging Face, distribuido exclusivamente en formato GGUF para su uso con llama.cpp. Los archivos del repositorio reciben el nombre de "Qwen3.8-27B", lo que sugiere que se trata de una conversion a GGUF de un modelo de la familia Qwen de Alibaba con aproximadamente 27.000 millones de parametros, si bien la model card no identifica el modelo base exacto ni su procedencia oficial.
+QwenJusV1 es un ajuste fino (fine-tuning) del modelo Qwen/Qwen3.8-27B, desarrollado por el usuario garciarsdiego y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo especializado en derecho brasileño (direito brasileiro), orientado a tareas de generación de texto en portugués de Brasil (pt-BR) dentro del ámbito legal, educativo y de asistencia jurídica. El modelo parte de una base de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) y se distribuye principalmente en formato GGUF, lo que facilita su despliegue en entornos con recursos limitados mediante herramientas de inferencia local.
 
-El modelo cuenta con 27.320.697.856 parametros segun los metadatos de safetensors y un repositorio de 17,9 GB, coherente con una publicacion centrada en los pesos cuantizados y el proyector multimodal (mmproj) mas que en los pesos completos. La etiqueta "qwen3_5" y el nombre de archivo "Qwen3.8" no coinciden, lo que introduce ambiguedad sobre la version concreta del modelo subyacente.
+La relevancia del modelo radica en su especialización vertical: en lugar de competir como un modelo generalista, se posiciona como un asistente jurídico para el ecosistema legal brasileño, un nicho con alta demanda de herramientas de automatización documental, consulta normativa y apoyo a la formación. El ajuste se realizó presumiblemente mediante técnicas LoRA y Unsloth, según las etiquetas del repositorio, y se apoya en enfoques de RAG (Retrieval-Augmented Generation) y RAFT (Retrieval-Augmented Fine-Tuning) para mejorar la fidelidad factual en dominios legales.
 
-La relevancia de esta ficha es limitada: el modelo no registra descargas ni interacciones, no declara licencia ni idiomas, y no incluye resultados de evaluacion. Su interes practico reside en que demuestra el flujo de conversion a GGUF con Unsloth y el soporte multimodal mediante llama-mtmd-cli, pero no debe considerarse una base solida para produccion sin verificar antes el modelo de origen.
+El acceso al modelo está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo. El repositorio ocupa 17,9 GB y cuenta con 590 descargas y 1 like en el momento de la consulta. No se dispone de información pública sobre la longitud de contexto, los idiomas soportados más allá del pt-BR ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta qwen3_5; presumiblemente transformer con componente de vision) |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.8-27B); detalles específicos no disponibles |
+| Parametros totales | 27.320.697.856 (~27,3 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (proyector multimodal mmproj) y Q4_K_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors como metadatos de parametros) |
+| Tipos de cuantizacion | GGUF (cuantizaciones específicas no disponibles) |
+| Idiomas soportados | portugués de Brasil (pt-BR) como idioma principal; lista completa no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 17,9 GB); safetensors referenciados en metadatos de parámetros |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. La model card unicamente indica que se ha convertido a formato GGUF mediante Unsloth y que incluye un proyector multimodal (archivo mmproj), lo que confirma que el modelo acepta entradas de imagen ademas de texto. La etiqueta "qwen3_5" apunta a un derivado de la familia Qwen, pero no se especifica el checkpoint base, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo se construye sobre Qwen/Qwen3.8-27B, un transformer decoder-only de aproximadamente 27,3 mil millones de parámetros. El ajuste fino se realizó con técnicas de LoRA y la librería Unsloth, según las etiquetas del repositorio, lo que sugiere un entrenamiento eficiente en memoria sobre el modelo base sin reentrenar todos los parámetros. Las etiquetas también indican el uso de RAFT (Retrieval-Augmented Fine-Tuning), una metodología que entrena al modelo para responder preguntas apoyándose en documentos recuperados y para ignorar distractores, lo cual es especialmente adecuado para dominios legales donde la precisión documental es crítica.
 
-Tampoco se documentan innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, mezcla de expertos) ni el proceso de cuantizacion mas alla de la mencion a Unsloth y a los formatos BF16 y Q4_K_M.
+No se dispone de información pública sobre el número de tokens de entrenamiento, la composición exacta del dataset, la presencia de RLHF/DPO ni innovaciones arquitectónicas adicionales. El enfoque declarado es educativo y de asistencia jurídica, con énfasis en derecho brasileño. No se han publicado detalles sobre la tokenización específica ni sobre posibles modificaciones al tokenizador del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
-- Procesamiento de imagenes: la presencia del archivo mmproj y la instruccion de uso con llama-mtmd-cli indican soporte de vision.
-- Uso con plantillas de chat mediante el flag --jinja de llama.cpp.
-- Compatibilidad declarada con endpoints (etiqueta "endpoints_compatible").
-- Soporte de tool calling y de agentes multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Generación de texto en portugués de Brasil orientada al dominio legal brasileño.
+- Respuesta a preguntas jurídicas y explicación de conceptos de derecho brasileño.
+- Soporte de RAG: el modelo está etiquetado para su uso en pipelines de recuperación aumentada, lo que permite fundamentar respuestas en documentos legales.
+- Capacidad conversacional multi-turno (etiqueta "conversational").
+- Orientación educativa: explicación de normativa, doctrina y procedimientos.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que facilita su integración en servicios de inferencia.
+- No se dispone de información sobre soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito (etiquetas think).
 
 ## Casos de uso
 
-- Prototipado local de asistentes multimodales: combinando el archivo Q4_K_M con el mmproj, un desarrollador puede levantar un asistente que describa imagenes o responda preguntas sobre capturas de pantalla en una maquina de sobremesa mediante llama-mtmd-cli.
-- Pruebas de integracion con llama.cpp: el modelo sirve como banco de pruebas para validar pipelines de inferencia GGUF, plantillas Jinja y el flujo de servidor compatible con la API de endpoints.
-- Evaluacion comparativa de cuantizaciones: al ofrecer BF16 y Q4_K_M, permite medir la degradacion de calidad y el ahorro de memoria entre ambos formatos en el mismo modelo.
-- Analisis de documentos con imagenes: en un entorno controlado, se puede usar para extraer texto o interpretar diagramas sencillos, siempre verificando las salidas por la falta de benchmarks publicados.
-- Educacion e investigacion sobre conversion de modelos: el repositorio documenta el resultado del proceso de Unsloth, util como referencia para quienes convierten modelos propios a GGUF.
-- Despliegue experimental en estaciones de trabajo con GPU de consumo: el tamano de 27.000 millones de parametros en Q4_K_M permite ejecucion local fuera de entornos cloud, adecuado para demos internas y no para produccion critica.
+- Asistencia jurídica automatizada: el modelo puede gestionar consultas de ciudadanos o profesionales sobre derecho brasileño (laboral, civil, tributario) en conversaciones multi-turno, apoyándose en su especialización en pt-BR y en su entrenamiento con RAFT para citar fuentes recuperadas.
+- Generación de borradores de documentos legales: redacción asistida de contratos, notificaciones y escritos sencillos, con revisión humana obligatoria, aprovechando el ajuste sobre corpus legal brasileño.
+- Atención al cliente en despachos de abogados: respuestas iniciales a consultas frecuentes y clasificación de casos, reduciendo la carga de trabajo del personal administrativo.
+- Formación jurídica: generación de explicaciones didácticas y casos prácticos para estudiantes de derecho, usando el modelo como tutor conversacional en portugués.
+- Pipelines de RAG sobre normativa: integración del modelo en sistemas que recuperan legislación y jurisprudencia de bases de datos y generan respuestas fundamentadas, gracias a su entrenamiento orientado a RAFT.
+- Investigación documental: resumen y comparación de textos legales extensos, con la advertencia de que la longitud de contexto no está documentada y debe validarse empíricamente.
+- Despliegue local en entornos con recursos limitados: al distribuirse en GGUF, puede ejecutarse con llama.cpp u Ollama en estaciones de trabajo, útil para despachos que no pueden enviar datos a la nube.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q4_K_M: en torno a 16-17 GB para los pesos del modelo de lenguaje, mas el proyector multimodal y la cache KV, lo que situa el requisito practico en 20-24 GB.
-- VRAM estimada para BF16: aproximadamente 55 GB solo para los pesos, inviable en GPU de consumo.
-- GPU recomendadas: A100 40/80 GB o H100 para BF16; RTX 4090 (24 GB) o RTX 3090 para Q4_K_M con contexto moderado.
-- Cabe en GPU de consumo: si, en Q4_K_M con tarjetas de 24 GB, con margen limitado para contexto largo.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-mtmd-cli, llama-server) y cualquier frontend basado en llama.cpp; no se confirma soporte de vLLM, TGI u Ollama.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: para un modelo de ~27,3 B parámetros en GGUF, se requiere aproximadamente 16-18 GB en cuantización Q4, 20-24 GB en Q5, y 28-32 GB en Q8. En FP16 serían necesarios unos 55 GB.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S para FP16; RTX 4090 (24 GB) o RTX 3090 (24 GB) para cuantizaciones Q4/Q5; GPUs con 16 GB solo para cuantizaciones agresivas (Q3 o inferiores) con posible degradación.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización Q4 o Q5; en GPUs de 16 GB con cuantizaciones más bajas y riesgo de pérdida de calidad.
+- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; también es posible usar vLLM o TGI si se dispone de pesos en safetensors (no confirmado en el repo).
+- Latencia y throughput: no disponibles; dependerán del hardware y la cuantización. Como referencia orientativa para modelos de este tamaño en una RTX 4090 con Q4, se pueden esperar decenas de tokens por segundo, pero no hay mediciones publicadas para este modelo concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| qwenjusv1 | 27,3 B | no disponible | no disponible | GGUF | Conversion no oficial, sin benchmarks |
-| Qwen2.5-VL-32B (referencia de familia) | 32 B | no disponible en esta ficha | no disponible | safetensors, GGUF comunitario | Vision-language oficial de Alibaba |
-| Gemma 3 27B (referencia de tamano) | 27 B | no disponible en esta ficha | no disponible | safetensors, GGUF | Modelo multimodal de Google de tamano comparable |
+| QwenJusV1 | ~27,3 B | no disponible | Apache 2.0 | Gated en HF | Especializado en derecho brasileño |
+| Qwen/Qwen3.8-27B (base) | ~27,3 B | no disponible | Apache 2.0 (presumible) | Público en HF | Modelo generalista sin especialización legal |
+| Modelos legales pt-BR comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre alternativas específicas |
 
-La comparativa es orientativa: no se dispone de datos verificados del modelo base de qwenjusv1, por lo que no es posible contrastar rendimiento ni contexto de forma rigurosa.
+No se dispone de datos de rendimiento comparativo entre QwenJusV1 y otros modelos legales en portugués. La comparación se limita a la relación con su modelo base y a la ausencia de alternativas documentadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin descargas ni validacion de la comunidad; no hay evidencia de calidad ni de reproducibilidad.
-- Ausencia total de benchmarks: no se puede afirmar su rendimiento en tareas de texto, codigo o vision.
-- Licencia no declarada: riesgo legal para uso comercial; es imprescindible verificar la licencia del modelo Qwen subyacente antes de cualquier despliegue.
-- Ambiguedad sobre el modelo base: la etiqueta "qwen3_5" y el nombre "Qwen3.8-27B" no coinciden, lo que impide confirmar la procedencia y las condiciones de uso.
-- Riesgo de alucinacion y sesgos: no documentados, pero inherentes a cualquier modelo de lenguaje sin evaluacion publicada.
-- Idiomas y longitud de contexto desconocidos: no se puede garantizar soporte del castellano ni conversaciones de contexto largo.
-- Fecha de creacion futura en los metadatos (2026-12-08), lo que sugiere posibles inconsistencias en el registro del repositorio.
-- El formato GGUF limita el ajuste fino directo; para entrenamiento habria que recuperar los pesos originales.
+- Acceso restringido: el modelo requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso automatizado o en entornos corporativos.
+- Especialización estrecha: está orientado a derecho brasileño y pt-BR; su rendimiento en otros idiomas o jurisdicciones no está documentado y probablemente sea inferior.
+- Riesgo de alucinación: como todo modelo generativo, puede inventar normativa, jurisprudencia o citas legales; no debe usarse como fuente única de verdad jurídica.
+- Sesgos: no se han publicado evaluaciones de sesgo; el corpus legal brasileño puede contener sesgos históricos y sociales.
+- Longitud de contexto no documentada: se desconoce la ventana máxima, lo que dificulta planificar su uso con documentos extensos.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de su calidad frente a alternativas, lo que complica la evaluación objetiva.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated y la falta de garantías del autor exigen validación propia antes de producción.
+- No se dispone de información sobre tool calling, agentes o modo de razonamiento; no asumir estas capacidades sin pruebas.
+- El repositorio tiene muy poca tracción (1 like, 590 descargas) y fue creado en diciembre de 2026; la comunidad no ha validado su calidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/garciarsdiego/qwenjusv1
-- Unsloth (herramienta de conversion citada): https://github.com/unslothai/unsloth
+- Hugging Face: https://huggingface.co/garciarsdiego/qwenjusv1
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

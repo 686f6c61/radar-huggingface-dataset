@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Finance-llama3_1_8B_instruct es un ajuste fino (fine-tune) del modelo meta-llama/Meta-Llama-3.1-8B-Instruct, desarrollado por XiaofengAlg y publicado en Hugging Face en septiembre de 2024. El modelo esta especializado en el dominio financiero y economico ("金融经济" en la nomenclatura original) y se ha entrenado sobre datasets de instrucciones por industria, concretamente BAAI/IndustryInstruction_Finance-Economics y BAAI/IndustryInstruction.
+Finance-llama3_1_8B_instruct es un ajuste fino (fine-tuning) supervisado del modelo meta-llama/Meta-Llama-3.1-8B-Instruct, desarrollado por XiaofengAlg y publicado en Hugging Face en septiembre de 2024. El modelo está especializado en el dominio financiero y económico, y se ha entrenado sobre el dataset BAAI/IndustryInstruction_Finance-Economics, parte del conjunto IndustryInstruction de BAAI. El objetivo es ofrecer un asistente conversacional bilingüe (chino e inglés) capaz de responder con mayor precisión a preguntas de finanzas, economía y materias relacionadas que el modelo base genérico.
 
-Tecnicamente hereda la arquitectura transformer decoder-only de Llama 3.1 8B, con 8.030.261.248 parametros totales (segun los pesos en safetensors), y anade un ajuste supervisado orientado a tareas de finanzas y economia en ingles y chino. Al estar construido sobre Llama 3.1, conserva la ventana de contexto de 128.000 tokens del modelo base, aunque la model card no documenta explicitamente si el ajuste preserva esa capacidad en la practica.
+Arquitectura y tamaño: se trata de un transformer decoder-only de 8.030.261.248 parámetros (8B), heredado íntegramente de Llama 3.1 8B Instruct, con la misma ventana de contexto de 128.000 tokens y el mismo tokenizador. El ajuste se realizó con Llama-Factory, la herramienta de fine-tuning de código abierto, y el resultado se distribuye en formato safetensors con pesos en precisión original (el repositorio ocupa 16,1 GB).
 
-Su relevancia es limitada pero concreta: ofrece un punto de partida ya afinado para dominios financieros sin necesidad de entrenar desde cero, con la ventaja de partir de un modelo base ampliamente soportado por el ecosistema (vLLM, llama.cpp, TGI, Ollama). No obstante, el repositorio tiene 0 descargas y solo 4 likes en el momento de la consulta, y el acceso esta restringido (gated), lo que exige aceptar condiciones en Hugging Face antes de descargarlo.
+Relevancia: el modelo es un ejemplo típico de adaptación de dominio sobre una base ya alineada por instrucciones. Resulta útil para quienes necesitan un asistente financiero ligero, desplegable en una sola GPU de 24 GB en cuantización de 8 bits, y que mantiene las capacidades conversacionales y de tool calling del Llama 3.1 original. Su accesibilidad está restringida (gated): es necesario aceptar las condiciones de la licencia Llama 3.1 en Hugging Face para descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1) |
-| Parametros totales | 8.030.261.248 |
+| Arquitectura | Transformer decoder-only (Llama 3.1), ajuste fino supervisado |
+| Parametros totales | 8.030.261.248 (8B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada del modelo base; no confirmada explicitamente para el fine-tune) |
-| Tipos de cuantizacion | no disponible en la model card; compatible con cuantizaciones estandar de Llama 3.1 (GGUF, AWQ, GPTQ) mediante herramientas externas |
-| Idiomas soportados | en, zh |
-| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (compatible con GGUF/AWQ/GPTQ por ser Llama 3.1) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Llama 3.1 Community License |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del transformer decoder-only de Llama 3.1 8B Instruct, que emplea atencion con RoPE, normalizacion RMSNorm y activacion SwiGLU, con 32 capas y un tamano de capa oculta de 4096. El ajuste se ha realizado sobre datasets de instrucciones por industria publicados por BAAI (IndustryInstruction_Finance-Economics e IndustryInstruction), lo que sugiere un entrenamiento supervisado (SFT) con pares instruccion-respuesta de tematica financiera y economica.
+El modelo conserva la arquitectura del Llama 3.1 8B Instruct: transformer decoder-only con 32 capas, atención con RoPE, GQA (grouped-query attention) y normalización RMSNorm. No se ha modificado la estructura; únicamente se han reentrenado los pesos mediante fine-tuning supervisado (SFT) con Llama-Factory. El dataset de entrenamiento es BAAI/IndustryInstruction_Finance-Economics, un conjunto de instrucciones del dominio financiero y económico elaborado por BAAI dentro de su colección IndustryInstruction. No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset, ni si se aplicaron etapas de RLHF o DPO posteriores al SFT.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o decodificacion especulativa. Tampoco se documentan innovaciones tecnicas propias: el valor del modelo reside en la especializacion de dominio sobre una base ya instruida, no en cambios arquitectonicos.
+La innovación técnica es limitada por diseño: se trata de una adaptación de dominio, no de una arquitectura nueva. Se heredan del modelo base las capacidades de atención de contexto largo (hasta 128K tokens), el soporte de tool calling y el modo conversacional multi-turno. El ajuste busca mejorar la terminología, el razonamiento numérico y el estilo de respuesta en el ámbito financiero sin degradar las capacidades generales del Llama 3.1 original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general heredados de Llama 3.1 8B Instruct.
-- Especializacion en dominio financiero y economico: respuesta a preguntas sobre mercados, conceptos economicos e instrucciones del sector.
-- Soporte bilingue ingles y chino (en, zh), segun los tags del repositorio.
-- Tool calling / function calling: presumiblemente heredado del modelo base Llama 3.1 Instruct, aunque no se documenta explicitamente en la model card.
-- Capacidades de agente y razonamiento multi-paso: no documentadas para este fine-tune concreto.
-- Capacidades de vision o audio: no disponibles.
-- Modo thinking explicito: no disponible.
+- Generación de texto y razonamiento en el dominio financiero y económico (análisis de estados financieros, explicación de conceptos económicos, resumen de informes).
+- Conversación multi-turno con memoria de contexto larga (hasta 128.000 tokens).
+- Razonamiento matemático y numérico básico aplicado a cálculos financieros.
+- Soporte de tool calling / function calling heredado del modelo base.
+- Capacidad de agentes y razonamiento multi-paso (multi-step reasoning) heredada de Llama 3.1 Instruct.
+- Multilingüismo limitado a inglés y chino; no se garantiza un rendimiento equivalente en otros idiomas.
+- No dispone de visión, audio ni modo thinking explícito.
 
 ## Casos de uso
 
-- Consultas financieras especializadas: el modelo puede responder preguntas sobre conceptos economicos y terminologia financiera en ingles y chino, aprovechando el ajuste sobre IndustryInstruction_Finance-Economics.
-- Generacion de resumenes de documentos economicos: con la ventana de contexto de 128.000 tokens del modelo base, puede procesar informes extensos y extraer puntos clave, siempre que se valide la calidad tras el fine-tune.
-- Asistencia en analisis de mercado: como generador de borradores de comentarios o explicaciones sobre indicadores economicos, con supervision humana obligatoria.
-- Chatbot de atencion en el sector financiero: conversaciones multi-turno en ingles o chino para resolver dudas de productos y conceptos, integrable via vLLM o TGI.
-- Generacion de material formativo: creacion de explicaciones y ejercicios sobre economia y finanzas para plataformas educativas.
-- Prototipado rapido de aplicaciones financieras: al partir de un modelo de 8B ampliamente soportado, permite desplegar un asistente de dominio en hardware asequible sin entrenamiento adicional.
-- Extraccion de entidades y clasificacion de textos financieros: con prompts adecuados, puede estructurar informacion de noticias o informes, aunque requiere validacion por el riesgo de alucinacion.
+- Asistente financiero conversacional: el modelo puede mantener diálogos multi-turno sobre productos financieros, presupuestos o conceptos económicos, aprovechando la ventana de 128K tokens para incorporar documentación extensa como contexto.
+- Análisis de informes anuales: dado que acepta contextos largos, se puede introducir un informe financiero completo y solicitar resúmenes, extracción de métricas o comparativas entre ejercicios.
+- Generación de respuestas para atención al cliente en banca: con tool calling puede consultar saldos o estados de cuenta mediante APIs, y redactar respuestas en inglés o chino según el usuario.
+- Educación financiera: explicación de conceptos de economía y finanzas a distintos niveles de profundidad, con ejemplos y terminología adaptada.
+- Extracción y estructuración de datos financieros: a partir de textos no estructurados (noticias, comunicados), el modelo puede generar tablas o JSON con cifras y entidades relevantes.
+- Soporte a analistas en pipelines internos: integrado vía vLLM o TGI, puede servir como primer filtro para clasificar consultas financieras y derivar las complejas a modelos mayores.
+- Prototipado de agentes de investigación económica: combinando tool calling con contextos largos, se pueden construir agentes que consulten fuentes y sinteticen información en varios pasos.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16 GB solo para pesos, mas overhead de KV cache; en la practica se recomiendan 20-24 GB.
-- Cuantizacion en 8 bits: alrededor de 8-9 GB de VRAM; en 4 bits (GGUF Q4_K_M): aproximadamente 5-6 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue en produccion con contexto largo; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 para cuantizaciones de 8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090 en FP16 con contexto limitado, y en GPUs de 8-12 GB con cuantizacion 4 bits.
-- Opciones de despliegue: vLLM, TGI, llama.cpp, Ollama (mediante conversion a GGUF), Transformers con bitsandbytes.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 16 GB en FP16/BF16 (pesos de 8B), unos 9-10 GB en cuantización de 8 bits y unos 5-6 GB en cuantización de 4 bits.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para despliegues de alta concurrencia; L40S o RTX A6000 para servidores de gama media.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en FP16 con contexto moderado, y en RTX 3090/4080 o superiores en cuantización de 8 o 4 bits.
+- Opciones de despliegue: transformers, vLLM, TGI (text-generation-inference), llama.cpp, Ollama (previa conversión a GGUF) y endpoints compatibles con la API de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada; dependerán del hardware y del backend elegido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Finance-llama3_1_8B_instruct | 8,03 B | 128.000 (heredado) | Finanzas/economia (en, zh) | llama3.1 | Gated en HF, 0 descargas |
-| meta-llama/Meta-Llama-3.1-8B-Instruct | 8,03 B | 128.000 | General | llama3.1 | Publico en HF, ampliamente usado |
-| Modelos financieros de 7-8B de la comunidad (p. ej. fine-tunes sobre Mistral o Llama) | ~7-8 B | variable | Finanzas | variable | variable |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Finance-llama3_1_8B_instruct | 8B | 128K | Llama 3.1 Community | Gated en Hugging Face |
+| meta-llama/Meta-Llama-3.1-8B-Instruct | 8B | 128K | Llama 3.1 Community | Gated en Hugging Face |
+| Qwen2.5-7B-Instruct | 7B | 128K | Apache 2.0 | Abierta |
+| Mistral-7B-Instruct-v0.3 | 7B | 32K | Apache 2.0 | Abierta |
 
-La comparacion directa con alternativas financieras especificas no esta disponible en la informacion proporcionada; el referente mas claro es el propio modelo base, del que este fine-tune hereda arquitectura y licencia pero del que no se han publicado metricas comparativas de mejora en dominio financiero.
+El modelo se diferencia de Llama 3.1 8B Instruct únicamente por el ajuste de dominio financiero; en el resto de especificaciones es idéntico. Frente a Qwen2.5-7B-Instruct y Mistral-7B-Instruct-v0.3, ofrece menor libertad de licencia (Llama 3.1 Community frente a Apache 2.0) pero mayor contexto nativo que Mistral v0.3 y un enfoque específico en finanzas. No se dispone de datos de benchmarks que permitan comparar rendimiento real entre ellos.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion elevado en un dominio donde los datos deben ser exactos: no debe usarse como fuente de verdad financiera sin verificacion.
-- No se han publicado evaluaciones que demuestren mejora real sobre el modelo base en tareas financieras; el ajuste puede degradar capacidades generales.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
-- Licencia Llama 3.1 Community License: permite uso comercial con condiciones (incluida la clausula de nomenclatura "Llama" y restricciones para entidades con mas de 700 millones de usuarios mensuales), pero requiere revision legal.
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Repositorio practicamente sin adopcion (0 descargas, 4 likes): no hay evidencia de la comunidad sobre su calidad ni soporte a largo plazo.
-- No se documenta el proceso de entrenamiento (datos, hiperparametros, alineacion), lo que dificulta auditar sesgos o comportamientos indeseados.
-- No apto para asesoramiento financiero real sin supervision humana y cumplimiento normativo.
+- Sesgos conocidos: al entrenarse sobre un dataset de instrucciones financieras, puede reproducir sesgos presentes en dicho corpus y en el modelo base; no se documentan análisis de sesgo específicos.
+- Riesgo de alucinación: elevado en un dominio donde las cifras y afirmaciones deben ser verificadas; no debe usarse como fuente única para decisiones de inversión o cumplimiento normativo.
+- Limitaciones de contexto e idioma: aunque soporta 128K tokens, el rendimiento puede degradarse en contextos muy largos; el multilingüismo se limita a inglés y chino.
+- Restricciones de licencia: la Llama 3.1 Community License impone condiciones de uso comercial (incluida la obligación de atribución y restricciones para empresas con más de 700 millones de usuarios mensuales); es necesario revisar los términos antes de un despliegue en producción.
+- Acceso restringido: el repositorio es gated y requiere aceptar las condiciones en Hugging Face.
+- Caveat de producción: no se han publicado evaluaciones formales de calidad ni benchmarks; se recomienda validar el modelo con un conjunto propio antes de integrarlo en flujos críticos.
+- Madurez: con solo 2 descargas y 4 likes en el momento de la consulta, la comunidad de usuarios es muy reducida y el soporte es limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/XiaofengAlg/Finance-llama3_1_8B_instruct
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct
-- Dataset BAAI/IndustryInstruction_Finance-Economics: https://huggingface.co/datasets/BAAI/IndustryInstruction_Finance-Economics
-- Dataset BAAI/IndustryInstruction: https://huggingface.co/datasets/BAAI/IndustryInstruction
+- Dataset de entrenamiento: https://huggingface.co/datasets/BAAI/IndustryInstruction_Finance-Economics
+- Colección IndustryInstruction: https://huggingface.co/datasets/BAAI/IndustryInstruction
+- Herramienta de fine-tuning Llama-Factory: https://github.com/hiyouga/LLaMA-Factory
+- Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/

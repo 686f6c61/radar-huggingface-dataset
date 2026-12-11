@@ -2,104 +2,103 @@
 
 ## Resumen
 
-VioletXF/manga-character-parts-coreml es un paquete de inferencia para movil publicado por el usuario VioletXF en Hugging Face, orientado a la segmentacion de partes de personajes de manga. No es un unico modelo entrenado de cero, sino una integracion de cuatro componentes independientes: un detector de cabeza (head_detect_v2.0_s de DeepGHS), un segmentador de primer plano (ISNetIS de SkyTNT), un parser de partes de anime (StyleAnime convertido a Core ML en FP16) y un generador de colorizacion (derivado de manga-colorization-v2 de Faridzar). El paquete ocupa 0,3 GB en el repositorio y la descarga declarada es de 308.654.033 bytes antes de la compilacion especifica de Core ML para cada dispositivo.
+VioletXF/manga-character-parts-coreml es un paquete de inferencia móvil que agrupa varios modelos independientes para segmentación de personajes de manga. No se trata de un modelo único, sino de una integración experimental de cinco componentes: detección de cabeza (DeepGHS head_detect_v2.0_s), segmentación de primer plano (SkyTNT ISNetIS), un parser de anime (StyleAnime convertido a Core ML), un generador de colorización de tamaño fijo (derivado de Faridzar manga-colorization-v2) y una extensión de piel corporal (AnimeSeg v3). El paquete está orientado a despliegue en dispositivos Apple mediante Core ML, aunque también incluye los grafos ONNX originales.
 
-El objetivo declarado es servir como guia conservadora para cabello y piel en cabezas frontales, no como un segmentador universal de manga ni como un colorizador autonomo. La aplicacion anfitriona anade puertas de anatomia e identidad, exclusiones de primer plano, trazo y dialogo, paletas de referencia separadas y composicion de partes a resolucion nativa. El autor advierte explicitamente de que las mascaras por si solas no establecen una propiedad fiable de las regiones y que perfiles, ojos cerrados, personas solapadas y cabello fuera del recorte de cabeza pueden quedar sin asignar.
+El propósito es proporcionar guías de referencia de color por partes (pelo, piel de la cabeza, piel del cuerpo) para aplicaciones de coloreado asistido de cómics. El autor lo describe explícitamente como "una integración de investigación multi-modelo, no un segmentador de manga universalmente preciso ni un colorizador autónomo". El tamaño total del paquete es de 864.790.464 bytes antes de la compilación específica para dispositivo.
 
-El modelo es relevante ahora por dos motivos: ilustra el patron de empaquetado de pesos ONNX con conversion a Core ML para inferencia en dispositivo en el ecosistema Apple, y documenta de forma inusualmente explicita un caso de derechos de redistribucion no resueltos en pesos derivados. No tiene descargas ni likes registrados y esta etiquetado como experimental, con validacion limitada a comprobaciones locales.
+La relevancia es limitada pero concreta: demuestra un patrón de empaquetado reproducible con checksums inmutables, contratos de entrada documentados y comparativas de precisión FP32 frente a FP16 medidas localmente en Apple Silicon. La licencia de la colección no está disponible y varios pesos subyacentes tienen términos de redistribución sin resolver.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Integracion multi-modelo heterogenea: detector de cabeza (DeepGHS head_detect_v2.0_s), segmentador de primer plano (SkyTNT ISNetIS), parser de partes de anime (StyleAnime, 19 clases) y generador de colorizacion (Faridzar manga-colorization-v2); no existe una arquitectura unica |
-| Parametros totales | no disponible (no se publica el recuento de parametros de ningun componente) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo de vision; las entradas son tensores de imagen de forma fija) |
-| Tipos de cuantizacion | FP16 (Parts.mlpackage y export del generador); no se documentan otros formatos de cuantizacion |
-| Idiomas soportados | no aplicable (procesa imagenes; no hay interfaz de texto) |
-| Licencia | sin licencia global asignada al conjunto; componentes con MIT (deteccion de cabeza y arquitectura del parser) y Apache-2.0 (primer plano), y pesos derivados sin licencia de redistribucion explicita |
-| Formato de pesos | ONNX (.onnx) y Core ML (.mlpackage) |
-| Tarea declarada (pipeline) | image-segmentation |
-| Resoluciones de entrada | head.onnx: 640x640 RGB bicubic; foreground.onnx: 1024; Parts.mlpackage: float32 RGB [1,3,512,512] con normalizacion ImageNet y salida int32 [1,512,512]; generator512.onnx: fijo [1,5,512,512] |
-| Salida del generador | RGB ya normalizado en 0-1 |
-| Tamano del repositorio | 0,3 GB (descarga declarada de 308.654.033 bytes, aproximadamente 294 MiB) |
-| Descargas y likes | 0 y 0 |
-| Fecha de creacion | 2026-09-27 |
-| Ultima actualizacion | 2026-09-27 |
+| Arquitectura | Integración multi-modelo: detector de cabeza, ISNetIS (segmentación), parser tipo Mask2Former (StyleAnime), generador de colorización, AnimeSeg v3 (Mask2Former) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelos de visión, sin contexto textual) |
+| Tipos de cuantización | FP32 y FP16 (ONNX); FP16 Core ML para el parser |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | no disponible para la colección; componentes individuales: MIT (head detection), Apache-2.0 (foreground), sin licencia explícita (parser StyleAnime, generador, body-skin) |
+| Formato de pesos | ONNX (opset 17), Core ML (.mlpackage), safetensors (checkpoint origen de AnimeSeg v3) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningun modelo: reutiliza y convierte pesos de terceros. Cada componente conserva su contrato de entrada. `head.onnx` es un detector de cabeza de DeepGHS con entrada cuadrada de 640 pixeles en RGB y remuestreo bicubico, compatible con el modelo original. `foreground.onnx` es ISNetIS de SkyTNT y actua como veto independiente de primer plano a 1024. `Parts.mlpackage` es el parser de anime de StyleAnime convertido a Core ML en FP16, con entrada float32 RGB [1,3,512,512] normalizada con estadisticos de ImageNet y salida de etiquetas int32 [1,512,512] sobre 19 clases. `generator512.onnx` es un derivado de solo forma del export FP16 de manga-colorization-v2 de Faridzar, con entrada fija [1,5,512,512]; el autor indica que se preservan todos los pesos y nodos y que no sustituye al modelo de pagina completa de tamano variable.
+El paquete no entrena ningún modelo propio: compone checkpoints de terceros y los convierte a formatos desplegables. `head.onnx` es el detector DeepGHS head_detect_v2.0_s con entrada RGB bicúbica de 640×640. `foreground.onnx` es ISNetIS original en FP32 (176.069.933 bytes) que segmenta primer plano a 1024; su derivado FP16 (88.070.593 bytes) se generó con onnx 1.17.0 y onnxconverter-common 1.16.0 usando `keep_io_types=True`, `min_positive_val=0` y `max_finite_val=65504`. `Parts.mlpackage` es el parser StyleAnime convertido a FP16 Core ML con entrada float32 RGB normalizada ImageNet `[1,3,512,512]` y salida int32 de etiquetas `[1,512,512]` con 19 clases.
 
-El repositorio incluye `manifest.json` con sumas de comprobacion inmutables y `SOURCES.md` con las fuentes upstream fijadas, los contratos de entrada y los limites de evaluacion. La capa de aplicacion anade puertas de anatomia e identidad, exclusiones de primer plano, trazo y dialogo, paletas de referencia separadas y composicion de partes a resolucion nativa. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, porque el autor no entrena estos componentes. La validacion realizada consiste en comprobaciones exactas de entrada y remuestreo, comparaciones original frente a export, inferencia real en Swift y un fixture publico de referencia rosa y line-art de extremo a extremo evaluado en local. El propio autor subraya que la coincidencia de conversion no equivale a precision semantica y que la calidad en dispositivo fisico y la puntuacion humana independiente siguen sin medirse.
+`generator512.onnx` es un derivado de forma fija `[1,5,512,512]` del export FP16 de Faridzar manga-colorization-v2, conservando todos los pesos y nodos; su salida RGB ya está en rango 0–1. `body-skin.onnx` añade AnimeSeg v3 (Mask2Former, checkpoint `anime_seg_mask2former_v3.safetensors`, SHA-256 `f6764a379496712a92d1a85f852a81155cd79132a3e050b77c972be7e1cec394`) con entrada normalizada `[1,3,768,768]` y salida de etiquetas `[1,768,768]`; la interpolación de máscara se procesa en franjas de 64 filas con coordenadas bilineales de centro de píxel y bordes replicados para coincidir con el kernel GridSample nativo de ORT. No se documentan volúmenes de entrenamiento, composición de dataset ni etapas de RLHF/DPO, ya que son pesos preentrenados de terceros.
 
 ## Capacidades
 
-- Segmentacion de partes de personaje de manga: el parser produce etiquetas sobre 19 clases a 512x512, orientadas a cabello y piel de cabezas frontales.
-- Deteccion de cabeza: localiza cabezas con entrada 640x640 RGB, util para encuadres y recortes.
-- Veto de primer plano: ISNetIS a 1024 descarta regiones que no pertenecen al sujeto, reduciendo falsos positivos del parser.
-- Asistencia a colorizacion: el generador de 512 acepta 5 canales y devuelve RGB en rango 0-1, pensado para colorizacion guiada por referencia.
-- Composicion de partes a resolucion nativa dentro de la aplicacion anfitriona.
-- Paletas de referencia separadas por personaje o por region, segun la descripcion del autor.
-- Inferencia en dispositivo: conversion a Core ML FP16 con soporte de ejecucion en Swift, y export ONNX para otros runtimes.
-- Trazabilidad de artefactos: `manifest.json` con checksums inmutables y `notices/` con avisos de terceros.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes ni procesamiento de lenguaje natural.
+- Detección de cabeza de personaje en recortes cuadrados de 640 píxeles.
+- Segmentación de primer plano (personaje frente a fondo) a resolución 1024.
+- Parsing semántico de regiones de anime en 19 clases sobre parches de 512×512.
+- Colorización de parche fijo 512×512 con salida RGB normalizada 0–1.
+- Segmentación de piel corporal (clase 1) en recortes de personaje y recortes de torso anclados a la cabeza para personajes altos.
+- Unión de máscaras de cabeza y cuerpo antes de la transferencia de color, con paletas de referencia separadas.
+- Protección de diálogo y composición de partes a resolución nativa en la aplicación de referencia.
+- Conmutación entre precisión Fast (FP16) y Full (FP32) para el primer plano, con cachés de máscara, paleta y página renderizada independientes por precisión.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Asistencia a colorizacion en aplicaciones de dibujo: el pack aporta mascaras de cabello y piel que la app puede usar como guia conservadora antes de invocar `generator512.onnx`, evitando pintar fuera del sujeto gracias al veto de primer plano a 1024.
-- Edicion de manga en dispositivo Apple: al estar convertido a Core ML en FP16, el parser puede ejecutarse en iPhone, iPad o Mac sin conexion, con las entradas normalizadas ya fijadas a [1,3,512,512].
-- Encuadre automatico de paneles y miniaturas: `head.onnx` permite localizar cabezas a 640x640 para generar recortes o thumbnails centrados en el personaje.
-- Filtrado previo en catalogacion de paginas: `foreground.onnx` actua como veto independiente que descarta recortes sin sujeto antes de pasarlos a un pipeline de anotacion o de vision por computador.
-- Anotacion asistida de datasets de manga: las etiquetas de 19 clases pueden inicializar mascaras de cabello y piel que un anotador humano corrige despues, asumiendo que las regiones no asignadas deben revisarse manualmente.
-- Investigacion sobre portabilidad de pesos: el repositorio sirve como caso de estudio reproducible para medir la fidelidad de la conversion ONNX a Core ML FP16 usando las comparaciones original frente a export y los checksums de `manifest.json`.
-- Integracion en pipelines de entintado o line-art: el fixture publico de referencia rosa y line-art demuestra un flujo de extremo a extremo que puede adaptarse a herramientas de coloreado por referencia.
-- Prototipado de guias de color por personaje: las paletas de referencia separadas permiten mantener una identidad cromatica distinta por personaje dentro de una misma pagina.
+- Coloreado asistido de páginas de manga en aplicaciones iOS/iPadOS: el paquete se compila a Core ML y se ejecuta en el dispositivo, permitiendo transferir paletas de referencia por partes (pelo, piel de cabeza, piel corporal) sin enviar la imagen a un servidor.
+- Herramienta de rotulación y limpieza de scans: la máscara de primer plano a 1024 permite separar personaje de fondo para sustituir tramas o fondos antes de la publicación.
+- Pipeline de preprocesado para datasets de investigación: los grafos ONNX con contratos de entrada documentados (formas, normalización, dtypes) permiten generar máscaras por partes de forma reproducible con checksums verificables.
+- Editor de fan-art con capas separadas: el parser de 19 clases posibilita aislar pelo, ropa y piel para recolorear selectivamente sin repintar el rostro ni el diálogo.
+- Prototipado de transferencia de color por referencia: el generador de 512×512 acepta una referencia de paleta y un line-art para producir un parche coloreado, útil en flujos de prueba antes de integrar un modelo de página completa variable.
+- Aplicación de accesibilidad o visualización en tiempo real: la variante FP16 del primer plano reduce el tiempo de llamada en caliente a 0,215–0,225 s frente a 0,34–0,35 s en FP32 sobre Apple Silicon, adecuada para previsualizaciones interactivas.
+- Evaluación comparativa de precisión FP16 frente a FP32 en dispositivos Apple: el paquete incluye scripts de conversión y fixtures públicas que permiten reproducir las mediciones de RSS y error de probabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente que la calidad en dispositivo fisico y la puntuacion humana independiente siguen sin medirse, y que la coincidencia de conversion no implica precision semantica. Tampoco se aportan cifras de latencia o throughput.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) porque no es un modelo de lenguaje. Las únicas mediciones disponibles son locales sobre Apple Silicon nativo con ORT/Core ML, sobre ocho recortes de cabeza públicos:
+
+| Métrica | FP32 | FP16 |
+|---|---|---|
+| Tiempo de llamada en caliente (primer plano) | 0,34–0,35 s | 0,215–0,225 s |
+| RSS pico de proceso | 629–635 MB | 466 MB |
+| Píxeles que cruzan el umbral 0,5 (8 máscaras 512²) | — | 1 |
+| Error máximo de probabilidad | — | 0,00854 |
+| Inferencia solo CPU | 3,94 s | 4,02 s |
+| Memoria de proceso solo CPU | 745 MB | 1,01 GB |
+
+En dos páginas públicas de extremo a extremo se mantuvieron resultados idénticos de revisión de personajes; una tuvo píxeles renderizados exactamente idénticos y la otra un error absoluto medio por canal de 0,001267/255 con máximo de 3/255. El autor advierte que la concordancia de conversión no equivale a precisión semántica y que la calidad en dispositivo físico y la puntuación humana independiente no se han medido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se publican cifras de memoria ni de parametros por componente.
-- Huella en disco: 308.654.033 bytes de descarga (aproximadamente 294 MiB), con un repositorio de 0,3 GB; la compilacion Core ML especifica por dispositivo anade espacio adicional.
-- GPU recomendadas: no disponible. El paquete esta disenado para inferencia en dispositivo Apple mediante Core ML, y los ficheros ONNX pueden ejecutarse en CPU o GPU con ONNX Runtime.
-- GPU de consumo: no se confirma compatibilidad con ninguna GPU de consumo concreta. Los componentes operan a 512, 640 y 1024 pixeles, lo que acota el tamano de las activaciones, pero no se publican mediciones.
-- Opciones de despliegue: Core ML con inferencia en Swift para `Parts.mlpackage`; ONNX Runtime u otro runtime compatible con ONNX para `head.onnx`, `foreground.onnx` y `generator512.onnx`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelos.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada: el paquete completo ocupa 864.790.464 bytes en disco; el RSS pico medido en Apple Silicon es de 466 MB (FP16) a 635 MB (FP32) para el primer plano, y de 745 MB a 1,01 GB en modo solo CPU.
+- GPU recomendadas: no se documentan GPU discretas; el objetivo es Apple Silicon (Core ML) con ejecución nativa ORT. La inferencia solo CPU también está soportada.
+- Cabe en hardware de consumo: sí, en equipos Apple Silicon y en CPU convencionales; las mediciones de iPhone/iPad están pendientes según el autor.
+- Opciones de despliegue: Core ML (.mlpackage), ONNX Runtime (opsets 17), conversión reproducible con onnx 1.17.0 y onnxconverter-common 1.16.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión.
+- Latencia y throughput: 0,215–0,225 s por llamada FP16 y 0,34–0,35 s FP32 en Apple Silicon; en solo CPU, aproximadamente 4 s por llamada. El autor recomienda FP32 para uso exclusivo en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicos de parametros, contexto ni rendimiento de este pack ni de los modelos upstream citados, por lo que la comparacion numerica no es posible. La tabla siguiente contrasta los componentes del propio paquete entre si, que es la unica comparacion sustentada por la informacion disponible.
-
-| Componente | Origen | Entrada | Salida | Licencia declarada |
+| Modelo | Tipo | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| head.onnx | DeepGHS head_detect_v2.0_s | 640x640 RGB bicubico | deteccion de cabeza | MIT |
-| foreground.onnx | SkyTNT ISNetIS | 1024 | mascara de primer plano | Apache-2.0 |
-| Parts.mlpackage | StyleAnime convertido a Core ML FP16 | float32 RGB [1,3,512,512], normalizacion ImageNet | int32 [1,512,512], 19 clases | arquitectura MIT; pesos sin licencia de redistribucion explicita |
-| generator512.onnx | Derivado de Faridzar manga-colorization-v2 FP16 | [1,5,512,512] fijo | RGB en 0-1 | export con licencia MIT declarada; pesos upstream sin licencia explicita |
+| VioletXF/manga-character-parts-coreml | Paquete multi-modelo (detección, segmentación, parsing, colorización) | 640², 1024, 512², 768² | no disponible (componentes mixtos) | Hugging Face, 4 descargas |
+| skytnt/anime-seg (ISNetIS) | Segmentación de primer plano | variable | Apache-2.0 | Hugging Face |
+| suzukimain/AnimeSeg v3 | Segmentación semántica de anime (Mask2Former) | 768² | sin términos de redistribución declarados | Hugging Face |
+| StyleAnime (parser original) | Parsing de anime en 19 clases | 512² | arquitectura MIT, checkpoint sin licencia explícita | fuente original |
 
-Alternativas externas de la misma categoria (segmentacion de personajes de anime y manga, o colorizacion de manga): no disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparativa se limita a formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Los derechos de redistribucion de los pesos no estan resueltos. No se asigna una licencia global al conjunto y el autor afirma que este pack experimental no constituye una autorizacion de uso comercial.
-- El checkpoint original de StyleAnime no tiene licencia de redistribucion explicita en la fuente inspeccionada, y los pesos preentrenados upstream del generador tampoco. Las etiquetas MIT de la arquitectura y del mirror de export no otorgan derechos sobre los pesos subyacentes.
-- Las mascaras no establecen una propiedad fiable de las regiones; se requiere revision o logica adicional en la aplicacion.
-- Quedan sin asignar los perfiles, los ojos cerrados, las personas solapadas y el cabello fuera del recorte de cabeza.
-- El pack esta pensado solo como guia para cabezas frontales de cabello y piel; no es un segmentador de manga universalmente preciso.
-- No es un colorizador autonomo: `generator512.onnx` es un derivado de forma fija y no sustituye al modelo de pagina completa de tamano variable.
-- La validacion se limita a comprobaciones de entrada y remuestreo, comparaciones original frente a export, inferencia en Swift y un fixture local. No hay puntuacion humana independiente ni medicion en dispositivo fisico.
-- No se documentan datos de entrenamiento, composicion del dataset ni evaluacion de sesgos; es previsible un sesgo hacia los estilos de manga presentes en los corpus upstream, aunque no cuantificado.
-- Alucinacion: no aplicable en el sentido de generacion de texto, pero el autor advierte que la coincidencia de conversion no implica precision semantica, por lo que pueden aparecer mascaras incorrectas o incompletas.
-- Limitaciones de idioma: no aplicable, el modelo solo procesa imagenes. Las entradas de texto y dialogo se excluyen mediante la capa de aplicacion.
-- Sin descargas ni likes registrados, y sin resultados de benchmarks publicados: no existe validacion por parte de la comunidad.
-- Los avisos completos y las model cards upstream se incluyen en `notices/`; cualquier uso en produccion deberia revisarlos antes de desplegar.
+- No es un segmentador universalmente preciso ni un colorizador autónomo; el propio autor lo califica de integración experimental.
+- Las máscaras por sí solas no establecen una propiedad fiable del personaje: perfiles, ojos cerrados, personas solapadas y pelo fuera del recorte de cabeza pueden quedar sin asignar.
+- La extensión de piel corporal puede producir derrame ocasional en muñequeras o ropa y omisiones de piel.
+- La licencia de la colección no está disponible y varios pesos subyacentes (parser StyleAnime, generador de colorización, AnimeSeg v3) no tienen términos de redistribución explícitos; no hay autorización comercial declarada.
+- La concordancia de conversión no garantiza precisión semántica; la calidad en dispositivo físico y la evaluación humana independiente no se han medido.
+- FP16 no es más rápido ni más ligero en modo solo CPU (4,02 s y 1,01 GB frente a 3,94 s y 745 MB en FP32); se recomienda FP32 en ese escenario.
+- El generador de 512×512 es de forma fija y no sustituye al modelo de página completa de tamaño variable.
+- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí de errores de segmentación y coloración no detectables sin revisión humana.
+- No hay soporte multilingüe ni de texto; el paquete no procesa diálogo más allá de la protección de regiones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VioletXF/manga-character-parts-coreml
-- Ficheros de referencia dentro del repositorio, segun la model card: `manifest.json` (checksums inmutables), `SOURCES.md` (fuentes upstream fijadas, contratos de entrada y limites de evaluacion) y `notices/` (avisos de terceros).
-- La busqueda web realizada no ha devuelto resultados relevantes para este modelo; los enlaces obtenidos correspondian a contenido sin relacion. No se dispone de paper, blog, repositorio o demo adicional asociado.
+- Fuente del primer plano (skytnt/anime-seg, revisión 493cb60893f47441b26ec4fb9a306bce9e342982): https://huggingface.co/skytnt/anime-seg
+- Fuente de la extensión de piel corporal (suzukimain/AnimeSeg, revisión c96402281c15e7761392012ec04f171ec884866f): https://huggingface.co/suzukimain/AnimeSeg
+- Repositorio de AnimeSeg v3: https://huggingface.co/suzukimain/AnimeSeg
+- No se han encontrado en la información proporcionada enlaces a papers, blogs, demos ni repositorios adicionales.

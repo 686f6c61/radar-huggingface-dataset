@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Arsenal FC Official Website | Arsenal.com",
-      "url": "https://www.arsenal.com/fixtures/men/fixtures",
-      "snippet": "Please note, fixtures, dates, and kick-off times are subject to change. All times are shown in your local time."
-    },
-    {
-      "title": "Home | Arsenal FC Official Website | Arsenal.com",
-      "url": "https://www.arsenal.com/",
-      "snippet": "Arsenal Football Club Official Website: get the latest Arsenal FC news, highlights, fixtures and results. Become a free digital member …"
-    },
-    {
-      "title": "Arsenal 2026-27 Schedule - ESPN",
-      "url": "https://www.espn.com/soccer/team/fixtures/_/id/359/arsenal",
-      "snippet": "Borussia Dortmund 3:00 PM UEFA Champions League Paramount+ Sat, Nov 28 Arsenal v Manchester City 10:00 AM English …"
-    },
-    {
-      "title": "Arsenal Fixtures, Live Matches & Results 2025/2026 | Premier League",
-      "url": "https://www.premierleague.com/en/clubs/3/arsenal/matches",
-      "snippet": "View Arsenal scores, fixtures and results for matches played in all competitions, on the official website of the Premier League."
-    },
-    {
-      "title": "Arsenal Scores, Stats and Highlights - ESPN",
-      "url": "https://www.espn.com/soccer/team/_/id/359/arsenal",
-      "snippet": "Visit ESPN for Arsenal live scores, video highlights, and latest news. Find standings and the full 2026-27 season schedule."
-    }
-  ]
+  "sources": []
 }

@@ -50,31 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Inicie sessão no Gmail",
-      "url": "https://support.google.com/mail/answer/8494?hl=pt&co=GENIE.Platform%3DDesktop",
-      "snippet": "Inicie sessão no Gmail Para abrir o Gmail, pode iniciar sessão a partir de um computador ou adicionar a sua conta à aplicação Gmail …"
-    },
-    {
-      "title": "Login ke Gmail",
-      "url": "https://support.google.com/mail/answer/8494?hl=id&co=GENIE.Platform%3DDesktop",
-      "snippet": "Login ke Gmail Untuk membuka Gmail, Anda dapat login dari komputer atau menambahkan akun Anda ke aplikasi Gmail di ponsel …"
-    },
-    {
-      "title": "Fazer login no Gmail",
-      "url": "https://support.google.com/mail/answer/8494?hl=pt-br&co=GENIE.Platform%3DDesktop",
-      "snippet": "Fazer login No seu computador, acesse gmail.com. Insira seu número de telefone ou e-mail da Conta do Google e a senha. Se as …"
-    },
-    {
-      "title": "In Gmail anmelden",
-      "url": "https://support.google.com/mail/answer/8494?hl=de&co=GENIE.Platform%3DDesktop",
-      "snippet": "In Gmail anmelden Um Gmail zu öffnen, können Sie sich über einen Computer anmelden oder Ihr Konto in der Gmail App auf Ihrem …"
-    },
-    {
-      "title": "Bantuan Gmail",
-      "url": "https://support.google.com/mail/?hl=id",
-      "snippet": "Pusat Bantuan Gmail resmi tempat Anda dapat menemukan kiat dan tutorial tentang cara menggunakan produk dan jawaban lain …"
-    }
-  ]
+  "sources": []
 }

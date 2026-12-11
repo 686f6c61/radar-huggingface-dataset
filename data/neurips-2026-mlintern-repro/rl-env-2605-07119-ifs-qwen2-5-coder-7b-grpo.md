@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA entrenado mediante GRPO (Group Relative Policy Optimization) sobre el modelo base Qwen/Qwen2.5-Coder-7B-Instruct. Lo publica la organizacion Neurips-2026-MLIntern-Repro, cuyo nombre sugiere un contexto de reproduccion de experimentos para un articulo de NeurIPS 2026 centrado en entornos de aprendizaje por refuerzo (RL environments). No se trata de un modelo fundacional nuevo, sino de un ajuste fino con PEFT sobre un transformer decoder-only de 7.000 millones de parametros ya existente.
+Este repositorio contiene un adaptador LoRA para el modelo Qwen2.5-Coder-7B-Instruct, entrenado con GRPO (TRL) sobre un entorno de aprendizaje por refuerzo de OpenEnv asociado al articulo arXiv 2605.07119 ("Classification Fields"). El adaptador se publica como un resultado negativo (run 1) dentro de un experimento de reproduccion para NeurIPS 2026: la politica aprendio a enviar siempre codigo valido, pero colapso sobre un unico programa debil, la heuristica `scaled_offset` del entorno, que vale 0.15 en semillas reservadas.
 
-El interes tecnico reside en el metodo de entrenamiento: GRPO es la variante de RL sin modelo critico popularizada por DeepSeekMath, que estima la ventaja de cada respuesta comparandola con un grupo de muestras generadas para el mismo prompt. Aplicado sobre un modelo especializado en codigo, este adaptador apunta a mejorar el razonamiento en tareas de programacion y resolucion de problemas verificables, presumiblemente en el marco de un entorno RL identificado como "rl-env-2605.07119-ifs".
+El interes de esta ficha no esta en el rendimiento del adaptador, sino en su valor como documentacion de un fallo de entrenamiento reproducible: muestra como una penalizacion dura por envio invalido (-3) sin termino KL que ancle la politica al modelo base provoca colapso de entropia (de 0.17 a 0.002 nats por token) y explotacion de una solucion trivial. La version corregida (run 2, con KL beta = 0.04 y penalizacion invalida de -1) alcanza una recompensa greedy de 0.955 en held-out.
 
-La relevancia es limitada por ahora: el repositorio tiene cero descargas y cero likes, la model card es una plantilla sin rellenar y no se aportan datos de evaluacion, licencia ni composicion del dataset. Debe tratarse como un artefacto de investigacion reproducible, no como un modelo listo para produccion.
+El modelo subyacente es un transformer decoder-only de 7B parametros especializado en codigo, y el adaptador anade unos pocos millones de parametros entrenables (r = 16). El contexto, la tokenizacion y los idiomas heredan los del modelo base Qwen2.5-Coder-7B-Instruct. El adaptador en si no esta pensado para uso general en produccion, sino para investigacion sobre RL y entornos de agente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-7B-Instruct) con adaptador LoRA |
-| Parametros totales | 7.000 millones en el modelo base; el adaptador LoRA anade un subconjunto no especificado (repo de 0,2 GB) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptador LoRA (r = 16) entrenado con GRPO |
+| Parametros totales | 7B en el modelo base; el adaptador LoRA anade un subconjunto no especificado (repo de 0.2 GB) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion del repositorio (el modelo base Qwen2.5-Coder-7B-Instruct soporta 32.768 tokens, dato no confirmado para este adaptador) |
-| Tipos de cuantizacion | no disponible (los pesos se publican en safetensors; el adaptador puede fusionarse y cuantizarse a posteriori con herramientas externas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Libreria | peft 0.22.0, transformers, trl |
-| Metodo de entrenamiento | GRPO con LoRA |
-| Modelo base | Qwen/Qwen2.5-Coder-7B-Instruct |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-7B-Instruct) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | no disponible en la informacion proporcionada |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base Qwen/Qwen2.5-Coder-7B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-Coder-7B-Instruct: un transformer decoder-only con atención completa, RoPE y normalizacion RMSNorm, preentrenado por Alibaba sobre datos de codigo y texto. Sobre el se aplica un adaptador LoRA de bajo rango, por lo que solo se actualiza una fraccion pequena de los pesos, lo que explica el tamano del repositorio (0,2 GB) frente a los aproximadamente 15 GB del modelo completo en bf16.
+El adaptador se aplica sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7B parametros orientado a generacion de codigo. El post-entrenamiento usa GRPO (Group Relative Policy Optimization) implementado en TRL, con LoRA de rango 16 en modo "fit", sobre una GPU Modal L40S. La configuracion concreta: sin penalizacion KL, recompensa de -3 por envio invalido, 8 semillas x 8 completaciones por paso, learning rate 5e-5, temperatura 0.8, 100 pasos y 79 minutos de reloj. Solo se usaron semillas de entrenamiento.
 
-El entrenamiento usa GRPO, un algoritmo de optimizacion de politica que, en lugar de entrenar un modelo critico separado como en PPO, calcula las ventajas normalizando las recompensas dentro de un grupo de respuestas muestreadas para el mismo prompt. Esto lo hace especialmente adecuado para tareas con recompensa verificable, como tests unitarios en generacion de codigo o comprobaciones formales. El identificador del repositorio sugiere que el entorno RL esta vinculado a un articulo con identificador arXiv 2605.07119 y a un componente "ifs". No se especifican el numero de tokens de entrenamiento, la composicion del dataset, los hiperparametros de LoRA (rango, alpha, dropout), la tasa de aprendizaje ni si hubo etapas adicionales de DPO o RLHF. Tampoco se documenta la infraestructura de computo empleada.
+El entorno de RL (OpenEnv, dataset `rl-env-2605.07119-ifs-extrapolation`) esta construido sobre el articulo arXiv 2605.07119 ("Classification Fields") y plantea una tarea de extrapolacion de campos de clasificacion. El fallo documentado es instructivo: la entropia de la politica cayo de 0.17 a 0.002 nats por token y la politica colapso sobre el programa "el hijo k es la media de los hijos k observados", que coincide con la heuristica `scaled_offset` del entorno. Las comprobaciones de reward hacking fueron limpias (sin patrones prohibidos en ninguna completacion), lo que indica que el problema fue de exploracion, no de trampa.
 
 ## Capacidades
 
-- Generacion de texto y codigo en multiples lenguajes de programacion, heredada del modelo base Qwen2.5-Coder-7B-Instruct.
-- Razonamiento orientado a tareas verificables, presumiblemente reforzado por el entrenamiento con GRPO.
-- Conversacion multi-turno (el modelo base es una variante Instruct).
-- Soporte de tool calling y function calling: el modelo base Qwen2.5-Coder-Instruct lo incluye, aunque no se confirma que el adaptador lo preserve intacto.
-- Capacidades de agente y razonamiento multi-paso: plausibles dado el contexto de "RL environment", pero no documentadas.
-- Capacidades multilingues: no disponibles; el modelo base soporta varios idiomas, pero no hay confirmacion para este adaptador.
-- No se documenta modo thinking explicito, vision ni audio.
+- Generacion de codigo en el dominio del modelo base (Qwen2.5-Coder-7B-Instruct), incluyendo envio de programas validos en el entorno de extrapolacion (100% de envios validos en held-out, frente al 8% del base).
+- Razonamiento sobre extrapolacion de campos de clasificacion dentro del entorno IFS.
+- Capacidad de producir multiples completaciones muestreadas (temperatura 0.7) para evaluacion.
+- No se documentan capacidades de tool calling, function calling ni agentes multi-paso en el adaptador.
+- No se documentan capacidades multilingues especificas del adaptador.
+- No hay modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de RL: el adaptador sirve como punto de partida para replicar o extender el entrenamiento GRPO descrito en el articulo asociado, cargandolo con PEFT sobre el modelo base.
-- Investigacion en entornos RL para codigo: util para comparar el efecto de GRPO frente a SFT en tareas con recompensa verificable (tests unitarios, ejecucion de codigo).
-- Generacion de codigo asistida en entornos de investigacion: el modelo puede completar funciones y explicar fragmentos, aunque sin garantias de calidad en produccion al no haber benchmarks publicados.
-- Evaluacion comparativa de adaptadores LoRA: sirve como referencia en estudios sobre tecnicas de alineacion aplicadas a modelos de codigo de 7B.
-- Fine-tuning posterior: al ser un adaptador PEFT, puede fusionarse con el modelo base y servir de inicializacion para otros experimentos.
-- Docencia y formacion: ejemplo practico de pipeline TRL + PEFT + GRPO para cursos de ajuste fino.
-- No se recomienda su uso en atencion al cliente, produccion critica ni despliegues comerciales sin una evaluacion previa exhaustiva, dada la ausencia de documentacion.
+- Investigacion sobre colapso de politica en RL: el adaptador sirve como caso de estudio reproducible de como una penalizacion dura sin KL lleva a la politica a colapsar sobre una solucion trivial; util para disenar recompensas mas robustas.
+- Reproduccion de experimentos de GRPO con TRL y LoRA: el repositorio incluye logs de entrenamiento (`training_logs/`) y codigo en el dataset, lo que permite reejecutar la configuracion exacta en una L40S en unos 79 minutos.
+- Baseline para comparar con run 2: el adaptador corregido (KL beta = 0.04, invalido = -1) alcanza 0.955 greedy; comparar ambos aisla el efecto de esos dos hiperparametros.
+- Docencia y divulgacion sobre reward hacking y entropia: los datos de entropia (0.17 a 0.002 nats/token) y recompensa (0.000 a 0.152) son un ejemplo concreto para explicar por que la exploracion importa en RL.
+- Auditoria de entornos OpenEnv: el adaptador permite verificar que la heuristica `scaled_offset` del entorno es alcanzable por una politica debil, lo que informa sobre el diseno del reward.
+- Validacion de pipelines de evaluacion held-out: el protocolo de 51 semillas con 1 completacion greedy y 4 muestras a T = 0.7 por semilla es reutilizable para otros entornos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en held-out (51 semillas; 1 completacion greedy + 4 muestras a T = 0.7 por semilla), segun la model card:
+
+| Metrica | Base 7B | Run 1 (este adaptador) |
+|---|---|---|
+| Envios validos | 8% | 100% |
+| Recompensa media | 0.000 | 0.152 |
+| Recompensa > 0 | 0% | 27% |
+| Recompensa >= 1 | 0% | 6% |
+
+No se han publicado resultados de benchmarks genericos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del modelo base en bf16: aproximadamente 15-16 GB solo para pesos, mas overhead de activaciones y cache KV; en torno a 18-20 GB en la practica.
-- Cuantizacion a 8 bits: aproximadamente 8 GB; a 4 bits (GGUF Q4_K_M): aproximadamente 4,5-5 GB.
-- El adaptador LoRA en si ocupa unos 0,2 GB y debe cargarse junto al modelo base.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para inferencia en bf16 sin cuantizar; RTX 4090 (24 GB) suficiente para bf16 con contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 (24 GB) en bf16, y en RTX 4060 Ti 16 GB o superiores con cuantizacion a 8 o 4 bits.
-- Opciones de despliegue: transformers + peft (carga directa del adaptador), vLLM y TGI tras fusionar el adaptador con el modelo base, llama.cpp/Ollama tras conversion a GGUF.
-- Latencia y throughput: no disponibles para este adaptador.
+- El adaptador LoRA ocupa 0.2 GB; el modelo base Qwen2.5-Coder-7B-Instruct requiere VRAM adicional segun cuantizacion.
+- Entrenamiento realizado en una GPU Modal L40S (48 GB), con 79 minutos de reloj para 100 pasos.
+- Inferencia: no se especifican requisitos; por el tamano del base (7B), cabe en GPUs consumer de 24 GB en cuantizacion de 4 bits y en A100/H100 para precision completa.
+- Opciones de despliegue: al ser un adaptador PEFT, se carga con la libreria `peft` sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento held-out | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (GRPO sobre Qwen2.5-Coder-7B) | 7B + LoRA | no disponible | GRPO + LoRA | no disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-Coder-7B-Instruct | 7B | 32.768 tokens | SFT + alineacion | Apache 2.0 (segun el modelo base) | Ampliamente disponible |
-| Qwen/Qwen2.5-Coder-7B (base) | 7B | 32.768 tokens | Preentrenamiento en codigo | Apache 2.0 | Ampliamente disponible |
-| DeepSeek-Coder-V2-Lite-Instruct | 16B totales (2,4B activos, MoE) | 128K tokens | SFT + RL | Licencia propia de DeepSeek | Ampliamente disponible |
+| Este adaptador (run 1) | 7B + LoRA r=16 | no disponible | Recompensa media 0.152; 100% validos | apache-2.0 | Hugging Face |
+| Run 2 (corregido) | 7B + LoRA | no disponible | Recompensa greedy 0.955 (0.686 muestreada) | no disponible | Hugging Face |
+| Qwen2.5-Coder-7B-Instruct (base) | 7B | no disponible | Recompensa media 0.000; 8% validos | no disponible en la informacion | Hugging Face |
 
-La comparacion directa con el modelo base es la mas informativa: este adaptador anade entrenamiento GRPO sobre Qwen2.5-Coder-7B-Instruct, pero sin benchmarks publicados no es posible afirmar que mejore al original en ninguna tarea concreta.
+No se dispone de comparacion con otros adaptadores RL de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: sin descripcion, sin datos de entrenamiento, sin evaluacion ni hiperparametros.
-- Licencia no especificada: no puede asumirse uso comercial; debe consultarse la licencia del modelo base (Apache 2.0) y la del adaptador, que no consta.
-- Riesgo de alucinacion: inherente a los modelos de 7B y no mitigado de forma documentada.
-- Sesgos: no evaluados; el modelo base puede heredar sesgos de sus datos de preentrenamiento.
-- Riesgo de regresion: el entrenamiento GRPO puede degradar capacidades del modelo base (olvido catastrofico parcial) si el ajuste no se valido adecuadamente.
-- Idiomas y contexto: no confirmados para el adaptador; deben asumirse los del modelo base hasta verificacion.
-- Cero adopcion (0 descargas, 0 likes): no hay evidencia de uso en la comunidad ni de validacion independiente.
-- Repositorio de investigacion: no apto para produccion sin una evaluacion propia exhaustiva.
-- El identificador "2605.07119" sugiere un articulo arXiv que no se ha podido verificar en la informacion proporcionada.
+- Resultado negativo: la politica colapso sobre un unico programa debil (heuristica `scaled_offset`), por lo que no es adecuada para uso general ni como solucion al problema de extrapolacion.
+- Entropia muy baja (0.002 nats por token): practicamente no hay diversidad en las completaciones, lo que limita su utilidad fuera del entorno de entrenamiento.
+- Entrenada solo con semillas de entrenamiento; el rendimiento en distribuciones distintas no esta caracterizado.
+- Sin termino KL en el entrenamiento, lo que favorecio el colapso; no debe reutilizarse esta configuracion sin corregir la recompensa.
+- Sesgos y riesgo de alucinacion: no documentados especificamente para el adaptador; hereda los del modelo base.
+- Licencia apache-2.0 para el adaptador; el uso comercial del modelo base depende de su propia licencia, no verificada aqui.
+- No hay datos de benchmarks genericos ni de comportamiento multilingue del adaptador.
+- El repositorio tiene muy poca traccion (36 descargas, 0 likes) y fue creado en diciembre de 2026; no hay garantia de mantenimiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Neurips-2026-MLIntern-Repro/rl-env-2605.07119-ifs-qwen2.5-coder-7b-grpo
+- Hugging Face: https://huggingface.co/Neurips-2026-MLIntern-Repro/rl-env-2605.07119-ifs-qwen2.5-coder-7b-grpo
+- Run 2 (corregido): https://huggingface.co/Neurips-2026-MLIntern-Repro/rl-env-2605.07119-ifs-qwen2.5-coder-7b-grpo-v2
+- Dataset del entorno: https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/rl-env-2605.07119-ifs-extrapolation
+- Verificacion: https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/rl-env-2605.07119-ifs-extrapolation/tree/main/verification
+- Traza del agente: https://huggingface.co/datasets/Neurips-2026-MLIntern-Repro/hf-chat-traces/blob/main/5f07d3c7.jsonl
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Referencia citada en la model card (Machine Learning Impact calculator, Lacoste et al. 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto: https://mlco2.github.io/impact
-- Paper de GRPO (DeepSeekMath): https://arxiv.org/abs/2402.03300
-- Documentacion de TRL: https://huggingface.co/docs/trl
-- Documentacion de PEFT: https://huggingface.co/docs/peft
+- Paper de referencia: arXiv 2605.07119 ("Classification Fields")

@@ -2,77 +2,90 @@
 
 ## Resumen
 
-Ultra-360M-Instruct-MLX es una versión cuantizada a 4 bits en formato MLX del modelo ultra-labs/Ultra-360M-Instruct, un modelo de lenguaje de tipo transformer con 361.821.120 parámetros (aproximadamente 362 millones) desarrollado por ultra-labs. Está diseñado específicamente para ejecutarse en hardware Apple Silicon mediante el framework MLX de Apple, lo que permite inferencia local en Macs con chips de la serie M. El modelo base es un modelo instructivo orientado a generación de texto y conversación, y esta variante aplica cuantización de 4 bits para reducir el uso de memoria y acelerar la generación.
+Ultra-360M-Instruct-MLX es la versión cuantizada a 4 bits en formato MLX del modelo Ultra-360M-Instruct, desarrollado por el colectivo ultra-labs. Se trata de un modelo de lenguaje de tipo transformer con 361.821.120 parámetros totales (aproximadamente 360 millones), orientado a generación de texto conversacional y optimizado específicamente para ejecutarse en hardware Apple Silicon mediante el framework MLX de Apple. Su propuesta de valor es la eficiencia extrema: el autor declara velocidades de más de 200 tokens por segundo con un consumo de RAM inferior a 250 MB.
 
-La relevancia de este modelo radica en su extrema ligereza: según la model card, alcanza velocidades de más de 200 tokens por segundo en chips de la serie M y ocupa menos de 250 MB de RAM, lo que lo sitúa en la categoría de modelos pequeños que pueden ejecutarse en dispositivos de consumo sin GPU dedicada. Está publicado bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en aplicaciones. El repositorio tiene un tamaño de 0,2 GB y solo soporta inglés según los metadatos disponibles.
+El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas, y está etiquetado únicamente para el idioma inglés. No se trata de un modelo de frontera ni compite en capacidades con modelos de decenas de miles de millones de parámetros; su relevancia radica en demostrar que un modelo conversacional funcional puede desplegarse en dispositivos de consumo con huella de memoria mínima, lo que lo hace útil para prototipado rápido, aplicaciones embebidas en macOS y pruebas de concepto de agentes locales.
 
-No se dispone de información sobre la arquitectura interna detallada, el proceso de entrenamiento ni los datos utilizados en el modelo base, más allá de que emplea una arquitectura tipo llama según las etiquetas de Hugging Face. La ficha se limita a los datos verificables proporcionados.
+La información pública disponible es muy limitada: la model card original es escueta y no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni los detalles arquitectónicos internos más allá de la etiqueta "llama". Esta ficha refleja fielmente esa escasez de datos e indica "no disponible" en todos los campos que el autor no ha publicado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo llama (según etiquetas; detalles no disponibles) |
-| Parametros totales | 361.821.120 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer tipo Llama (según etiqueta del autor; detalles internos no disponibles) |
+| Parámetros totales | 361.821.120 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (MLX) |
+| Tipos de cuantización | 4 bits (MLX); el modelo base sin cuantizar está disponible por separado |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (MLX) |
+| Formato de pesos | MLX (formato nativo de la librería mlx-lm); el modelo base se distribuye presumiblemente en safetensors, aunque no se confirma en la información disponible |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo sigue una arquitectura transformer de tipo llama, según las etiquetas del repositorio, con 361.821.120 parámetros totales. Esta variante concreta es una cuantización a 4 bits realizada con MLX, el framework de Apple para aprendizaje automático en silicio de Apple. No se proporcionan detalles sobre el número de capas, dimensiones de atención, mecanismos de atención (por ejemplo, si usa RoPE, como sugiere el ejemplo de la model card), ni sobre la composición del dataset de entrenamiento del modelo base.
+La model card etiqueta el modelo como "llama", lo que sugiere una arquitectura transformer decoder-only con los componentes habituales de la familia Llama (atención multi-cabeza, normalización RMSNorm, activación SwiGLU y embeddings rotatorios). Sin embargo, el autor no publica el número de capas, la dimensión oculta, el número de cabezas de atención ni la longitud de contexto nativa, por lo que estos datos deben considerarse no disponibles.
 
-Tampoco hay información sobre el proceso de alineación (RLHF, DPO u otras técnicas), el número de tokens de entrenamiento ni innovaciones técnicas específicas más allá de la cuantización a 4 bits y la optimización para Apple Silicon. El modelo base ultra-labs/Ultra-360M-Instruct no incluye en la información proporcionada una model card detallada que describa su entrenamiento.
+Respecto al entrenamiento, no se proporciona información sobre el volumen de tokens, la composición del corpus, la posible aplicación de RLHF o DPO, ni el proceso de alineación para el modo instruct. La model card se limita a describir el proceso de cuantización a 4 bits con MLX y a ofrecer un comando de ejemplo para su ejecución con mlx-lm. La innovación técnica destacable es, por tanto, la propia cuantización optimizada para Apple Silicon, que permite alcanzar más de 200 tokens por segundo con menos de 250 MB de RAM, un perfil de rendimiento notable para un modelo de 360 millones de parámetros en hardware de consumo.
 
 ## Capacidades
 
-- Generación de texto y conversación: el modelo está etiquetado como instructivo y orientado a generación de texto y diálogo.
-- Razonamiento básico y respuesta a instrucciones: por su naturaleza instructiva, se espera que pueda seguir instrucciones simples, aunque no hay datos que lo confirmen.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo inglés según los metadatos.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Ejecución local en Apple Silicon: capacidad destacada gracias a la cuantización MLX y la velocidad reportada de más de 200 tokens por segundo.
+- Generación de texto conversacional en inglés, con formato instruct.
+- Razonamiento básico y respuesta a preguntas simples, limitado por su tamaño de 360 millones de parámetros.
+- Ejecución local en Apple Silicon mediante MLX, sin necesidad de GPU dedicada.
+- Huella de memoria muy reducida (menos de 250 MB según el autor), apta para entornos con recursos restringidos.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
+- No se documenta modo de razonamiento extendido (thinking) ni capacidades de visión o audio.
+- Capacidad multilingüe limitada al inglés según la etiqueta de idiomas del repositorio.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones multi-turno en inglés directamente en un Mac con chip M-series, con una huella de memoria inferior a 250 MB y más de 200 tokens por segundo, lo que permite respuestas casi instantáneas sin conexión a internet.
-- Prototipado rápido de aplicaciones de chat: gracias a su pequeño tamaño y a la integración con mlx_lm, los desarrolladores pueden iterar rápidamente en prototipos de chatbots o interfaces conversacionales en entornos de desarrollo sobre macOS.
-- Generación de texto en aplicaciones de escritorio: integrable en herramientas nativas de macOS que necesiten completar texto, redactar respuestas cortas o generar contenido simple sin depender de servicios en la nube.
-- Educación y experimentación: adecuado para investigadores y estudiantes que quieran experimentar con modelos de lenguaje en hardware de consumo, estudiar el efecto de la cuantización a 4 bits o comparar el rendimiento en MLX frente a otros frameworks.
-- Filtrado y clasificación de texto ligero: puede emplearse para tareas de generación de etiquetas, resúmenes muy breves o reformulación de texto en inglés dentro de pipelines locales, donde el bajo coste computacional es prioritario.
-- Inferencia en entornos con recursos limitados: al ocupar menos de 250 MB de RAM, puede ejecutarse en segundo plano junto a otras aplicaciones en un Mac sin comprometer el rendimiento del sistema, útil para asistentes embebidos o automatizaciones locales.
+- Prototipado rápido de asistentes conversacionales en macOS: el modelo puede cargarse con mlx-lm en un Mac con chip de la serie M y responder en inglés con latencia muy baja, lo que permite iterar sobre prompts y flujos de conversación sin coste de API.
+- Aplicaciones de escritorio ligeras: con menos de 250 MB de RAM, puede integrarse en utilidades nativas de macOS (menús de ayuda, autocompletado de texto, asistentes de barra de menús) sin penalizar el rendimiento del sistema.
+- Pruebas de concepto de pipelines de generación de texto: sirve como modelo de sustitución barato para validar la infraestructura de inferencia (formato de prompts, streaming, gestión de sesiones) antes de migrar a modelos mayores.
+- Educación y demostraciones: su reducido tamaño facilita explicar el funcionamiento de un LLM instruct en talleres y cursos, ejecutándolo íntegramente en un portátil.
+- Filtrado y clasificación de texto simple en inglés: tareas de etiquetado, resumen de una línea o reescritura de frases cortas donde la precisión de un modelo grande no es crítica.
+- Generación de texto en entornos con restricciones de memoria: dispositivos Apple Silicon con 8 GB de RAM compartida donde otros modelos no caben con holgura, gracias a la cuantización a 4 bits en MLX.
+- Base para fine-tuning ligero: al ser Apache 2.0 y tener 360 millones de parámetros, es viable ajustarlo con LoRA en un solo equipo para dominios muy específicos en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente declara métricas de eficiencia (más de 200 tokens por segundo y menos de 250 MB de RAM en Apple Silicon), sin cifras de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: menos de 250 MB de RAM según la model card, gracias a la cuantización a 4 bits.
-- GPU recomendadas: no aplica GPU dedicada; el modelo está optimizado para Apple Silicon (chips de la serie M).
-- ¿Cabe en GPU de consumo? El modelo está diseñado para ejecutarse en Apple Silicon mediante MLX, no se proporcionan datos sobre GPUs NVIDIA u otras.
-- Opciones de despliegue: MLX (mlx_lm), con el comando de ejemplo `mlx_lm.generate`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: más de 200 tokens por segundo en chips de la serie M, según la model card.
+- VRAM/RAM estimada: menos de 250 MB en la versión cuantizada a 4 bits en MLX, según el autor.
+- Hardware objetivo: Apple Silicon (series M1, M2, M3, M4 y posteriores); el formato MLX no está pensado para GPUs NVIDIA.
+- Cabe holgadamente en cualquier Mac con chip Apple Silicon, incluidos modelos con 8 GB de memoria unificada.
+- Opciones de despliegue: mlx-lm (librería oficial de Apple para MLX); no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: más de 200 tokens por segundo declarados por el autor en Apple Silicon; no se especifica el chip concreto utilizado para la medición.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de modelos comparables de la misma categoría (modelos de ~360M parámetros cuantizados para Apple Silicon), por lo que no es posible establecer una comparación rigurosa.
+| Modelo | Parámetros | Contexto | Licencia | Formato/Plataforma | Notas |
+|---|---|---|---|---|---|
+| Ultra-360M-Instruct-MLX | 361,8 M | No disponible | Apache 2.0 | MLX (Apple Silicon) | Cuantizado a 4 bits, menos de 250 MB de RAM |
+| Qwen2.5-0.5B-Instruct | 494 M | 32 768 tokens | Apache 2.0 | Safetensors, GGUF, MLX | Multilingüe, con versiones MLX de la comunidad |
+| SmolLM2-360M-Instruct | 362 M | 8 192 tokens (según model card pública del autor original) | Apache 2.0 | Safetensors, GGUF | Entrenado con un corpus publicado; alternativas MLX de terceros |
+| TinyLlama-1.1B-Chat | 1,1 B | 2 048 tokens | Apache 2.0 | Safetensors, GGUF | Mayor tamaño y contexto corto; requiere más memoria |
+
+La comparación se basa en características públicas de modelos de tamaño similar; no se dispone de datos de rendimiento comparativo para Ultra-360M-Instruct-MLX, por lo que la elección entre estas alternativas debería validarse empíricamente en la tarea concreta.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se dispone de información sobre sesgos del modelo base ni de esta variante cuantizada.
-- Riesgo de alucinación: inherente a los modelos de lenguaje pequeños; con 362M parámetros, la precisión factual y la coherencia en tareas complejas serán limitadas.
-- Limitaciones de contexto o idioma: solo soporta inglés según los metadatos; la longitud de contexto no está documentada, lo que impide conocer su capacidad para conversaciones largas.
-- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial y modificación, pero se recomienda verificar los términos del modelo base y de las dependencias (MLX).
-- Caveats para producción: la cuantización a 4 bits puede degradar la calidad de las respuestas frente al modelo original en precisión completa; no hay datos sobre latencia en hardware distinto de Apple Silicon; el modelo tiene 0 descargas y 48 likes, lo que sugiere poca validación comunitaria; la fecha de creación (2026-12-08) es futura respecto a la fecha actual, lo que puede indicar metadatos inconsistentes.
-- El modelo está especializado en Apple Silicon; no es directamente portable a otros entornos sin reconversión.
+- Tamaño muy reducido (360 M de parámetros): alta probabilidad de alucinaciones, errores factuales y razonamiento limitado en tareas complejas.
+- Solo soporta inglés según la etiqueta del repositorio; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- Longitud de contexto no documentada; no debe asumirse una ventana amplia para conversaciones largas o documentos extensos.
+- No se documentan sesgos específicos, pero al no publicarse la composición del dataset de entrenamiento no es posible evaluar sesgos de género, raza o ideológicos.
+- Ausencia de información sobre alineación (RLHF/DPO) y sobre filtros de seguridad; no se recomienda su uso en producción orientada a usuarios finales sin una capa de moderación adicional.
+- Dependencia del ecosistema MLX y de hardware Apple Silicon; no es portable directamente a GPUs NVIDIA sin reconversión de pesos.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; la responsabilidad sobre el comportamiento del modelo recae en el integrador.
+- El repositorio figura con tamaño de 0.0 GB en los metadatos de Hugging Face, lo que puede indicar que los pesos se sirven mediante LFS o que la información de tamaño no está actualizada; conviene verificar la integridad de la descarga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ultra-labs/Ultra-360M-Instruct-MLX
+- Modelo en Hugging Face: https://huggingface.co/ultra-labs/Ultra-360M-Instruct-MLX
 - Modelo base: https://huggingface.co/ultra-labs/Ultra-360M-Instruct
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo en la búsqueda proporcionada (los resultados corresponden a entidades no relacionadas: ULTRA deportes, Larousse, Ultras de fútbol, Ultra Music Festival).
+- Librería MLX: https://github.com/ml-explore/mlx
+- mlx-lm (inferencia y generación): https://github.com/ml-explore/mlx-lm
+- Documentación de MLX: https://ml-explore.github.io/mlx/

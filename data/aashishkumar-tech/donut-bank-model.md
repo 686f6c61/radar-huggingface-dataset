@@ -2,100 +2,96 @@
 
 ## Resumen
 
-`aashishkumar-tech/donut-bank-model` es un adaptador LoRA publicado en Hugging Face mediante la librería PEFT, construido sobre el modelo `naver-clova-ix/donut-base`. No se trata, por tanto, de un modelo entrenado desde cero, sino de un conjunto de pesos de ajuste fino que debe cargarse junto al modelo base para poder ejecutarse. El nombre sugiere un ajuste orientado a documentos bancarios, pero la model card no documenta el dominio, el conjunto de datos ni el objetivo concreto del entrenamiento.
+Donut-bank-model es un adaptador LoRA publicado por el usuario aashishkumar-tech sobre el modelo base naver-clova-ix/donut-base, un encoder-decoder vision-language especializado en comprension de documentos (Document Understanding Transformer). El adaptador se distribuye como repositorio PEFT con pesos en safetensors y esta etiquetado para la tarea image-text-to-text, lo que sugiere un ajuste orientado a la extraccion de informacion estructurada de imagenes de documentos, presumiblemente en el ambito bancario por el nombre del modelo.
 
-Donut (Document Understanding Transformer) es una familia de modelos OCR-free para comprensión de documentos: procesa la imagen de la página directamente y genera la salida estructurada de forma autorregresiva, sin depender de un motor OCR externo. Esa característica la hace relevante para pipelines de extracción de campos en documentos escaneados, donde un OCR tradicional introduce errores en cascada y añade latencia.
+El modelo base Donut combina un encoder visual tipo Swin Transformer con un decoder autoregresivo basado en BART, y se entrena de extremo a extremo para mapear una imagen de documento directamente a una secuencia JSON sin necesidad de OCR externo ni de un pipeline de deteccion de layout. Esta aproximacion elimina la dependencia de motores OCR y simplifica el despliegue en produccion.
 
-La información pública disponible es extremadamente escasa: el repositorio se creó y actualizó el 19 de septiembre de 2026, acumula 0 descargas y 0 «likes», y la model card es la plantilla por defecto de Hugging Face con todos los campos marcados como «More Information Needed». No hay licencia declarada, ni idiomas, ni pipeline, ni resultados de evaluación.
+La relevancia de esta ficha es limitada: el autor no ha completado la model card (todos los campos aparecen como "More Information Needed"), no declara licencia ni idiomas, y el repositorio acumula solo 2 descargas y 0 likes. El interes tecnico reside en el modelo base y en el patron de adaptacion PEFT, no en un artefacto validado. Cualquier uso en produccion exige una evaluacion propia del adaptador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre `naver-clova-ix/donut-base`; el modelo base es un transformer encoder-decoder OCR-free (encoder visual + decoder autorregresivo) |
-| Parametros totales | No disponible para el adaptador. El modelo base declara del orden de 177 M de parámetros en su model card pública, dato no confirmado en la información suministrada |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible. Los pesos se distribuyen en safetensors; no se documenta ninguna cuantización oficial |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (la ficha no declara licencia; debe consultarse la del modelo base) |
-| Formato de pesos | `safetensors` (adaptador PEFT/LoRA) |
-| Tamano del repositorio | 0,5 GB |
-| Libreria | PEFT 0.19.1 |
-| Fecha de creacion / actualizacion | 2026-09-19 |
+| Arquitectura | Vision encoder-decoder (Swin Transformer + decoder tipo BART) sobre el modelo base Donut |
+| Parametros totales | 202.074.552 (pesos del repositorio safetensors) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repositorio publica safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (repositorio PEFT) |
+| Modelo base | naver-clova-ix/donut-base |
+| Metodo de ajuste | LoRA (PEFT 0.19.1) |
+| Tamano del repositorio | 3.9 GB |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado es un adaptador LoRA: un conjunto de matrices de bajo rango que se inyectan en determinadas capas del modelo base `naver-clova-ix/donut-base` y que, junto con él, permiten reproducir el ajuste realizado. No se especifica sobre qué módulos se aplicó el adaptador, ni el rango, ni el alpha, ni la tasa de aprendizaje, ni el número de pasos. Tampoco se indica si el adaptador se entrenó solo sobre el decoder, solo sobre el encoder visual o sobre ambos.
+El modelo base Donut sigue una arquitectura encoder-decoder: un encoder visual Swin Transformer procesa la imagen del documento y un decoder autoregresivo, inicializado desde BART, genera la secuencia de salida token a token. El entrenamiento del modelo original es de extremo a extremo, sin componentes de OCR ni de analisis de layout separados, y la salida se estructura mediante un esquema JSON con etiquetas de tarea. Esta combinacion permite resolver tareas como clasificacion de documentos, extraccion de campos y respuesta a preguntas visuales sobre documentos con un unico modelo.
 
-Del modelo base se conoce, por su naturaleza Donut, que combina un encoder de visión tipo Swin Transformer con un decoder de lenguaje autorregresivo de estilo BART, y que se entrena de extremo a extremo para mapear imagen de documento a secuencia de texto estructurado (por ejemplo, JSON). Es un enfoque OCR-free: no hay un módulo de reconocimiento óptico de caracteres separado. Sin embargo, la información proporcionada no incluye ni el número de tokens de entrenamiento, ni la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. La etiqueta `arxiv:1910.09700` que aparece en el repositorio corresponde al artículo de Lacoste et al. sobre estimación de emisiones de carbono citado en la plantilla de model card, no a un paper del modelo.
+Sobre el adaptador publicado no hay informacion de entrenamiento: la model card no especifica dataset, numero de tokens, hiperparametros, regimen de precision ni si hubo RLHF o DPO. La unica evidencia tecnica es la metadata del repositorio: se trata de un adaptador LoRA sobre donut-base, gestionado con PEFT 0.19.1 y compatible con transformers. No se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Comprensión de documentos a partir de imagen: al heredar la arquitectura Donut, el sistema puede mapear una imagen de documento a una secuencia de texto estructurado sin OCR externo.
-- Extracción de campos con salida estructurada: generación de JSON u otro formato serializado a partir de la imagen de un formulario, factura o extracto.
-- Procesamiento de documentos escaneados y fotografías: la entrada es la imagen, por lo que no depende de que exista una capa de texto.
-- Ajuste específico de dominio: al ser un adaptador LoRA, su función prevista es especializar el modelo base en un dominio concreto (presumiblemente bancario, a juzgar por el nombre), sin reentrenar todos los pesos.
-- Tool calling / function calling: no disponible.
+- Comprension de documentos: el modelo base esta disenado para mapear imagenes de documentos a texto estructurado (JSON) sin OCR externo.
+- Extraccion de informacion: por el nombre del adaptador, se orienta a la extraccion de campos en documentos bancarios (formularios, extractos, justificantes), aunque no hay documentacion que lo confirme.
+- Generacion image-text-to-text: el pipeline declarado admite entrada de imagen y texto y salida de texto.
+- Clasificacion de documentos: el modelo base soporta tareas de clasificacion y parsing de documentos.
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; la ficha no declara idiomas.
-- Modo «thinking», visión general fuera de documentos, audio: no disponible.
+- Capacidades multilingues: no disponibles; el autor no declara idiomas.
+- Capacidades especiales (thinking mode, vision, audio): vision si (hereda del modelo base); thinking mode y audio no disponibles.
 
 ## Casos de uso
 
-- Extracción de datos de extractos bancarios: el modelo recibe la imagen del extracto y devuelve un JSON con fecha, concepto, importe y saldo. Es el escenario que sugiere el nombre del repositorio, aunque no está confirmado por el autor.
-- Digitalización de cheques y justificantes: lectura de campos manuscritos o impresos (número de cuenta, importe, firmante) directamente desde la imagen, útil en procesos de compensación bancaria.
-- Automatización de cuentas anuales y balances: conversión de tablas financieras escaneadas en estructuras de datos consumibles por un ERP o un sistema de consolidación.
-- Onboarding de clientes (KYC): extracción de los campos de un DNI, nómina o certificado de titularidad a partir de una fotografía tomada con el móvil, reduciendo la intervención manual.
-- Procesamiento masivo de archivos históricos: digitalización de fondos documentales escaneados donde el OCR clásico falla por calidad de imagen, sellos o tipografías antiguas.
-- Integración en un pipeline RAG documental: uso del modelo como extractor previo que convierte documentos en texto estructurado antes de indexarlos en una base vectorial.
-- Clasificación y enrutado de correspondencia: identificación del tipo de documento recibido (factura, contrato, recibo) a partir de su imagen para dirigirlo al flujo de trabajo correspondiente.
-- Preprocesado para auditoría: generación automática de borradores de extracción que un humano revisa, con el objetivo de reducir el tiempo de revisión manual.
-
-En todos los casos hay que tener en cuenta que se trata de un adaptador: para desplegarlo es necesario cargar el modelo base Donut y aplicar los pesos LoRA, o bien fusionarlos previamente.
+- Digitalizacion de formularios bancarios: el adaptador puede procesar imagenes de solicitudes y devolver un JSON con los campos, aprovechando el entrenamiento end-to-end de Donut sin pipeline OCR. Requiere validacion previa porque el autor no documenta el dataset de ajuste.
+- Extraccion de datos de extractos y justificantes: el modelo base esta pensado para convertir documentos financieros en estructuras de datos; el adaptador LoRA reduciria el coste de ajuste frente a reentrenar el modelo completo.
+- Clasificacion automatica de documentacion de cliente: en un flujo de onboarding, el modelo puede etiquetar el tipo de documento recibido antes de derivarlo al proceso correspondiente.
+- Procesamiento por lotes en back office: con 202 millones de parametros, el modelo cabe en GPU de consumo y permite procesar lotes de imagenes en infraestructura modesta, siempre que se mida el throughput real.
+- Base para ajustes especificos: al ser un adaptador PEFT, sirve como punto de partida para experimentar con LoRA sobre Donut en dominios concretos, combinando varios adaptadores sobre el mismo modelo base.
+- Prototipado de VQA sobre documentos: el modelo base admite preguntas sobre imagenes de documentos, util para demos internas de consulta de contratos o polizas.
+- Investigacion sobre PEFT en vision-language: el repositorio es un ejemplo de adaptacion LoRA de un modelo encoder-decoder visual, util para reproducir el flujo con PEFT 0.19.1.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye sección de evaluación cumplimentada, no hay tabla de métricas (F1 de extracción de campos, precisión por campo, CER/WER) y el repositorio no reporta ningún conjunto de validación.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: el repositorio ocupa 0,5 GB, un tamaño inusualmente grande para un adaptador LoRA puro, lo que sugiere que puede contener artefactos adicionales o pesos fusionados. No se especifica su contenido exacto.
-- VRAM para inferencia completa: depende del modelo base. Al tratarse de un modelo del orden de cientos de millones de parámetros (ver la model card de `naver-clova-ix/donut-base` para el dato exacto), la inferencia cabe holgadamente en GPU de consumo como una RTX 3060 de 12 GB, una RTX 4070 o una RTX 4090, e incluso en CPU con latencias mayores. No hay cifras oficiales en la información proporcionada.
-- GPUs de centro de datos (A100, H100): sobredimensionadas para este tamaño, salvo que se desplieguen muchas réplicas o se procesen lotes grandes de imágenes.
-- Opciones de despliegue: al ser un adaptador PEFT, la ruta natural es `transformers` + `peft` para cargar base y adaptador. La conversión a GGUF para `llama.cpp` u `Ollama` no está documentada y requeriría fusionar primero el adaptador con el modelo base. La compatibilidad con `vLLM` o `TGI` para arquitecturas encoder-decoder multimodales como Donut no está indicada en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 202 millones de parametros, en fp16 el modelo ocupa aproximadamente 0,4 GB de pesos; sumando el encoder visual y los estados intermedios, el consumo realista se situa en torno a 2-4 GB de VRAM para imagenes de resolucion estandar, aunque no hay mediciones publicadas.
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM es suficiente en la practica; A100 o H100 no aportan ventaja significativa por el tamano del modelo.
+- GPU de consumo: si, cabe en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y similares.
+- Opciones de despliegue: transformers con PEFT (carga del adaptador sobre donut-base); vLLM y TGI no soportan de forma nativa este tipo de encoder-decoder visual con adaptadores, por lo que la via recomendada es transformers. llama.cpp y Ollama no ofrecen soporte documentado para Donut.
+- Latencia y throughput: no disponibles; dependen del hardware y de la resolucion de imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `aashishkumar-tech/donut-bank-model` | Adaptador LoRA sobre Donut | No disponible (adaptador) | No disponible | No disponible | Hugging Face, 0 descargas |
-| `naver-clova-ix/donut-base` | Modelo base OCR-free documento→texto | No disponible en la información suministrada | No disponible | No disponible en la información suministrada | Hugging Face |
-| LayoutLMv3 | Multimodal texto+layout, requiere OCR previo | No disponible | No disponible | No disponible | Hugging Face |
-| Pix2Struct | Vision-language para capturas y documentos | No disponible | No disponible | No disponible | Hugging Face |
-| TrOCR | OCR transformer encoder-decoder | No disponible | No disponible | No disponible | Hugging Face |
+| donut-bank-model (este) | 202 M (adaptador) | no disponible | Extraccion de documentos | no disponible | Hugging Face, 2 descargas |
+| naver-clova-ix/donut-base | ~200 M | no disponible | Document understanding | MIT (modelo base) | Hugging Face, ampliamente usado |
+| LayoutLMv3 | ~130 M (base) | 512 tokens | Document understanding con layout | CC BY-NC-SA 4.0 (restringida) | Hugging Face |
+| Pix2Struct | ~282 M (base) | no disponible | Screenshot/document parsing | Apache 2.0 (segun variante) | Hugging Face |
 
-No se dispone de datos verificados de parámetros, contexto o licencia de las alternativas en la información consultada; deben comprobarse en sus respectivas model cards antes de tomar una decisión. La búsqueda web asociada a esta ficha no devolvió resultados relevantes sobre el modelo, solo páginas del servicio Speedtest by Ookla.
+La comparativa se limita al modelo base y a alternativas de la misma categoria, ya que el adaptador no publica metricas propias. Donut-base destaca por su enfoque OCR-free y su licencia permisiva; LayoutLMv3 depende de OCR y tiene licencia no comercial en su version base; Pix2Struct ofrece un enfoque de pretraining distinto orientado a capturas de pantalla.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: todos los campos relevantes (uso previsto, datos de entrenamiento, evaluación, sesgos) están sin cumplimentar, por lo que no hay garantías documentadas sobre el comportamiento del modelo.
-- Licencia no declarada: sin licencia explícita no puede asumirse permiso de uso comercial. Además, el adaptador hereda las condiciones del modelo base, que deben verificarse por separado.
-- Riesgo de alucinación: los modelos encoder-decoder de documento→texto pueden generar campos plausibles que no aparecen en la imagen, especialmente en documentos degradados o con tablas complejas. Cualquier uso bancario o financiero exige validación humana o comprobaciones cruzadas.
-- Sesgos desconocidos: al no documentarse el dataset de ajuste, no es posible evaluar sesgos por idioma, tipografía, país emisor o tipo de documento.
-- Idiomas no declarados: se desconoce si el ajuste se hizo sobre documentos en español, inglés u otros idiomas, lo que limita su uso directo en producción sin validación previa.
-- Trazabilidad nula: 0 descargas y 0 «likes», sin paper, sin repositorio de código ni autor identificable más allá del nombre de usuario. No hay historial que permita confiar en la reproducibilidad del ajuste.
-- Ambigüedad del artefacto: 0,5 GB es un tamaño elevado para un adaptador LoRA puro; conviene inspeccionar el contenido del repositorio antes de integrarlo.
-- Fechas incoherentes: el repositorio figura como creado el 19 de septiembre de 2026, fecha posterior a la actual; puede tratarse de un error de metadatos.
-- Sin cifras de rendimiento: no hay métricas publicadas, por lo que no es posible comparar su calidad con alternativas antes de desplegarlo.
+- Model card incompleta: el autor no documenta desarrollador, licencia, idiomas, datos de entrenamiento ni evaluacion; todos los campos aparecen como pendientes.
+- Licencia no declarada: no se puede asumir uso comercial permitido; hay que verificar la licencia del modelo base (MIT) y la del adaptador antes de desplegarlo.
+- Riesgo de alucinacion: como modelo generativo sobre documentos, puede producir campos inexistentes o valores incorrectos en el JSON de salida, especialmente con documentos fuera de distribucion.
+- Sesgos desconocidos: al no documentarse el dataset de ajuste, no es posible evaluar sesgos por idioma, formato o tipo de documento.
+- Idiomas no declarados: no hay garantia de soporte para castellano ni para documentos con caracteres no latinos.
+- Madurez: 2 descargas y 0 likes indican un artefacto sin validacion comunitaria; no debe usarse en produccion sin evaluacion propia.
+- Dependencia del modelo base: las limitaciones de Donut (resolucion de imagen, longitud de secuencia de salida, sensibilidad a la calidad del escaneo) se heredan integramente.
+- Sin soporte documentado en runtimes de alto rendimiento (vLLM, TGI, llama.cpp), lo que limita el escalado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aashishkumar-tech/donut-bank-model
-- Modelo base: https://huggingface.co/naver-clova-ix/donut-base
-- Librería PEFT: https://huggingface.co/docs/peft
-- Paper de Donut (OCR-free Document Understanding Transformer), referencia habitual del modelo base: https://arxiv.org/abs/2201.02630
-- Paper citado en la etiqueta `arxiv:1910.09700` (estimación de emisiones, no relacionado con el modelo): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la plantilla: https://mlco2.github.io/impact
-- Búsqueda web asociada: sin resultados relevantes; únicamente páginas de Speedtest by Ookla (https://www.speedtest.net/) ajenas al modelo.
+- Modelo base Donut: https://huggingface.co/naver-clova-ix/donut-base
+- Paper de Donut (OCR-free Document Understanding Transformer): https://arxiv.org/abs/2111.15664
+- Repositorio oficial de Donut (clovaai): https://github.com/clovaai/donut
+- Paper de PEFT/LoRA: https://arxiv.org/abs/2106.09685
+- Documentacion de PEFT: https://huggingface.co/docs/peft
+- Referencia citada en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700

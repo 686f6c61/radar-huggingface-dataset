@@ -2,94 +2,93 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-exl3 es una cuantización EXL3 del modelo Qwen4-35B-A3B, desarrollada por turboderp (autor de ExLlamaV2/V3). El modelo base, Qwen4-35B-A3B, es un modelo multimodal de tipo image-text-to-text con arquitectura Mixture-of-Experts (indicado por el sufijo A3B, que apunta a unos 3.000 millones de parámetros activos sobre un total de 35.000 millones). La cuantización permite ejecutar un modelo de este tamaño en hardware con VRAM limitada reduciendo el peso por parámetro hasta 2,17 bits.
+Qwen4-35B-A3B-exl3 es una coleccion de cuantizaciones EXL3 del modelo Qwen4-35B-A3B, publicada por turboderp, el desarrollador de ExLlamaV3. No se trata de un modelo entrenado desde cero, sino de una distribucion de pesos comprimidos con el formato EXL3 propio de ExLlamaV3, pensada para ejecutar el modelo base en GPUs con memoria limitada manteniendo el mayor rendimiento posible. El modelo base lo desarrolla el equipo Qwen de Alibaba.
 
-El repositorio ofrece siete variantes de cuantización autocalibrada (self-calibrated) que van desde 2,17 hasta 6,08 bits por peso, con distintos niveles de granularidad (H3 a H6) y group size NG8. El tamaño total del repo es de 153,2 GB, lo que refleja la suma de todas las variantes. Está publicado bajo licencia Apache 2.0, lo que facilita su uso comercial.
+El modelo base Qwen4-35B-A3B es un transformer de tipo mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, segun se deduce de la nomenclatura A3B. La pipeline declarada es image-text-to-text, lo que indica que el modelo base integra capacidades multimodales de vision y texto. El repositorio ocupa 193,2 GB e incluye siete variantes de cuantizacion entre 2,17 y 6,08 bits por peso.
 
-La relevancia de esta ficha reside en que permite desplegar un modelo multimodal MoE de 35B en GPUs de consumo mediante EXL3, un formato de cuantización de ExLlamaV3 que busca preservar la calidad del modelo original a tasas de bits muy bajas. La información disponible sobre el modelo base es limitada en esta ficha, por lo que varios datos técnicos se marcan como no disponibles.
+La relevancia de esta publicacion radica en que permite desplegar un MoE multimodal de 35B en hardware de consumo o en GPUs de centro de datos con menos VRAM de la necesaria para los pesos en BF16. Las cuantizaciones son autoclibradas (self-calibrated) y requieren ExLlamaV3 v1.7.0 o superior. La licencia del modelo base es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, transformer (inferido del sufijo A3B y del pipeline image-text-to-text) |
-| Parametros totales | 35.000 millones (35B, segun nombre del modelo) |
-| Parametros activos | aproximadamente 3.000 millones (A3B, inferido) |
+| Arquitectura | Mezcla de expertos (MoE) sobre transformer; modelo base multimodal image-text-to-text |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 autocalibrada: 2,17 bpw (H3, NG8), 2,65 bpw (H4, NG8), 3,17 bpw (H4, NG8), 3,65 bpw (H5, NG8), 4,17 bpw (H5, NG8), 5,13 bpw (H6, NG8), 6,08 bpw (H6, NG8) |
+| Tipos de cuantizacion | EXL3 autoclibrada en 2,17, 2,65, 3,17, 3,65, 4,17, 5,13 y 6,08 bits por peso (variantes H3, H4, H5, H6 con NG8) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | EXL3 (requiere ExLlamaV3 v1.7.0 o rama dev) |
+| Formato de pesos | EXL3 (requiere ExLlamaV3 v1.7.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con aproximadamente 35.000 millones de parámetros totales y alrededor de 3.000 millones activos por token, segun se deduce de la nomenclatura A3B. El pipeline image-text-to-text indica que el modelo procesa tanto imágenes como texto, por lo que incorpora un codificador visual ademas del tronco de lenguaje. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. La pipeline image-text-to-text indica que el modelo procesa entradas conjuntas de imagen y texto, probablemente mediante un codificador visual acoplado a la torre de lenguaje. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las tecnicas de alineacion (RLHF, DPO u otras) en la informacion proporcionada.
 
-La contribución específica de este repositorio es la cuantización EXL3 autocalibrada. El autor indica que las variantes emplean distintos niveles de granularidad (H3, H4, H5, H6) y un group size NG8, y que los pesos se calibran automáticamente para minimizar la pérdida de calidad. La model card menciona que se publicarán más versiones, benchmarks y comparativas de cuantización en el futuro, pero en el momento de la consulta no se incluyen resultados numéricos.
+Esta publicacion concreta no entrena el modelo: aplica cuantizacion EXL3 con calibracion automatica. Las variantes se identifican por bits por peso y por el nivel de cabecera (H3 a H6) y granularidad de grupo (NG8). Segun la model card, el repositorio se actualizo el 7 de diciembre de 2026 con modulos MTP (multi-token prediction) revisados, lo que sugiere que el modelo base incorpora decodificacion especulativa mediante prediccion multi-token. El autor indica que publicara mas versiones, benchmarks y comparativas de cuantizacion en el futuro.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, heredadas del modelo base Qwen4-35B-A3B.
-- Procesamiento de imágenes y texto conjuntamente (pipeline image-text-to-text), lo que habilita tareas de visión-lenguaje como descripción de imágenes, VQA o extracción de información de documentos.
-- Razonamiento y matemáticas: capacidades típicas de la familia Qwen4, aunque no se detallan resultados concretos en la información disponible.
-- Generación de código: presumible en un modelo Qwen4, si bien no se confirma explícitamente en la model card.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
-- Capacidades multilingües: no disponibles; el campo de idiomas no está relleno en el repositorio.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en el modelo base, heredadas de Qwen4-35B-A3B.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), incluyendo comprension de imagenes combinada con instrucciones en lenguaje natural.
+- Razonamiento multi-paso y capacidad de agente, segun las caracteristicas del modelo base.
+- Soporte de tool calling y function calling, previsible en la familia Qwen4, aunque no confirmado en la informacion disponible.
+- Decodificacion especulativa mediante modulos MTP actualizados en esta revision.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento extendido (thinking): no confirmado en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente multimodal en local: desplegar la variante de 2,17 bpw en una GPU de consumo para tareas de descripción de imágenes y conversación, aprovechando que el modelo base procesa image-text-to-text y que la cuantización reduce el peso a poco más de 2 bits por parámetro.
-- Análisis de documentos con imágenes: usar la variante de 4,17 o 5,13 bpw para extraer información de capturas, formularios o gráficos en un pipeline de procesamiento por lotes, donde la calidad de la cuantización es mayor.
-- Prototipado de aplicaciones de visión-lenguaje: emplear las variantes H4/H5 en entornos de desarrollo con ExLlamaV3 para validar casos de uso antes de migrar a una infraestructura mayor.
-- Investigación en cuantización: comparar las siete variantes publicadas (de 2,17 a 6,08 bpw) para estudiar el compromiso entre tamaño, VRAM y calidad en un MoE multimodal, usando las gráficas de KLD y perplejidad incluidas en la model card.
-- Despliegue en estaciones de trabajo con una sola GPU: la variante de 3,65 o 4,17 bpw permite servir un modelo de 35B MoE en GPUs profesionales de 24-48 GB, algo inviable con los pesos en precisión completa.
-- Servicio de inferencia de bajo coste: al reducir el peso por parámetro, se disminuye la huella de memoria y se puede aumentar el número de instancias por GPU en un servidor de inferencia con ExLlamaV3.
-- Evaluación comparativa de modelos Qwen4: utilizar las cuantizaciones como referencia para medir la degradación de un MoE multimodal bajo compresión agresiva frente a los pesos originales.
+- Despliegue en GPU de consumo: las variantes de 2,17 y 2,65 bits por peso permiten cargar un MoE de 35B en tarjetas con 24 GB de VRAM, como la RTX 4090, usando ExLlamaV3. Es adecuado para prototipado local de asistentes multimodales.
+- Analisis de documentos con imagenes: el modelo base acepta pares imagen-texto, por lo que puede extraer informacion de capturas, diagramas o formularios combinando vision y generacion de texto en un solo paso.
+- Servicio de inferencia de alto rendimiento: con las variantes de 4,17 y 5,13 bits por peso en GPUs como la A100 o H100, el bajo numero de parametros activos (3B) reduce el coste por token y permite atender mas peticiones concurrentes que un modelo denso equivalente.
+- Asistentes conversacionales multi-turno: la naturaleza MoE reduce la latencia por token, adecuada para chatbots con contexto largo, siempre que la ventana de contexto del modelo base lo permita (dato no disponible).
+- Pipelines de agentes con tool calling: el modelo base puede integrarse en flujos que requieran invocar funciones externas, con la ventaja de que las cuantizaciones de mayor bits (6,08) preservan mejor la precision en tareas estructuradas.
+- Investigacion en cuantizacion: las siete variantes permiten comparar la degradacion de calidad (KLD y perplejidad, segun las graficas de la model card) frente al coste de VRAM, util para estudiar el equilibrio entre compresion y fidelidad en modelos MoE multimodales.
+- Evaluacion de vision en entornos con memoria limitada: investigadores que necesiten probar un modelo multimodal grande sin acceso a un cluster pueden usar la variante de 2,17 bits en una unica GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye dos gráficas (KLD y perplejidad frente a VRAM) pero no se proporcionan los valores numéricos en el texto.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye dos graficas (KLD frente a VRAM y perplejidad frente a VRAM) para comparar las variantes de cuantizacion, pero no se proporcionan valores numericos ni resultados en MMLU, HumanEval, GSM8K u otros conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la variante. A 2,17 bpw, un modelo de 35B ocupa aproximadamente 9,5 GB solo en pesos; a 4,17 bpw, unos 18,2 GB; a 6,08 bpw, unos 26,6 GB. Hay que sumar la memoria del codificador visual, la caché KV y el overhead de ExLlamaV3, por lo que la VRAM real será superior.
-- GPU recomendadas: RTX 4090 (24 GB) para variantes de 2,17 a 4,17 bpw; RTX 3090 (24 GB) en el mismo rango; A100 40/80 GB y H100 para variantes de 5,13 y 6,08 bpw o para contextos largos.
-- Cabe en GPU de consumo: sí, las variantes de 2,17 y 2,65 bpw caben en GPUs de 12-16 GB; las de 3,17 a 4,17 bpw requieren 24 GB; las de 5,13 y 6,08 bpw requieren GPUs profesionales o múltiples GPUs.
-- Opciones de despliegue: ExLlamaV3 v1.7.0 o rama dev (requisito explícito del autor). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: depende de la variante. A 2,17 bits por peso, los 35B ocupan aproximadamente 9,5 GB solo en pesos; a 4,17 bits, unos 18,3 GB; a 6,08 bits, unos 26,6 GB. Hay que sumar la cache KV, los modulos MTP y el overhead de ExLlamaV3, por lo que la variante de 2,17 bits puede requerir en torno a 12-14 GB en total y la de 6,08 bits superar los 30 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para las variantes de 2,17 a 4,17 bits; A100 40/80 GB o H100 para las variantes de 5,13 y 6,08 bits con contexto largo.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB con las cuantizaciones bajas y en tarjetas de 16 GB solo con la variante de 2,17 bits y contexto reducido.
+- Opciones de despliegue: ExLlamaV3 v1.7.0 o superior es obligatorio para el formato EXL3. No es compatible con llama.cpp, Ollama, vLLM ni TGI, que no leen pesos EXL3.
+- Latencia y throughput: no disponibles. El bajo numero de parametros activos (3B) sugiere una latencia por token comparable a la de un modelo denso de 3B, pero no hay mediciones publicadas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-exl3 (este) | 35B totales / ~3B activos | no disponible | Apache 2.0 | EXL3 | Cuantización de turboderp, 7 variantes de 2,17 a 6,08 bpw |
-| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | Apache 2.0 | safetensors (presumible) | Modelo original multimodal |
-| Otras cuantizaciones de Qwen4-35B-A3B (GGUF, AWQ, etc.) | 35B totales / ~3B activos | no disponible | Apache 2.0 | GGUF, AWQ, etc. | No se dispone de enlaces concretos en la información proporcionada |
+| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-exl3 (esta ficha) | 35B | 3B | no disponible | EXL3 | Apache 2.0 | Hugging Face, requiere ExLlamaV3 |
+| Qwen4-35B-A3B (base) | 35B | 3B | no disponible | safetensors (presumible) | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones del mismo base (GGUF, AWQ, GPTQ) | 35B | 3B | no disponible | GGUF, AWQ, GPTQ | Apache 2.0 | no disponible en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de rendimiento para comparar con alternativas de la misma categoria. La comparativa se limita a parametros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Requiere ExLlamaV3 v1.7.0 o la rama dev; no funciona con versiones anteriores ni con otros motores de inferencia sin conversión.
-- La cuantización a 2,17 bpw puede degradar la calidad del modelo, especialmente en tareas de razonamiento y visión; el autor no publica aún métricas de degradación en el texto de la model card.
-- El modelo base es un MoE multimodal; los sesgos del modelo original (idioma, visión, sesgos sociales) se heredan y pueden amplificarse con la cuantización.
-- Riesgo de alucinación inherente a los modelos de lenguaje, no cuantificado en la información disponible.
-- Idiomas soportados no documentados en el repositorio; conviene verificar el comportamiento multilingüe antes de usarlo en producción.
-- Aunque la licencia es Apache 2.0, el uso comercial debe respetar las condiciones del modelo base Qwen4-35B-A3B y de ExLlamaV3.
-- El tamaño del repo (153,2 GB) incluye todas las variantes; descargar solo la rama necesaria para evitar consumo innecesario de disco.
-- No se documentan límites de contexto ni requisitos de memoria para contextos largos.
+- Dependencia estricta de ExLlamaV3 v1.7.0 o superior: no se puede usar con otros motores de inferencia, lo que limita la portabilidad y el despliegue en infraestructuras estandarizadas en vLLM o TGI.
+- La cuantizacion introduce perdida de calidad respecto al modelo base, especialmente en las variantes de 2,17 y 2,65 bits por peso; el autor no ha publicado todavia comparativas numericas de benchmarks.
+- Riesgo de alucinacion inherente al modelo base; no hay informacion sobre mitigaciones especificas en la model card.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento en castellano.
+- Longitud de contexto: no disponible; condiciona el uso en tareas de contexto largo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de cualquier componente visual asociado.
+- El repositorio se actualizo el 7 de diciembre de 2026 con modulos MTP revisados; las versiones anteriores pueden presentar diferencias de comportamiento.
+- El tamano del repositorio (193,2 GB) implica descargas largas si se clonan todas las variantes; conviene descargar solo la rama necesaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante 2,17 bpw: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/2.17bpw_h3_ng8
-- Variante 2,65 bpw: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/2.65bpw_h4_ng8
-- Variante 3,17 bpw: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/3.17bpw_h4_ng8
-- Variante 3,65 bpw: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/3.65bpw_h5_ng8
-- Variante 4,17 bpw: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/4.17bpw_h5_ng8
-- Variante 5,13 bpw: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/5.13bpw_h6_ng8
-- Variante 6,08 bpw: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/6.08bpw_h6_ng8
-- Perfil del autor: https://huggingface.co/turboderp
+- Variante 2,17 bits: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/2.17bpw_h3_ng8
+- Variante 2,65 bits: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/2.65bpw_h4_ng8
+- Variante 3,17 bits: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/3.17bpw_h4_ng8
+- Variante 3,65 bits: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/3.65bpw_h5_ng8
+- Variante 4,17 bits: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/4.17bpw_h5_ng8
+- Variante 5,13 bits: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/5.13bpw_h6_ng8
+- Variante 6,08 bits: https://huggingface.co/turboderp/Qwen4-35B-A3B-exl3/tree/6.08bpw_h6_ng8

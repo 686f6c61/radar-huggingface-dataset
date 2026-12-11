@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Xiaomi-OCR-0-CORD-MLX-LoRA es un adaptador LoRA experimental publicado por el usuario Lucasgitguy-co sobre el modelo base Xiaomi-OCR-0 de Xiaomi Research. Su proposito es mapear imagenes de tickets y recibos a JSON estructurado siguiendo el esquema del dataset CORD v2 de NAVER CLOVA. Se distribuye en formato MLX de 4 bits para ejecucion en Apple Silicon mediante la libreria mlx-vlm, no como un checkpoint Transformers autonomo ni como un adaptador PEFT estandar.
+Xiaomi-OCR-0-CORD-MLX-LoRA es un adaptador LoRA experimental publicado por el usuario Lucasgitguy-co sobre el modelo base Xiaomi-OCR-0 de Xiaomi Research. Su proposito es convertir imagenes de recibos y tickets en JSON estructurado siguiendo el esquema del dataset CORD v2 de NAVER CLOVA. No es un modelo autonomo: requiere cargar el checkpoint base y aplicar los pesos del adaptador mediante MLX-VLM, la libreria de Apple para inferencia de modelos vision-lenguaje en silicio Apple.
 
-El modelo base Xiaomi-OCR-0 es un modelo vision-lenguaje unificado de aproximadamente 0.8-0.9B parametros orientado al parseo de documentos y a la comprension OCR. Segun la informacion publica, parte de Qwen3.5-0.8B y se entrena sobre un corpus centrado en OCR de unos 170M de muestras, con tecnicas de anclaje de texto Q-Mask, preentrenamiento continuado (CPT) y aprendizaje por refuerzo multitarea (Mix-RL). Este adaptador concreto anade un ajuste fino supervisado especifico para extraccion de campos de recibos.
+El adaptador se entrena con un enfoque supervisado de perdida solo en el turno del asistente, con los pesos del modelo base y del codificador visual congelados, rango 8, alpha 16, tasa de aprendizaje 5e-5, tamano de lote 1 y acumulacion de gradientes de 8 durante hasta dos pasadas sobre el split de entrenamiento preparado. Las imagenes se redimensionan a un maximo de 640 pixeles de lado y se descartan los ejemplos que superan los 1536 tokens procesados.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de investigacion con cero descargas y cero likes en el momento de la consulta, sin licencia declarada en el repositorio del adaptador y sin resultados de evaluacion publicados en la informacion disponible. Resulta util como referencia de receta de ajuste fino (LoRA rango 8, alpha 16, congelacion de pesos base y vision, perdida solo en el turno del asistente) para tareas de extraccion estructurada sobre MLX, pero no debe considerarse un modelo listo para produccion.
+Su relevancia es acotada pero ilustrativa: demuestra un flujo completo de ajuste fino de un modelo OCR multimodal en hardware Apple mediante MLX, con evaluacion honesta incluida en el propio repositorio. Los resultados medidos muestran una mejora sustancial en la coincidencia de campos JSON (F1 micro de hojas de 0.294 frente a 0.040 del modelo base), aunque con una ligera caida en la tasa de respuestas que parsean como JSON valido (59% frente a 66%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre modelo vision-lenguaje (base Xiaomi-OCR-0, derivado de Qwen3.5-0.8B) |
-| Parametros totales | No disponible para el adaptador; el modelo base declara 0.9B (0.8B en la descripcion del repositorio GitHub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; el filtrado de entrenamiento excluye ejemplos de mas de 1.536 tokens procesados |
-| Tipos de cuantizacion | Base MLX de 4 bits segun la model card; no se detallan otras variantes |
-| Idiomas soportados | No disponibles (el dataset CORD v2 es predominantemente en ingles) |
-| Licencia | No disponible para el adaptador; el modelo base se publica bajo Apache 2.0 y el dataset CORD v2 bajo CC BY 4.0 |
-| Formato de pesos | weights.safetensors (formato MLX) con adapter_config.json asociado; no es formato PEFT |
-| Rango LoRA | 8 (alpha 16) |
-| Resolucion de imagen | Lado maximo de 640 pixeles |
-| Libreria | mlx-vlm |
-| Tamano del repo | 0.0 GB (sin pesos visibles en el momento de la consulta) |
+| Arquitectura | Adaptador LoRA sobre modelo vision-lenguaje Xiaomi-OCR-0 (transformers multimodal) |
+| Parametros totales | no disponible (el adaptador LoRA es de rango 8, alpha 16; el modelo base no reporta cifra en la informacion disponible) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Base cuantizada en 4 bits para MLX; existe variante GGUF publicada aparte |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (adaptador y modelo base); datos CORD v2 bajo CC BY 4.0 |
+| Formato de pesos | safetensors (adaptador MLX-VLM, no PEFT); existe variante GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo vision-lenguaje transformer que combina un codificador visual con un decodificador de lenguaje; el modelo base Xiaomi-OCR-0 se describe como un VLM unificado de 0.8-0.9B parametros entrenado con un corpus de aproximadamente 170M muestras centradas en OCR, mediante anclaje de texto Q-Mask, preentrenamiento continuado y RL multitarea. El adaptador en si es un LoRA de rango 8 y alpha 16 que congela tanto los pesos del modelo base como los del codificador visual, y entrena unicamente las proyecciones de bajo rango sobre la perdida del turno del asistente (supervised assistant-only loss).
+El adaptador se aplica sobre Xiaomi-OCR-0, un modelo multimodal de OCR desarrollado por Xiaomi Research. La arquitectura exacta del modelo base no se detalla en la informacion proporcionada; se sabe que es un modelo vision-lenguaje compatible con MLX-VLM y que el adaptador opera sobre una representacion base cuantizada en 4 bits. El adaptador LoRA utiliza rango 8 y alpha 16, con los pesos del modelo base y del codificador visual congelados durante el entrenamiento, de modo que solo se ajustan las matrices de baja dimension.
 
-La receta de entrenamiento declara learning rate 5e-5, tamano de batch 1, acumulacion de gradiente de 8 y hasta dos pasadas sobre la particion de entrenamiento preparada. Las imagenes se redimensionan a un lado maximo de 640 pixeles y se descartan por completo los ejemplos que superan los 1.536 tokens procesados. Los datos provienen de CORD v2 (naver-clova-ix/cord-v2), con las anotaciones `gt_parse` convertidas a objetivos JSON para el asistente y manteniendo separadas las particiones oficiales de entrenamiento, validacion y test. El repositorio incluye ficheros de trazabilidad como `preparation.json` (tamanos de las particiones retenidas), `train.json` (configuracion), `requirements-lock.txt` (entorno instalado) y `selected_checkpoint.txt` (checkpoint seleccionado para publicacion). No se documenta ninguna innovacion arquitectonica propia del adaptador mas alla del ajuste LoRA.
+El entrenamiento emplea perdida supervisada solo sobre el turno del asistente, tasa de aprendizaje 5e-5, tamano de lote 1 y acumulacion de gradientes de 8, con hasta dos pasadas sobre el split de entrenamiento preparado. Los datos provienen de CORD v2 (NAVER CLOVA, CC BY 4.0), con imagenes redimensionadas a un maximo de 640 pixeles de lado y anotaciones `gt_parse` convertidas a objetivos JSON del asistente. Se excluyen los ejemplos que exceden 1536 tokens procesados. Los splits oficiales de entrenamiento, validacion y prueba se mantienen separados. El repositorio incluye archivos de configuracion (`train.json`), preparacion (`preparation.json`), entorno (`requirements-lock.txt`) y el checkpoint seleccionado (`selected_checkpoint.txt`).
 
 ## Capacidades
 
-- Extraccion estructurada de informacion: convierte imagenes de recibos en JSON con los campos definidos por el esquema `gt_parse` de CORD v2.
-- Comprension de documentos con OCR: hereda del modelo base la capacidad de leer texto en imagenes y relacionarlo con una estructura de salida.
-- Generacion de JSON como objetivo del asistente: el adaptador esta entrenado especificamente para producir respuestas JSON en el turno del asistente.
-- Ejecucion en Apple Silicon mediante MLX y mlx-vlm, con base cuantizada a 4 bits.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multipaso.
-- No se documenta modo thinking, audio ni otras modalidades mas alla de imagen y texto.
-- Capacidades multilingues: no disponibles; el dataset de ajuste es CORD v2, predominantemente en ingles.
-- Capacidad general de OCR: la model card advierte explicitamente que los resultados no establecen una mejora del OCR general.
+- Extraccion de informacion estructurada de imagenes de recibos y tickets, mapeando el contenido a JSON segun el esquema de CORD v2.
+- Reconocimiento optico de caracteres en documentos comerciales (lineas de producto, precios, totales, impuestos, fechas).
+- Generacion de JSON con rutas y valores anidados correspondientes a la jerarquia del recibo.
+- Inferencia en hardware Apple mediante MLX-VLM, con soporte para pesos cuantizados en 4 bits.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes ni soporte multilingue explicito en la informacion disponible.
+- No se documentan modos de razonamiento extendido, vision general, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Digitalizacion de tickets de compra en prototipos locales: el adaptador transforma una fotografia de recibo en JSON con campos de linea de producto, subtotal, impuestos y total, ejecutandose en un Mac con MLX sin necesidad de GPU dedicada.
-- Experimentacion con ajuste fino LoRA sobre MLX: sirve como receta reproducible (rango 8, alpha 16, congelacion de base y vision, perdida solo en asistente) para equipos que quieran adaptar Xiaomi-OCR-0 a otros esquemas de extraccion.
-- Pruebas de concepto de contabilidad automatizada: a partir de los JSON generados se pueden alimentar pipelines de conciliacion de gastos, siempre con validacion humana dado el riesgo de campos ausentes o alucinados.
-- Evaluacion comparativa de extraccion de recibos: los ficheros `baseline.json`, `quantized-baseline.json` y `finetuned.json` permiten medir la diferencia entre el modelo base y el adaptador sobre el subconjunto de test filtrado.
-- Investigacion sobre cuantizacion 4-bit en tareas de OCR estructurado: el adaptador permite estudiar como afecta la cuantizacion MLX a la precision de extraccion de campos frente a la linea base sin cuantizar.
-- Educacion y demostraciones: util para mostrar en un portatil Apple Silicon el flujo completo de un VLM de documentos con LoRA, sin infraestructura de servidor.
+- Digitalizacion de tickets de compra para contabilidad: el adaptador convierte la imagen del recibo en JSON con lineas de producto y totales, adecuado para pipelines de gastos donde el esquema CORD cubre los campos necesarios.
+- Automatizacion de notas de gastos en aplicaciones moviles: al ejecutarse sobre MLX, puede integrarse en flujos locales en Mac con Apple Silicon sin depender de servicios en la nube.
+- Prototipado de sistemas de extraccion documental: sirve como punto de partida para equipos que quieran evaluar el ajuste fino de modelos OCR multimodales antes de invertir en entrenamiento a mayor escala.
+- Investigacion sobre LoRA en modelos vision-lenguaje: el repositorio incluye receta de entrenamiento, configuracion y scripts de evaluacion, lo que facilita reproducir y comparar variantes.
+- Clasificacion y estructuracion de recibos en lotes: con la variante GGUF publicada aparte, puede desplegarse en llama.cpp para procesar volumenes moderados en CPU o GPU.
+- Educacion y demostraciones tecnicas: util para mostrar el ciclo completo de ajuste fino multimodal (preparacion de datos, entrenamiento LoRA, evaluacion con metricas de coincidencia exacta y F1 micro).
+- Extraccion de campos concretos en auditorias: aunque la tasa de JSON valido es del 59%, la mejora en F1 de hojas (0.294) permite usar el adaptador como generador de candidatos que un validador posterior filtre.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona ficheros de evaluacion (`baseline.json`, `quantized-baseline.json`, `finetuned.json`) y advierte que las metricas cubren el subconjunto de test redimensionado y filtrado por longitud, no el benchmark oficial completo de CORD, y que no se reclama ninguna mejora por adelantado.
+Resultados medidos por el autor sobre 100 ejemplos del split de prueba de CORD v2, redimensionados y filtrados por longitud (no es el benchmark oficial completo). La metrica F1 micro de hojas compara cada ruta y valor JSON de forma exacta, contando el orden del menu.
+
+| Modelo | JSON valido | Coincidencia JSON exacta | F1 micro de hojas |
+|---|---:|---:|---:|
+| Xiaomi-OCR-0 | 66% | 0% | 0.040 |
+| Xiaomi-OCR-0, cuantizado | 67% | 0% | 0.002 |
+| Xiaomi-OCR-0 + este adaptador | 59% | 9% | 0.294 |
+
+El adaptador mejora notablemente la correccion de campos, pero reduce ligeramente la proporcion de respuestas que parsean como JSON. Los datos se recopilaron en la model card el 8 de diciembre de 2026 y no se repitieron.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al tratarse de un adaptador LoRA sobre un modelo base de 0.8-0.9B cuantizado a 4 bits en MLX, la huella es reducida y cabe holgadamente en memoria unificada de equipos Apple Silicon.
-- GPU recomendadas: el adaptador esta disenado para Apple Silicon mediante MLX; no se documenta soporte para GPU NVIDIA en este repositorio.
-- Cabe en GPU de consumo: si, en el ecosistema Apple Silicon; no se confirma compatibilidad con GPUs de consumo NVIDIA para este artefacto concreto.
-- Opciones de despliegue: mlx-vlm con `prepare_model_for_training` y carga de `weights.safetensors`; no se documenta vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; el adaptador se disena para MLX con base cuantizada en 4 bits, lo que reduce el consumo respecto al modelo en precision completa.
+- GPU recomendadas: hardware Apple Silicon (serie M) por el uso de MLX; no se documentan requisitos para GPU NVIDIA.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente para el modelo base cuantizado; la cifra concreta no se especifica.
+- Opciones de despliegue: MLX-VLM (via `mlx_vlm.load` y `prepare_model_for_training`); variante GGUF para llama.cpp publicada en repositorio separado.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xiaomi-OCR-0-CORD-MLX-LoRA | Base 0.9B + LoRA r8 | No disponible | Extraccion de recibos CORD en MLX | No disponible (base Apache 2.0) | Hugging Face, 0 descargas |
-| Xiaomi-OCR-0 (base) | 0.9B | No disponible | VLM unificado para OCR y documentos | Apache 2.0 | Hugging Face y GitHub |
-| Donut (referencia CORD) | No disponible en la informacion | No disponible | Modelo OCR end-to-end sin OCR externo | No disponible en la informacion | No disponible en la informacion |
+| Xiaomi-OCR-0 + este adaptador | no disponible | no disponible | LoRA sobre OCR multimodal para CORD | Apache-2.0 | Hugging Face (MLX y GGUF) |
+| Xiaomi-OCR-0 (base) | no disponible | no disponible | OCR multimodal general | Apache-2.0 | Hugging Face |
+| Xiaomi-OCR-0-Mirage-MLX | no disponible | no disponible | Base cuantizada con cajas de texto, sin LoRA | Apache-2.0 | Hugging Face |
 
-La comparacion con alternativas especificas de extraccion de recibos no esta disponible en la informacion proporcionada; solo se confirma el modelo base y la referencia al dataset CORD v2.
+No se dispone de datos de benchmarks de modelos alternativos de la misma categoria en la informacion proporcionada, por lo que la comparacion se limita a variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- El adaptador no es autonomo: requiere el modelo base Xiaomi-OCR-0 y mlx-vlm, y no funciona como checkpoint Transformers ni como adaptador PEFT estandar.
-- El repositorio declara 0.0 GB de tamano y cero descargas; los pesos pueden no estar disponibles o no haberse subido correctamente en el momento de la consulta.
-- La licencia del adaptador no esta declarada, lo que impide confirmar condiciones de uso comercial; el modelo base es Apache 2.0 y el dataset CORD v2 es CC BY 4.0.
-- Riesgo de alucinacion: la model card advierte que pueden faltar campos JSON o inventarse.
-- La resolucion maxima de 640 pixeles puede hacer ilegible el texto pequeno, con perdida de precision en recibos densos.
-- El filtrado por longitud excluye ejemplos de mas de 1.536 tokens procesados, por lo que el adaptador no se ha entrenado con recibos largos.
-- Se desconoce el solapamiento entre el preentrenamiento del modelo base y CORD, lo que puede inflar las metricas.
-- Las evaluaciones cubren un subconjunto filtrado, no el benchmark oficial completo de CORD, y no demuestran mejora en OCR general.
-- No hay datos publicados sobre sesgos, idiomas soportados ni comportamiento fuera del dominio de recibos.
-- Para produccion se recomienda validacion humana de la salida JSON y pruebas propias de robustez antes de cualquier integracion.
+- El adaptador no es autonomo: requiere el modelo base Xiaomi-OCR-0 y MLX-VLM; no es un checkpoint Transformers independiente ni un adaptador en formato PEFT.
+- La evaluacion se realizo sobre un subconjunto redimensionado y filtrado por longitud, no sobre el benchmark oficial completo de CORD, por lo que los resultados no son directamente comparables con la literatura.
+- Se desconoce el solapamiento entre el preentrenamiento del modelo base y CORD, lo que puede inflar los resultados.
+- Los resultados no demuestran una mejora en OCR general, solo en la tarea especifica de extraccion de recibos.
+- El texto pequeno puede volverse ilegible con la resolucion maxima de 640 pixeles por lado.
+- Riesgo de campos JSON ausentes o alucinados; la tasa de JSON valido cae al 59% frente al 66% del modelo base.
+- No se documentan sesgos conocidos ni cobertura idiomatica; los idiomas soportados figuran como no disponibles.
+- La licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento CORD v2 estan bajo CC BY 4.0 y no se incluyen en el repositorio; cualquier redistribucion debe respetar esa atribucion.
+- El adaptador tiene un caracter experimental y un numero muy bajo de descargas (11) y likes (0), sin validacion externa.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/Lucasgitguy-co/Xiaomi-OCR-0-CORD-MLX-LoRA
-- Modelo base Xiaomi-OCR-0 en Hugging Face: https://huggingface.co/xiaomi-research/Xiaomi-OCR-0
-- Repositorio GitHub de Xiaomi-OCR-0: https://github.com/SeerRay-Lab/Xiaomi-OCR-0
+- Repositorio del adaptador: https://huggingface.co/Lucasgitguy-co/Xiaomi-OCR-0-CORD-MLX-LoRA
+- Modelo base: https://huggingface.co/xiaomi-research/Xiaomi-OCR-0
+- Variante GGUF del adaptador: https://huggingface.co/Lucasgitguy-co/Xiaomi-OCR-0-CORD-LoRA-GGUF
+- Variante Mirage MLX: https://huggingface.co/Lucasgitguy-co/Xiaomi-OCR-0-Mirage-MLX
+- Variante Mirage GGUF: https://huggingface.co/Lucasgitguy-co/Xiaomi-OCR-0-Mirage-GGUF
 - Dataset CORD v2: https://huggingface.co/datasets/naver-clova-ix/cord-v2
+- Coleccion OCR and document extraction: https://huggingface.co/collections/Lucasgitguy-co/ocr-and-document-extraction-6aef2dccec54b8ce4d273468
+- Herramienta de calibracion lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate

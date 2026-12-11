@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Morse-AI/Qwen4-35B-A3B-Uncensored-GGUF es una cuantizacion en formato GGUF de un modelo derivado del Qwen4-35B-A3B de Alibaba, publicada por el usuario Morse-AI. Se trata de una version "abliterated" o "uncensored": se han eliminado o atenuado los mecanismos de rechazo y alineacion del modelo original, de modo que responde a peticiones que el modelo base tenderia a declinar. El resultado conserva la arquitectura MoE (mixture of experts) del original, con un total de 55.518.065.792 parametros segun los safetensors del modelo base, y esta pensado para ejecucion local mediante llama.cpp y herramientas compatibles.
+Morse-AI/Qwen4-35B-A3B-Uncensored-GGUF es una cuantizacion en formato GGUF del modelo Qwen4-35B-A3B, publicada por el usuario Morse-AI. Se trata de una variante "abliterated" (tambien etiquetada como "uncensored") del modelo base de Qwen, en la que se han eliminado o atenuado los mecanismos de rechazo aprendidos durante el alineamiento, con el objetivo de facilitar tareas de red-teaming, investigacion sobre seguridad y generacion de contenido sin las restricciones habituales de los modelos alineados.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso tipico de derivado no oficial: el autor no es el desarrollador original ni mantiene relacion formal con Alibaba, y el modelo se distribuye bajo licencia Apache 2.0 heredada del base. Por otro, el acceso esta restringido (gated) en Hugging Face, lo que exige aceptar condiciones antes de descargar. El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales heredadas del modelo base, aunque la informacion disponible no detalla su alcance.
+El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros nominales (la etiqueta A3B indica aproximadamente 3.000 millones de parametros activos por token). Sin embargo, el dato de parametros reportado en safetensors para este repositorio es de 55.518.065.792, una cifra que no coincide con la nomenclatura del nombre y que conviene tratar con cautela. El pipeline declarado es image-text-to-text, lo que sugiere capacidades multimodales de entrada (imagen y texto), aunque la informacion disponible no detalla la arquitectura de vision.
 
-El modelo acumula 2.270 descargas y ningun "like" en el momento de la consulta, con creacion el 4 de diciembre de 2026 y ultima actualizacion el 7 de diciembre de 2026. El repositorio ocupa 59,4 GB, coherente con una publicacion GGUF de un modelo de este tamano en varias cuantizaciones.
+La relevancia de esta ficha radica en que ofrece una via de despliegue local en llama.cpp de un modelo MoE de gran tamano con capacidades declaradas de razonamiento, tool calling y uso agentico, pero con las advertencias propias de una variante sin alinear y de una publicacion de terceros no oficial. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) transformer, derivada de Qwen4-35B-A3B |
-| Parametros totales | 55.518.065.792 (segun safetensors del modelo base) |
-| Parametros activos | no disponible (el nombre sugiere 3B activos, sin confirmacion oficial) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer; pipeline image-text-to-text |
+| Parametros totales | 55.518.065.792 (dato safetensors del repo); nombre comercial 35B-A3B |
+| Parametros activos | Aproximadamente 3.000 millones (segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no detalladas en la informacion disponible) |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria gguf) |
+| Formato de pesos | GGUF (safetensors como base del modelo original) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no incluye detalles sobre el entrenamiento del modelo base Qwen4-35B-A3B ni sobre el proceso de "abliteration" aplicado por Morse-AI. Por la nomenclatura y el tag `moe`, se trata de un transformer con mezcla de expertos; el sufijo A3B sugiere del orden de 3.000 millones de parametros activos por token, aunque este dato no aparece confirmado en la informacion proporcionada. El total real de parametros reportado en safetensors es de 55.518.065.792, superior al que sugiere el nombre comercial, lo que conviene tener en cuenta al planificar el despliegue.
+El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts, en la que solo una fraccion de los parametros totales se activa por token (aproximadamente 3.000 millones segun la nomenclatura A3B). Esta publicacion concreta es una cuantizacion GGUF del modelo base, realizada por un tercero (Morse-AI), orientada a inferencia local con llama.cpp. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo original.
 
-El proceso de abliteration consiste habitualmente en identificar y neutralizar las direcciones de activacion asociadas al rechazo, sin reentrenamiento completo. La informacion disponible no documenta la metodologia concreta, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO adicional. Tampoco se detalla si el modelo conserva el modo de razonamiento (thinking) del base.
+La variante se presenta como "abliterated" y "uncensored", lo que implica una modificacion de los pesos orientada a suprimir las respuestas de rechazo. No se dispone de documentacion tecnica sobre el metodo exacto de abliteration aplicado, el grado de intervencion ni las posibles perdidas de capacidad asociadas. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, segun los tags `conversational` y `reasoning`.
-- Soporte declarado de tool calling y function calling (`tool-calling`, `function-calling`).
-- Orientado a flujos agenticos (`agentic`), con capacidad de razonamiento multi-paso segun los tags.
-- Pipeline image-text-to-text: se declara entrada de imagen y texto, aunque no se detalla la profundidad de las capacidades de vision.
-- Comportamiento "uncensored"/"abliterated": responde a peticiones que el modelo base rechazaria.
-- Uso en red-teaming y evaluacion de seguridad, segun el tag `red-teaming`.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y modos de pensamiento (la model card menciona etiquetas think, sin detallar su funcionamiento).
+- Generacion y asistencia en codigo.
+- Tool calling y function calling.
+- Uso agentico y razonamiento multi-paso.
+- Entrada multimodal image-text-to-text (segun el pipeline declarado).
+- Comportamiento sin censura orientado a red-teaming y generacion sin restricciones de rechazo.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Compatibilidad con endpoints (`endpoints_compatible`) y ejecucion local via llama.cpp.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de seguridad: el modelo sirve como contraparte para probar filtros y clasificadores de moderacion, ya que su naturaleza abliterated permite generar respuestas que un modelo alineado bloquearia, facilitando la construccion de conjuntos de prueba adversarios.
-- Investigacion sobre alineacion y abliteration: permite estudiar empiricamente que capacidades se degradan y cuales se preservan al eliminar los mecanismos de rechazo, comparando respuestas contra el Qwen4-35B-A3B original.
-- Despliegue local en estaciones de trabajo: al estar en GGUF, se puede ejecutar con llama.cpp u Ollama en hardware de gama alta, sin depender de APIs externas, lo que resulta util para entornos con requisitos de privacidad.
-- Generacion de codigo y automatizacion de tareas: los tags de tool calling y agentic sugieren su uso en pipelines que requieren invocar funciones externas, aunque la ausencia de benchmarks publicados obliga a validar el rendimiento antes de produccion.
-- Prototipado de asistentes conversacionales sin restricciones tematicas: util en entornos de escritura creativa o simulacion donde el equipo necesita explorar respuestas sin los sesgos de rechazo del modelo base.
-- Experimentacion multimodal: el pipeline image-text-to-text permite probar flujos de descripcion de imagenes o VQA en local, siempre que se verifique la calidad real de la componente visual, no documentada.
+- Red-teaming y evaluacion de seguridad: el modelo permite generar respuestas que un modelo alineado rechazaria, lo que resulta util para construir conjuntos de pruebas adversarios y auditar filtros de moderacion en pipelines propios.
+- Investigacion sobre alineamiento y abliteration: comparar las respuestas de esta variante con las del Qwen4-35B-A3B original permite estudiar que capacidades se degradan al eliminar los mecanismos de rechazo.
+- Despliegue local en estaciones de trabajo: al distribuirse en GGUF, puede ejecutarse con llama.cpp en equipos sin GPU de datacenter, lo que facilita prototipado offline y entornos con requisitos de privacidad.
+- Generacion de codigo en entornos controlados: el soporte declarado de tool calling y function calling permite integrarlo en asistentes de desarrollo y pipelines internos de CI/CD, siempre con revision humana.
+- Agentes multi-paso: las capacidades agenticas declaradas permiten construir flujos que encadenan llamadas a herramientas y razonamiento intermedio para tareas de automatizacion.
+- Experimentacion multimodal: el pipeline image-text-to-text sugiere uso en tareas que combinan imagen y texto, como descripcion o analisis de capturas en entornos de investigacion.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido editorial donde los filtros de rechazo del modelo alineado resultan un obstaculo.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 55.518 millones de parametros, una cuantizacion Q4_K_M ronda los 30-35 GB; Q5_K_M en torno a 38-40 GB; Q8_0 cerca de 58-60 GB. Las cifras exactas dependen de las variantes incluidas en el repo, no detalladas.
-- GPU recomendadas: A100 80 GB o H100 para cuantizaciones altas y contexto largo; RTX 4090 (24 GB) solo admite cuantizaciones bajas con offloading parcial a RAM.
-- Cabe en GPU de consumo: parcialmente. Una RTX 4090 o RTX 3090 puede ejecutar cuantizaciones Q2/Q3 con descarga de capas a memoria del sistema, a costa de latencia.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF. vLLM y TGI no son la via natural para GGUF, aunque existen soportes parciales.
-- Latencia y throughput: no disponibles. Al ser MoE con pocos parametros activos por token, el throughput por token puede ser superior al de un denso del mismo tamano total, pero la memoria requerida sigue siendo la del total.
+- VRAM estimada: no disponible con precision; el repo ocupa 59,4 GB, por lo que las cuantizaciones de mayor calidad requeriran del orden de decenas de GB de memoria o RAM.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cabria esperar A100/H100 para las variantes de mayor precision.
+- GPU de consumo: no confirmado; las cuantizaciones mas agresivas podrian caber en GPUs de 24 GB (RTX 4090), pero no hay datos que lo verifiquen.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF); compatibilidad con Ollama u otros runners no confirmada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Morse-AI/Qwen4-35B-A3B-Uncensored-GGUF | 55.518.065.792 | no disponible | Apache 2.0 | GGUF | Derivado abliterated, acceso gated |
-| Qwen/Qwen4-35B-A3B (base) | 55.518.065.792 | no disponible | Apache 2.0 | safetensors y otros | Modelo original alineado |
-| Alternativas abliterated de la familia Qwen | no disponible | no disponible | Apache 2.0 | GGUF, safetensors | No verificadas en la informacion disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Morse-AI/Qwen4-35B-A3B-Uncensored-GGUF | 55.518.065.792 (repo); 35B-A3B nominal | no disponible | Apache 2.0 | GGUF, gated |
+| Qwen/Qwen4-35B-A3B (base) | 35B-A3B nominal | no disponible | Apache 2.0 | safetensors, Hugging Face |
+| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | variable | variable |
+
+No se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration puede degradar la coherencia, la utilidad general y la capacidad de seguir instrucciones complejas; no hay evaluaciones publicadas que cuantifiquen esa perdida.
-- Riesgo elevado de generar contenido danino, sesgado o inexacto: el modelo no incorpora los filtros del base, por lo que no es apto para aplicaciones de cara al publico sin moderacion adicional.
-- Riesgo de alucinacion no evaluado; la ausencia de benchmarks impide estimar su fiabilidad en tareas factuales.
-- Idiomas soportados y longitud de contexto no documentados: no se puede garantizar el comportamiento multilingue ni el manejo de contextos largos.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar, lo que anade friccion a pipelines automatizados.
-- El autor es un tercero no oficial; no hay garantia de mantenimiento, soporte ni trazabilidad del proceso de cuantizacion.
-- La licencia Apache 2.0 permite uso comercial, pero el uso de un modelo abliterated en produccion puede entrar en conflicto con politicas de plataforma, terminos de servicio de proveedores cloud o normativa sectorial.
-- El repositorio de 59,4 GB requiere espacio en disco y ancho de banda considerables; conviene verificar que variantes GGUF incluye antes de descargar.
+- Modelo sin alinear: la abliteration puede degradar capacidades de razonamiento, coherencia y seguimiento de instrucciones respecto al modelo base.
+- Riesgo elevado de contenido danino: al eliminar los rechazos, puede generar contenido ilegal, ofensivo o peligroso; no debe exponerse a usuarios finales sin moderacion.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Idiomas y contexto: sin datos publicados; no se puede garantizar comportamiento multilingue ni ventanas largas.
+- Publicacion de terceros: no es una release oficial de Qwen; la cuantizacion y la modificacion no estan auditadas.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su uso automatizado.
+- Licencia Apache 2.0: permite uso comercial segun los terminos de la licencia, pero el usuario asume la responsabilidad del contenido generado y de las implicaciones legales de un modelo sin censura.
+- Discrepancia de parametros: el dato safetensors (55.518.065.792) no coincide con la nomenclatura 35B-A3B; conviene verificar el modelo antes de planificar recursos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Morse-AI/Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado en la informacion disponible papers, blogs, repositorios ni demos adicionales.
+- llama.cpp: https://github.com/ggerganov/llama.cpp
+- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales especificos de esta publicacion.

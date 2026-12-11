@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Steppe-H3-Video es un modelo generativo de escalado de latentes (latent upscaler) desarrollado por TensorForger, disenado especificamente para operar sobre los latentes del VAE de video de MiniMax-H3. No es un modelo de generacion de video autonomo, sino un adaptador que amplia resolucion y tasa de fotogramas directamente en el espacio latente, evitando una segunda pasada de muestreo del modelo base y sin necesidad de prompt. Con 259,9 millones de parametros, es un modelo auxiliar ligero que se integra en flujos de trabajo de ComfyUI mediante el plugin ComfyUI-Steppe.
+Steppe-H3-Video es un upscaler generativo de latentes diseñado específicamente para el VAE de vídeo de MiniMax-H3. Lo desarrolla TensorForger y se distribuye como un adaptador (no como un modelo base) que opera directamente sobre los latentes del VAE, de modo que el latente ampliado se decodifica con el VAE original sin necesidad de un segundo muestreo del modelo de vídeo ni de un prompt. Resuelve el coste computacional de regenerar vídeo a mayor resolución o tasa de fotogramas: en lugar de volver a muestrear el modelo base, un modelo pequeño de 259,9 M de parámetros realiza la ampliación en cuatro pasos.
 
-El modelo aborda un problema practico de los pipelines de generacion de video: elevar la resolucion o la tasa de fotogramas de una generacion ya realizada resulta costoso si se vuelve a muestrear el modelo base. Steppe resuelve esto operando sobre los latentes del VAE de H3, duplicando resolucion (de 384x544 a 768x1088 en una pasada, o 1536x2176 encadenando dos) y duplicando la tasa de fotogramas mediante interpolacion latente temporal, en tan solo cuatro pasos con el modelo destilado.
+Técnicamente combina flow matching con destilación y acondicionamiento de características de alta frecuencia (HFF) para controlar el nivel de nitidez. Ofrece ampliación espacial 2× (de 384 × 544 a 768 × 1088, encadenable a 1536 × 2176) e interpolación temporal 2× (de 22 a 39 fotogramas, o de 39 a 73), de forma conjunta o independiente. Está pensado para integrarse en flujos de ComfyUI mediante el nodo ComfyUI-Steppe 1.4.0 o superior.
 
-Su relevancia radica en la eficiencia: un escalado conjunto de 22 fotogramas a 256x256 hasta 39 fotogramas a 512x512 tarda 138 ms en una RTX 5090 antes del decodificado del VAE. Se distribuye bajo la licencia comunitaria de MiniMax-H3 y esta pensado para el ecosistema ComfyUI, con dos variantes de pesos (destilada de 4 pasos y base de 30 pasos).
+Es relevante ahora porque permite a los usuarios de MiniMax-H3 aumentar resolución y fluidez de sus generaciones con una latencia muy baja (138 ms en una RTX 5090 para una ampliación conjunta, antes del decodificado del VAE) y sin reentrenar ni volver a muestrear el modelo base de vídeo, que es mucho más costoso.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo generativo de escalado de latentes basado en flow matching con destilacion (opera sobre latentes del VAE de video de MiniMax-H3) |
-| Parametros totales | 259,9M (variante 4step) / 259,5M (variante base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa ventanas temporales de fotogramas; minimo 22 fotogramas de entrada para escalado temporal) |
-| Tipos de cuantizacion | Pesos en bfloat16 con estadisticas residuales en float32; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (modelo de video, no linguistico) |
+| Arquitectura | Modelo generativo de latentes basado en flow matching con destilación; opera sobre latentes del VAE de vídeo de MiniMax-H3 (24 canales, compresión espacial 16×) |
+| Parámetros totales | 259,9 M (versión 4step); 259,5 M (versión base) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de ampliación de latentes, no de texto) |
+| Tipos de cuantización | Pesos en bfloat16; estadísticas residuales en float32; no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible (modelo de vídeo, no lingüístico) |
 | Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (bfloat16) con configuración en metadatos |
 
 ## Arquitectura y entrenamiento
 
-Steppe es un modelo de flow matching destilado que opera directamente sobre los latentes del VAE de video de MiniMax-H3, que emplea 24 canales y una compresion espacial de 16x. La innovacion principal es que el latente escalado se decodifica directamente con el VAE, sin prompt ni segunda pasada de muestreo del modelo base de video. Incorpora condicionamiento de caracteristicas de alta frecuencia (HFF) que permite controlar el nivel de detalle fino y nitidez mediante un parametro de 0 a 1.
+Steppe-H3-Video es un upscaler generativo que trabaja directamente sobre los latentes del VAE de vídeo de MiniMax-H3, no sobre píxeles. Emplea flow matching con un esquema de muestreo Euler (cuatro pasos uniformes con shift 1 en la versión destilada; 30 pasos con shift 2 en la versión base) y una escala de ruido inicial de 1. La innovación principal es el acondicionamiento de características de alta frecuencia (HFF), un parámetro entre 0 y 1 que fija la cantidad objetivo de detalle fino y nitidez; el valor por defecto -1 selecciona HFF nulo, como en el benchmark.
 
-Se distribuyen dos variantes: una destilada de 4 pasos (por defecto, la mas rapida, con pasos Euler uniformes y shift 1) y una base de 30 pasos (mejor FID de parches y FVD, con sampler y classifier-free guidance ajustables sobre HFF). El modelo base usa 30 pasos Euler con shift 2 y permite guidance superior a 1 a costa de dos pasadas por paso. Ambas variantes usan escala de ruido inicial 1. No se detalla en la informacion disponible el volumen de datos de entrenamiento ni la composicion del dataset.
+La versión destilada (259,9 M, 4 pasos) es la más rápida en los ajustes recomendados y acepta la guía como entrada sin pase adicional. La versión base (259,5 M, hasta 200 pasos, 30 por defecto) obtiene el mejor Patch FID y FVD y permite ajustar el sampler y usar classifier-free guidance sobre HFF, a coste de dos pases por paso cuando la guía supera 1. Ambas versiones incorporan estadísticas residuales en float32 y la configuración del modelo en los metadatos. No se detalla en la información disponible el volumen ni la composición del dataset de entrenamiento.
 
 ## Capacidades
 
-- Escalado de resolucion 2x de video en una sola pasada (de 384x544 a 768x1088); encadenando dos pasadas alcanza 1536x2176 (4x).
-- Duplicacion de la tasa de fotogramas mediante interpolacion latente temporal, de forma independiente o combinada con el escalado espacial.
-- Escalado conjunto espacial y temporal (spatio-temporal) sobre los latentes del VAE de H3.
-- Control de nitidez y detalle fino mediante condicionamiento de caracteristicas de alta frecuencia (HFF), con valor ajustable de 0 a 1.
-- Inferencia rapida: cuatro pasos con el modelo destilado.
-- Soporte de tiling espacial para entornos con poca VRAM (modos auto, tiled y full).
-- Integracion nativa con ComfyUI mediante el plugin ComfyUI-Steppe (version 1.4.0 o superior).
-- Procesamiento por grupos de 17 fotogramas de pixel (22 fotogramas de entrada pasan a 39; 39 pasan a 73).
-- No soporta tool calling, agentes ni capacidades linguisticas (es un modelo de video).
+- Ampliación espacial 2× de latentes de vídeo: una pasada lleva 384 × 544 a 768 × 1088; dos pasadas encadenadas alcanzan 1536 × 2176.
+- Interpolación temporal 2× mediante interpolación de latentes: de 22 a 39 fotogramas y de 39 a 73; en el flujo de ejemplo, de 124 a 243 fotogramas.
+- Ampliación conjunta espacial y temporal en una sola pasada (por ejemplo, de 22 fotogramas a 256 × 256 hasta 39 fotogramas a 512 × 512).
+- Control de nitidez y detalle fino mediante el parámetro HFF (0 a 1).
+- Inferencia en cuatro pasos con el modelo destilado por defecto.
+- Gestión de VRAM mediante tiling espacial (modos auto, tiled y full), donde cada tesela espacial ve todos los fotogramas de su ventana temporal.
+- Integración nativa con ComfyUI a través del nodo ComfyUI-Steppe (versión 1.4.0 o superior) y del nodo Load Steppe Upscaler.
+- No soporta tool calling, agentes ni razonamiento multi-step: es un modelo de ampliación de vídeo, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Postproduccion de video generado con MiniMax-H3: tomar una generacion a 384x544 y elevarla a 768x1088 en una sola pasada dentro del mismo flujo de ComfyUI, sin volver a muestrear el modelo base y sin prompt adicional.
-- Interpolacion de fotogramas para aumentar la fluidez: duplicar la tasa de fotogramas (por ejemplo de 16 a 32 fps) mediante interpolacion latente temporal, util para contenido de motion graphics o animacion.
-- Escalado de alta resolucion para entrega final: encadenar dos pasadas espaciales para alcanzar 1536x2176, adecuado para piezas que requieren resolucion de exhibicion o masterizacion.
-- Prototipado rapido en pipelines creativos: al requerir solo cuatro pasos y 138 ms por clip en una RTX 5090, permite iterar sobre resolucion y fluidez sin penalizar el ciclo de generacion.
-- Restauracion y mejora de clips de baja resolucion generados previamente: aplicar Steppe sobre latentes existentes para recuperar detalle fino controlando la nitidez con HFF.
-- Despliegue en estaciones de trabajo con VRAM limitada: el modo de tiling espacial (auto o tiled) permite procesar videos largos manteniendo cada mosaico espacial con todas sus ventanas temporales en GPU.
-- Automatizacion de flujos video-to-video en ComfyUI: integrar el nodo Steppe Upscale Latent entre el sampler H3 y el decodificado del VAE para produccion por lotes.
+- Post-producción de vídeo generado con MiniMax-H3: tomar una generación a 384 × 544 y 16 fps y llevarla a 768 × 1088 y 32 fps en una sola pasada, sin volver a muestrear el modelo base ni redactar un nuevo prompt.
+- Restauración de resolución para entregables: encadenar dos pasadas espaciales para obtener 1536 × 2176 a partir de la misma generación, útil cuando se necesita material de mayor tamaño para pantalla o impresión.
+- Suavizado de movimiento en clips cortos: activar la interpolación temporal 2× para duplicar la tasa de fotogramas de clips de al menos 22 fotogramas, mejorando la fluidez sin regenerar el vídeo.
+- Iteración rápida en ComfyUI: usar el modelo destilado de cuatro pasos dentro del flujo `H3 sampler → Separate AV Latent (video) → Steppe Upscale Latent → VAE Decode` para prototipar variaciones de resolución con latencias de milisegundos en GPU de gama alta.
+- Procesado por lotes en pipelines de vídeo: al ser un modelo pequeño (259,9 M) y con tiling configurable, permite ampliar lotes de clips en GPUs de consumo ajustando el modo de teselado para limitar el pico de VRAM.
+- Control fino de nitidez en proyectos creativos: ajustar HFF (por ejemplo, 0.95 en el flujo de ejemplo) para fijar el nivel de detalle fino según el estilo deseado, usando la versión base cuando se requiere la mejor calidad de FID/FVD.
+- Ampliación de audio y vídeo por separado: el flujo de ejemplo enruta el audio original alrededor del upscaler, de modo que se puede ampliar solo la pista de vídeo y conservar el audio intacto.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks se realizaron sobre 1.000 clips retenidos de vk-50k. Steppe y trilinear reciben 22 fotogramas a 256x256 y 12 fps; LBH-123-AI y bilinear reciben los 39 fotogramas a 256x256 y 24 fps. Todos los metodos apuntan a 39 fotogramas a 512x512 y 24 fps. La latencia es p95 por clip en una RTX 5090, excluyendo el VAE. La tabla de resultados completa (Patch FID, FVD, FVD de alto movimiento, latencia p95 y VRAM pico) se presenta graficamente en la model card; los valores numericos de las columnas FVD, FVD de alto movimiento, latencia y VRAM no estan disponibles en el texto proporcionado.
+El autor publica un benchmark sobre 1.000 clips reservados de 50k. Steppe y trilinear reciben 22 fotogramas a 256 × 256 y 12 fps; LBH-123-AI y bilinear reciben los 39 fotogramas a 256 × 256 y 24 fps. Todos los métodos apuntan a 39 fotogramas a 512 × 512 y 24 fps. Patch FID usa teselas nativas de 256 px. La latencia es p95 para un clip en una RTX 5090 y excluye el VAE.
 
-| Solucion | Fotogramas de entrada | Patch FID (menor es mejor) | FVD (menor es mejor) | FVD alto movimiento (menor es mejor) | Latencia p95 | VRAM pico |
+| Solución | Fotogramas de entrada | Patch FID ↓ | FVD ↓ | FVD en alto movimiento ↓ | Latencia p95 | VRAM pico |
 |---|---|---|---|---|---|---|
-| Steppe (destilado) | 22 a 256x256, 12 fps | No disponible en el texto | No disponible | No disponible | 138 ms (escalado conjunto 22 a 39 fotogramas, 256 a 512) | No disponible |
-| LBH-123-AI | 39 a 256x256, 24 fps | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Trilinear | 22 a 256x256, 12 fps | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Bilinear | 39 a 256x256, 24 fps | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Steppe | 22 a 256 × 256, 12 fps | No disponible en el texto | No disponible en el texto | No disponible en el texto | No disponible en el texto | No disponible en el texto |
+| Trilinear | 22 a 256 × 256, 12 fps | No disponible en el texto | No disponible en el texto | No disponible en el texto | No disponible en el texto | No disponible en el texto |
+| LBH-123-AI | 39 a 256 × 256, 24 fps | No disponible en el texto | No disponible en el texto | No disponible en el texto | No disponible en el texto | No disponible en el texto |
+| Bilinear | 39 a 256 × 256, 24 fps | No disponible en el texto | No disponible en el texto | No disponible en el texto | No disponible en el texto | No disponible en el texto |
+
+Los valores numéricos de la tabla de benchmark no están incluidos en el texto de la model card proporcionado; solo se referencia la imagen `assets/h3_video_benchmark.png`. El dato de latencia disponible en el texto es que una ampliación conjunta de 22 fotogramas a 256 × 256 hasta 39 fotogramas a 512 × 512 tarda 138 ms en una RTX 5090, antes del decodificado del VAE.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se publica un valor concreto de VRAM pico en el texto disponible; el modelo pesa 1,2 GB en el repositorio y usa pesos bfloat16, por lo que el peso en memoria es reducido. El consumo real depende del tamano del latente y del modo de tiling.
-- GPU recomendadas: RTX 5090 como referencia de rendimiento (138 ms por clip en el escalado conjunto de 22 a 39 fotogramas de 256 a 512). Al ser un modelo de 259M de parametros, cabe en practicamente cualquier GPU consumer moderna.
-- Cabe en GPU consumer: si, dado el reducido tamano del modelo; el factor limitante es el tamano del latente de video, no los pesos.
-- Opciones de despliegue: ComfyUI mediante ComfyUI-Steppe 1.4.0 o superior (instalable desde ComfyUI-Manager o con `comfy node install steppe`). Los pesos se colocan en `ComfyUI/models/latent_upscale_models/`.
-- Control de memoria: el parametro `h3_tiling` permite forzar tiling espacial (tiled) o mantener toda la rejilla en GPU (full); el modo auto se recomienda para poca VRAM.
-- Latencia: 138 ms por clip en RTX 5090 para el escalado conjunto de referencia, antes del decodificado del VAE. El throughput no se documenta.
+- VRAM estimada para inferencia: no disponible de forma explícita; el benchmark excluye el VAE y el pico de VRAM no se detalla en el texto. El modelo tiene 259,9 M de parámetros en bfloat16 (unos 0,5 GB de pesos), por lo que el consumo dominante proviene de los latentes y del VAE de MiniMax-H3.
+- GPU recomendadas: RTX 5090 como referencia de latencia en el benchmark (138 ms para la ampliación conjunta). No se documentan otras GPU en la información disponible.
+- ¿Cabe en GPU de consumo? Sí, por tamaño del modelo; el factor limitante es la memoria para latentes y VAE. El modo de tiling (auto, tiled, full) permite ajustar el uso de VRAM.
+- Opciones de despliegue: ComfyUI con el nodo ComfyUI-Steppe 1.4.0 o superior; los pesos se colocan en `ComfyUI/models/latent_upscale_models/`. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un upscaler de latentes de vídeo).
+- Latencia y throughput: 138 ms por clip en RTX 5090 para la ampliación conjunta de 22 fotogramas a 256 × 256 hasta 39 fotogramas a 512 × 512, antes del decodificado del VAE, con el modelo destilado de cuatro pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Resolucion / funcion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tipo | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Steppe-H3-Video | 259,9M / 259,5M | Latent upscaler para VAE de H3 | 2x resolucion, 2x fps, 4 pasos (destilado) | minimax-h3-community-license-agreement | Hugging Face + ComfyUI |
-| LBH-123-AI | No disponible | Escalador de video (comparado en benchmark) | Escalado a 39 fotogramas 512x512 | No disponible | No disponible |
-| Trilinear (baseline) | No aplica | Interpolacion clasica | Escalado por interpolacion | No aplica | Estandar |
-| Bilinear (baseline) | No aplica | Interpolacion clasica | Escalado por interpolacion | No aplica | Estandar |
+| Steppe-H3-Video | 259,9 M (4step) / 259,5 M (base) | Upscaler generativo de latentes para VAE de MiniMax-H3 | 22 a 39 fotogramas; 256 × 256 a 512 × 512 (hasta 1536 × 2176 encadenado) | minimax-h3-community-license-agreement | Hugging Face, ComfyUI-Steppe |
+| LBH-123-AI | No disponible | Baseline de ampliación comparado en el benchmark | 39 fotogramas a 256 × 256, 24 fps | No disponible | No disponible |
+| Trilinear | No disponible | Baseline de interpolación comparado en el benchmark | 22 fotogramas a 256 × 256, 12 fps | No disponible | No disponible |
+| Bilinear | No disponible | Baseline de interpolación comparado en el benchmark | 39 fotogramas a 256 × 256, 24 fps | No disponible | No disponible |
 
-No se dispone de datos de parametros, contexto ni rendimiento detallado de LBH-123-AI mas alla de su inclusion en el benchmark. Los baselines trilinear y bilinear son metodos de interpolacion clasicos, no modelos generativos.
+No se dispone de parámetros, licencia ni disponibilidad de los baselines más allá de su inclusión en el benchmark del autor.
 
 ## Limitaciones y advertencias
 
-- Solo es compatible con el VAE de video de MiniMax-H3 (24 canales, compresion 16x). No funciona con el VAE de imagen de MiniMax-H3-Image ni con los VAE de Wan, FLUX.2 u otros modelos de video; cada espacio latente requiere su propio upscaler entrenado.
-- El escalado temporal requiere un minimo de 22 fotogramas de entrada; por debajo de ese umbral no puede aplicarse la interpolacion temporal.
-- La licencia es la minimax-h3-community-license-agreement, con posibles restricciones para uso comercial; debe revisarse el texto completo antes de desplegar en produccion.
-- No se documentan sesgos conocidos ni tasas de alucinacion, al no ser un modelo linguistico; el riesgo se traslada a artefactos visuales en el escalado (detalle inventado, incoherencias temporales), mitigables con el control HFF.
-- El modelo base con guidance superior a 1 duplica el coste por paso (dos pasadas por paso).
-- No se publican valores numericos completos de FVD, VRAM pico ni throughput en la informacion disponible.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
-- Es un adaptador dependiente del ecosistema ComfyUI; fuera de ese entorno requiere integracion manual del pipeline de latentes.
+- Solo es compatible con el VAE de vídeo de MiniMax-H3 (24 canales, compresión espacial 16×). No funciona con MiniMax-H3-Image ni con VAEs de Wan, FLUX.2 u otros modelos de vídeo, que requieren un upscaler entrenado para su espacio latente.
+- La interpolación temporal requiere al menos 22 fotogramas de entrada; H3 procesa grupos de 17 fotogramas en píxeles.
+- La versión base con guía superior a 1 realiza dos pases por paso (compara HFF positivo y negativo), lo que duplica el coste.
+- El modelo no genera contenido nuevo ni acepta prompts: amplía latentes existentes, por lo que hereda los artefactos y sesgos del vídeo de entrada generado por MiniMax-H3.
+- La licencia es la minimax-h3-community-license-agreement, no una licencia de código abierto estándar; conviene revisar sus términos antes de uso comercial.
+- El benchmark publicado por el autor excluye el VAE y usa una única GPU (RTX 5090); los números de latencia y VRAM pueden no trasladarse a otro hardware.
+- No se documentan sesgos específicos del modelo ni tasas de alucinación (no aplica en el sentido lingüístico, pero sí la posible amplificación de artefactos del vídeo fuente).
+- Los valores numéricos del benchmark no están incluidos en el texto de la model card; solo se referencia la imagen, por lo que no se pueden verificar en esta ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TensorForger/Steppe-H3-Video
-- Repositorio ComfyUI-Steppe: https://github.com/TensorForger/ComfyUI-Steppe
+- Modelo en Hugging Face: https://huggingface.co/TensorForger/Steppe-H3-Video
+- Nodos ComfyUI-Steppe: https://github.com/TensorForger/ComfyUI-Steppe
 - Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Video comparativo: https://huggingface.co/TensorForger/Steppe-H3-Video/resolve/main/assets/steppe_h3_video_comparison.mp4
-- Configuracion: https://huggingface.co/TensorForger/Steppe-H3-Video/blob/main/config.json
-- Flujo de trabajo de ejemplo: example_workflows/h3_video_steppe_upscale_spatiotemporal.json (en el repositorio)
+- Licencia MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Configuración del modelo: https://huggingface.co/TensorForger/Steppe-H3-Video/blob/main/config.json
+- Flujo de ejemplo ComfyUI: https://huggingface.co/TensorForger/Steppe-H3-Video/blob/main/example_workflows/h3_video_steppe_upscale_spatiotemporal.json
+- Vídeo comparativo: https://huggingface.co/TensorForger/Steppe-H3-Video/resolve/main/assets/steppe_h3_video_comparison.mp4
+- Imagen del benchmark: https://huggingface.co/TensorForger/Steppe-H3-Video/blob/main/assets/h3_video_benchmark.png

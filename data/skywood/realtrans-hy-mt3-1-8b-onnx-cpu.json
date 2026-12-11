@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "skywood/realtrans-hy-mt3-1.8b-onnx-cpu",
+  "slug": "skywood-realtrans-hy-mt3-1-8b-onnx-cpu",
+  "author": "skywood",
+  "url": "https://huggingface.co/skywood/realtrans-hy-mt3-1.8b-onnx-cpu",
+  "created_at": "2026-12-11T02:26:08.000Z",
+  "updated_at": "2026-12-11T02:26:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "onnxruntime-genai",
+  "languages": [],
+  "tags": [
+    "onnxruntime-genai",
+    "onnx",
+    "int4",
+    "translation",
+    "realtrans",
+    "base_model:tencent/Hy-MT3-1.8B",
+    "base_model:quantized:tencent/Hy-MT3-1.8B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1254476852,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "tencent/Hy-MT3-1.8B",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Skywood | Expert du parquet à Lyon et Rhône",
+      "url": "https://skywood.fr/",
+      "snippet": "SkyWood – Espace G2C -Business Center – 63, rue André Bollier – 69007 Lyon – Mail: skywood@bbox.fr – Tél: 09 81 34 73 49 …"
+    },
+    {
+      "title": "SKYWOODS - Luxury Transportation Veneers",
+      "url": "http://www.skywoods.fr/",
+      "snippet": "About SKY WOODS SKY WOODS was created in 2004. Before 2004, the creator of the company Philippe SEIDENBINDER had …"
+    },
+    {
+      "title": "Contact | Skywood",
+      "url": "https://skywood.fr/contact/",
+      "snippet": "SkyWood – Espace G2C -Business Center – 63, rue André Bollier – 69007 Lyon – Mail: skywood@bbox.fr – Tél: 09 81 34 73 49 …"
+    },
+    {
+      "title": "Société SKYWOOD (505261586) : Chiffre d'affaires, statuts ... - Pappers",
+      "url": "https://www.pappers.fr/entreprise/skywood-505261586",
+      "snippet": "Oct 9, 2026 · SKYWOOD à LYON (69007) : Bilans, statuts, chiffre d'affaires, dirigeants, actionnaires, levées de fonds, annonces …"
+    },
+    {
+      "title": "Skywoods — Diving, Outdoor & Tactical Lighting",
+      "url": "https://sky-woods.com/en",
+      "snippet": "When Visibility Matters Choose Skywoods Unmatched lighting technology for diving, outdoor adventuresand tactical operations …"
+    }
+  ]
+}

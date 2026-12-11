@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "coreai-models/models/qwen3/README.md at main - GitHub",
-      "url": "https://github.com/apple/coreai-models/blob/main/models/qwen3/README.md",
-      "snippet": "Model export recipes, Python primitives, and Swift runtime utilities for on-device AI - apple/coreai-models"
-    },
-    {
-      "title": "coreai-models/models/qwen3/README.md at main · docvarma ... - GitHub",
-      "url": "https://github.com/docvarma/coreai-models/blob/main/models/qwen3/README.md",
-      "snippet": "Unofficial apple/coreai-models compatibility repository with Qwen3.6 extra-state runtime support. - docvarma/coreai-models"
-    },
-    {
-      "title": "mlboydaisuke/qwen3-0.6b-CoreAI-official · Hugging Face",
-      "url": "https://huggingface.co/mlboydaisuke/qwen3-0.6b-CoreAI-official",
-      "snippet": "Qwen3-0.6B — official Apple Core AI exports Pre-converted .aimodelbundles from Apple&#x27;s official coreai-modelsexport recipe — unmodified, with the exact environment, hashes, and measured performance published."
-    },
-    {
-      "title": "Qwen3-0.6B - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/models/qwen3_0_6b",
-      "snippet": "Qwen3-0.6B State‑of‑the‑art large language model useful on a variety of language understanding and generation tasks. The Qwen3‑0.6B is a state‑of‑the‑art multilingual language model with 0.6 billion parameters, excelling in language understanding, generation, coding, and mathematics."
-    },
-    {
-      "title": "Qwen3-0.6B - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/compute/models/qwen3_0_6b",
-      "snippet": "The Qwen3‑0.6B is a state‑of‑the‑art multilingual language model with 0.6 billion parameters, excelling in language understanding, generation, coding, and mathematics."
-    }
-  ]
+  "sources": []
 }

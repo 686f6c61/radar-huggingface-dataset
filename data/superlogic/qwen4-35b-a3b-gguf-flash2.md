@@ -2,96 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GGUF-Flash2 es un paquete de pesos reempaquetados y un motor de inferencia asociado, publicado por el usuario SuperLogic, que toma como base el modelo Qwen4-35B-A3B de Alibaba (arquitectura MoE, 35B parámetros totales y 3B activos segun la nomenclatura del nombre) y lo adapta para ejecutarse en hardware de consumo muy limitado. Concretamente, el autor afirma haber logrado 91,5 tok/s de decodificacion y mas de 1.300 tok/s de prefill en una RTX 4060 Laptop con 8 GB de VRAM y 32 GB de RAM, manteniendo un contexto de 128K con cache K/V en fp16.
+Qwen4-35B-A3B-GGUF-Flash2 es un reempaquetado del modelo Qwen4-35B-A3B de Alibaba Qwen, publicado por el usuario SuperLogic en Hugging Face. No se trata de un modelo nuevo ni de una cuantización original: los pesos proceden de la cuantización GSQ-RCO IQ3_XXS de ISTA-DASLab, y este repositorio los reorganiza en un formato propietario ("trunk-40") para un motor de inferencia específico llamado Strata/Flash2, además de añadir una cabeza de borrador DFlash2 para decodificación especulativa. Su relevancia radica en que promete ejecutar un modelo MoE de 35.000 millones de parámetros con 3.000 millones activos en una GPU de 8 GB de VRAM, algo que los runtimes convencionales no consiguen.
 
-El repositorio no contiene una cuantizacion nueva: los pesos proceden de la cuantizacion GSQ-RCO IQ3_XXS de ISTA-DASLab, reempaquetada en un layout "trunk-40" que el motor Flash2 (fork de Strata) carga directamente. Se anaden un cabezal de borrador DFlash2 para decodificacion especulativa en dos niveles, un perfil de enrutamiento de expertos por capa y un proyector de vision opcional en BF16. El interes practico esta en la ingenieria del motor (cache de expertos por capa, K/V residente en RAM fijada, umbral de confianza del borrador) mas que en el modelo en si.
+El modelo base es un transformer de mezcla de expertos (MoE) con 35.037.607.040 parámetros totales y 3.000 millones activos por token (según la nomenclatura A3B), con soporte declarado para inglés y chino. Este repositorio ofrece dos vías de uso: los ficheros GGUF estándar, compatibles con llama.cpp, y los ficheros propietarios del motor Strata/Flash2, que es donde se obtienen las cifras de rendimiento publicadas.
 
-Es relevante ahora porque demuestra que un MoE de 35B puede servirse en una GPU consumer de 8 GB con velocidades interactivas, algo que hasta hace poco requeria hardware de datacenter. No obstante, conviene tratar las cifras como mediciones del autor en un unico equipo, no como resultados reproducidos de forma independiente.
+La propuesta del autor es fundamentalmente de ingeniería de inferencia: decodificación especulativa en dos niveles, caché de expertos por capa, cuerpo K/V en RAM fijada y un umbral de confianza de borrador calibrado. El resultado medido es de aproximadamente 91,5 tok/s en 8 GB de VRAM, con perfiles de contexto de 307.200 y 524.288 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (segun el nombre del modelo base, 35B totales / 3B activos); pesos reempaquetados en layout trunk-40 |
-| Parametros totales | 446.571.248 en el fichero safetensors del cabezal borrador DFlash2; el modelo base se denomina 35B-A3B (no disponible el desglose exacto) |
-| Parametros activos | 3B (segun la nomenclatura A3B del modelo base) |
-| Longitud de contexto | 131.072 tokens (128K), segun configuracion del motor |
-| Tipos de cuantizacion | IQ3_XXS (GSQ-RCO) para el tronco; q4_0 para el cabezal DFlash2; BF16 para el proyector de vision |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (tronco), packs binarios propios (dense.bin, indices de expertos), safetensors (checkpoint fuente del borrador) |
+| Arquitectura | Transformer MoE (mezcla de expertos) |
+| Parametros totales | 35.037.607.040 |
+| Parametros activos | 3.000 millones (nomenclatura A3B) |
+| Longitud de contexto | 307.200 tokens (perfil por defecto) / 524.288 tokens (perfil extendido) |
+| Tipos de cuantizacion | IQ3_XXS (tronco), IQ4_NL (tabla de memoria n-gram/PLE), Q4_0 (cabeza DFlash2), BF16 (proyector de vision) |
+| Idiomas soportados | Ingles, chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (estandar y propietario trunk40), safetensors (checkpoint fuente del drafter) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) en el que solo se activan aproximadamente 3B parametros por token, lo que reduce el coste computacional por token a cambio de mantener una gran capacidad total. El repositorio no aporta informacion sobre el dataset de entrenamiento, el numero de tokens procesados ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo original de Qwen y no se detallan aqui.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. Segun la model card del repositorio, la arquitectura incorpora una capa MTP (multi-token prediction) y una tabla de memoria n-gram/PLE que en la version original ocupa 40,96 GB en BF16 y aqui se recuantiza a IQ4_NL para dejarla en 11,5 GB. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-La innovacion de esta publicacion es de inferencia, no de entrenamiento. El tronco se reempaqueta en 40 capas ("trunk-40") con un indice de expertos y tablas de conversion, y se anade un cabezal de borrador DFlash2 que habilita decodificacion especulativa en dos niveles (DFlash2 mas suffix-draft y lookup-chain), con una tasa de aceptacion declarada del 60-68%. El motor implementa cache de expertos por capa (subiendo la tasa de acierto del 46% al 87%), mantiene el cuerpo K/V en RAM fijada (2,5 GiB en host, 173 MiB en VRAM) y conserva el K/V en fp16 porque int8 desvia la atencion de los tensor cores. Tambien fija un umbral de confianza del borrador en 0,7 para descartar ventanas erroneas sin coste de velocidad.
+La innovacion de este repositorio no esta en el entrenamiento sino en la inferencia. El autor reempaqueta los pesos en un layout "trunk-40" que el motor Strata/Flash2 carga directamente, y anade una cabeza de borrador DFlash2 (213 MB en formato de runtime) junto con un perfil de enrutamiento de expertos de 40x256 que alimenta la cache por capa. Sobre esa base aplica decodificacion especulativa en dos niveles (DFlash2 mas suffix drafting con lookup), cache de expertos por capa, cuerpo K/V en RAM fijada con atencion en fp16 y un umbral de confianza de borrador fijado en 0,7. El autor declara que la numerica de los pesos no cambia respecto al IQ3_XXS original: es un release de layout y drafter, no una nueva cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Procesamiento de vision opcional mediante el proyector `mmproj-BF16.gguf` (861 MB).
-- Soporte multilingue limitado a ingles y chino.
-- Decodificacion especulativa en dos niveles con aceptacion del 60-68% para acelerar la generacion.
-- Ejecucion con contexto largo de hasta 128K tokens manteniendo cache K/V en fp16.
-- Servicio compatible con la API de OpenAI (`/v1`) a traves del servidor incluido en el fork del motor.
-- No se documenta soporte explicito de tool calling, function calling ni razonamiento multi-paso con agentes en la informacion disponible.
+- Generacion de texto conversacional y de un solo turno, con pipeline declarado de text-generation.
+- Razonamiento configurable mediante el parametro `--reasoning-effort` (el ejemplo de la model card usa el valor `xhigh`).
+- Prediccion multi-token (capa MTP) integrada en el modelo base.
+- Decodificacion especulativa con aceptacion medida del 60-68% gracias a la cabeza DFlash2 y al suffix drafting.
+- Soporte de vision opcional mediante el proyector `mmproj-BF16.gguf` (861 MB).
+- Capacidades multilingues limitadas a ingles y chino segun los metadatos del repositorio.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documenta soporte explicito de tool calling ni de flujos de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en portatiles con GPU de 8 GB: el paquete esta disenado para correr en una RTX 4060 Laptop con 32 GB de RAM, lo que permite disponer de un MoE de 35B en un equipo personal sin GPU de datacenter.
-- Asistentes de codigo en local: con contexto de 128K y velocidades interactivas (91,5 tok/s), el modelo puede mantener conversaciones largas sobre repositorios y generar fragmentos de codigo sin enviar datos a la nube.
-- Procesamiento de documentos largos: la ventana de 131.072 tokens permite resumir o extraer informacion de contratos, informes o transcripciones extensas en una sola pasada.
-- Analisis de imagenes con el proyector de vision: tareas de descripcion, extraccion de texto o respuesta a preguntas sobre capturas y fotografias en entornos sin conectividad.
-- Prototipado de agentes y pipelines: el servidor expone un endpoint compatible con OpenAI, lo que facilita integrarlo en frameworks existentes para pruebas de concepto.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse integramente en local, es adecuado para datos sensibles que no pueden salir de la maquina.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: el repositorio documenta flags, tasas de aceptacion y callejones sin salida utiles para investigadores que estudien aceleracion de inferencia.
+- Inferencia local en equipos de gama media: el perfil por defecto permite ejecutar un MoE de 35.000 millones de parametros con 8 GB de VRAM y alrededor de 100 tok/s, adecuado para estaciones de trabajo sin GPU de datacenter.
+- Procesamiento de documentos extensos: el perfil de 524.288 tokens admite introducir libros completos, expedientes o bases de codigo en una sola pasada; la model card documenta una prueba con 464.177 tokens en contexto (88% de ocupacion) a 51,5 tok/s.
+- Asistentes conversacionales en ingles o chino: el modelo cubre generacion de texto multi-turno con contexto largo, util para chat de soporte o documentacion tecnica en esos dos idiomas.
+- Analisis de imagenes con el proyector de vision: tareas de descripcion, extraccion de texto o interpretacion de capturas en local, sin depender de APIs externas.
+- Experimentacion en investigacion de inferencia: el repositorio documenta flags, tasas de acierto de cache y calibracion del drafter, lo que lo convierte en una base practica para estudiar decodificacion especulativa y caching de expertos.
+- Despliegue con llama.cpp en maquinas de 32 GB de RAM: los shards estandar (15,5 GB + 11,5 GB) caben en un equipo convencional y se cargan automaticamente como split de dos ficheros.
+- Prototipado de aplicaciones con requisitos de privacidad: al ejecutarse integramente en local, evita enviar datos a servicios en la nube, relevante para entornos con datos sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las unicas metricas aportadas son de velocidad de inferencia, medidas por el autor en un unico equipo:
+La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros). Los unicos datos de rendimiento disponibles son mediciones de inferencia del propio autor:
 
-| Metrica | Valor | Condiciones |
+| Metrica | Perfil 300K | Perfil 512K |
 |---|---|---|
-| Decodificacion | 91,5 tok/s | 10.974 tokens en 121 s, RTX 4060 Laptop 8 GB |
-| Prefill | mas de 1.300 tok/s | Configuracion Flash2 |
-| Acierto de cache de expertos en GPU | 88,2% | Perfil por capa activado |
-| Aceptacion de decodificacion especulativa | 60-68% | DFlash2 + suffix-draft + lookup-chain |
-| Contexto | 131.072 tokens | Cache K/V fp16, 2,5 GiB en RAM fijada |
+| Contexto maximo | 307.200 tokens | 524.288 tokens |
+| Velocidad de decodificacion | ~100 tok/s | 51,5 tok/s |
+| Tokens en contexto medidos | no disponible | 464.177 (88%) |
+| Velocidad de prefill | no disponible | 261,3 tok/s |
+| Aceptacion del drafter | 60-68% | 60-68% |
+| VRAM objetivo | 8 GB | 8 GB |
 
-Estas cifras no han sido verificadas de forma independiente y corresponden a un hardware y configuracion concretos.
+El autor reporta ademas que mantener el K/V en fp16 rinde mejor que int8 (59,7 frente a 49,0 en el mismo prompt) y que la cache de expertos por capa eleva la tasa de acierto del 46% al 87%.
 
 ## Requisitos de hardware
 
-- VRAM: 8 GB o mas en GPU NVIDIA con arquitectura sm_89 o superior; el autor probo con driver 621.47.
-- RAM: 32 GB recomendados (2,5 GiB para K/V, 12 GiB para expertos residentes y cache de paginas).
-- GPU recomendadas: RTX 4060 Laptop (probada), RTX 4070/4080/4090 y GPUs de datacenter como A100 o H100 deberian funcionar con mayor margen, aunque no se documentan mediciones.
-- Cabe en GPU consumer: si, el diseno esta orientado a 8 GB de VRAM; el tronco completo (15 GB) y el shard PLE (11 GB) residen en disco/RAM.
-- Almacenamiento: unos 30 GB para pesos y shard PLE.
-- Software: motor Strata compilado con CMake 4, Ninja, MSVC 14.4x y CUDA 12.6; Python 3.12+; Windows 10/11 o Linux.
-- Opciones de despliegue: motor propietario `strata` del fork de zgsndzq; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 91,5 tok/s de decodificacion y mas de 1.300 tok/s de prefill en la configuracion medida.
+- VRAM: 8 GB es el objetivo declarado del motor Strata/Flash2; el autor reserva unos 300 MiB libres (`--vram-reserve-mib 812`) para evitar paginacion en WDDM.
+- RAM del sistema: el flag `--ram-experts-gb 12` mantiene 11,3 GiB de expertos residentes en RAM; el cuerpo K/V usa 2,5 GiB en RAM fijada y 173 MiB en VRAM. Los shards estandar requieren un equipo de unos 32 GB de RAM.
+- GPU: no se especifican modelos concretos; el objetivo de 8 GB sugiere GPUs de consumo como la RTX 4060 Ti de 8 GB o superiores. Para los shards estandar con `-ngl 99` se necesita capacidad suficiente para el tronco de 15,5 GB, lo que apunta a GPUs de 24 GB o a offloading parcial.
+- Despliegue: llama.cpp (build con soporte Qwen4, PR #33626) para los ficheros estandar; motor Strata/Flash2 compilado con CUDA para la ruta optimizada.
+- Latencia y throughput: ~100 tok/s en el perfil de 307.200 tokens y 51,5 tok/s en el de 524.288, con prefill de 261,3 tok/s en este ultimo.
+- La cabeza MTP consume 1.991 MiB de VRAM adicionales segun el autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones verificables de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A nivel cualitativo, el modelo base Qwen4-35B-A3B compite con otros MoE de tamano medio (por ejemplo, la familia Mixtral o Qwen3-MoE), pero este repositorio es un reempaquetado con motor propio y no una publicacion independiente del modelo, lo que limita la comparacion directa.
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-GGUF-Flash2 | 35.000 M | 3.000 M | 307.200 / 524.288 | Apache 2.0 | Reempaquetado con motor propio para 8 GB de VRAM |
+| Qwen4-35B-A3B (base) | 35.000 M | 3.000 M | no disponible | Apache 2.0 | Modelo original de Alibaba Qwen; sin optimizaciones de runtime |
+| Qwen4-35B-A3B-GSQ-RCO-GGUF (ISTA-DASLab) | 35.000 M | 3.000 M | no disponible | Apache 2.0 | Cuantizacion IQ3_XXS original, sin drafter ni layout propietario |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento en tareas (calidad) con modelos de la misma categoria; la comparacion disponible es de formato, licencia y optimizacion de inferencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye el shard PLE (`...-00002-of-00002.gguf`, 11 GB); sin el, el modelo no funciona y hay que descargarlo de ISTA-DASLab.
-- Las cifras de rendimiento proceden de una unica medicion del autor en una RTX 4060 Laptop; no hay reproduccion independiente.
-- La licencia no esta declarada, lo que impide confirmar si se permite uso comercial.
-- Solo soporta ingles y chino; el rendimiento en castellano no esta documentado.
-- El motor es un fork propietario (Strata/Flash2) con flags especificos; no es compatible con el ecosistema estandar de GGUF (llama.cpp, Ollama).
-- Riesgo de alucinacion inherente al modelo base, no evaluado en esta publicacion.
-- El cabezal DFlash2 "deriva" en Qwen4 segun el autor, lo que obliga a fijar un umbral de confianza de 0,7; sin ese ajuste la calidad de la decodificacion especulativa puede degradarse.
-- Algunos flags son incompatibles entre si (por ejemplo, `--kv-grow` con `--ram-experts-gb`) y el cabezal MTP consume 1.991 MiB de VRAM, lo que lo hace inviable en 8 GB.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por la comunidad.
+- No es un modelo nuevo: la calidad de las respuestas depende enteramente de Qwen4-35B-A3B y de la cuantizacion IQ3_XXS, que introduce perdida de precision frente a BF16.
+- Los ficheros del motor Strata/Flash2 (trunk40, packs, dflash2) no son intercambiables con los shards GGUF estandar; usar el formato equivocado con el runtime equivocado no funcionara.
+- El rendimiento medido (91,5-100 tok/s en 8 GB) corresponde a la ruta del motor propietario; con llama.cpp y los shards estandar las cifras seran distintas y no se documentan.
+- El autor advierte de que el drafter DFlash2 "deriva" en Qwen4 y recomienda un umbral de confianza de 0,7; sin ese ajuste la aceptacion puede degradarse.
+- Combinaciones de flags incompatibles: `--kv-grow` no coexiste con `--ram-experts-gb`, y la cabeza MTP consume 1.991 MiB de VRAM.
+- Idiomas limitados a ingles y chino; no se declara soporte de castellano.
+- No se documentan evaluaciones de sesgo, alucinacion o seguridad; al ser un reempaquetado, hereda los riesgos del modelo base sin analisis adicional.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4 y de la cuantizacion upstream.
+- El repositorio principal es un espejo; el canonico es SuperLogic/Qwen4-35B-A3B-Dflash2-GGUF, lo que puede afectar a la estabilidad de enlaces y descargas.
+- El ecosistema es muy reciente (creado en diciembre de 2026) y con pocas descargas (2.113) y likes (5), por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/SuperLogic/Qwen4-35B-A3B-GGUF-Flash2
+- Repositorio canonico: https://huggingface.co/SuperLogic/Qwen4-35B-A3B-Dflash2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion GSQ-RCO IQ3_XXS de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Motor y pasos de reproduccion (fork Flash2): https://github.com/zgsndzq/qwen4-35b-flash2
-- Motor Strata original: https://github.com/Niko1221/Strata
+- Cuantizacion upstream: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Motor y pasos de reproduccion: https://github.com/zgsndzq/qwen4-35b-flash2
+- Soporte Qwen4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626

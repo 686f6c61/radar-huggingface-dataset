@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/FahadPrimeX-HexaQwen4-28B-A3B-GGUF",
+  "slug": "mradermacher-fahadprimex-hexaqwen4-28b-a3b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/FahadPrimeX-HexaQwen4-28B-A3B-GGUF",
+  "created_at": "2026-12-11T01:40:17.000Z",
+  "updated_at": "2026-12-11T01:40:37.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 446571248,
+  "parameters_human": "446.6M",
+  "storage_bytes": 1513478400,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "Mast-LLM",
   "url": "https://huggingface.co/Mast-LLM/Gargantua-Pro",
   "created_at": "2026-11-06T20:33:33.000Z",
-  "updated_at": "2026-11-22T15:34:28.000Z",
+  "updated_at": "2026-12-11T01:45:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 468,
+  "downloads_30d": 483,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Darwin-28B-Opus es un modelo de razonamiento de 27,6 mil millones de parámetros desarrollado por FINAL-Bench mediante su motor de cruce evolutivo Darwin V7. Se construye fusionando dos modelos públicos derivados de la misma base Qwen3.6-27B: el backbone denso original de Qwen y una variante destilada con trazas de razonamiento al estilo Claude Opus. El resultado conserva la arquitectura Qwen3.6 (atención híbrida lineal/completa) e incorpora el estilo de cadena de pensamiento destilado del segundo progenitor.
+Darwin-28B-Opus es un modelo de lenguaje de 27,78 mil millones de parámetros desarrollado por FINAL-Bench mediante su motor de cruce evolutivo Darwin V7. Se construye a partir de dos progenitores públicos: el backbone denso Qwen3.6-27B de Qwen (atención híbrida lineal/completa) y una variante del mismo backbone destilada con trazas de razonamiento al estilo Claude Opus. El resultado conserva la arquitectura Qwen3.6 pero hereda un estilo de cadena de pensamiento más elaborado, orientado a tareas de razonamiento de nivel avanzado.
 
-El modelo se presenta como la primera entrada de la serie Darwin basada en la generación Qwen3.6 y declara un 88,89 % de precisión en GPQA Diamond bajo una evaluación adaptativa en tres etapas, ligeramente por encima de su hermano mayor Darwin-36B-Opus (88,4 %) y de la variante de generación anterior Darwin-27B-Opus (86,9 %). Está publicado con licencia Apache 2.0, lo que facilita su uso comercial y su integración en pipelines existentes de Transformers.
+El modelo se presenta como la primera incorporación de la serie Darwin basada en la generación Qwen3.6, y su principal reclamo es el rendimiento en GPQA Diamond, un benchmark de preguntas de nivel de posgrado (198 preguntas de doctorado). Según los datos declarados por el autor, alcanza un 88,89 % de precisión bajo una evaluación adaptativa en tres etapas, superando ligeramente a su hermano mayor MoE Darwin-36B-Opus (88,4 %) y a la generación anterior Darwin-27B-Opus (86,9 %).
 
-Su relevancia actual radica en que ofrece capacidades de razonamiento avanzado y modo *thinking* en un tamaño denso manejable (27,6 B en BF16), con soporte multilingüe declarado (inglés, chino, coreano, japonés y multilingüe) y pesos en safetensors compatibles con la librería `transformers`.
+Es relevante porque combina una licencia Apache 2.0, un tamaño que cabe en hardware de una sola GPU de gama alta y un modo de razonamiento explícito con etiquetas think, lo que lo hace atractivo para despliegues de razonamiento autoalojados sin depender de APIs propietarias. No obstante, la práctica totalidad de las métricas provienen del propio autor y no están verificadas de forma independiente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (generación Qwen3.6, atención híbrida lineal + completa) |
-| Parametros totales | 27.781.427.952 (27,6 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | heredada del modelo base; valor numérico no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | en, zh, ko, ja, multilingual |
+| Arquitectura | Transformer denso con atención híbrida lineal/completa (Qwen3.6) |
+| Parámetros totales | 27.781.427.952 (27,78 B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible en la información proporcionada (repo en BF16 safetensors; familia POCKET con GGUF para variantes hermanas) |
+| Idiomas soportados | Inglés, chino, coreano, japonés y multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
-
-Otros datos técnicos declarados por el autor: hidden size 5.120, intermediate size 17.408, head dim 256, 64 capas con proporción 3 lineales : 1 de atención completa (`full_attention_interval = 4`).
+| Formato de pesos | Safetensors (transformers); repo de 55,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura `Qwen3_5ForConditionalGeneration` de la generación Qwen3.6, un transformer denso con atención híbrida que alterna capas de atención lineal y capas de atención completa cada cuatro capas (3 lineales por cada completa). Esta combinación reduce el coste computacional en contextos largos manteniendo la capacidad de atención global. El modelo tiene 64 capas, hidden size de 5.120 y head dim de 256, con pesos en bfloat16.
+El modelo es un transformer denso de 27,78 B de parámetros que mantiene la arquitectura Qwen3.6, caracterizada por una combinación de atención lineal y atención completa (hybrid linear/full attention), lo que reduce el coste computacional en secuencias largas frente a la atención completa pura. Los pesos se distribuyen en BF16 en safetensors, con un repositorio de 55,6 GB.
 
-No se trata de un entrenamiento desde cero, sino de una fusión evolutiva (Darwin V7) entre dos modelos: `Qwen/Qwen3.6-27B` como backbone base y `rico03/Qwen3.6-27B-Claude-Opus-Reasoning-Distilled`, una variante del mismo backbone destilada con aproximadamente 14.000 trazas de razonamiento al estilo Claude Opus. El proceso de merge combina los pesos de ambos progenitores para heredar el estilo de cadena de pensamiento del segundo sin perder las capacidades del primero. No se dispone de información sobre el número de tokens de entrenamiento adicional, la composición del dataset ni si hubo fases de RLHF o DPO posteriores al merge.
+No se trata de un modelo entrenado desde cero, sino de un merge evolutivo (Darwin V7) entre dos modelos públicos: Qwen3.6-27B como "padre" y una variante del mismo backbone destilada con trazas de razonamiento al estilo Claude Opus (aproximadamente 14 000 trazas, destilación de estilo Jackrong) como "madre". El proceso de merge combina los pesos de ambos para preservar la arquitectura y el conocimiento bilingüe del backbone original e incorporar el comportamiento de cadena de pensamiento del modelo destilado. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO posteriores al merge.
 
 ## Capacidades
 
-- Generación de texto y razonamiento avanzado, con modo *thinking* (cadena de pensamiento explícita) heredado de la destilación estilo Claude Opus.
-- Razonamiento de nivel graduado y científico, evidenciado por el resultado declarado en GPQA Diamond.
-- Capacidades multilingües en inglés, chino, coreano, japonés y cobertura multilingüe general.
-- Procesamiento de imagen y texto: la arquitectura base (`image-text-to-text`) y los tags del repositorio indican soporte multimodal, aunque la model card no detalla las capacidades de visión.
-- Conversación multi-turno y generación conversacional.
-- No se declara explícitamente soporte de *tool calling* ni de *function calling* en la información disponible.
-- No se declara explícitamente soporte de agentes o razonamiento multi-paso orquestado más allá del modo *thinking*.
+- Generación de texto y razonamiento avanzado con modo de pensamiento explícito (etiquetas think) y cadena de pensamiento.
+- Razonamiento científico y de nivel de posgrado, con resultados declarados en GPQA Diamond.
+- Capacidades multilingües en inglés, chino, coreano y japonés, además de etiqueta multilingüe general.
+- Conversación multi-turno (pipeline text-generation, tags conversational).
+- Soporte declarado de image-text-to-text en los tags del repositorio, aunque la model card se centra en texto.
+- Compatibilidad con endpoints (tag endpoints_compatible) para despliegue gestionado.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling ni flujos de agentes multi-paso.
 
 ## Casos de uso
 
-- Razonamiento científico y técnico asistido: el modelo puede resolver preguntas de nivel posgrado en física, química y biología, como demuestra su resultado en GPQA Diamond, y es adecuado para asistentes de investigación que necesitan justificar respuestas con cadenas de razonamiento.
-- Generación de explicaciones paso a paso en entornos educativos: el modo *thinking* permite producir soluciones detalladas a problemas complejos, útil en plataformas de tutoría técnica.
-- Asistencia multilingüe en atención al cliente: con soporte para inglés, chino, coreano y japonés, puede gestionar conversaciones multi-turno en mercados asiáticos y angloparlantes con un único modelo.
-- Análisis de documentos con contenido visual: dado el pipeline `image-text-to-text`, puede emplearse para extraer y razonar sobre información de capturas, diagramas o documentos escaneados, aunque conviene validar la calidad de visión antes de producción.
-- Prototipado de agentes de razonamiento: al ser un modelo denso de 27,6 B con licencia Apache 2.0, es viable desplegarlo en infraestructura propia para experimentar con pipelines de razonamiento encadenado sin restricciones comerciales.
-- Evaluación comparativa de técnicas de merge: sirve como referencia para investigadores que estudian fusión evolutiva de modelos y destilación de estilos de razonamiento, al estar publicados los progenitores y la metodología.
-- Sustitución de modelos mayores en tareas de razonamiento con presupuesto de hardware limitado: al puntuar cerca de su hermano MoE de 36 B, puede ser una opción más económica en VRAM para cargas de razonamiento de alta exigencia.
+- Razonamiento científico y resolución de preguntas de nivel avanzado: el modelo está optimizado para GPQA Diamond, por lo que encaja en asistentes de investigación que necesitan justificar respuestas con cadenas de razonamiento largas en física, química y biología.
+- Tutoría técnica y educativa: el modo de pensamiento permite mostrar el razonamiento paso a paso, útil para explicar problemas complejos a estudiantes de posgrado en inglés o chino.
+- Asistencia en revisión de literatura científica: con un contexto presumiblemente amplio (no confirmado) y capacidades multilingües, puede resumir y comparar artículos en inglés, chino, coreano y japonés.
+- Despliegue autoalojado con requisitos de soberanía de datos: al ser Apache 2.0 y caber en una GPU de 80 GB en BF16, equipos con A100/H100 pueden ejecutarlo sin depender de APIs externas.
+- Generación de documentación técnica multilingüe: la combinación de inglés, chino, coreano y japonés permite localizar contenido técnico manteniendo coherencia terminológica.
+- Experimentación en investigación sobre merges evolutivos: sirve como caso de estudio reproducible para quienes investigan técnicas de model merging y destilación de estilos de razonamiento.
+- Chat conversacional especializado: su formato instruct y modo de razonamiento lo hacen adecuado para asistentes de dominio acotado que requieran explicaciones detalladas.
 
 ## Benchmarks y rendimiento
 
@@ -55,50 +53,49 @@ Datos declarados por el autor del modelo (no verificados de forma independiente)
 
 | Benchmark | Métrica | Darwin-28B-Opus | Darwin-36B-Opus | Darwin-27B-Opus |
 |---|---|---|---|---|
-| GPQA Diamond (198 preguntas) | Accuracy | 88,89 % | 88,4 % | 86,9 % |
+| GPQA Diamond | Accuracy | 88,89 % | 88,4 % | 86,9 % |
 
 No se han publicado en la información disponible resultados de otros benchmarks como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 55,6 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 64-80 GB de VRAM.
-- GPU recomendadas para BF16: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2× RTX 4090/A6000 de 48 GB).
-- En cuantización de 8 bits los pesos bajarían a unos 28 GB, y en 4 bits a unos 14 GB, lo que permitiría ejecución en una RTX 4090 de 24 GB o en una RTX 3090; sin embargo, la información disponible no confirma la existencia de pesos GGUF o cuantizados publicados.
-- En consumer GPU: no cabe en BF16 en ninguna GPU de consumo actual; en cuantización 4-8 bits podría caber en RTX 4090, RTX 3090 o GPUs con 24 GB o más, siempre que se generen o encuentren pesos cuantizados.
-- Opciones de despliegue: `transformers` de forma nativa (librería declarada); compatibilidad con vLLM, TGI, llama.cpp u Ollama no está confirmada en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en BF16: aproximadamente 55,6 GB de pesos, por lo que se necesitan al menos 60-64 GB de VRAM para inferencia con margen para el KV cache.
+- VRAM estimada en cuantización de 8 bits: en torno a 28-30 GB.
+- VRAM estimada en cuantización de 4 bits: en torno a 15-16 GB (no se confirma disponibilidad oficial de GGUF para este modelo concreto).
+- GPU recomendadas: A100 80 GB, H100 80 GB o dos GPU de 40-48 GB en paralelo. En consumer, una RTX 4090 (24 GB) solo sería viable con cuantización agresiva a 4 bits y contexto reducido.
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI para servir en GPU; llama.cpp/Ollama si se generan cuantizaciones GGUF (la familia POCKET de FINAL-Bench publica GGUF para modelos hermanos, no confirmado para este).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | GPQA Diamond | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Darwin-28B-Opus | 27,6 B (denso) | no disponible | 88,89 % | Apache 2.0 | Hugging Face |
-| Darwin-36B-Opus | 36 B (MoE) | no disponible | 88,4 % | no disponible | Hugging Face |
-| Darwin-27B-Opus | 27 B (generación Qwen3.5) | no disponible | 86,9 % | no disponible | Hugging Face |
-| Qwen3.6-27B (progenitor) | 27,6 B (denso) | no disponible | no disponible | no disponible | Hugging Face |
+| Darwin-28B-Opus | 27,78 B (denso) | No disponible | 88,89 % (autor) | Apache 2.0 | Hugging Face |
+| Darwin-36B-Opus | No disponible (MoE) | No disponible | 88,4 % (autor) | No disponible | Hugging Face |
+| Darwin-27B-Opus | No disponible | No disponible | 86,9 % (autor) | No disponible | Hugging Face |
+| Qwen3.6-27B (progenitor) | 27 B (denso) | No disponible | No disponible | No disponible | Hugging Face |
 
-La comparación se limita a los miembros de la propia familia Darwin y al modelo base, ya que la información proporcionada no incluye resultados de terceros comparables.
+La comparación con modelos externos de la misma categoría (por ejemplo, otros modelos densos de 27-32 B con razonamiento) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El resultado de GPQA Diamond (88,89 %) está declarado por el autor y marcado como no verificado; no debe tratarse como una medición independiente.
-- Al ser un merge de pesos y no un entrenamiento supervisado completo, puede heredar sesgos y comportamientos de ambos progenitores, incluidos los del modelo destilado con trazas de Claude Opus.
-- Riesgo de alucinación inherente a los modelos generativos de razonamiento; el modo *thinking* puede producir cadenas de razonamiento plausibles pero incorrectas.
-- La longitud de contexto exacta no está documentada en la información disponible; conviene verificarla antes de diseñar aplicaciones con ventanas largas.
-- El soporte multilingüe declarado se limita a inglés, chino, coreano y japonés; el rendimiento en castellano no está documentado.
-- Aunque la licencia es Apache 2.0, el modelo deriva de un backbone Qwen y de una variante destilada de terceros; conviene revisar las condiciones de los progenitores antes de un uso comercial a gran escala.
-- No hay información sobre cuantizaciones oficiales, lo que puede complicar el despliegue en hardware de consumo.
-- La model card incluye referencias a una familia más amplia (POCKET, Darwin-4B/9B/31B/36B) y a un paper con identificador arXiv:2605.14386; la disponibilidad y el contenido de dichos recursos no están confirmados en la información proporcionada.
+- Los resultados de GPQA Diamond (88,89 %) son declarados por el autor y no están verificados de forma independiente; deben tratarse con cautela.
+- Al ser un merge evolutivo de dos modelos, puede heredar sesgos de ambos progenitores, incluidos los del backbone Qwen y los de las trazas de destilación de estilo Claude Opus.
+- Riesgo de alucinación inherente a los modelos generativos, especialmente en dominios científicos donde el modo de razonamiento puede producir cadenas plausibles pero incorrectas.
+- La longitud de contexto no se documenta en la información disponible, lo que dificulta planificar despliegues con ventanas largas.
+- El soporte de idiomas se limita a inglés, chino, coreano y japonés; el rendimiento en castellano no está documentado.
+- No se confirma soporte de tool calling ni de flujos de agentes, lo que limita su uso en pipelines automatizados complejos.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene revisar las licencias de los modelos progenitores por si imponen condiciones adicionales.
+- El tamaño del repositorio (55,6 GB) y el número reducido de descargas (192) sugieren una comunidad pequeña y poca validación externa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-28B-Opus
-- Progenitor base: https://huggingface.co/Qwen/Qwen3.6-27B
+- Progenitor Qwen3.6-27B: https://huggingface.co/Qwen/Qwen3.6-27B
 - Progenitor destilado: https://huggingface.co/rico03/Qwen3.6-27B-Claude-Opus-Reasoning-Distilled
-- Hermano MoE: https://huggingface.co/FINAL-Bench/Darwin-36B-Opus
-- Variante generación anterior: https://huggingface.co/FINAL-Bench/Darwin-27B-Opus
+- Hermano Darwin-36B-Opus: https://huggingface.co/FINAL-Bench/Darwin-36B-Opus
+- Hermano Darwin-27B-Opus: https://huggingface.co/FINAL-Bench/Darwin-27B-Opus
 - Colección de la familia Darwin: https://huggingface.co/collections/FINAL-Bench/darwin-family
 - Leaderboard FINAL Bench: https://huggingface.co/spaces/FINAL-Bench/Leaderboard
 - Demo CPU POCKET: https://huggingface.co/spaces/FINAL-Bench/POCKET-35B-CPU
-- Colección POCKET: https://huggingface.co/collections/FINAL-Bench/pocket-models-6a618ee5d23eafb7e185a5c6
-- Paper referenciado: arXiv:2605.14386 (disponibilidad no confirmada)
+- Paper referenciado (arXiv): https://arxiv.org/abs/2605.14386

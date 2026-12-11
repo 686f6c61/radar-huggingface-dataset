@@ -2,52 +2,55 @@
 
 ## Resumen
 
-Flint-NVFP4-MLX es una cuantizacion de 4 bits en formato NVFP4 del modelo base RecursiveSI/flint, publicada por el usuario balllvin y empaquetada especificamente para la libreria MLX de Apple. El modelo resuelve el problema de ejecutar un modelo de aproximadamente 39.800 millones de parametros en hardware Apple Silicon con un peso reducido (22,9 GB en el repositorio), empleando el formato NVFP4 de NVIDIA a traves de ModelOpt para la cuantizacion y safetensors como contenedor de pesos.
+Flint-NVFP4-MLX es una conversión al framework MLX de Apple del modelo Flint, distribuida por el usuario balllvin a partir del checkpoint cuantizado RecursiveSI/flint-nvfp4-gguf. Se trata de un modelo de generación de texto con arquitectura Mixture of Experts (MoE), 39.785.287.456 parámetros totales y pesos en formato NVFP4 (4 bits por parámetro con escalado de precisión de bloque), empaquetados en safetensors para su uso con la librería MLX. Su propósito es permitir la inferencia local del modelo Flint en hardware Apple Silicon (familias M1/M2/M3/M4) aprovechando las primitivas de cómputo de bajo nivel de MLX y el formato de cuantización NVFP4.
 
-Se trata de una publicacion derivada, no de un modelo entrenado desde cero: hereda la arquitectura, los datos de entrenamiento y las capacidades del modelo original RecursiveSI/flint, sobre el que no se dispone de documentacion publica en la informacion proporcionada. La relevancia actual reside en que demuestra la portabilidad del formato NVFP4 (originalmente orientado a GPUs NVIDIA Blackwell) hacia el ecosistema MLX, lo que permite a desarrolladores en Mac con chip M-series desplegar un modelo de casi 40.000 millones de parametros con una huella de memoria notablemente reducida.
+La relevancia de esta ficha es doble: por un lado, documenta una de las pocas conversiones MLX disponibles de un modelo MoE de casi 40.000 millones de parámetros en 4 bits, lo que reduce el peso del repositorio a 22,9 GB y lo hace potencialmente ejecutable en equipos con memoria unificada de 32 GB o superior; por otro, advierte de que el acceso está restringido (gated) y de que la información pública sobre el modelo original, sus datos de entrenamiento y sus benchmarks es muy escasa.
 
-La ficha se limita a los datos verificables del repositorio. Cualquier especificacion no documentada (contexto, idiomas, datos de entrenamiento, benchmarks) se marca explicitamente como no disponible.
+No se dispone de información verificable sobre la longitud de contexto, los idiomas soportados ni el proceso de entrenamiento del modelo base. Todo dato no confirmado en la información proporcionada se marca explícitamente como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda de RecursiveSI/flint) |
-| Parametros totales | 39.785.287.456 (~39,8 B) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | Mixture of Experts (MoE), transformer (detalle de capas no disponible) |
+| Parametros totales | 39.785.287.456 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits NVFP4 (via ModelOpt); repo de 22,9 GB |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | NVFP4 (4 bits, formato ModelOpt), safetensors MLX |
+| Idiomas soportados | no disponible (la model card solo declara "en" en los tags) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria MLX) |
-| Modelo base | RecursiveSI/flint |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Pipeline | text-generation |
-| Etiquetas | conversational, 4-bit, nvfp4, mlx, modelopt |
+| Formato de pesos | safetensors (MLX), derivado de GGUF cuantizado NVFP4 |
+| Tamano del repositorio | 22,9 GB |
+| Libreria de inferencia | MLX |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Modelo base | RecursiveSI/flint-nvfp4-gguf |
+| Fecha de publicacion | 2026-11-15 (creacion), 2026-11-27 (ultima actualizacion) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base RecursiveSI/flint en los datos proporcionados: se desconoce si es un transformer denso, un modelo MoE, hibrido o de otro tipo, asi como el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de alineacion como RLHF o DPO. Lo unico confirmado es el recuento de parametros (39.785.287.456) y que el modelo se distribuye para generacion de texto con orientacion conversacional.
+La informacion disponible confirma que Flint es un modelo de arquitectura Mixture of Experts con aproximadamente 39.800 millones de parametros totales. El checkpoint distribuido por balllvin es una conversion a MLX del modelo RecursiveSI/flint-nvfp4-gguf, que a su vez aplica cuantizacion NVFP4 (formato de 4 bits con escalas de bloque introducido por NVIDIA ModelOpt) sobre los pesos originales. No se dispone de informacion sobre el numero de expertos, el numero de parametros activos por token, la dimension del modelo, el numero de capas ni la ventana de atencion.
 
-La innovacion tecnica documentada en este repositorio es exclusivamente la cuantizacion: se aplica el formato NVFP4 (formato de punto flotante de 4 bits con escalas compartidas por bloques, definido por NVIDIA para Blackwell) mediante ModelOpt, y el resultado se empaqueta en safetensors para su carga con MLX. Esto implica que el modelo esta pensado para inferencia en Apple Silicon, no en GPUs NVIDIA, pese al origen del formato de cuantizacion. No se documentan tecnicas adicionales como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
+Tampoco hay datos publicos en la informacion proporcionada sobre el corpus de entrenamiento (numero de tokens, composicion, proporciones de codigo/multilingue), sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o similares, ni sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modos de razonamiento). Cualquier afirmacion al respecto en esta ficha seria especulativa y, por tanto, se omite.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun la etiqueta `conversational` del repositorio.
-- Inferencia en Apple Silicon mediante la libreria MLX.
-- Ejecucion con pesos cuantizados a 4 bits NVFP4, lo que reduce el requisito de memoria frente al modelo en precision completa.
-- Capacidades de razonamiento, codigo, matematicas, vision, audio, tool calling o function calling: no disponible (no documentadas en la informacion proporcionada).
-- Soporte multilingue: no disponible.
-- Modo thinking o razonamiento extendido: no disponible.
+- Generacion de texto conversacional y de un solo turno (pipeline declarado: text-generation).
+- Razonamiento de proposito general, en la medida en que lo permita el modelo base (no verificado con benchmarks).
+- Generacion de codigo y matematicas: capacidad esperable en un modelo MoE de este tamano, pero sin datos publicados que la confirmen.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; los tags solo declaran "en".
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Inferencia local en Apple Silicon mediante MLX.
 
 ## Casos de uso
 
-- Prototipado local en Mac: un desarrollador con Apple Silicon puede cargar el modelo con MLX y probar flujos conversacionales sin depender de GPUs NVIDIA ni de servicios en la nube, gracias al formato NVFP4 y al peso de 22,9 GB del repositorio.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad de NVFP4 frente al modelo base RecursiveSI/flint en tareas de generacion de texto, dentro de un pipeline de validacion de cuantizaciones.
-- Asistentes conversacionales de escritorio: integrable en aplicaciones nativas de macOS que usen MLX como backend de inferencia para chat multi-turno.
-- Investigacion sobre portabilidad de formatos: sirve como referencia practica para estudiar como se comporta un formato de cuantizacion disenado para GPUs NVIDIA cuando se ejecuta en el stack MLX de Apple.
-- Generacion de texto por lotes en estaciones de trabajo Mac: para tareas de sintesis, resumen o reescritura donde el throughput no sea critico y se prefiera ejecucion local por privacidad.
-- Base para ajuste fino o destilacion experimental: al estar bajo licencia Apache 2.0 y en safetensors, puede servir como punto de partida para experimentos que requieran un modelo de ~40 B cuantizado, siempre que el acceso restringido se haya concedido.
+- Prototipado local en Mac: desarrolladores con un Mac Studio o MacBook Pro de memoria unificada alta pueden cargar el modelo con MLX y probar prompts conversacionales sin depender de la nube, gracias a los 22,9 GB de pesos en NVFP4.
+- Evaluacion de cuantizacion NVFP4 en MLX: util para investigadores que quieran medir la degradacion de calidad de un MoE de ~40B al pasar a 4 bits frente al checkpoint original en BF16/FP16.
+- Generacion de texto offline en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen del equipo, lo que encaja en flujos con informacion sensible.
+- Experimentacion docente: sirve como ejemplo practico de como se convierte un GGUF cuantizado a MLX y como se estructura un repositorio MoE en safetensors.
+- Benchmarking de hardware Apple: permite medir throughput y latencia de un MoE de ~40B en M-series y comparar con alternativas como Llama.cpp o vLLM en GPU.
+- Base para fine-tuning ligero (LoRA/QLoRA) sobre MLX: aunque no hay receta publicada, la licencia Apache 2.0 permite adaptaciones internas.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +58,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 22,9 GB, por lo que se necesita al menos esa cantidad de memoria unificada libre, mas overhead de activaciones y cache KV (no cuantificada). En la practica, un Mac con 32 GB de memoria unificada es el minimo razonable; 64 GB o mas ofrece margen para contextos largos.
-- GPU recomendadas: Apple Silicon (series M1/M2/M3/M4, preferiblemente variantes Pro, Max o Ultra). No esta pensado para GPUs NVIDIA pese al formato NVFP4, ya que la libreria es MLX.
-- Cabe en GPU de consumo: si, en Mac con memoria unificada suficiente; en GPUs discretas de consumo no es el formato objetivo.
-- Opciones de despliegue: MLX (`mlx-lm`) es el runtime documentado. vLLM, llama.cpp, Ollama o TGI no estan indicados en la informacion disponible para este formato.
-- Latencia y throughput: no disponible.
+- VRAM/memoria unificada estimada: los pesos en NVFP4 ocupan unos 22,9 GB; se recomienda al menos 32 GB de memoria unificada para dejar margen al KV cache y a las activaciones, y 48-64 GB para contextos largos o mayor batch.
+- GPU recomendadas: Apple Silicon M2/M3/M4 Max y Ultra (memoria unificada de 32 GB o superior). No aplica a GPU NVIDIA/AMD en su forma MLX.
+- ¿Cabe en GPU consumer?: si, en Mac con memoria unificada >= 32 GB. En GPU consumer tradicionales (RTX 4090, 24 GB) no cabria sin cuantizacion adicional o descarga a CPU.
+- Opciones de despliegue: MLX (mlx-lm), y de forma indirecta el checkpoint GGUF base mediante llama.cpp/Ollama; vLLM y TGI no soportan MLX de forma nativa.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Flint-NVFP4-MLX | ~39,8 B | no disponible | 4 bits NVFP4 | Apache 2.0 | MLX |
-| RecursiveSI/flint (base) | ~39,8 B (presumible) | no disponible | original (no confirmada) | no disponible | no disponible |
-| Alternativas de ~40 B para MLX | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Flint-NVFP4-MLX (este) | 39,8B (MoE) | no disponible | Apache 2.0 | safetensors MLX | Conversion MLX de un GGUF NVFP4, gated |
+| RecursiveSI/flint-nvfp4-gguf | 39,8B (MoE) | no disponible | no disponible | GGUF NVFP4 | Modelo base del que deriva esta conversion |
+| Alternativas MoE ~40B (p. ej. Mixtral 8x7B, Qwen MoE) | ~40-47B | 32K-128K | Apache 2.0 / otras | safetensors, GGUF | Referencia de categoria; no se dispone de comparacion directa de rendimiento con Flint |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en los datos proporcionados.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa fiable con alternativas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo; no es de uso inmediato.
-- Cuantizacion agresiva: NVFP4 a 4 bits puede degradar la calidad frente al modelo base en tareas sensibles (matematicas, codigo, razonamiento largo). No hay evaluaciones publicadas que cuantifiquen esa perdida.
-- Documentacion ausente: se desconocen contexto maximo, idiomas, datos de entrenamiento y sesgos del modelo base, lo que dificulta evaluar su idoneidad en produccion.
-- Ecosistema limitado: solo funciona con MLX; no hay pesos GGUF ni compatibilidad declarada con vLLM o llama.cpp.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo habitual de los modelos generativos de ~40 B.
-- Licencia Apache 2.0 en esta publicacion derivada, pero conviene verificar las condiciones del modelo base RecursiveSI/flint antes de un uso comercial, ya que la informacion disponible no detalla su licencia original.
-- Popularidad nula: 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria de la calidad de la cuantizacion.
+- Acceso restringido: el repositorio es gated; hay que aceptar condiciones en Hugging Face antes de descargarlo.
+- Informacion muy escasa: no hay model card detallada, ni contexto, ni idiomas, ni benchmarks publicados; evaluar antes de usar en produccion.
+- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluaciones publicadas no se puede acotar su magnitud.
+- Sesgos: no documentados; se desconoce la composicion del corpus de entrenamiento.
+- Cuantizacion NVFP4: la perdida de precision respecto al modelo original no esta medida; puede afectar a tareas sensibles (matematicas, codigo).
+- Idiomas: solo se declara "en" en los tags; el rendimiento en castellano no esta verificado.
+- Licencia Apache 2.0 en este repositorio, pero conviene verificar la licencia del modelo base RecursiveSI/flint-nvfp4-gguf antes de un uso comercial.
+- Dependencia de MLX: no es portable a ecosistemas CUDA/ROCm sin reconvertir los pesos.
+- Fecha de creacion futura (2026): tratar los metadatos con cautela y verificar su vigencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/balllvin/Flint-NVFP4-MLX
-- Modelo base: https://huggingface.co/RecursiveSI/flint
-- Libreria MLX: https://github.com/ml-explore/mlx
-- MLX-LM: https://github.com/ml-explore/mlx-lm
-- NVIDIA ModelOpt (herramienta de cuantizacion citada en las etiquetas): https://github.com/NVIDIA/TensorRT-Model-Optimizer
-- Paper/pagina de NVFP4: no disponible en la informacion proporcionada
+- Modelo base: https://huggingface.co/RecursiveSI/flint-nvfp4-gguf
+- Documentacion de MLX: https://ml-explore.github.io/mlx/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- NVIDIA ModelOpt (formato NVFP4): https://github.com/NVIDIA/TensorRT-Model-Optimizer

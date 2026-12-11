@@ -2,43 +2,49 @@
 
 ## Resumen
 
-SolarWM-Wan2.2-14B es un modelo de mundo (world model) para generación de video de largo horizonte, desarrollado por el usuario junchaoh-cs. Se basa en la arquitectura Wan2.2, una familia de modelos de generación de video, y añade capacidades específicas de control de cámara y modelado de escenas a lo largo del tiempo. El modelo está diseñado para generar secuencias de video coherentes y extensas, con control explícito sobre la trayectoria de la cámara, lo que lo diferencia de los generadores de video convencionales que solo producen clips cortos sin control de movimiento.
+SolarWM-Wan2.2-14B es un modelo de generacion de video con control de camara y capacidad de generacion de horizonte largo, publicado en Hugging Face por el usuario junchaoh-cs bajo los tags `world-model`, `video-generation`, `camera-control`, `long-horizon-video` y `wan2.2`. Se construye sobre la arquitectura Wan2.2 de 14.000 millones de parametros, un transformer de difusion para sintesis de video, y anade capacidades de modelado de mundo (world model) orientadas a mantener coherencia espacio-temporal a lo largo de secuencias extensas.
 
-Con 14 mil millones de parámetros, se posiciona como un modelo de tamaño medio-grande dentro de su categoría. El repositorio tiene un tamaño de 183.4 GB, lo que sugiere que los pesos se distribuyen en precisión completa (probablemente bf16 o fp16) y posiblemente en varias variantes. El acceso está restringido (gated), por lo que es necesario solicitar permiso al autor antes de descargarlo. La licencia y los idiomas soportados no están especificados en la información disponible.
+El modelo resuelve el problema de la generacion de video condicionada por trayectorias de camara explicitas, un requisito habitual en pipelines de sintesis de datos para robotica, conduccion autonoma y entornos simulados. La referencia al paper arXiv:2609.02886 sugiere un trabajo tecnico asociado que detalla el metodo de control y el entrenamiento de horizonte largo, aunque los detalles completos no estan disponibles en la informacion proporcionada.
+
+Es relevante ahora porque combina el ecosistema diffusers con un modelo base ampliamente adoptado (Wan2.2) y anade control estructurado de camara, una funcionalidad que hasta hace poco requeria pipelines propietarios o ensamblajes ad hoc. El repositorio ocupa 183,4 GB y el acceso esta restringido (gated), lo que implica aceptar condiciones en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wan2.2 (world model para video) |
-| Parametros totales | 14B (inferido del nombre) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer de difusion para video (base Wan2.2), con modulos de control de camara y generacion de horizonte largo |
+| Parametros totales | 14.000 millones (segun el nombre del modelo) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria pytorch, integracion diffusers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no está documentada en la información proporcionada. El nombre sugiere que se basa en Wan2.2, un marco de generación de video desarrollado por Alibaba, que emplea una arquitectura de difusión espacio-temporal con transformers. SolarWM añade un módulo de modelado de mundo (world model) que permite generar video de largo horizonte con control de cámara. No se dispone de detalles sobre el dataset de entrenamiento, el número de tokens procesados ni las técnicas de alineación (RLHF, DPO, etc.). El repositorio incluye únicamente pesos en formato safetensors, sin pipeline de inferencia documentado.
+El modelo se basa en Wan2.2, un transformer de difusion para generacion de video, y anade un mecanismo de control de camara que permite condicionar la sintesis a trayectorias explicitas. Los tags indican soporte de `long-horizon-video`, lo que sugiere tecnicas para mantener consistencia temporal mas alla de la ventana tipica de generacion, aunque no se especifica en la informacion disponible si emplea memoria extendida, atencion lineal o generacion por segmentos con anclaje.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF o DPO. Tampoco se detalla si el control de camara se implementa mediante embeddings de pose, cross-attention adicional o inyeccion de parametros intrinsecos/extrinsecos. El paper asociado (arXiv:2609.02886) es la referencia para estos detalles, pero su contenido no esta incluido en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de video de largo horizonte con coherencia temporal.
-- Control de cámara explícito (trayectoria, movimiento).
-- Modelado de mundo: el modelo internaliza la dinámica de la escena para predecir estados futuros.
-- Integración con la librería diffusers de Hugging Face.
-- Posible soporte para generación condicionada por texto o imagen, aunque no está confirmado en la información disponible.
+- Generacion de video condicionada por texto (pipeline de difusion).
+- Control explicito de camara: movimiento, trayectoria y posiblemente parametros intrinsecos.
+- Generacion de horizonte largo (`long-horizon-video`), orientada a secuencias extensas con coherencia temporal.
+- Modelado de mundo (`world-model`): sintesis de entornos consistentes para simulacion.
+- Integracion con `diffusers` y `pytorch`, lo que facilita su uso en pipelines existentes.
+- No se ha confirmado soporte de tool calling, agentes, thinking mode, vision de entrada ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Simulación de entornos para robótica: el modelo puede generar secuencias de video sintéticas con control de cámara para entrenar agentes de visión por computador en entornos simulados sin necesidad de capturar datos reales.
-- Previsualización cinematográfica: los directores y equipos de efectos visuales pueden generar tomas de prueba con movimiento de cámara controlado antes de rodar, reduciendo costes de producción.
-- Generación de datos de entrenamiento para modelos de percepción: las secuencias generadas pueden utilizarse para aumentar datasets de vídeo en tareas como seguimiento de objetos, estimación de profundidad o segmentación semántica.
-- Videojuegos y mundos virtuales: el modelo puede crear fondos dinámicos o cinemáticas procedurales en tiempo de desarrollo, con control preciso de la cámara para escenas narrativas.
-- Investigación en world models: sirve como base para estudiar la predicción de estados futuros en entornos visuales, útil en el campo del aprendizaje por refuerzo basado en modelos.
-- Generación de contenido educativo o divulgativo: permite crear animaciones explicativas de fenómenos físicos o procesos técnicos con movimiento de cámara guiado.
+- Sintesis de datos para robotica: generar trayectorias de video con movimiento de camara controlado para entrenar politicas de navegacion o manipulacion, aprovechando el control explicito de camara y la coherencia de horizonte largo.
+- Simulacion para conduccion autonoma: producir clips con trayectorias de camara realistas que imiten movimientos de vehiculo, utiles para aumentar datasets de percepcion.
+- Previsualizacion cinematografica: generar planos con movimientos de camara definidos (dolly, paneo, orbita) para prototipado rapido de storyboards.
+- Entornos virtuales para videojuegos: crear secuencias de fondo con camara controlada que mantengan consistencia espacial a lo largo de varios segundos.
+- Investigacion en world models: usar el modelo como banco de pruebas para estudiar coherencia espacio-temporal y control de camara en generacion de video.
+- Aumento de datos para vision por computador: sintetizar vistas noveles de escenas para entrenar modelos de profundidad, odometria visual o reconstruccion 3D.
+- Prototipado de efectos visuales: generar placas de fondo con movimiento de camara para composicion en postproduccion.
 
 ## Benchmarks y rendimiento
 
@@ -46,27 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El tamaño del repositorio (183.4 GB) indica que los pesos en precisión completa ocupan aproximadamente 28 GB en bf16 (14B parámetros × 2 bytes). En cuantización de 8 bits (GGUF o similar) podría reducirse a unos 14 GB, y en 4 bits a unos 7 GB.
-- Para inferencia en precisión completa se recomienda una GPU con al menos 32 GB de VRAM (por ejemplo, A100 40GB, H100 80GB o RTX 6000 Ada).
-- Con cuantización de 8 bits podría ejecutarse en una RTX 4090 (24 GB) o similar.
-- En cuantización de 4 bits cabría en GPUs de consumo con 8-12 GB (RTX 3080, RTX 4070), aunque la latencia sería alta.
-- No se especifican opciones de despliegue (vLLM, llama.cpp, TGI, etc.). Dado que usa la librería diffusers, es probable que se integre con el pipeline de difusión de Hugging Face.
-- La latencia y el throughput no están disponibles. Al ser un modelo de difusión para video, la generación será considerablemente más lenta que un modelo de lenguaje puro.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un transformer de difusion de 14.000 millones de parametros, la inferencia en fp16 requiere del orden de 28 GB solo para pesos, mas memoria para activaciones y latencia temporal, por lo que se recomienda al menos 40-80 GB de VRAM en funcion de la resolucion y duracion del video.
+- GPU recomendadas: A100 80 GB, H100 80 GB, o multiples GPU consumer con paralelismo. No confirmado por el autor.
+- Cabe en GPU consumer: probablemente no en una sola unidad de 24 GB sin cuantizacion o offloading; no confirmado.
+- Opciones de despliegue: `diffusers` con PyTorch (soporte nativo segun tags); vLLM, llama.cpp, Ollama y TGI no aplican a modelos de difusion de video.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre modelos comparables en la misma categoría (world models para video con control de cámara). Se mencionan alternativas como Genie (DeepMind) o UniSim, pero no hay datos de rendimiento contrastados. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Contexto | Control de camara | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SolarWM-Wan2.2-14B | 14.000 M | no disponible | Si (segun tags) | no disponible | Gated en HF |
+| Wan2.2 (base) | 14.000 M (variante) | no disponible | No nativo | no disponible | HF |
+| Modelos de video con control de camara de codigo abierto | no disponible | no disponible | Si | variable | variable |
+
+La comparativa detallada con alternativas concretas no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated, por lo que requiere solicitar permiso al autor en Hugging Face. Esto puede limitar su uso en entornos de producción o investigación colaborativa.
-- Licencia no especificada: no se conoce si permite uso comercial, modificación o redistribución. Es imprescindible contactar con el autor antes de cualquier uso.
-- Idiomas no definidos: se desconoce si el modelo soporta generación condicionada por texto en varios idiomas o solo en inglés.
-- Riesgo de alucinación visual: al ser un modelo generativo, puede producir artefactos o incoherencias en escenas complejas o de largo plazo.
-- Coste computacional elevado: la generación de video de largo horizonte requiere recursos de memoria y cálculo significativos, lo que limita su despliegue en entornos con hardware modesto.
-- Documentación escasa: no hay papers técnicos ni documentación detallada sobre el entrenamiento, los datos o las limitaciones específicas del modelo.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencia no especificada: no se puede confirmar el uso comercial; es imprescindible verificar los terminos antes de integrar en produccion.
+- Idiomas no declarados: no se puede garantizar calidad multilingue en los prompts.
+- Riesgo de alucinacion visual y artefactos temporales, inherente a los modelos de difusion de video, especialmente en horizontes largos.
+- Sesgos desconocidos: no hay informacion sobre la composicion del dataset de entrenamiento ni sobre evaluaciones de sesgo.
+- Tamano del repositorio elevado (183,4 GB), lo que exige almacenamiento y ancho de banda considerables.
+- Sin benchmarks publicados en la informacion disponible: el rendimiento real frente a alternativas no esta validado de forma independiente.
+- Numero de descargas muy bajo (2) y fecha de creacion reciente, lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- [Hugging Face - junchaoh-cs/SolarWM-Wan2.2-14B](https://huggingface.co/junchaoh-cs/SolarWM-Wan2.2-14B)
-- [arXiv:2609.02886](https://arxiv.org/abs/2609.02886) (referencia mencionada en los tags, no verificada)
+- Hugging Face: https://huggingface.co/junchaoh-cs/SolarWM-Wan2.2-14B
+- Paper asociado: https://arxiv.org/abs/2609.02886
+- Repositorio diffusers: https://github.com/huggingface/diffusers

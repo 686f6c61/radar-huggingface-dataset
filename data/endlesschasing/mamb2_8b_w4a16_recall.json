@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "EndlessChasing/Mamb2_8B_W4A16_Recall · Hugging Face",
-      "url": "https://huggingface.co/EndlessChasing/Mamb2_8B_W4A16_Recall",
-      "snippet": "/ Mamb2_8B_W4A16_Recall Like 0 Text Generation English mamba mamba2 quantized w4a16 resurface recall arxiv:2406.07887 License:apache-2.0 Model card FilesFiles and versions xet Community Copy to bucket new Mamb2_8B_W4A16_Recall Download and generate Model and quantization Recall adapter Evaluation Interpretation limits Bundle layout and ..."
-    },
-    {
-      "title": "GitHub - EndlessChasing/mamb2_8B_W4A16_Recall: Research plan and ...",
-      "url": "https://github.com/EndlessChasing/mamb2_8B_W4A16_Recall",
-      "snippet": "Independent W4A16 quantization of pure NVIDIA Mamba2-8B, followed by a Resurface-inspired recall adapter. The quantized weights and independently trained adapter tensors use Apache-2.0."
-    },
-    {
-      "title": "mamb2_8B_W4A16_Recall/docs at main · EndlessChasing/mamb2_8B ... - GitHub",
-      "url": "https://github.com/EndlessChasing/mamb2_8B_W4A16_Recall/tree/main/docs",
-      "snippet": "Research plan and verification for Resurface on a public pure Mamba2-8B W4A16 base - EndlessChasing/mamb2_8B_W4A16_Recall"
-    },
-    {
-      "title": "EndlessChasing (EndlessChasing) - Hugging Face",
-      "url": "https://huggingface.co/EndlessChasing",
-      "snippet": "Tiny Size, Ultra Low Power and Lossless AI"
-    },
-    {
-      "title": "Perplexity AI",
-      "url": "https://www.perplexity.ai/",
-      "snippet": "Perplexity is a free AI-powered answer engine that provides accurate, trusted, and real-time answers to any question."
-    }
-  ]
+  "sources": []
 }

@@ -2,50 +2,54 @@
 
 ## Resumen
 
-LawGranite es un ajuste fino (fine-tune) del modelo IBM Granite 4.2 8B, publicado por el usuario xanderwick en Hugging Face. El modelo parte de la base `ibm-granite/granite-4.2-8b` y se ha especializado en el dominio legal mediante DPO (Direct Preference Optimization) sobre una base conversacional. Con 8.791.592.960 parámetros totales, se posiciona en la gama de modelos de 8B orientados a generación de texto con especialización vertical.
+LawGranite es un ajuste fino (fine-tune) del modelo IBM Granite 4.2-8B, publicado por el usuario xanderwick en Hugging Face. Se trata de un modelo de generacion de texto orientado al dominio legal, entrenado mediante DPO (Direct Preference Optimization) sobre el modelo base de IBM. El modelo conserva la arquitectura y el tamano del Granite 4.2-8B original, con aproximadamente 8.790 millones de parametros, y esta etiquetado como conversacional y compatible con endpoints de inferencia.
 
-La relevancia de este modelo radica en su enfoque: en lugar de un ajuste fino genérico, aplica DPO para alinear las respuestas hacia el dominio legal en inglés. Esto lo hace potencialmente útil para tareas de asistencia jurídica, análisis de contratos o consultas normativas, aunque su naturaleza de proyecto individual (0 descargas, 0 likes en el momento de la ficha) implica que no cuenta con validación comunitaria ni benchmarks publicados.
+El modelo resuelve la necesidad de disponer de un asistente especializado en tareas juridicas en ingles, aprovechando las capacidades del Granite 4.2-8B como punto de partida. Al estar basado en un modelo de IBM con licencia permisiva (aunque la licencia de este fine-tune concreto no se especifica), resulta relevante para desarrolladores que quieran desplegar asistentes legales autoalojados con un tamano manejable en GPUs de gama alta consumer o profesional.
 
-El acceso al modelo está restringido (gated) en Hugging Face, lo que requiere aceptar condiciones antes de su descarga. El repositorio ocupa 70,3 GB, un tamaño considerable para un modelo de 8B, lo que sugiere la presencia de múltiples formatos de pesos o checkpoints intermedios.
+La informacion publica disponible es escasa: el repositorio tiene muy pocas descargas (6) y likes (2), el acceso esta restringido (gated) y no se publican detalles sobre el dataset de entrenamiento, los hiperparametros de DPO ni resultados de evaluacion. Esta ficha se elabora a partir de los metadatos disponibles y de las caracteristicas conocidas del modelo base Granite 4.2-8B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de IBM Granite 4.2 8B) |
-| Parametros totales | 8.791.592.960 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
+| Arquitectura | Transformer decoder-only (heredada de IBM Granite 4.2-8B) |
+| Parametros totales | 8.791.592.960 (~8,79 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Granite 4.2-8B soporta contextos largos, pero no se confirma para este fine-tune) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; se pueden aplicar cuantizaciones estandar como GPTQ, AWQ o GGUF, pero no se documentan) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Tamano del repositorio | 70,3 GB |
+| Libreria | transformers |
+| Modelo base | ibm-granite/granite-4.2-8b |
 
 ## Arquitectura y entrenamiento
 
-LawGranite se construye sobre IBM Granite 4.2 8B, un transformer denso de 8.791.592.960 parámetros. El proceso de entrenamiento incluye una fase de ajuste fino supervisado seguida de DPO (Direct Preference Optimization), según indican las etiquetas del repositorio (`dpo`, `conversational`, `legal`). No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset legal utilizado ni los hiperparámetros del DPO.
+LawGranite hereda la arquitectura del IBM Granite 4.2-8B, un transformer decoder-only de aproximadamente 8,79 mil millones de parametros. El ajuste fino se realizo mediante DPO (Direct Preference Optimization), una tecnica de alineacion que optimiza el modelo para preferir respuestas consideradas mejores segun pares de preferencias, en lugar de recurrir exclusivamente a RLHF con un modelo de recompensa separado. Esta eleccion sugiere que el autor dispuso de un conjunto de pares de respuestas legales (preferidas y rechazadas) para alinear el comportamiento del modelo hacia respuestas juridicas de mayor calidad.
 
-La innovación técnica principal es la aplicación de DPO para alinear el modelo hacia preferencias en el dominio legal, lo que en teoría reduce respuestas genéricas y mejora la adecuación a terminología y razonamiento jurídico. No obstante, no se han publicado detalles sobre la metodología, el dataset de preferencias ni métricas de evaluación.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset legal utilizado, ni los hiperparametros del DPO (beta, tasa de aprendizaje, numero de epocas). Tampoco se documentan innovaciones tecnicas adicionales mas alla de las propias del modelo base. El modelo esta etiquetado como conversacional, lo que indica que fue ajustado para mantener dialogos multi-turno, probablemente con plantillas de chat compatibles con el formato de Granite.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con especialización en dominio legal.
-- Razonamiento jurídico y análisis de textos normativos (presuntamente, por el ajuste DPO en legal).
-- Soporte de conversaciones multi-turno (etiqueta `conversational`).
-- Capacidad de generación de texto general heredada del modelo base Granite 4.2 8B.
-- Soporte de tool calling / function calling: no disponible (no confirmado para este fine-tune).
-- Soporte de agentes y multi-step reasoning: no disponible (no confirmado).
-- Capacidades multilingües: limitadas al inglés según la etiqueta `en`.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Generacion de texto en ingles orientada al dominio legal (contratos, consultas juridicas, resumenes de documentacion).
+- Razonamiento y respuesta conversacional multi-turno, gracias al ajuste DPO sobre un modelo base instructivo.
+- Capacidades heredadas del modelo base Granite 4.2-8B: generacion de codigo, matematicas y razonamiento general, aunque el ajuste fino puede haber desplazado parte de este rendimiento hacia el dominio legal.
+- Soporte de tool calling / function calling: no confirmado para este fine-tune; el modelo base Granite lo soporta, pero no se documenta si se conserva tras el ajuste.
+- Soporte de agentes y razonamiento multi-paso: no documentado especificamente para este modelo.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles; el modelo es exclusivamente de texto.
 
 ## Casos de uso
 
-- Asistencia en consultas legales: el modelo puede generar respuestas en inglés sobre terminología jurídica y conceptos normativos, aprovechando el ajuste DPO para alinear el tono y la precisión hacia el dominio legal.
-- Análisis de contratos y documentos legales: puede resumir o extraer cláusulas de textos jurídicos en inglés, gracias a su especialización y a la base conversacional.
-- Generación de borradores de documentos legales: útil para redactar plantillas de cláusulas, avisos o correspondencia jurídica en inglés, con la ventaja de un modelo ajustado por preferencias.
-- Soporte en educación jurídica: puede explicar conceptos legales a estudiantes o profesionales no expertos, manteniendo un registro conversacional.
-- Preprocesamiento en pipelines de revisión documental: integrable vía `transformers` para tareas de clasificación o extracción de información en textos legales en inglés.
-- Chatbot de atención legal automatizada: puede gestionar conversaciones multi-turno con usuarios que planteen consultas jurídicas básicas en inglés, aunque requiere supervisión humana por el riesgo de alucinación.
+- Asistencia en redaccion de contratos: el modelo puede generar borradores de clausulas y contratos en ingles, apoyandose en su ajuste DPO hacia respuestas juridicas preferidas. Adecuado para equipos legales que quieran un primer borrador revisable por un profesional.
+- Resumen de documentacion juridica: dado un texto legal extenso (si el contexto del modelo base se conserva), puede producir resumenes de clausulas, obligaciones y riesgos para agilizar la revision.
+- Atencion al cliente en despachos juridicos: gestion de conversaciones multi-turno para clasificar consultas, recopilar datos iniciales y derivar a un abogado, gracias a su naturaleza conversacional.
+- Extraccion y explicacion de terminos legales: el modelo puede explicar conceptos juridicos en lenguaje llano para clientes o personal no especializado, dentro de un pipeline de consulta-respuesta.
+- Generacion de preguntas frecuentes y contenido educativo legal: util para despachos o plataformas de formacion que necesiten material divulgativo en ingles sobre normativa.
+- Preprocesamiento en pipelines de e-discovery: clasificacion y resumen preliminar de documentos legales antes de la revision humana, reduciendo el volumen que llega a los revisores.
+- Prototipado de asistentes legales autoalojados: al ser un modelo de ~8,8B, puede desplegarse en infraestructura propia para entornos con requisitos de confidencialidad, siempre que se acepten las condiciones de acceso restringido.
 
 ## Benchmarks y rendimiento
 
@@ -53,30 +57,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 17,6 GB (2 bytes por parámetro para 8,79B parámetros), más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización de 8 bits: ~8,8 GB; en 4 bits: ~4,4 GB (estimaciones teóricas, no confirmadas para este modelo).
-- GPU recomendadas: A100 40GB, H100 80GB para FP16 sin cuantizar; RTX 4090 (24GB) para FP16 con margen ajustado o cuantización 8 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24GB) con FP16 o cuantización; en GPUs de 16GB (RTX 4080, 4070 Ti Super) probablemente solo con cuantización a 8 bits o 4 bits.
-- Opciones de despliegue: `transformers` (librería indicada en el repo), potencialmente vLLM, TGI o llama.cpp si se generan pesos GGUF (no confirmado).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 17,6 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para contexto moderado.
+- Cuantizacion a 8 bits: ~8,8 GB de pesos; cuantizacion a 4 bits: ~4,4 GB de pesos, mas overhead.
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 6000 Ada para produccion; RTX 4090 (24 GB) viable en fp16 con contexto limitado o en cuantizacion 8/4 bits.
+- Cabe en GPU consumer: si, en tarjetas con 16-24 GB (RTX 4080, 4090) usando cuantizacion; en fp16 completo requiere 24 GB o mas.
+- Opciones de despliegue: transformers (libreria indicada), vLLM, TGI, llama.cpp/Ollama si se generan pesos GGUF, y endpoints compatibles (el modelo esta etiquetado como endpoints_compatible).
+- Latencia y throughput: no disponibles; dependeran del hardware y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Especialización |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| LawGranite | 8,79B | no disponible | no disponible | Gated en HF | Legal (DPO) |
-| IBM Granite 4.2 8B (base) | 8B | no disponible | no disponible | Público en HF | General |
-| Modelos legales 7B-8B (p. ej., fine-tunes de Llama/Mistral) | ~7-8B | variable | variable | variable | Legal |
+| LawGranite | ~8,79B | No disponible | No disponible | Gated en Hugging Face | Fine-tune DPO legal sobre Granite 4.2-8B |
+| ibm-granite/granite-4.2-8b | ~8,79B | No disponible en esta ficha | Licencia de IBM (consultar) | Publico en Hugging Face | Modelo base generalista e instructivo |
+| Modelos legales abiertos tipo LegalBERT / SaulLM | Variable (desde ~100M hasta ~7B) | Variable | Variable | Publicos | Especializados en dominio legal, pero de menor tamano o distinta generacion |
 
-No se dispone de datos de rendimiento comparativo para LawGranite. La comparativa se limita a parámetros y disponibilidad, sin benchmarks que permitan evaluar su calidad relativa frente a alternativas legales de la misma categoría.
+La comparacion cuantitativa con alternativas legales especificas no esta disponible en la informacion proporcionada. El competidor directo mas claro es el propio modelo base Granite 4.2-8B, del que LawGranite hereda arquitectura y tamano, diferenciandose por el ajuste DPO orientado a dominio legal.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un fine-tune sobre Granite 4.2, hereda los sesgos del modelo base, no evaluados en este repositorio.
-- Riesgo de alucinación: elevado en dominio legal, donde las respuestas incorrectas pueden tener consecuencias graves; no se han publicado evaluaciones de fidelidad.
-- Limitaciones de contexto o idioma: solo inglés (`en`); la longitud de contexto no está confirmada.
-- Restricciones de licencia para uso comercial: la licencia no está disponible, lo que impide determinar si el uso comercial está permitido; además, el acceso es restringido (gated), lo que añade condiciones adicionales.
-- Caveats para producción: 0 descargas y 0 likes indican falta de validación comunitaria; no hay benchmarks, ni documentación de entrenamiento, ni garantías de calidad; el tamaño del repo (70,3 GB) sugiere posibles artefactos redundantes. No se recomienda su uso en producción sin una evaluación exhaustiva propia.
+- Sesgos conocidos: no documentados; al entrenarse sobre datos legales en ingles, puede reflejar sesgos jurisdiccionales (probablemente derecho anglosajon) y culturales.
+- Riesgo de alucinacion: alto en dominio legal, donde citas normativas, jurisprudencia o clausulas inventadas pueden tener consecuencias graves; se requiere revision por profesionales cualificados.
+- Limitaciones de contexto e idioma: solo se declara soporte de ingles; la longitud de contexto no se confirma para este fine-tune.
+- Restricciones de licencia: la licencia no esta disponible, lo que impide confirmar si se permite uso comercial; ademas, el acceso es restringido y requiere aceptar condiciones en Hugging Face.
+- Caveat de produccion: el modelo no debe usarse como sustituto de asesoramiento juridico profesional; debe integrarse como herramienta de asistencia con supervision humana.
+- Escasa validacion publica: sin benchmarks ni documentacion de entrenamiento, el rendimiento real en tareas legales es incierto y debe evaluarse internamente antes de desplegar.
+- Trazabilidad limitada: el autor es un usuario individual y el repositorio tiene muy poca actividad, lo que reduce la confianza en el mantenimiento y soporte.
 
 ## Enlaces
 

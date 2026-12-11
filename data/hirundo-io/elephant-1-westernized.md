@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Elephant-1-westernized es un ajuste fino (finetune) del modelo base baselabs/elephant-1, publicado por el usuario hirundo-io en Hugging Face. Se presenta como un "decision-model" orientado a la "westernization" (occidentalización), una etiqueta que sugiere un ajuste para alinear las decisiones o clasificaciones del modelo con criterios o valores asociados a contextos occidentales. El pipeline declarado es text-classification y la arquitectura subyacente se etiqueta como qwen3_5, lo que indica que el modelo base deriva de la familia Qwen 3.5.
+Elephant-1-westernized es un ajuste fino (finetune) del modelo base baselabs/elephant-1, publicado por hirundo-io. Se presenta como un "decision-model" orientado a la clasificacion de texto y a la "occidentalizacion" (westernization) de las respuestas del modelo original, segun indican sus etiquetas en Hugging Face. El repositorio tiene un tamano de 18,8 GB y un total de 9.409.813.744 parametros almacenados en formato safetensors, lo que lo situa en la franja de los modelos de aproximadamente 9.000 millones de parametros.
 
-Con 9.409.813.744 parámetros totales (aproximadamente 9,4 mil millones) y un repositorio de 18,8 GB en formato safetensors, se trata de un modelo de tamaño medio que puede ejecutarse en hardware de gama alta para consumo con cuantización. El modelo está marcado como de acceso restringido (gated), por lo que requiere aceptar condiciones en Hugging Face antes de descargarlo, y su licencia se declara como "upstream-mit-and-apache-2.0" junto con la etiqueta "license:other".
+El modelo se construye sobre la arquitectura identificada en sus etiquetas como qwen3_5, lo que sugiere una familia derivada de Qwen con atencion transformer convencional. La informacion publica disponible es muy limitada: no se detallan idiomas soportados, composicion del dataset de ajuste, ni resultados de evaluacion. El acceso es restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
-La relevancia de esta ficha es limitada por la escasez de documentación pública: no se han publicado idiomas soportados, resultados de benchmarks ni detalles del proceso de entrenamiento en la información disponible. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y sin validación comunitaria. Cualquier evaluación de producción debe tratarse con cautela hasta que exista documentación adicional.
+Su relevancia actual es acotada y de caracter experimental: se trata de un ajuste con muy pocas descargas (5) y un unico "like" en el momento de la consulta, orientado a investigacion sobre alineamiento cultural y clasificacion de decisiones. La licencia se declara como "upstream-mit-and-apache-2.0", heredando presumiblemente las condiciones del modelo base y de los componentes subyacentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (transformer, según etiqueta del repo) |
+| Arquitectura | qwen3_5 (transformer, segun etiquetas del repo) |
 | Parametros totales | 9.409.813.744 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | upstream-mit-and-apache-2.0 (etiqueta license:other) |
+| Licencia | upstream-mit-and-apache-2.0 (acceso restringido, requiere aceptar condiciones) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es qwen3_5, lo que sitúa al modelo en la familia Qwen 3.5 de Alibaba, típicamente basada en transformers decoder-only con atención causal. El modelo es un finetune de baselabs/elephant-1, según las etiquetas del repositorio (base_model:baselabs/elephant-1 y base_model:finetune:baselabs/elephant-1). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste fino, ni si se emplearon técnicas de RLHF, DPO o supervisión directa.
+La arquitectura declarada en las etiquetas es qwen3_5, es decir, un transformer de la familia Qwen en su variante 3.5, con 9.409.813.744 parametros totales. No se especifica si emplea atencion lineal, decodificacion especulativa u otras optimizaciones, ni se documenta la ventana de contexto efectiva. Tampoco se indica si el modelo es denso o mezcla de expertos; el recuento de parametros coincide con el total almacenado, lo que apunta a un modelo denso.
 
-La etiqueta "decision-model" y el sufijo "westernized" sugieren que el ajuste fino está orientado a tareas de clasificación o toma de decisiones con un sesgo cultural occidental explícito. No se han publicado detalles técnicos sobre el proceso de occidentalización, la metodología de anotación ni las innovaciones de inferencia (decodificación especulativa, atención lineal, etc.). Toda esta información debe considerarse no disponible.
+El modelo es un finetune de baselabs/elephant-1. No se publica informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF, DPO o ajuste supervisado clasico. Las etiquetas "decision-model" y "westernization" sugieren un ajuste orientado a modificar el comportamiento cultural o de alineamiento del modelo base en tareas de decision y clasificacion, pero no hay documentacion tecnica que lo confirme.
 
 ## Capacidades
 
-- Clasificación de texto: el pipeline declarado es text-classification, por lo que la capacidad principal es asignar etiquetas a entradas de texto.
-- Toma de decisiones ("decision-model"): la nomenclatura sugiere uso en tareas de selección o juicio entre opciones, aunque no se documenta el formato exacto de entrada/salida.
-- Generación de texto: al derivar de un modelo Qwen 3.5, es probable que conserve capacidades generativas, pero no está confirmado en la documentación.
-- Tool calling / function calling: no disponible.
+- Clasificacion de texto: el pipeline declarado es text-classification, por lo que su uso previsto principal es la asignacion de etiquetas a secuencias de entrada.
+- Modelo de decision: la etiqueta "decision-model" indica un ajuste orientado a tareas de eleccion entre opciones o categorizacion de decisiones.
+- Occidentalizacion: la etiqueta "westernization" sugiere un ajuste de sesgo cultural hacia valores o perspectivas occidentales, presumiblemente en las salidas del modelo base.
+- Generacion de texto: al derivar de un transformer de ~9B, conserva la capacidad generativa del modelo base, aunque no se documenta su calidad tras el ajuste.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se listan idiomas).
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Capacidades multilingues: no disponibles; no se listan idiomas.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Clasificación de contenido con criterios occidentales: el modelo puede emplearse para etiquetar textos según categorías alineadas con marcos culturales occidentales, aprovechando su ajuste específico "westernized". Adecuado para investigación sobre sesgos culturales en modelos.
-- Moderación de contenido: como clasificador de texto, podría integrarse en pipelines de moderación para decidir si un contenido cumple ciertas políticas, aunque la falta de benchmarks exige validación previa.
-- Investigación sobre alineación cultural: útil como objeto de estudio para comparar cómo un finetune "westernized" difiere de su modelo base en tareas de juicio.
-- Análisis de sentimiento o categorización temática: el pipeline text-classification permite adaptarlo a tareas de etiquetado, siempre que se valide su comportamiento en el dominio objetivo.
-- Filtrado de datos para entrenamiento: puede usarse como clasificador auxiliar para seleccionar o descartar muestras de un corpus según criterios definidos.
-- Evaluación comparativa de finetunes: sirve como caso de estudio en experimentos que midan el efecto de ajustes culturales sobre un modelo base Qwen 3.5.
+- Moderacion y clasificacion de contenido: el modelo puede emplearse para etiquetar textos segun categorias predefinidas, aprovechando su pipeline de text-classification para filtrar o priorizar contenido en plataformas.
+- Investigacion sobre alineamiento cultural: su etiqueta "westernization" lo hace util como objeto de estudio para analizar como un ajuste fino modifica la perspectiva cultural de un modelo base de ~9B.
+- Clasificacion de decisiones en entornos controlados: en flujos donde se requiere categorizar una decision (aceptar/rechazar, prioridad alta/baja), el modelo puede servir como clasificador auxiliar dentro de un pipeline.
+- Analisis de sesgo comparativo: al disponer del modelo base (baselabs/elephant-1) y de este finetune, es posible comparar respuestas y medir el desplazamiento cultural introducido por el ajuste.
+- Etiquetado de datasets: uso como anotador automatico de corpus para pre-etiquetar grandes volumenes de texto antes de la revision humana.
+- Prototipado de clasificadores especializados: punto de partida para ajustes posteriores en dominios concretos, dado que el modelo ya incorpora un sesgo de decision definido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18,8 GB solo para pesos (9,4 mil millones de parámetros × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 24 GB de VRAM.
-- VRAM estimada en cuantización de 8 bits: en torno a 10-12 GB, viable en GPUs de consumo de gama alta.
-- VRAM estimada en cuantización de 4 bits: en torno a 6-8 GB, viable en GPUs de consumo como RTX 3060/4060 con 8 GB o superiores (sujeto a disponibilidad de pesos cuantizados, no confirmada).
-- GPU recomendadas: A100 40/80 GB, H100 para despliegue en producción; RTX 4090 (24 GB) para FP16; RTX 3090/4080 para 8 bits.
-- ¿Cabe en GPU de consumo? Sí, en cuantización de 8 o 4 bits, siempre que se generen o publiquen pesos cuantizados (no confirmado en el repo).
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama si se dispone de pesos GGUF (no confirmados); transformers con safetensors como opción base.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18,8 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 24 GB para contexto corto.
+- VRAM estimada en cuantizacion de 8 bits: en torno a 10-11 GB para pesos; en 4 bits, alrededor de 5-6 GB (estimaciones teoricas, no verificadas para este modelo).
+- GPU recomendadas: A100 40GB o H100 para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 para cuantizacion de 8 bits.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB (RTX 3090, 4090) en FP16 con contexto limitado, o en tarjetas de 8-12 GB con cuantizacion de 4-8 bits.
+- Opciones de despliegue: vLLM y TGI para servido en FP16; llama.cpp y Ollama si se generan conversiones GGUF (no publicadas en el repo). El acceso gated requiere autenticacion previa.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| hirundo-io/elephant-1-westernized | 9,4 mil millones | no disponible | upstream-mit-and-apache-2.0 (other) | Gated en HF |
-| baselabs/elephant-1 (modelo base) | no disponible | no disponible | no disponible | no disponible |
-| Qwen 3.5 (familia base) | no disponible | no disponible | no disponible | no disponible |
+| hirundo-io/elephant-1-westernized | 9,4B | no disponible | upstream-mit-and-apache-2.0 (gated) | Hugging Face, acceso restringido |
+| baselabs/elephant-1 (modelo base) | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen2.5-7B (referencia de familia) | 7,6B | 128K | Apache 2.0 | Hugging Face, abierto |
 
-No se dispone de datos de rendimiento para comparar con alternativas de la misma categoría. La comparativa se limita a parámetros y disponibilidad.
+La comparativa con alternativas de la misma categoria es limitada porque no se dispone de datos de rendimiento ni de contexto del modelo evaluado. El modelo base baselabs/elephant-1 es la referencia natural, pero tampoco se documentan sus especificaciones completas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el propio nombre "westernized" indica un sesgo cultural deliberado hacia marcos occidentales; puede producir clasificaciones o decisiones sesgadas en contextos no occidentales.
-- Riesgo de alucinación: no evaluado; al ser un finetune de un modelo generativo, persiste el riesgo inherente en tareas generativas.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados, lo que impide garantizar su comportamiento fuera del inglés o en entradas largas.
-- Restricciones de licencia: la licencia se declara como "upstream-mit-and-apache-2.0" con etiqueta "license:other"; es necesario revisar los términos exactos antes de uso comercial, ya que la combinación de licencias upstream puede imponer condiciones adicionales.
-- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso automatizado en pipelines.
-- Falta de validación: 0 descargas y 0 likes; sin benchmarks ni documentación de entrenamiento, no es recomendable para producción sin una evaluación exhaustiva propia.
-- Caveat de producción: la ausencia de información sobre cuantizaciones y contexto dificulta la planificación de recursos y el dimensionamiento de infraestructura.
+- Sesgos conocidos: la etiqueta "westernization" implica un sesgo cultural deliberado hacia perspectivas occidentales, lo que puede ser inadecuado para aplicaciones globales o multiculturales.
+- Riesgo de alucinacion: no evaluado; al ser un finetune de un modelo generativo de ~9B, conserva el riesgo de generar contenido incorrecto, especialmente fuera del dominio de clasificacion.
+- Limitaciones de contexto o idioma: no se documenta la ventana de contexto ni los idiomas soportados; no debe asumirse cobertura multilingue.
+- Restricciones de licencia: la licencia "upstream-mit-and-apache-2.0" hereda condiciones del modelo base y componentes; el acceso es gated, por lo que el uso comercial requiere verificar los terminos exactos en Hugging Face antes de desplegar.
+- Caveat para produccion: con solo 5 descargas y 1 "like", no hay evidencia de validacion por la comunidad; no se recomienda su uso en produccion sin evaluacion propia.
+- Falta de documentacion: no hay model card detallada, dataset de ajuste ni benchmarks, lo que dificulta la reproducibilidad.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que anade friccion a pipelines automatizados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hirundo-io/elephant-1-westernized
 - Modelo base: https://huggingface.co/baselabs/elephant-1
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información disponible.

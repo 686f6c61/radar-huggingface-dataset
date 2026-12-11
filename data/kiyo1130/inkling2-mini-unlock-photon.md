@@ -2,47 +2,48 @@
 
 ## Resumen
 
-Inkling2-mini-unlock-PHOTON es un contenedor de pesos en formato PHOTON v1 publicado por el usuario Kiyo1130 para su uso con HierGen, un runtime de inferencia propio. El repositorio no contiene un modelo entrenado desde cero, sino un empaquetado que agrupa los pesos cuantizados de un modelo base denominado "Inkling", un conjunto de pesos de jerarquía correspondientes al paso 112 del entrenamiento y la configuración de ejecución necesaria para cargarlo. El chat template va embebido en el modelo base.
+Inkling2-mini-unlock-PHOTON es un contenedor de inferencia publicado por el usuario Kiyo1130 en Hugging Face, no un modelo entrenado desde cero. Se construye sobre el modelo base isichan-ai/Inkling-2-Mini-Unlock-GGUF, en su cuantizacion UD-Q4_K_XL, y empaqueta los pesos cuantizados originales junto con pesos de jerarquia correspondientes al paso 112 y la configuracion de ejecucion en un unico fichero con formato PHOTON v1.
 
-La relevancia de esta publicación es limitada y muy específica: se trata de un artefacto de distribución cerrado a un ecosistema propietario (Shino Engine CLI sobre una build concreta de llama.cpp que soporte la arquitectura `inkling2_loop`). No hay información pública sobre el modelo base, el proceso de entrenamiento, los datos utilizados ni los resultados de evaluación, y el repositorio acumula cero descargas y cero likes en el momento de la consulta.
+El paquete esta disenado para el motor de inferencia HierGen y requiere la CLI Shino Engine junto con una compilacion de llama.cpp compatible con la arquitectura `inkling2_loop` que declara el modelo. Es, por tanto, un artefacto de distribucion orientado a un runtime concreto, no un modelo autonomo con pesos en safetensors o GGUF accesibles de forma directa.
 
-El tamaño del repositorio es de 35,3 GB y el autor advierte de que el primer uso requiere unos 17,6 GB adicionales de disco para la caché de extracción. No se declaran licencia, idiomas ni pipeline en los metadatos de Hugging Face, por lo que cualquier evaluación rigurosa del modelo queda bloqueada por falta de información verificable.
+La relevancia de esta ficha es limitada y fundamentalmente practica: el repositorio tiene muy pocas descargas, no publica licencia, idiomas ni resultados de evaluacion, y su uso queda atado a una cadena de herramientas especifica. Resulta util unicamente como referencia para quien ya trabaje con el ecosistema PHOTON/HierGen y necesite conocer el contenido y los requisitos del contenedor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `inkling2_loop` (según la model card; no se detalla si es transformer, MoE o híbrida) |
+| Arquitectura | `inkling2_loop` (segun el runtime requerido); no se detalla la estructura interna |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos cuantizados incluidos en el contenedor PHOTON v1 (el esquema exacto no se especifica) |
+| Tipos de cuantizacion | UD-Q4_K_XL (cuantizacion del modelo base) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | PHOTON v1 (contenedor propio); requiere Shino Engine CLI y una build compatible de llama.cpp |
+| Formato de pesos | contenedor PHOTON v1 (incluye pesos GGUF cuantizados y pesos de jerarquia) |
 
 ## Arquitectura y entrenamiento
 
-La model card únicamente indica que el contenedor incluye "los pesos cuantizados originales de Inkling" junto con "los pesos de jerarquía correspondientes al paso 112" y la configuración de runtime. El término `inkling2_loop` sugiere una arquitectura con algún tipo de mecanismo recurrente o iterativo, pero no se aporta ninguna descripción técnica: ni tipo de bloque, ni número de capas, ni dimensión oculta, ni esquema de atención.
+No se dispone de informacion sobre la arquitectura interna del modelo base mas alla de la etiqueta `inkling2_loop` que el runtime debe saber cargar. El contenedor PHOTON v1 agrupa tres componentes: los pesos cuantizados heredados de isichan-ai/Inkling-2-Mini-Unlock-GGUF en formato UD-Q4_K_XL, los pesos de jerarquia correspondientes al paso 112 y la configuracion de ejecucion. La plantilla de chat va embebida en el modelo base.
 
-No hay información sobre el volumen de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Los "pesos de jerarquía" del paso 112 apuntan a un entrenamiento por etapas o a un esquema de destilación jerárquica, pero es una inferencia no confirmada por el autor.
+No hay datos publicados sobre volumen de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de decodificacion. El repositorio tampoco documenta el proceso de generacion de los pesos de jerarquia ni que aporta el "unlock" del nombre al comportamiento del modelo.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo base incorpora un chat template embebido, lo que indica que está preparado para diálogo multi-turno.
-- Inferencia mediante Shino Engine CLI: el único punto de entrada documentado es el comando `./shino-engine chat Inkling2-mini-unlock-PHOTON.photon`.
-- Carga sobre llama.cpp: requiere una build compatible con la arquitectura `inkling2_loop`, lo que sugiere que el runtime subyacente es compatible con el ecosistema GGUF/llama.cpp.
-- Verificación de integridad: el contenedor incluye un fichero `SHA256SUMS` para validar la descarga.
-- Tool calling, function calling, agentes, visión, audio, modo thinking y capacidades multilingües: no disponible.
+- Generacion de texto conversacional a traves de la CLI Shino Engine, con plantilla de chat embebida en el modelo base.
+- Inferencia por lotes o interactiva segun lo permita la CLI; no se documentan modos adicionales.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluación de la arquitectura `inkling2_loop`: el caso de uso más realista es probar el runtime Shino Engine y comprobar cómo se comporta esta arquitectura en cargas de chat, dado que no hay datos públicos de rendimiento.
-- Reproducción de un pipeline de inferencia cerrado: equipos que ya trabajen con HierGen o PHOTON pueden usar este contenedor para validar su cadena de herramientas (verificación SHA256, extracción de caché, carga en llama.cpp modificado).
-- Experimentación con cuantización sobre el modelo base: al incluir pesos cuantizados de Inkling, permite comparar la calidad de esa cuantización frente a otras variantes si se dispone del modelo original.
-- Investigación sobre formatos de empaquetado: el contenedor PHOTON v1 con payloads verificables y caché de extracción es un objeto de estudio para quienes diseñan formatos de distribución de modelos.
-- Pruebas de integración en CI: el comando de chat y la verificación de checksums permiten montar tests automáticos de carga del modelo en entornos controlados.
-- Docencia o demostración de runtimes alternativos: sirve para ilustrar cómo un ecosistema propietario envuelve pesos de un modelo base y qué dependencias impone (build concreta de llama.cpp, CLI propia).
+- Evaluacion del ecosistema PHOTON/HierGen: el contenedor sirve para probar la cadena Shino Engine + llama.cpp con arquitectura `inkling2_loop` en un entorno controlado antes de adoptarla en otros flujos.
+- Reproduccion de experimentos con el modelo base: quien ya use Inkling-2-Mini-Unlock-GGUF puede comparar el comportamiento con y sin los pesos de jerarquia del paso 112 usando el mismo runtime.
+- Pruebas de integracion de la CLI Shino Engine: el fichero permite validar el proceso de verificacion de payloads y extraccion en cache local (unos 17,6 GB adicionales) en pipelines de despliegue internos.
+- Archivo y trazabilidad de artefactos: al incluir pesos y configuracion en un unico contenedor verificable con SHA256SUMS, resulta util para conservar una instantanea reproducible de una configuracion concreta.
+- Desarrollo de herramientas compatibles con PHOTON v1: sirve como caso de prueba para implementar lectores del formato o utilidades de verificacion de integridad.
+- Docencia o demostracion de empaquetado de modelos: ejemplifica como se distribuye un modelo cuantizado junto a pesos auxiliares y configuracion en un solo fichero.
 
 ## Benchmarks y rendimiento
 
@@ -50,29 +51,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (35,3 GB) da una cota superior del espacio en disco de los pesos, pero no se conoce la distribución entre pesos, jerarquía y configuración, ni el esquema de cuantización.
-- Espacio en disco: 35,3 GB para el contenedor más aproximadamente 17,6 GB adicionales de caché en el primer uso, según el autor.
+- VRAM estimada: no disponible; depende del tamano real del modelo base, que no se documenta. La cuantizacion Q4_K_XL sugiere un modelo de escala pequena o media, pero no hay cifras confirmadas.
+- Espacio en disco: el repositorio ocupa 35,3 GB y el runtime necesita aproximadamente 17,6 GB adicionales de cache en el primer uso.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende de si la build de llama.cpp con soporte `inkling2_loop` permite offloading parcial a VRAM.
-- Opciones de despliegue: Shino Engine CLI sobre una build compatible de llama.cpp. No se documenta soporte para vLLM, TGI, Ollama ni llama.cpp estándar.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; requiere una compilacion de llama.cpp que soporte `inkling2_loop`, lo que limita las opciones.
+- Opciones de despliegue: Shino Engine CLI sobre llama.cpp compatible. No se mencionan vLLM, TGI, Ollama ni otras alternativas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos públicos comparables porque el modelo base (Inkling) no está identificado, no se declaran parámetros ni contexto, y el formato PHOTON v1 es propietario. Cualquier comparación con modelos abiertos de tamaño similar sería especulativa.
+No disponible. No se conocen modelos comparables en la informacion proporcionada, y el formato de contenedor PHOTON v1 con runtime propio dificulta cualquier comparacion directa con modelos distribuidos en GGUF o safetensors.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada: no se puede determinar si el uso comercial está permitido; en la práctica, esto bloquea su adopción en producción.
-- Modelo base no identificado: se desconoce el origen de los pesos de Inkling, lo que impide verificar su procedencia, los datos de entrenamiento y posibles sesgos.
-- Dependencia de un runtime propietario: requiere Shino Engine CLI y una build específica de llama.cpp; no hay garantía de mantenimiento ni de compatibilidad futura.
-- Repositorio sin tracción: cero descargas y cero likes, sin pipeline declarado, lo que reduce la probabilidad de que existan informes independientes de funcionamiento.
-- Riesgo de alucinación y sesgos: no evaluable por falta de benchmarks y de documentación sobre el entrenamiento.
-- Idiomas y contexto desconocidos: no se puede planificar su uso multilingüe ni en tareas que requieran ventanas largas.
-- Coste de almacenamiento: 35,3 GB más 17,6 GB de caché en el primer uso, con verificación de payloads que añade tiempo de arranque.
-- La model card está redactada como documentación de distribución, no como ficha técnica de modelo; no sustituye a una evaluación de capacidades.
+- Licencia no declarada: no hay base legal explicita para uso comercial; conviene contactar con el autor antes de cualquier despliegue en produccion.
+- Dependencia de un runtime propietario de facto: solo funciona con Shino Engine y una compilacion de llama.cpp que soporte `inkling2_loop`, lo que reduce la portabilidad y anade riesgo de mantenimiento.
+- Repositorio privado segun la model card: el acceso puede no estar garantizado de forma estable.
+- Ausencia total de evaluaciones: sin benchmarks, sin idiomas declarados y sin documentacion de sesgos, no es posible estimar calidad ni riesgo de alucinacion.
+- Trazabilidad limitada del modelo base: los pesos de jerarquia del paso 112 no van acompanados de descripcion de su origen ni de su efecto.
+- Consumo de disco considerable: 35,3 GB mas 17,6 GB de cache para un modelo cuya escala real no se documenta.
+- Adopcion muy baja (6 descargas, 7 likes): escasa validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kiyo1130/Inkling2-mini-unlock-PHOTON
-- Repositorio PHOTON Rebuilt en GitHub: https://github.com/kiyo2010/PHOTON-Rebuilt
+- Repositorio en Hugging Face: https://huggingface.co/Kiyo1130/Inkling2-mini-unlock-PHOTON
+- Modelo base: https://huggingface.co/isichan-ai/Inkling-2-Mini-Unlock-GGUF
+- PHOTON Rebuilt en GitHub: https://github.com/kiyo2010/Fujitsu-Kozuchi-PHOTON-Rebuilt-Ver

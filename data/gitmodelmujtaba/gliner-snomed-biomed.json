@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Sign in - Google Accounts - Google Chrome",
-      "url": "https://chrome.google.com/sync",
-      "snippet": "Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode"
-    }
-  ]
+  "sources": []
 }

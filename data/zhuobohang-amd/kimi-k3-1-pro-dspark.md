@@ -2,47 +2,49 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro-DSpark es un modelo borrador (*draft model*) de 2.387.907.841 parámetros (aproximadamente 2,39 mil millones) publicado por el usuario ZhuoBohang-AMD en Hugging Face. Su propósito declarado, según las etiquetas del repositorio (`speculative-decoding`, `dspark`, `draft-model`), es servir como modelo auxiliar en esquemas de decodificación especulativa junto a un modelo principal denominado Kimi-K3.1. No se trata, por tanto, de un modelo de propósito general, sino de un componente de aceleración de inferencia.
+Kimi-K3.1-Pro-DSpark es un modelo borrador (draft model) de decodificación especulativa publicado por el usuario ZhuoBohang-AMD en Hugging Face. No es un modelo de lenguaje generalista, sino un componente auxiliar diseñado para acelerar la inferencia del modelo principal Kimi-K3.1-Pro mediante la técnica de speculative decoding: el borrador propone varios tokens candidatos que el modelo grande verifica en paralelo, reduciendo el número de pasos de decodificación secuencial necesarios.
 
-El repositorio está etiquetado con `k3_dspark` y `kimi-k3.1`, lo que sugiere una integración específica con la familia Kimi K3.1 y con un mecanismo propio de decodificación especulativa denominado DSPark. La información pública disponible es muy limitada: no se especifican arquitectura, contexto, idiomas ni detalles de entrenamiento más allá de los metadatos del repositorio. El acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El modelo tiene 2.686.752.257 parámetros (aproximadamente 2,7 mil millones) almacenados en formato safetensors, con un tamaño de repositorio de 5,4 GB, lo que sugiere pesos en precisión de 16 bits. La arquitectura se etiqueta como «k3_dspark», un esquema propietario asociado al ecosistema de Kimi, y los tags indican compatibilidad con ROCm y con el hardware AMD, lo que encaja con el perfil del autor.
 
-Es relevante ahora porque la decodificación especulativa se ha consolidado como técnica estándar para reducir la latencia en producción, y la aparición de modelos borrador dedicados para modelos frontera de gran tamaño es un patrón habitual en despliegues de inferencia a escala. No obstante, la ausencia de documentación técnica publicada limita seriamente su evaluación.
+Su relevancia es operativa más que algorítmica: permite desplegar Kimi-K3.1-Pro con menor latencia en entornos con GPUs AMD, un nicho donde las herramientas de aceleración están menos maduras que en el ecosistema CUDA. El acceso está restringido (gated) y la licencia es la propia de Kimi-K3.1-Pro, por lo que su uso comercial queda sujeto a las condiciones del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `k3_dspark`; presumiblemente transformer, sin confirmar) |
-| Parametros totales | 2.387.907.841 |
+| Arquitectura | k3_dspark (modelo borrador para decodificacion especulativa, familia Kimi) |
+| Parametros totales | 2.686.752.257 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, ~5,4 GB, compatible con bf16/fp16) |
 | Idiomas soportados | no disponible |
-| Licencia | other (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | safetensors (librería transformers) |
+| Licencia | kimi-k3.1-pro (licencia propia, acceso restringido) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo más allá de las etiquetas del repositorio, que apuntan a un diseño específico para decodificación especulativa (`dspark`, `k3_dspark`). El tamaño de 2,39 mil millones de parámetros y el formato bf16 son compatibles con un modelo borrador de tipo transformer denso, pero esta afirmación no está confirmada por documentación oficial.
+La informacion disponible no detalla la arquitectura interna del modelo borrador. El tag «k3_dspark» y el nombre del repositorio apuntan a un diseno especifico de borrador para decodificacion especulativa dentro del ecosistema Kimi-K3.1-Pro, con soporte declarado para ROCm y aceleracion en hardware AMD. No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-Tampoco hay datos sobre volumen de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas concretas. La única señal técnica disponible es su función declarada como *draft model* en un esquema de decodificación especulativa, lo que implica que fue entrenado o destilado para alinear sus predicciones con las del modelo principal Kimi-K3.1 y maximizar la tasa de aceptación de tokens propuestos.
+La innovacion tecnica principal es su rol como draft model: en speculative decoding, este modelo genera k tokens candidatos de forma autoregresiva y barata, y el modelo objetivo (Kimi-K3.1-Pro) los valida en una sola pasada. El beneficio depende de la tasa de aceptacion de los candidatos y de la relacion de tamanos entre borrador y objetivo; con 2,7 mil millones de parametros frente al modelo grande, el coste por token propuesto es bajo. No hay informacion publica sobre la tasa de aceptacion, el numero optimo de tokens especulados ni el factor de aceleracion real.
 
 ## Capacidades
 
-- Generación de tokens como modelo borrador en decodificación especulativa: propone secuencias candidatas que el modelo principal verifica en paralelo.
-- Integración declarada con la familia Kimi-K3.1 mediante la etiqueta `kimi-k3.1`.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que sugiere despliegue en infraestructuras de inferencia gestionadas.
-- Carga mediante la librería transformers con pesos en safetensors y precisión bf16.
-- No se dispone de información sobre tool calling, razonamiento multi-paso, capacidades multilingües, visión, audio ni modos de pensamiento.
+- Generacion de tokens candidatos para decodificacion especulativa del modelo Kimi-K3.1-Pro.
+- Integracion con la libreria transformers y pesos en safetensors.
+- Soporte declarado para ROCm y GPUs AMD (tag «rocm», autor ZhuoBohang-AMD).
+- Compatibilidad con endpoints (tag «endpoints_compatible»).
+- No es un modelo de proposito general: no se documentan capacidades de razonamiento, codigo, matematicas, vision, tool calling ni agentes por si mismo.
+- Capacidades multilingues: no disponibles.
+- No se documenta modo thinking ni etiquetas think propias.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción: el modelo se emplearía como borrador en un pipeline de decodificación especulativa junto a Kimi-K3.1, proponiendo varios tokens por paso para que el modelo grande los valide en una sola pasada, reduciendo la latencia por token generado.
-- Reducción de coste en serving de alto throughput: al aumentar el número de tokens aceptados por iteración, se reduce el número de pasadas del modelo principal, lo que disminuye el uso de GPU por petición en cargas de trabajo de generación larga.
-- Despliegue en endpoints gestionados: la etiqueta `endpoints_compatible` indica que puede integrarse en infraestructuras de inferencia compatibles con Hugging Face Endpoints, útil para equipos que ya operan en ese ecosistema.
-- Experimentación en investigación sobre decodificación especulativa: sirve como caso de estudio de un borrador de 2,39 mil millones de parámetros acoplado a un modelo frontera, útil para medir tasas de aceptación y trade-offs de latencia.
-- Prototipado de asistentes conversacionales de baja latencia: en aplicaciones donde el tiempo hasta el primer token y la velocidad de generación son críticos, el par borrador-verificador puede mejorar la experiencia percibida.
-- Evaluación comparativa de estrategias de aceleración: permite contrastar DSPark frente a otras técnicas (Medusa, EAGLE, decodificación especulativa clásica) en términos de aceptación y throughput.
+- Aceleracion de inferencia de Kimi-K3.1-Pro en produccion: desplegar el borrador junto al modelo objetivo para reducir la latencia por token en servicios de generacion de texto, siempre que la tasa de aceptacion sea alta.
+- Servicio de chat de baja latencia: usar speculative decoding para mejorar el tiempo hasta el primer token percibido en aplicaciones conversacionales, manteniendo la calidad del modelo grande como verificador.
+- Despliegue en infraestructura AMD: aprovechar el soporte ROCm para ejecutar la aceleracion en GPUs AMD (por ejemplo, Instinct MI300), donde las alternativas de draft model suelen estar menos optimizadas.
+- Evaluacion comparativa de tecnicas de decodificacion: servir como referencia para medir el impacto de speculative decoding frente a decodificacion estandar en el mismo hardware.
+- Pipelines de generacion por lotes: aumentar el throughput agregado en tareas de resumen o extraccion donde el coste por token domina, al reducir pasos secuenciales.
+- Investigacion sobre draft models: estudiar la relacion entre tamano del borrador (2,7B), tasa de aceptacion y ganancia neta en modelos objetivo de gran escala.
 
 ## Benchmarks y rendimiento
 
@@ -50,31 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 4,8 GB solo para pesos (2,39 mil millones de parámetros × 2 bytes), más overhead de activaciones y caché KV.
-- En cuantización de 8 bits: en torno a 2,4 GB de pesos; en 4 bits, en torno a 1,2 GB, aunque no se documentan cuantizaciones oficiales.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más de VRAM en bf16 (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070), y en GPUs con 4-6 GB si se cuantiza.
-- GPU recomendadas para despliegue conjunto con el modelo principal: A100, H100 o similares, ya que el borrador comparte dispositivo con el verificador de gran tamaño.
-- Opciones de despliegue: transformers (soporte declarado); vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles; dependerán de la tasa de aceptación del borrador y del modelo principal.
+- VRAM estimada: aproximadamente 5,4 GB en bf16/fp16 para los pesos del borrador; sumar la VRAM del modelo objetivo Kimi-K3.1-Pro para el despliegue conjunto.
+- GPU recomendadas: no disponibles de forma oficial; el tag ROCm sugiere GPUs AMD (Instinct MI200/MI300) y el autor es ZhuoBohang-AMD.
+- Cabe en GPU de consumo: probablemente si en GPUs con 8-12 GB o mas para el borrador aislado, aunque el modelo objetivo condiciona el requisito total.
+- Opciones de despliegue: transformers (libreria declarada); no se confirman vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen de la tasa de aceptacion y del hardware.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable con otros modelos borrador (por ejemplo, variantes de EAGLE o Medusa), ya que no se han publicado especificaciones de contexto, entrenamiento ni benchmarks de este modelo.
+| Modelo | Parametros | Contexto | Rol | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kimi-K3.1-Pro-DSpark | 2,69B | no disponible | Draft model para speculative decoding | kimi-k3.1-pro | Gated en HF |
+| Modelos draft genericos (p. ej. variantes pequenas de la familia objetivo) | variable | no disponible | Draft model | segun familia | no disponible |
+| Modelo objetivo Kimi-K3.1-Pro | no disponible | no disponible | Modelo principal | kimi-k3.1-pro | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kimi-K3.1-Pro-DSpark | 2,39 B | no disponible | other (gated) | Hugging Face, acceso restringido |
-| Alternativas de borrador (EAGLE, Medusa) | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo borrador: no está pensado para uso autónomo como modelo de chat o generación general; su utilidad depende de un verificador compatible (Kimi-K3.1).
-- Documentación inexistente: no hay model card técnica con arquitectura, datos de entrenamiento ni evaluación, lo que impide validar su calidad de forma independiente.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en entornos corporativos o automatizados.
-- Licencia `other`: las condiciones exactas de uso comercial no están especificadas en la información disponible; es imprescindible revisar los términos antes de desplegarlo en producción.
-- Riesgo de alucinación: inherente a cualquier modelo generativo; en un borrador, los tokens rechazados por el verificador se descartan, pero una baja tasa de aceptación degrada el rendimiento en lugar de mejorarlo.
-- Idiomas y sesgos: no disponibles; no hay evaluación publicada.
-- Madurez: repositorio con cero descargas y cero likes en el momento de la consulta, creado y actualizado el mismo día (9 de noviembre de 2026), lo que sugiere un artefacto reciente y sin validación comunitaria.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de descargar.
+- Licencia «kimi-k3.1-pro»: las condiciones de uso comercial dependen del modelo base y no se detallan en la informacion disponible.
+- No es un modelo autonomo: sin el modelo objetivo Kimi-K3.1-Pro no ofrece generacion de texto de calidad; su utilidad es exclusivamente como borrador.
+- Sin datos publicados de tasa de aceptacion, latencia ni benchmarks; el beneficio real en produccion debe medirse empiricamente.
+- Riesgo de alucinacion y sesgos: no evaluables con la informacion disponible, ya que el modelo no se distribuye para uso general.
+- Compatibilidad de herramientas limitada: solo se confirma transformers; otras pilas de inferencia no estan verificadas.
+- Repositorio con muy poca traccion (2 descargas, 0 likes) y sin documentacion tecnica publica; tratar como experimental.
 
 ## Enlaces
 

@@ -5,7 +5,7 @@
   "author": "Aneurologic",
   "url": "https://huggingface.co/Aneurologic/afm-juri-68m",
   "created_at": "2026-12-09T17:21:34.000Z",
-  "updated_at": "2026-12-09T17:21:43.000Z",
+  "updated_at": "2026-12-10T17:11:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

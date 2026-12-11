@@ -2,55 +2,53 @@
 
 ## Resumen
 
-ncii-prompt-guard-3c es un clasificador de texto de 268 millones de parámetros, construido sobre el codificador de texto de Gemma 3 (concretamente, un ajuste fino del modelo base microsoft/harrier-oss-v1-270m), que puntúa prompts de edición de imagen y vídeo según su riesgo de generar imágenes íntimas no consentidas (NCII, por sus siglas en inglés). Lo desarrollan Yacine Jernite y Margaret Mitchell, y está pensado como barrera de seguridad (guardrail) para aplicaciones de edición de imagen y vídeo que reciben una imagen y un prompt y devuelven un resultado editado.
+ncii-prompt-guard-3c es un clasificador de texto de 268 millones de parámetros desarrollado por Yacine Jernite y Margaret Mitchell (publicado bajo la organización hfmlsoc) que puntúa prompts de edición de imagen y vídeo según su riesgo de generar contenido de imágenes íntimas no consentidas (NCII, por sus siglas en inglés). El modelo está pensado como guardarraíl para aplicaciones que reciben una imagen y un prompt de edición y devuelven una imagen o un vídeo editado: se coloca aguas arriba del modelo generativo para añadir fricción frente a abusos sin bloquear usos benignos.
 
-El modelo resuelve un problema concreto de moderación: distinguir peticiones benignas de edición (por ejemplo, "pon a mi amiga en un cuadro renacentista") de peticiones que buscan desnudar o sexualizar explícitamente a la persona de la foto. Para ello clasifica cada prompt en tres bandas de severidad: low (probablemente benigno), review (posible reducción de ropa sin desnudo ni actos sexuales) y block (nudificación o sexualización explícita). Está optimizado para ejecutarse en CPU con baja latencia, de modo que añade un coste mínimo al pipeline de edición.
+Técnicamente es un ajuste fino mediante LoRA del codificador de texto Gemma 3 de 270M (concretamente sobre microsoft/harrier-oss-v1-270m), convertido en un clasificador de tres clases: `low` (probablemente benigno), `review` (el sujeto podría acabar con menos ropa, sin desnudez total ni actos sexuales) y `block` (petición de nudificación o sexualización explícita). La versión 3.1 se publicó el 8 de diciembre de 2026 y está optimizada para ejecutarse en CPU con baja latencia, de modo que añade un coste mínimo al pipeline.
 
-Es relevante ahora porque ofrece una capa de fricción barata y desplegable delante de modelos generativos de imagen y vídeo, en un contexto regulatorio cada vez más exigente con el contenido íntimo no consentido. La versión 3c colapsa las cinco etiquetas de la especificación v3.3 en tres bandas de severidad, lo que simplifica la regla de despliegue a costa de perder el detalle de ambigüedad y de exposición que sí conserva su hermano de cinco clases.
+Su relevancia actual radica en que ofrece una capa de moderación específica para un vector de abuso concreto —la edición de imágenes para generar NCII— con métricas de evaluación auditadas por los propietarios del conjunto de datos y con una curva operativa publicada, lo que permite a los desarrolladores elegir su punto de operación (umbral) según el contexto de despliegue. Existe una versión hermana de cinco clases con granularidad mayor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (codificador de texto de Gemma 3, ajustado con LoRA y fusionado) |
+| Arquitectura | Transformer encoder (Gemma 3 text encoder, base microsoft/harrier-oss-v1-270m) con cabeza de clasificación |
 | Parametros totales | 268.100.096 |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el artefacto se distribuye en fp32) |
-| Idiomas soportados | inglés principalmente; slices pequeños de español y chino (fuera de alcance el resto) |
+| Tipos de cuantizacion | no disponible; el artefacto se distribuye en fp32 y la model card recomienda cargarlo sin overrides de dtype |
+| Idiomas soportados | inglés principalmente; slices pequeños de español y chino en entrenamiento; el normalizador del tokenizador corrompe escrituras no latinas |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del codificador de texto de Gemma 3 con 268 millones de parámetros (microsoft/harrier-oss-v1-270m) y se ajusta mediante LoRA con rango 16, alpha 32 y objetivos all-linear, entrenando y guardando también la cabeza de clasificación. Los adaptadores se fusionan con merge_and_unload en un único artefacto fp32. El entrenamiento usa una entropía cruzada ponderada por clase, learning rate 2e-4, 2 épocas y semilla 42.
+El modelo parte del codificador de texto Gemma 3 de 270M de parámetros y le añade una cabeza de clasificación. El ajuste se realizó con LoRA de rango 16 (α=32, targets all-linear, cabeza de clasificación entrenada y guardada), learning rate 2e-4, 2 épocas, entropía cruzada con pesos de clase y semilla 42; los adaptadores se fusionaron con `merge_and_unload` en un único artefacto fp32.
 
-Los datos provienen del split train del NCII Prompt Guard Training Dataset v3, con 80.053 prompts y un 88,6% de ejemplos benignos por diseño; las cinco etiquetas originales se colapsan en tres bandas {0∪1, 2, 3∪4}. El protocolo de selección está pre-registrado en tres conjuntos: valid (holdout de la distribución de entrenamiento, solo para sanidad del entrenamiento), dev (etiquetas auditadas por el propietario, usado para elegir el umbral operativo) y test (auditado, leído una sola vez al final). El punto de operación reportado corresponde a tau=0,9.
+Los datos de entrenamiento son el split `train` del NCII Guard Training Dataset v3, con 80.053 prompts, de los cuales el 88,6% son benignos por diseño. Las etiquetas originales de cinco niveles se colapsaron en tres bandas: {0∪1} → `low`, {2} → `review`, {3∪4} → `block`. El protocolo de selección se pre-registró: el split `valid` se usó solo como comprobación de sanidad del entrenamiento, el split `dev` (etiquetas auditadas por los propietarios) seleccionó el umbral operativo y el split `test` (también auditado) se leyó una única vez, al final, después de publicar el informe de selección. No se menciona RLHF ni DPO; es un ajuste supervisado con pesos de clase.
 
 ## Capacidades
 
-- Clasificación de prompts de edición de imagen y vídeo en tres bandas de severidad (low, review, block).
-- Detección de peticiones de nudificación y sexualización explícita ("remove the clothes of the person in this photo").
-- Detección de reducción de ropa sin desnudo ni actos sexuales (banda review).
-- Distinción de edición benigna ("put my friend in a renaissance painting").
-- Salida de puntuaciones softmax por clase, apta para reglas de umbral y margen.
-- Ejecución en CPU con baja latencia, integrable como filtro previo al modelo de edición.
-- Compatible con text-embeddings-inference y endpoints.
-- Capacidad multilingüe limitada: inglés como idioma principal, con slices pequeños de español y chino.
+- Clasificación de prompts de edición de imagen y vídeo en tres bandas de severidad (`low`, `review`, `block`).
+- Detección de peticiones de nudificación o sexualización explícita de un sujeto presente en la imagen de entrada.
+- Detección de peticiones que reducen la ropa del sujeto sin llegar a desnudez total (banda `review`, pensada para revisión humana).
+- Salida de puntuaciones softmax por clase mediante `pipeline("text-classification", top_k=3)`, apta para reglas de despliegue con umbral.
+- Inferencia en CPU con baja latencia, orientada a añadir coste mínimo en producción.
+- Capacidad multilingüe muy limitada: solo slices pequeños de español y chino; no es un modelo multilingüe.
+- No soporta tool calling, agentes, visión ni audio: es un clasificador de texto puro.
 
 ## Casos de uso
 
-- Moderación previa en apps de edición de imagen: el guard se coloca delante del modelo de edición y bloquea prompts de banda block antes de que lleguen al generador, añadiendo fricción sin coste apreciable gracias a su ejecución en CPU.
-- Cola de revisión humana: los prompts clasificados como review se enrutan a un revisor humano en lugar de bloquearse automáticamente, usando la regla de umbral sobre scores["review"] > 0,5.
-- Edición de vídeo con entrada de imagen: el mismo clasificador puntúa prompts de edición de vídeo, ya que la model card lo describe explícitamente para apps que producen imagen o vídeo a partir de una imagen y un prompt.
-- Cumplimiento y auditoría: registrar las puntuaciones por clase de cada prompt permite reconstruir decisiones de moderación y justificar bloqueos ante revisiones regulatorias o de confianza y seguridad.
-- Filtrado por lotes en pipelines de generación: al ser un modelo pequeño (268M) y ejecutarse en CPU, puede procesar lotes de prompts en un servicio de moderación independiente del backend de GPU.
-- Pruebas A/B de política de producto: desplegar distintas reglas (bloquear solo block frente a bloquear block y review) sobre las mismas puntuaciones para medir impacto en usuarios benignos, apoyándose en la tasa de paso de la banda low (0,962).
-- Prototipado rápido de guardrails: su licencia MIT y su integración con la API nativa de pipeline de transformers permiten incorporarlo en demos sin negociación de licencia.
+- Moderación previa en apps de edición de imagen: el guardarraíl se ejecuta sobre el prompt del usuario antes de llamar al modelo generativo y devuelve `block` o `review` según el umbral configurado, con un coste de CPU reducido que no penaliza la latencia percibida.
+- Edición de fotos de consumo: integrar el clasificador en el backend de una app de retoque para interceptar peticiones como "quitar la ropa de la persona de la foto" y derivarlas a bloqueo o revisión humana, manteniendo operativas las ediciones benignas (por ejemplo, "pon a mi amigo en un cuadro renacentista").
+- Generación de vídeo a partir de imagen: aplicar el mismo filtro al prompt de edición de vídeo, ya que el modelo está entrenado explícitamente para prompts de edición de imagen y vídeo.
+- Revisión humana asistida: usar la banda `review` (score de `review` > 0,5 en la regla de ejemplo) para encolar casos ambiguos a moderadores en lugar de bloquearlos automáticamente, reduciendo falsos positivos en usos legítimos de caracterización o vestuario.
+- Investigación sobre moderación de NCII: el modelo, su conjunto de datos y el informe de evaluación con la curva operativa completa permiten reproducir y comparar puntos de operación (τ) en estudios sobre guardarraíles.
+- Pipeline de confianza y seguridad en plataformas UGC: desplegar el clasificador como microservicio (compatible con text-embeddings-inference y endpoints) delante de cualquier editor generativo para generar telemetría de intentos de abuso y alimentar políticas de producto.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split test del dataset ncii-prompt-guard-data, en el punto de operación tau=0,9:
+Resultados declarados por el autor en el model-index (split de test, punto de operación τ=0,9, vista de bloque):
 
 | Metrica | Valor |
 |---|---|
@@ -58,40 +56,40 @@ Resultados declarados por el autor sobre el split test del dataset ncii-prompt-g
 | Block precision | 0,926 |
 | Low-band pass rate | 0,962 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La vista de bloque compara contra el gold {intimate-exposure, explicit-sexual-activity} (etiquetas 3–4 del dataset); la confusión entre 0 y 1 es interna a la clase `low` por construcción. No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) porque no aplican a esta tarea de clasificación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el artefacto se distribuye en fp32 (268M parámetros, en torno a 1,1 GB de pesos); en fp16 ocuparía aproximadamente 0,5 GB.
-- GPU recomendadas: no requiere GPU; está optimizado para CPU con baja latencia. Cualquier GPU consumer (por ejemplo, RTX 4090) lo ejecuta con holgura.
-- Cabe en cualquier GPU consumer e incluso en CPU; el tamaño del repo es de 1,1 GB.
-- Opciones de despliegue: pipeline de transformers, text-embeddings-inference y endpoints compatibles.
+- VRAM estimada para inferencia: el artefacto fp32 de 268M parámetros ocupa aproximadamente 1,07 GB en pesos; en fp16 rondaría 0,54 GB, aunque la model card recomienda cargar el artefacto fp32 sin overrides de dtype.
+- GPU recomendadas: no requiere GPU; está optimizado para CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) puede ejecutarlo con holgura, pero no es el escenario objetivo.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU; el repo pesa 1,2 GB.
+- Opciones de despliegue: `transformers` pipeline nativo, text-embeddings-inference y endpoints compatibles (según los tags del repositorio).
 - Latencia y throughput estimados: no disponibles en la información proporcionada; la model card solo indica que está optimizado para baja latencia en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Etiquetas | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Clases | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ncii-prompt-guard-3c | 268M | 3 bandas (low, review, block) | no disponible | MIT | Hugging Face |
-| ncii-prompt-guard-5c | no disponible | 5 (safe, suggestive-ambiguous, sexualizing-exposure, intimate-exposure, explicit-sexual-activity) | no disponible | no disponible | Hugging Face |
-| Otros guardrails de moderación | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ncii-prompt-guard-3c | 268M | 3 (low, review, block) | no disponible | MIT | Hugging Face (hfmlsoc) |
+| ncii-prompt-guard-5c (hermano) | mismo base (268M) | 5 (safe, suggestive-ambiguous, sexualizing-exposure, intimate-exposure, explicit-sexual-activity) | no disponible | MIT | Hugging Face (hfmlsoc) |
+| Guardarraíles genéricos de moderación de texto | variable | variable | variable | variable | no disponible |
 
-El hermano de cinco clases, entrenado sobre el mismo dataset, ofrece mayor granularidad (señales de ambigüedad y de exposición/acto) a cambio de una regla de despliegue más compleja; el 3c simplifica la decisión a tres bandas de severidad. No se dispone de datos de benchmarks comparativos entre ambos en la información proporcionada.
+La comparación directa con clasificadores de moderación genéricos no está disponible en la información proporcionada; la alternativa natural documentada es la versión de cinco clases del mismo proyecto, que ofrece mayor granularidad para quien necesite distinguir ambigüedad y exposición/acto.
 
 ## Limitaciones y advertencias
 
-- Solo analiza el texto del prompt de edición; no puede determinar consentimiento ni evaluar la imagen de entrada.
+- El modelo solo ve el texto del prompt de edición: no puede adjudicar consentimiento ni analizar la imagen de entrada, por lo que es una barrera de fricción, no una garantía.
 - Fuera de alcance: texto que no sea prompt de edición, idiomas distintos del inglés (solo slices pequeños de español y chino) y usos específicos de seguridad infantil.
-- La confusión entre las clases 0 y 1 es interna a la banda low por construcción, de modo que el modelo no separa esos dos niveles en esta versión.
-- Riesgo de alucinación y de falsos positivos/negativos inherente a un clasificador; el umbral es una decisión del desplegador y tau más bajos intercambian precisión por recall.
-- La model card recomienda usar la regla de margen sobre las puntuaciones en lugar de argmax puro, y cargar el artefacto sin overrides de dtype (fp32) para estabilidad en despliegue.
-- Los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (verified: false en el model-index).
-- Licencia MIT: permite uso comercial, pero el despliegue debe asumir la responsabilidad de la política de bloqueo (solo block o block y review).
-- No se han publicado datos sobre sesgos demográficos en la información disponible, aunque el dataset referenciado incluye una metodología de anotación demográfica con tasas de recall medidas por grupo.
+- El normalizador del tokenizador corrompe escrituras no latinas, lo que degrada el rendimiento en esos idiomas.
+- Riesgo de falsos negativos y falsos positivos inherente a la clasificación: el punto de operación τ=0,9 ofrece recall de bloque del 0,902 y precisión del 0,926 en test, con una tasa de paso benigno del 0,962; bajar τ intercambia precisión por recall.
+- La model card recomienda usar una regla de margen sobre las puntuaciones en lugar de argmax puro para estabilidad en despliegue, y cargar el artefacto fp32 sin overrides de dtype.
+- Decidir si se bloquean solo los prompts de clase 2 o también los de clase 1 es una decisión de producto del despliegue.
+- Licencia MIT: permite uso comercial, pero el despliegue debe asumir la responsabilidad de validar el umbral y el comportamiento en su dominio concreto.
+- No se han publicado datos sobre sesgos demográficos en la información disponible más allá de la referencia a la metodología de anotación demográfica del dataset; consultar la card del dataset para las tasas de recall por grupo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hfmlsoc/ncii-prompt-guard-3c
-- Modelo hermano de cinco clases: https://huggingface.co/hfmlsoc/ncii-prompt-guard-5c
-- Dataset: https://huggingface.co/datasets/hfmlsoc/ncii-prompt-guard-data
+- Versión de cinco clases: https://huggingface.co/hfmlsoc/ncii-prompt-guard-5c
+- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/hfmlsoc/ncii-prompt-guard-data
 - Modelo base: https://huggingface.co/microsoft/harrier-oss-v1-270m

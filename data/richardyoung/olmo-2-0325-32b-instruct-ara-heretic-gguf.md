@@ -2,50 +2,50 @@
 
 ## Resumen
 
-OLMo-2-0325-32B-Instruct-ARA-heretic-GGUF es una cuantizacion en formato GGUF del modelo richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic, que a su vez deriva del OLMo 2 32B Instruct de AI2 (Allen Institute for AI). Se trata de una variante "heretic" o "abliterated", es decir, un ajuste fino orientado a eliminar los mecanismos de rechazo y moderacion del modelo original, publicada por el usuario richardyoung. El modelo conserva la arquitectura y el tamano del OLMo 2 32B (32.234.279.936 parametros totales) pero con el comportamiento de alineacion modificado.
+OLMo-2-0325-32B-Instruct-ARA-heretic-GGUF es una cuantizacion en formato GGUF de un derivado del modelo OLMo 2 32B Instruct de Ai2 (Allen Institute for AI), publicada por el usuario richardyoung. El modelo base intermedio (richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic) aplica una tecnica de "abliteration" o "heretic" sobre el checkpoint instruct original, orientada a eliminar los mecanismos de rechazo aprendidos durante el alineamiento, dando lugar a un modelo sin censura (uncensored). Esta version concreta empaqueta los pesos en GGUF con cuantizaciones generadas mediante imatrix, pensadas para su uso con llama.cpp y Ollama.
 
-La relevancia de esta ficha es doble: por un lado documenta una cuantizacion GGUF pensada para inferencia local con llama.cpp y Ollama, con el objetivo declarado de investigacion en el tag del repositorio; por otro lado, al tratarse de un modelo "uncensored", conviene subrayar las advertencias de uso responsable y las limitaciones de licencia y despliegue en produccion. El repositorio tiene acceso restringido (gated) en Hugging Face, lo que exige aceptar condiciones antes de la descarga.
+El modelo conserva la arquitectura y el tamano del OLMo 2 32B original: 32.234.279.936 parametros, un transformer denso (no MoE) entrenado por Ai2 con un enfoque de apertura total (datos, codigo y recetas publicados). La relevancia de esta ficha radica en que documenta una variante de investigacion poco difundida (3 descargas en el momento de la consulta), con acceso restringido y con advertencias importantes sobre su uso responsable.
 
-El modelo esta etiquetado unicamente para ingles, con licencia Apache 2.0 heredada del modelo base, y un tamano de repositorio de 53,8 GB, coherente con las multiples cuantizaciones GGUF incluidas. No se dispone de informacion publica sobre benchmarks especificos de esta variante.
+Es importante subrayar que se trata de un modelo derivado y no oficial: no ha sido validado por Ai2, su alineamiento de seguridad ha sido alterado deliberadamente y su licencia declarada es Apache 2.0, heredada del modelo original. La informacion disponible sobre el proceso exacto de abliteration y sobre los resultados de evaluacion es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de OLMo 2 32B Instruct; detalles finos no disponibles en la informacion proporcionada) |
+| Arquitectura | Transformer denso (hereda la de OLMo 2 32B) |
 | Parametros totales | 32.234.279.936 |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF (multiples variantes incluidas en el repo de 53,8 GB; niveles concretos no disponibles) |
+| Tipos de cuantizacion | GGUF con cuantizaciones generadas mediante imatrix (variantes concretas no detalladas) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que este repositorio es una cuantizacion GGUF del modelo richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic, que a su vez parte de OLMo 2 32B Instruct. La arquitectura subyacente es la de OLMo 2 32B, un transformer decoder-only de 32.234.279.936 parametros totales. No se detallan en la informacion proporcionada los datos exactos de entrenamiento (numero de tokens, composicion del dataset, fases de RLHF/DPO) ni innovaciones tecnicas especificas de la variante heretic mas alla del ajuste orientado a eliminar rechazos.
+El modelo hereda la arquitectura del OLMo 2 32B Instruct de Ai2: un transformer denso de aproximadamente 32.000 millones de parametros. La informacion proporcionada no detalla la composicion exacta del dataset de entrenamiento original, el numero de tokens utilizados ni las fases de alineamiento (SFT, DPO u otras) aplicadas por Ai2. Tampoco se especifica la innovacion tecnica concreta del checkpoint base mas alla de su caracter abierto.
 
-El proceso de cuantizacion a GGUF se ha realizado con la herramienta de referencia (llama.cpp), e incluye el tag "imatrix", lo que sugiere el uso de matrices de importancia para calibracion de la cuantizacion. El repositorio contiene multiples archivos GGUF de distintos niveles de compresion, aunque no se especifican los niveles concretos ni los tamanos por archivo. El modelo base heretic se describe como "abliterated" y "uncensored", lo que implica un ajuste fino adicional sobre el modelo instruct original para reducir la tasa de rechazos.
+Sobre la modificacion "heretic": se trata de una intervencion post-entrenamiento orientada a suprimir el comportamiento de rechazo del modelo instruct, presumiblemente mediante tecnicas de abliteration (edicion de direcciones en el espacio de activaciones o ajuste de pesos). La informacion disponible no documenta el metodo exacto, el conjunto de datos empleado ni el grado de degradacion de capacidades que pueda haber introducido. La cuantizacion GGUF se ha generado con imatrix, un esquema que calibra los errores de cuantizacion por capa para preservar mejor la calidad en precisiones reducidas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada de OLMo 2 32B Instruct.
-- Razonamiento de multiples pasos y respuesta a instrucciones (modelo instruct).
-- Capacidad de codigo y matematicas (heredada del modelo base instruct; no se dispone de evaluacion especifica para esta variante).
-- Comportamiento "uncensored" / "abliterated": menor tendencia a rechazar peticiones, segun los tags del repositorio.
-- Compatibilidad con endpoints (tag endpoints_compatible) y despliegue en llama.cpp y Ollama.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponible.
-- Capacidades multilingues: limitadas al ingles segun el tag de idioma.
+- Generacion de texto conversacional en ingles, heredada del OLMo 2 32B Instruct.
+- Razonamiento y respuesta a instrucciones de complejidad media-alta, segun las capacidades del checkpoint instruct original.
+- Generacion de codigo y matematicas, en la medida en que el modelo base las soporte (no verificado en esta variante).
+- Comportamiento sin censura: el alineamiento de rechazo ha sido deliberadamente reducido, por lo que el modelo respondera a peticiones que el original rechazaria.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Capacidades especiales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y comportamiento de modelos: la variante heretic permite estudiar como varia la tasa de rechazo y el estilo de respuesta respecto al OLMo 2 Instruct original, en un entorno controlado de laboratorio.
-- Inferencia local en estaciones de trabajo: al estar en GGUF, puede ejecutarse con llama.cpp u Ollama en equipos con GPU consumer o incluso CPU, facilitando pruebas sin dependencia de la nube.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye varias variantes GGUF, lo que permite medir la degradacion de calidad segun el nivel de compresion en tareas de generacion y razonamiento.
-- Prototipado de asistentes conversacionales en ingles: el modelo puede gestionar dialogos multi-turno, aunque su contexto maximo debe verificarse contra el modelo base antes de usarlo en produccion.
-- Generacion de texto y resumenes en pipelines de investigacion: util para tareas de sintesis documental donde no se requiere moderacion estricta y se acepta supervision humana.
-- Estudio de robustez y seguridad: analizar como responde el modelo a prompts adversariales y comparar con el modelo alineado para documentar riesgos.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar empiricamente como la abliteration afecta al comportamiento de rechazo y a la calidad general, comparandolo con el OLMo 2 32B Instruct original en tareas controladas.
+- Evaluacion de tecnicas de cuantizacion: al incluir cuantizaciones con imatrix, sirve para medir la perdida de calidad frente a los pesos safetensors del modelo base en benchmarks reproducibles.
+- Despliegue local en llama.cpp u Ollama: el formato GGUF permite ejecutar el modelo en estaciones de trabajo sin infraestructura de servidores GPU dedicada, util para prototipado offline.
+- Generacion de texto creativo sin restricciones: escritura de ficcion, guiones o contenido narrativo donde el modelo original aplicaria filtros de rechazo, siempre bajo responsabilidad del operador.
+- Analisis de contenido sensible en entornos de investigacion: red teaming y estudio de respuestas del modelo ante prompts adversarios, con las salvaguardas organizativas adecuadas.
+- Experimentacion con pipelines de inferencia cuantizada: banco de pruebas para comparar throughput y latencia de distintas cuantizaciones GGUF sobre el mismo checkpoint de 32B.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; para un modelo de 32.234.279.936 parametros, las cuantizaciones GGUF de 4 bits suelen requerir del orden de 18-22 GB, las de 5-6 bits 24-30 GB y las de 8 bits en torno a 34-36 GB, dependiendo del nivel concreto incluido en el repositorio.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para cuantizaciones de 4 bits; cuantizaciones mayores requieren mas VRAM o particionado entre GPU y CPU.
-- Cabe en GPU consumer: si, en RTX 4090/3090 (24 GB) con cuantizaciones de 4 bits; en GPUs de 16 GB probablemente solo con cuantizaciones muy agresivas o descarga parcial a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con endpoints; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que se recomienda verificar compatibilidad.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: un modelo denso de 32B en GGUF ocupa aproximadamente 18-20 GB en cuantizacion de 4 bits y en torno a 12-14 GB en 3 bits; en 8 bits se situa cerca de 34 GB. Estas cifras son estimaciones basadas en el numero de parametros, no datos publicados para esta variante.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para precisiones altas; RTX 4090 (24 GB) puede alojar cuantizaciones de 4 bits con contexto moderado.
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (RTX 3090, RTX 4090) usando cuantizaciones de 4 bits o inferiores; en 16 GB requeriria cuantizaciones de 3 bits y contexto reducido.
+- Opciones de despliegue: llama.cpp y Ollama de forma nativa (formato GGUF); vLLM y TGI no soportan GGUF de forma directa y requeririan los pesos safetensors del modelo base.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic-GGUF | 32,2 B | no disponible | Apache 2.0 | GGUF | Variante heretic cuantizada, solo ingles, acceso gated |
-| OLMo 2 32B Instruct (AI2) | 32,2 B | no disponible en esta ficha | Apache 2.0 | safetensors | Modelo original alineado, base de esta variante |
-| richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic | 32,2 B | no disponible | Apache 2.0 | safetensors | Version sin cuantizar del modelo heretic |
+| Este modelo (OLMo-2-32B-Instruct-ARA-heretic-GGUF) | 32,2B | no disponible | Apache 2.0 | GGUF, acceso restringido | Variante sin censura, cuantizada con imatrix |
+| OLMo 2 32B Instruct (Ai2) | 32,2B | no disponible en esta ficha | Apache 2.0 | Pesos safetensors, acceso abierto | Modelo original con alineamiento completo |
+| Modelos abliterated de la comunidad (p. ej. variantes Llama o Qwen) | 7B-70B | variable | segun modelo base | GGUF en HF | Misma filosofia de eliminacion de rechazo, distinto origen |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer diferencias cuantitativas entre estas variantes.
+La comparacion cuantitativa de rendimiento entre estas variantes no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/"abliterated": puede generar contenido que el modelo original rechazaria; requiere supervision y filtros externos en cualquier uso real.
-- Riesgo elevado de alucinacion y de respuestas no verificadas, especialmente en dominios especializados.
-- Solo soporta ingles segun el tag de idioma; no se garantiza calidad en castellano u otros idiomas.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de la descarga.
-- La licencia Apache 2.0 permite uso comercial, pero la modificacion de alineacion puede implicar obligaciones adicionales de responsabilidad y cumplimiento normativo (por ejemplo, en la UE).
-- No se dispone de informacion sobre sesgos especificos, contexto maximo efectivo ni evaluaciones de seguridad de esta variante.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria publica.
+- Modelo derivado no oficial: no ha sido validado por Ai2 y no debe presentarse como OLMo 2 oficial.
+- Alineamiento de seguridad alterado: la abliteration elimina los rechazos, lo que incrementa el riesgo de generar contenido danino, sesgado o ilegal si se usa sin supervision.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano; no se ha caracterizado el efecto de la abliteration sobre la factualidad.
+- Idiomas: solo se declara soporte de ingles; el rendimiento en castellano no esta verificado y probablemente sea deficiente.
+- Contexto: la longitud de contexto no se detalla en la informacion disponible; conviene consultar la model card del repositorio antes de desplegar.
+- Licencia: Apache 2.0 permite uso comercial, pero el operador asume la responsabilidad legal y etica del contenido generado por una variante sin censura.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face; no es descargable de forma anonima.
+- Baja traccion: 3 descargas y 0 likes en el momento de la consulta, sin comunidad que haya reportado problemas o validaciones.
+- Cuantizaciones no detalladas: no se especifican los niveles exactos (Q4_K_M, Q5_K_M, etc.) ni los resultados de perplejidad de cada una.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic-GGUF
-- Modelo base (sin cuantizar): https://huggingface.co/richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic
-- Modelo original OLMo 2 32B Instruct (AI2): no disponible en la informacion proporcionada
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada
+- Hugging Face (este modelo): https://huggingface.co/richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic-GGUF
+- Modelo base intermedio: https://huggingface.co/richardyoung/OLMo-2-0325-32B-Instruct-ARA-heretic
+- OLMo 2 32B Instruct de Ai2 (referencia del checkpoint original): https://huggingface.co/allenai/OLMo-2-0325-32B-Instruct
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com

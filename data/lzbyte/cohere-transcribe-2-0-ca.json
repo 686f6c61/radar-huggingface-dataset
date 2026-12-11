@@ -5,7 +5,7 @@
   "author": "LzByte",
   "url": "https://huggingface.co/LzByte/cohere-transcribe-2.0-ca",
   "created_at": "2026-12-10T19:48:07.000Z",
-  "updated_at": "2026-12-10T20:25:11.000Z",
+  "updated_at": "2026-12-10T20:28:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

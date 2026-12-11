@@ -2,111 +2,91 @@
 
 ## Resumen
 
-Sologid/N-Atlas-cassava-Umuahia es un adaptador de ajuste fino publicado en Hugging Face bajo la librería PEFT, no un modelo completo. El repositorio contiene pesos en formato safetensors (aproximadamente 0,5 GB) que deben cargarse sobre el modelo base NCAIR1/N-ATLaS, tal como declara la etiqueta `base_model` del propio repositorio. Al tratarse de un adaptador, no genera texto por sí solo: requiere el checkpoint base para funcionar.
+N-Atlas-cassava-Umuahia es un adaptador PEFT de tipo QLoRA sobre el modelo base NCAIR1/N-ATLaS (8B parametros), desarrollado por el usuario Sologid. Su proposito es ofrecer orientacion experta sobre el manejo poscosecha de la yuca (cassava) en Umuahia y comunidades cercanas del estado de Abia, Nigeria. El adaptador se centra en acciones practicas relacionadas con el magullado en la cosecha, el retraso en el procesamiento, los danos durante el transporte y los tiempos de secado.
 
-El autor no ha completado la model card. El README es la plantilla por defecto de Hugging Face con todos los campos marcados como "[More Information Needed]", por lo que se desconoce el proceso de entrenamiento, el conjunto de datos, los hiperparámetros de ajuste y la evaluación. La única información técnica verificable es la librería (PEFT), el formato de pesos (safetensors), el modelo base y la versión de framework declarada (PEFT 0.12.0).
+El artefacto no es un modelo autonomo: requiere acceso al modelo base N-ATLaS, que es un modelo con acceso restringido (gated), y el usuario debe cumplir sus terminos. El adaptador se entreno sobre 1.000 registros generados en ingles y pidgin nigeriano que cubren 25 escenarios de yuca, cinco roles de la cadena de valor, dos modos de idioma y cuatro formulaciones de pregunta. Estos son variaciones de prompt, no casos de campo independientes ni respuestas escritas por expertos.
 
-El nombre del repositorio sugiere un ajuste orientado al cultivo de la mandioca (cassava) y a Umuahia, capital del estado de Abia en Nigeria, lo que apuntaría a un caso de uso agronómico regional. Esta lectura es una inferencia a partir del identificador y no está confirmada en ninguna parte de la documentación disponible, por lo que debe tratarse como hipótesis no verificada.
+El proyecto se presento al Nigeria AI Innovation Challenge 2026 en la categoria de ajuste fino sectorial, y su envio no implica seleccion, respaldo ni financiacion. La relevancia actual reside en su enfoque en un dominio agricola concreto y en el uso de un modelo base nigeriano, lo que lo convierte en un ejemplo de adaptacion de bajo coste (41 minutos de entrenamiento) para asistencia agricola localizada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de ajuste fino (librería PEFT) sobre el modelo base NCAIR1/N-ATLaS; la arquitectura del modelo base no está documentada en la información disponible |
-| Parametros totales | no disponible (el repositorio ocupa 0,5 GB, pero no se especifica el rango ni el número de parámetros del adaptador) |
-| Parametros activos | no aplica (no se ha documentado que el modelo base sea de arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; no se declaran versiones cuantizadas) |
-| Idiomas soportados | no disponible (la model card no declara idiomas; la etiqueta de región es `region:us`, que hace referencia a la ubicación del repositorio, no a los idiomas del modelo) |
-| Licencia | no disponible |
+| Arquitectura | Adaptador LoRA/QLoRA sobre transformer decoder-only (modelo base N-ATLaS) |
+| Parametros totales | No disponible (el adaptador pesa 1.2 GB; el modelo base es de 8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | QLoRA (cuantizacion del base durante entrenamiento); no se detallan otras |
+| Idiomas soportados | Ingles y pidgin nigeriano (segun la model card); el ASR del Space soporta ademas igbo, hausa y yoruba |
+| Licencia | No disponible |
 | Formato de pesos | safetensors (adaptador PEFT) |
-| Modelo base | NCAIR1/N-ATLaS |
-| Libreria | peft (versión de framework declarada: PEFT 0.12.0) |
-| Tipo de repositorio | adaptador (no contiene pesos completos) |
-| Descargas | 0 |
-| Likes | 1 |
-| Fecha de creación | 2026-10-14 |
-| Ultima actualizacion | 2026-10-15 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador entrenado con la librería PEFT, la familia de técnicas de ajuste eficiente en parámetros de Hugging Face que engloba LoRA, QLoRA, adaptadores de bottleneck y métodos relacionados. Los pesos se serializan en safetensors y el repositorio declara la versión 0.12.0 de PEFT, lo que sitúa el entrenamiento en una versión reciente de la librería. No se especifica qué método concreto (LoRA, QLoRA, LoHa, IA3, etc.) ni los hiperparámetros asociados (rango, alpha, dropout, módulos objetivo).
+El adaptador se entrena mediante QLoRA sobre el modelo base NCAIR1/N-ATLaS, un transformer de 8.000 millones de parametros. El pipeline de entrenamiento carga N-ATLaS y entrena el adaptador con QLoRA, segun se describe en la model card. No se especifican detalles sobre la arquitectura interna del base (atencion, tipo de positional encoding, etc.) ni sobre la composicion exacta del dataset mas alla de los 1.000 registros generados.
 
-No hay ningún dato sobre el corpus de entrenamiento: ni número de tokens, ni composición del dataset, ni si hubo fases de ajuste supervisado, RLHF o DPO. La model card no incluye la sección de detalles de entrenamiento, la de hiperparámetros ni la de infraestructura de cómputo. El único enlace técnico del README es la referencia al artículo de Lacoste et al. (2019) sobre el cálculo del impacto ambiental, que forma parte de la plantilla estándar de Hugging Face y no describe este modelo en particular.
-
-Dado que el adaptador se apoya en NCAIR1/N-ATLaS, cualquier afirmación sobre capacidades, contexto o tokenizador depende de las especificaciones de ese checkpoint base, que no se han proporcionado en la información disponible y que deberían consultarse directamente en su repositorio.
+Los datos de entrenamiento consisten en 1.000 registros generados en ingles y pidgin nigeriano, cubriendo 25 escenarios de yuca, cinco roles de la cadena de valor, dos modos de idioma y cuatro formulaciones de pregunta. El log de entrenamiento de Kaggle reporta 250 pasos, una perdida de entrenamiento global de 0,1434, una perdida final mostrada de 0,0399 y aproximadamente 41 minutos y 34 segundos de entrenamiento. Estas cifras son estadisticas de entrenamiento, no medidas de precision, seguridad o rendimiento en campo, y no han sido auditadas de forma independiente. No se menciona el uso de RLHF o DPO.
 
 ## Capacidades
 
-No se ha documentado ninguna capacidad específica de este adaptador. La model card no incluye la sección de usos, y las etiquetas del repositorio no aportan información funcional más allá de la librería y el modelo base. Por tanto:
-
-- Generación de texto, razonamiento, código o matemáticas: no documentado.
-- Soporte de tool calling o function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentado (se desconoce si el ajuste conserva o degrada los idiomas del modelo base).
-- Capacidades especiales (modo de razonamiento explícito, visión, audio): no documentado.
-- Especialización temática: el identificador "cassava-Umuahia" apunta a un posible ajuste en el dominio agronómico nigeriano, pero no existe confirmación en la documentación.
-
-Cualquier evaluación funcional requiere cargar el adaptador sobre NCAIR1/N-ATLaS y ejecutar pruebas propias.
+- Generacion de texto conversacional orientada a la orientacion poscosecha de yuca.
+- Respuestas sobre magullado en la cosecha, retraso en el procesamiento, danos en el transporte y tiempos de secado.
+- Soporte de dos idiomas: ingles y pidgin nigeriano.
+- Capacidad de adaptacion a 25 escenarios de yuca y cinco roles de la cadena de valor (agricultores, comercializadores de raices, agregadores, cooperativas, procesadores y agentes de extension agricola).
+- Integracion con un Space de Gradio que ofrece transcripcion de audio mediante NaijaVox-2.0 ASR en el endpoint `/transcribe`, con seleccion de ingles nigeriano, pidgin nigeriano, igbo, hausa o yoruba.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio nativo ni modo de razonamiento (thinking mode).
 
 ## Casos de uso
 
-Ninguno de los casos siguientes está documentado por el autor. Se derivan de la naturaleza del artefacto (adaptador PEFT de dominio específico) y del identificador del repositorio, y deben validarse empíricamente antes de cualquier uso real.
-
-- Asistencia agronómica sobre mandioca: si el ajuste se orientó efectivamente a este cultivo, el modelo podría responder a consultas sobre variedades, manejo de plagas o calendario de siembra en el contexto de Umuahia y el sureste de Nigeria. Requiere verificación previa con preguntas de control.
-- Extensión de un asistente conversacional multilingüe: al ser un adaptador sobre un modelo base, puede integrarse en un servicio ya desplegado que use NCAIR1/N-ATLaS, añadiendo la especialización sin duplicar la infraestructura de inferencia.
-- Experimentación académica en ajuste eficiente: el repositorio sirve como ejemplo reproducible de un pipeline PEFT 0.12.0 sobre un modelo base concreto, útil para comparar metodologías de ajuste.
-- Investigación en variedades de bajo recurso: si el corpus de ajuste es local, puede emplearse para estudiar cómo se comporta un adaptador pequeño en registros lingüísticos o terminología técnica poco representados.
-- Servicio de consultas en kiosco o centro de extensión agrícola: con un adaptador pequeño y un modelo base desplegado en local, sería viable un despliegue sin conectividad en zonas rurales, siempre que la licencia lo permita.
-- Punto de partida para ajuste adicional: al ser un adaptador, puede combinarse o continuar su entrenamiento con datos propios del dominio sin reentrenar el modelo base completo.
-- Evaluación de transferencia entre dominios: útil para medir cuánto conocimiento específico retiene un adaptador de este tamaño y cuánto olvida del modelo original.
-- Filtrado o clasificación de consultas agrícolas: uso como componente de enrutamiento en un sistema mayor que decida entre un especialista de dominio y un modelo generalista.
+- Asistencia a agricultores de yuca en Umuahia: el adaptador responde a preguntas sobre practicas de manejo poscosecha, como evitar el magullado durante la cosecha o reducir el retraso hasta el procesamiento, usando un lenguaje adaptado al contexto local y al pidgin nigeriano.
+- Soporte a comercializadores de raices y agregadores: el modelo puede orientar sobre el manejo de la raiz durante la agregacion y el transporte, aunque no gestiona logisticamente las recogidas ni la agregacion real.
+- Formacion de agentes de extension agricola: los trabajadores de extension del estado de Abia pueden consultar al modelo para obtener respuestas rapidas sobre secado y danos de transporte antes de visitar a los agricultores.
+- Atencion al cliente en cooperativas agricolas: el modelo puede gestionar conversaciones multi-turno sobre dudas de manejo poscosecha, aunque no se especifica la longitud de contexto disponible.
+- Prototipo de asistente de voz para comunidades con baja alfabetizacion: mediante el Space, los usuarios pueden hablar en pidgin nigeriano o igbo y recibir una respuesta escrita, facilitando el acceso a la orientacion sin necesidad de escribir.
+- Evaluacion comparativa de adaptaciones sectoriales: el adaptador sirve como caso de estudio para investigadores que quieran medir el impacto de un ajuste fino QLoRA de bajo coste (41 minutos) sobre un modelo base nigeriano en un dominio agricola concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La model card no incluye la sección de evaluación más allá de la plantilla vacía, y no hay ninguna tabla de resultados en el repositorio ni en los resultados de búsqueda consultados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una comparacion formativa base-versus-adaptador realizada el 16 de octubre de 2026 con ocho prompts, sin calificaciones humanas de calidad. En esa ejecucion, la latencia del base fue de 10,07 segundos en p50 y 10,22 segundos en p95; la del adaptador fue de 7,76 segundos en p50 y 15,71 segundos en p95. La muestra es demasiado pequena para establecer latencias tipicas o calidad de respuesta, y no se reclama ninguna mejora de calidad. Tambien se preparo una comparacion pareada de 500 preguntas contra el base N-ATLaS, pero es exploratoria, no es un benchmark independiente ni de retencion, y los resultados puntuados aun no estan disponibles.
 
 ## Requisitos de hardware
 
-- El adaptador no es ejecutable de forma autónoma: requiere cargar el modelo base NCAIR1/N-ATLaS en memoria.
-- El consumo de VRAM vendrá determinado por el modelo base, no por el adaptador. A los requisitos del base hay que sumar aproximadamente 0,5 GB correspondientes a los pesos del adaptador, más el overhead de la librería PEFT.
-- No se dispone del número de parámetros del modelo base en la información proporcionada, por lo que no es posible estimar una cifra de VRAM concreta sin inventar datos.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible, depende del tamaño del modelo base.
-- Opciones de despliegue: al ser un adaptador PEFT, los caminos habituales son transformers con la librería peft, servidores compatibles con adaptadores como vLLM o TGI (ambos soportan carga de adaptadores LoRA) y, si el modelo base se convierte previamente, llama.cpp u Ollama. La fusión del adaptador con el modelo base para generar un checkpoint único es otra opción viable y simplifica el despliegue.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un modelo base de 8B, se requiere la VRAM del base mas el adaptador (1,2 GB). Para un modelo de 8B en cuantizacion de 4 bits se estiman tipicamente entre 5 y 7 GB, pero este dato no se confirma en la informacion proporcionada.
+- GPU recomendadas: no disponible. El modelo base es de 8B, por lo que podria ejecutarse en GPU de consumo como RTX 3090 o RTX 4090 con cuantizacion, pero no se especifica en la model card.
+- Si cabe en consumer GPU: no confirmado; depende del modelo base y de la cuantizacion elegida.
+- Opciones de despliegue: el Space usa Gradio con el modelo base y el adaptador. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: en la prueba de ocho prompts, el adaptador mostro una latencia p50 de 7,76 segundos y p95 de 15,71 segundos; el base mostro 10,07 segundos p50 y 10,22 segundos p95. No se reporta throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa. No se conocen adaptadores comparables publicados por el mismo autor, ni se han documentado las características del modelo base NCAIR1/N-ATLaS en la información proporcionada, lo que impide contrastar parámetros, contexto, licencia o rendimiento con alternativas de la misma categoría.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Sologid/N-Atlas-cassava-Umuahia | no disponible | no disponible | no disponible | 0 descargas, 1 like | Adaptador PEFT sobre NCAIR1/N-ATLaS |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas en la información consultada |
+| N-Atlas-cassava-Umuahia | Adaptador sobre 8B | No disponible | No disponible | Hugging Face (requiere base gated) | Especializado en yuca, ingles y pidgin |
+| NCAIR1/N-ATLaS (base) | 8B | No disponible | No disponible | Hugging Face (gated) | Modelo base nigeriano sin ajuste sectorial |
+| Otros adaptadores agricolas | No disponible | No disponible | No disponible | No disponible | No se dispone de comparaciones publicadas |
+
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas. La comparacion con el base es la unica referencia disponible, y se limita a latencia en una muestra de ocho prompts.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: el autor no ha rellenado ningún campo del README, lo que impide conocer el propósito, el dominio real y las condiciones de entrenamiento.
-- Trazabilidad nula: no hay dataset, hiperparámetros, semilla ni registro de experimentos publicados.
-- Licencia sin especificar: sin licencia declarada, no puede asumirse permiso para uso comercial. En ausencia de licencia explícita, los derechos quedan reservados por defecto por parte del autor.
-- Riesgo de alucinación: indeterminable sin evaluación, pero cualquier adaptador de dominio pequeño tiende a degradar el rendimiento fuera de su distribución de entrenamiento.
-- Sesgos: no evaluados. Un ajuste localizado en una región concreta de Nigeria puede incorporar sesgos geográficos, lingüísticos o culturales en la terminología y en las recomendaciones, especialmente si el dominio es agronómico.
-- Olvido catastrófico: riesgo inherente al ajuste eficiente en parámetros; conviene medir la degradación sobre tareas generales del modelo base antes de sustituirlo en producción.
-- Idiomas: se desconoce si el ajuste preserva el multilingüismo del modelo base o si sesga la salida hacia un único idioma.
-- Contexto: la ventana efectiva depende enteramente del modelo base y no está documentada aquí.
-- Adopción: cero descargas y un único like en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Idoneidad para producción: baja sin auditoría previa. No debe desplegarse en un sistema real sin verificar primero licencia, calidad de salida y comportamiento en los idiomas y dominios objetivo.
-- Los resultados de la búsqueda web asociados a este modelo no guardan relación con él (corresponden a disputas territoriales en el mar de China Meridional), por lo que no aportan ninguna validación externa.
+- El adaptador no es un modelo autonomo: requiere acceso al modelo base N-ATLaS, que es gated, y el usuario debe cumplir sus terminos.
+- El entrenamiento se realizo sobre 1.000 registros generados, no sobre casos de campo independientes ni respuestas escritas por expertos; esto limita la generalizacion a situaciones reales no representadas.
+- No se ha establecido ninguna mejora de calidad ni reduccion de perdidas poscosecha; la comparacion base-versus-adaptador solo midio latencia en ocho prompts y no incluyo calificaciones humanas.
+- La comparacion pareada de 500 preguntas es exploratoria y no es un benchmark independiente ni de retencion; los resultados puntuados no estan disponibles.
+- El benchmark no registro el tiempo de entrenamiento ni la perdida final de entrenamiento, y la revision del adaptador en el Hub no se fijo, aunque se capturaron hashes locales de los archivos.
+- Una prueba de humo mostro continuacion mas alla del formato de respuesta esperado; el Space recorta los marcadores de rol en la salida mostrada, pero esto no garantiza que el consejo sea correcto.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion, limitaciones de contexto o restricciones de licencia para uso comercial.
+- La licencia no esta disponible, lo que impide confirmar si el uso comercial esta permitido.
+- El modelo no gestiona recogidas en finca, transporte, agregacion de raices ni compraventa de yuca; la aplicacion solo proporciona consejo.
+- La seleccion de ubicacion en el Space (17 areas de gobierno local de Abia) proporciona contexto para la pregunta, pero no establece cobertura de campo en cada area.
+- El numero de participantes en pruebas, las fechas del piloto, los comentarios estructurados y los cambios medidos en manejo o perdidas no se han publicado; los informes indican uso, no impacto demostrado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sologid/N-Atlas-cassava-Umuahia
-- Modelo base: https://huggingface.co/NCAIR1/N-ATLaS
-- Artículo referenciado en las etiquetas (Lacoste et al., 2019, sobre cálculo de impacto ambiental; forma parte de la plantilla y no describe este modelo): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de ML mencionada en la plantilla: https://mlco2.github.io/impact
-- Librería PEFT: https://github.com/huggingface/peft
-
-Nota: la búsqueda web realizada no devolvió ningún enlace relacionado con este modelo, su autor o su modelo base. Todos los resultados obtenidos trataban sobre disputas territoriales en el mar de China Meridional y se han descartado por no ser pertinentes.
+- [Modelo en Hugging Face](https://huggingface.co/Sologid/N-Atlas-cassava-Umuahia)
+- [Space Cassava Advisor](https://huggingface.co/spaces/Sologid/n-atlas-cassava-umuahia)
+- [Documentacion de la API y llamadas de ejemplo](https://huggingface.co/spaces/Sologid/n-atlas-cassava-umuahia/blob/main/API.md)
+- [Notebook de entrenamiento en Kaggle](https://www.kaggle.com/code/larrychi101/natlas-cassava-umuahia-finetune)
+- [Notebook de benchmark pareado en Kaggle](https://www.kaggle.com/code/larrychi101/n-atlas-cassava-prototype-paired-benchmark)
+- [Gobierno del estado de Abia - Areas de gobierno local](https://abiastate.gov.ng/local-governments-3/)
+- [Modelo base NCAIR1/N-ATLaS](https://huggingface.co/NCAIR1/N-ATLaS)

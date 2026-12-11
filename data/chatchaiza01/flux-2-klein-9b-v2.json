@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "chatchaiza01/FLUX.2-klein-9B-V2",
+  "slug": "chatchaiza01-flux-2-klein-9b-v2",
+  "author": "chatchaiza01",
+  "url": "https://huggingface.co/chatchaiza01/FLUX.2-klein-9B-V2",
+  "created_at": "2026-12-10T20:30:42.000Z",
+  "updated_at": "2026-12-10T20:30:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "diffusers:Flux2KleinPipeline",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 18345477567,
+  "storage_human": "18.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

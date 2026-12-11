@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/oh-dcft-v1.3_no-curation_gpt-4o-mini_scale_4x-GGUF",
+  "slug": "mradermacher-oh-dcft-v1-3_no-curation_gpt-4o-mini_scale_4x-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/oh-dcft-v1.3_no-curation_gpt-4o-mini_scale_4x-GGUF",
+  "created_at": "2024-12-30T07:03:08.000Z",
+  "updated_at": "2026-12-10T20:47:35.000Z",
+  "license": "llama3.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "llama-factory",
+    "full",
+    "generated_from_trainer",
+    "en",
+    "license:llama3.1",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 151,
+  "trending_score": 0,
+  "parameters": 8030261312,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820239232,
+  "storage_human": "71.8 GB",
+  "context_length": 131072,
+  "base_model": "mlfoundations-dev/oh-dcft-v1.3_no-curation_gpt-4o-mini_scale_4x",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

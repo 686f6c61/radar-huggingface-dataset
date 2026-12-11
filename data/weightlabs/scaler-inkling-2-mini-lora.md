@@ -2,129 +2,116 @@
 
 ## Resumen
 
-Scaler-Inkling-2-Mini-LoRA es un adaptador LoRA desarrollado por WeightLabs sobre el modelo base Inkling-2-Mini de Thinking Machines Lab. Su proposito es mejorar al modelo base en lo que el autor denomina "weight-space programming": la capacidad de leer los pesos de una red neuronal, inferir que computan y escribir una edicion que modifique su comportamiento de forma controlada. Cada tarea se plantea como un episodio de agente en el que el modelo recibe un espacio de trabajo con ficheros de pesos y una descripcion de la tarea, escribe codigo Python que se ejecuta en un sandbox, lee la salida y revisa su trabajo hasta guardar los pesos editados, que un evaluador puntua.
+Scaler 0 es un adaptador LoRA sobre el modelo base Inkling-2-Mini, desarrollado por WeightLabs para mejorar la capacidad del modelo en "weight-space programming": leer los pesos de una red neuronal, inferir qué computan y escribir una edición que modifique su comportamiento de forma controlada. El adaptador se entrena a partir de episodios agénticos en los que el modelo opera sobre un espacio de trabajo con ficheros de pesos, escribe Python ejecutado en un sandbox, lee la salida y revisa su trabajo hasta guardar los pesos editados, que luego evalúa un grader automático.
 
-El adaptador se entrena exclusivamente con episodios exitosos generados por el propio modelo base sobre tareas de WeightSpaceGym (semillas 0-25), filtrando los que superan una puntuacion de 0,85 en el evaluador. Se trata, por tanto, de un caso de auto-destilacion sobre trayectorias de agente verificadas, no de datos anotados por humanos ni de salidas de otros modelos. El resultado es un adaptador pequeno (rank 16) que se aplica sobre las proyecciones de atencion.
+El modelo se publica bajo licencia Apache 2.0 y se distribuye como adaptador PEFT (safetensors) que requiere cargar el base Inkling-2-Mini de Thinking Machines Lab. La relevancia actual reside en que aborda una tarea poco cubierta por los asistentes de código convencionales: manipulación directa de pesos (edición de circuitos, auditoría espectral de LoRA, compresión, saneamiento de troyanos), con evaluación sobre 252 tareas held-out del banco WeightSpaceGym.
 
-La relevancia actual del modelo es doble: por un lado, demuestra que un ajuste fino ligero y de bajo coste (unos 11 minutos en una sola NVIDIA H200) puede mejorar de forma medible el rendimiento de un agente en tareas de introspeccion de pesos; por otro, publica junto al adaptador los episodios de entrenamiento, las tareas de evaluacion y las transcripciones completas, lo que facilita la reproducibilidad. El modelo esta liberado bajo licencia Apache 2.0.
+El adaptador es pequeño (repo de 0.0 GB, LoRA de rango 16 sobre proyecciones de atención) y está pensado para integrarse en pipelines de interpretabilidad mecánica y edición de modelos, no como modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelo base Inkling-2-Mini; adaptador aplicado a proyecciones de atencion (q, k, v, relative position bias, o) |
-| Parametros totales | no disponible (adaptador LoRA de rank 16; el tamano total del modelo base no se detalla en la informacion proporcionada) |
+| Arquitectura | LoRA (PEFT) sobre modelo base multimodal Inkling-2-Mini; adaptador en proyecciones de atención q, k, v, relative position bias y o |
+| Parametros totales | no disponible (adaptador LoRA de rango 16; el base no reporta cifra en la información) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 8.192 tokens (configuracion de evaluacion) |
+| Longitud de contexto | 8.192 tokens en la configuración de evaluación (contexto del base no especificado) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (adaptador y modelo base, este ultimo sujeto ademas a la Model Acceptable Use Policy de Thinking Machines Lab) |
-| Formato de pesos | safetensors (formato PEFT) |
-
-Otros parametros de entrenamiento del adaptador:
-
-| Parametro | Valor |
-|---|---|
-| Rank / alpha / dropout | 16 / 32 / 0,05 |
-| Tasa de aprendizaje | 5e-5, schedule coseno, 3 pasos de warmup |
-| Epocas / pasos | 2 / 28 |
-| Batch efectivo | 8 secuencias empaquetadas de hasta 8.192 tokens |
-| Split de validacion | 5% |
-| Semilla | 42 |
-| Hardware de entrenamiento | 1x NVIDIA H200, ~11 minutos |
+| Licencia | Apache 2.0 (adaptador); base bajo Apache 2.0 y Model Acceptable Use Policy de Thinking Machines |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha 32 y dropout 0,05 insertado en las proyecciones de atencion del modelo base Inkling-2-Mini: query, key, value, relative position bias y output. No se modifica ningun otro modulo ni se anaden parametros fuera de esas proyecciones. El modelo base se carga con `AutoModelForImageTextToText`, lo que sugiere que Inkling-2-Mini es un modelo multimodal (texto e imagen) de la familia Inkling de Thinking Machines Lab; sin embargo, la informacion proporcionada no detalla su arquitectura interna, numero de parametros ni composicion del corpus de preentrenamiento.
+El adaptador es un LoRA aplicado sobre las proyecciones de atención del base Inkling-2-Mini (q, k, v, relative position bias, o), con rango 16, alpha 32 y dropout 0.05. El entrenamiento se realizó con learning rate 5e-5, schedule coseno, 3 pasos de warmup, 2 épocas y 28 pasos totales, con batch efectivo de 8 secuencias empaquetadas de hasta 8.192 tokens, split de validación del 5% y semilla 42, sobre una única NVIDIA H200.
 
-El entrenamiento sigue un esquema de auto-destilacion sobre trayectorias de agente verificadas. WeightLabs ejecuto el modelo base sobre las tareas de entrenamiento de WeightSpaceGym (semillas 0-25), recopilo 400 episodios candidatos y conservo 204 que superaron el evaluador con puntuacion igual o superior a 0,85. Esos 204 episodios cubren 185 tareas distintas y 26 de ellos incluyen la recuperacion de un error de codigo a mitad de episodio. El ajuste fino se realizo sobre todos los turnos del asistente de esos episodios, sin incorporar salidas de ningun otro modelo. El conjunto de datos de entrenamiento esta publicado en WeightLabs/Scaler-Training-Episodes.
-
-La innovacion tecnica principal no reside en la arquitectura del adaptador, sino en el planteamiento del problema y en el protocolo de evaluacion: tareas de edicion de pesos con pesos y datos generados de forma fresca por semilla, un sandbox de ejecucion de codigo y un evaluador automatizado que puntua el resultado. El conjunto de tareas de validacion (semillas 6000-6011) es disjunto del de entrenamiento (semillas 0-25), lo que evita fuga de informacion entre ambos.
+La innovación metodológica es el bucle de autoaprendizaje: se ejecutó Inkling-2-Mini sobre tareas de entrenamiento de WeightSpaceGym (semillas 0–25), se recogieron 400 episodios candidatos y se conservaron 204 que superaron el grader con puntuación ≥ 0.85, cubriendo 185 tareas distintas (26 de ellas con recuperación tras un error de código). El ajuste se hizo sobre todos los turnos del asistente de esos episodios, sin usar salidas de ningún otro modelo. El entrenamiento enseña al modelo el protocolo agéntico del sandbox: escribir código, ejecutarlo, leer la salida y revisar.
 
 ## Capacidades
 
-- Programacion en espacio de pesos: lectura e interpretacion de ficheros de pesos de redes neuronales, inferencia de la funcion que computan y escritura de ediciones que alteran su comportamiento de forma dirigida.
-- Generacion de codigo Python para ejecucion en sandbox, con lectura de la salida y revision iterativa a lo largo de varios turnos.
-- Razonamiento de agente multi-turno: cada episodio permite hasta cinco turnos con un presupuesto de 2.048 tokens por turno.
-- Compilacion de circuitos y demostracion (`compile_and_prove`): la familia de tareas donde se observa la mayor mejora respecto al modelo base.
-- Auditoria espectral de LoRA (`transformer_lora_edit`): edicion de adaptadores LoRA en transformadores.
-- Edicion en forma cerrada (`closed_form_edit`) y costura y compresion de redes (`stitch_and_compress`).
-- Saneamiento de troyanos en pesos (`blind_trojan_sanitize`): deteccion y eliminacion de comportamientos maliciosos embebidos en los pesos.
-- Control de dinamica (`dynamics_control`) y analisis de calibres (`gauge_forensics`), aunque con rendimiento limitado.
-- Capacidades del modelo base (generacion de texto, vision, tool calling, multilingueismo): no detalladas en la informacion proporcionada; el adaptador no las modifica de forma explicita, pero tampoco se documentan en la model card.
+- Programación en espacio de pesos: lectura e interpretación de ficheros de pesos de redes neuronales.
+- Edición de circuitos y compilación de circuitos (`compile_and_prove`).
+- Auditoría espectral y edición de adaptadores LoRA (`transformer_lora_edit`).
+- Edición en forma cerrada de pesos (`closed_form_edit`).
+- Costura y compresión de modelos (`stitch_and_compress`).
+- Saneamiento de troyanos en pesos (`blind_trojan_sanitize`).
+- Control de dinámicas (`dynamics_control`) y análisis de gauge (`gauge_forensics`).
+- Ejecución de código Python en sandbox con lectura de salida y revisión iterativa (hasta 5 o 10 turnos).
+- Comportamiento agéntico multi-turno con planificación implícita y corrección de errores.
+- Generación de código Python para manipulación de tensores y pesos.
 
 ## Casos de uso
 
-- Auditoria de seguridad de modelos de terceros: el adaptador puede inspeccionar los pesos de un modelo descargado y detectar comportamientos maliciosos embebidos (troyanos), saneando los pesos antes de desplegarlos en produccion. La familia `blind_trojan_sanitize` es una de las que mejor rendimiento absoluto obtiene (0,801).
-- Edicion de adaptadores LoRA en produccion: dado un adaptador LoRA con un comportamiento no deseado, Scaler puede localizar las direcciones espectrales responsables y reescribirlas para corregirlo sin reentrenar, gracias a su mejora en `transformer_lora_edit` (de 0,361 a 0,556).
-- Compilacion de circuitos neuronales: extraer subredes que implementan una funcion concreta y demostrar formalmente su equivalencia, util para interpretabilidad mecanicista y para destilar modelos grandes en subredes verificadas (`compile_and_prove`, 0,861).
-- Fusion y compresion de modelos: combinar los pesos de dos redes o comprimir una red preservando su comportamiento mediante ediciones en el espacio de pesos (`stitch_and_compress`), aplicable a pipelines de despliegue con restricciones de memoria.
-- Investigacion en interpretabilidad: el modelo sirve como agente que automatiza experimentos de analisis de pesos, reduciendo el trabajo manual de los investigadores que estudian circuitos y representaciones internas.
-- Automatizacion de tareas de cirugia de modelos en CI/CD: integrado en un pipeline que, tras entrenar un adaptador, ejecuta verificaciones automaticas de pesos y aplica correcciones antes de publicar el artefacto.
-- Formacion y evaluacion de agentes cientificos: el conjunto de tareas WeightSpaceGym y las transcripciones publicadas permiten usar Scaler como referencia o como generador de trayectorias para entrenar otros agentes de investigacion.
+- Interpretabilidad mecánica: el modelo lee los pesos de una red y produce ediciones que aíslan circuitos, útil para investigación en mecanística y auditoría de modelos.
+- Auditoría de adaptadores LoRA: analiza el espectro de un LoRA y detecta o corrige modificaciones no deseadas antes de desplegarlo en producción.
+- Saneamiento de modelos: elimina comportamientos troyanos insertados en pesos (`blind_trojan_sanitize`), con puntuaciones de 0.801 a 5 turnos y 0.989 a 10 turnos.
+- Compresión y fusión de modelos: combina o comprime pesos (`stitch_and_compress`) para reducir tamaño manteniendo comportamiento, con 0.701 a 10 turnos.
+- Edición controlada de comportamiento: modifica un modelo para que responda de forma distinta en un dominio concreto sin reentrenar, mediante edición en forma cerrada.
+- Automatización de pipelines de edición de modelos: integrado como agente que escribe y ejecuta scripts de manipulación de pesos en un sandbox, reduciendo el trabajo manual en laboratorios de investigación.
+- Docencia y formación: entorno reproducible para enseñar manipulación de pesos y análisis de circuitos con grader automático.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 252 tareas retenidas de WeightSpaceGym (semillas 6000-6011), un episodio por tarea, hasta cinco turnos, temperatura 0,2, 2.048 tokens por turno, contexto de 8.192 tokens, esfuerzo de razonamiento `none` y semilla de muestreo 42.
+Evaluación sobre 252 tareas held-out de WeightSpaceGym (semillas 6000–6011, disjuntas de las de entrenamiento), una episodio por tarea, temperatura 0.2, hasta 2.048 tokens por turno, contexto 8.192, reasoning effort `none`, semilla 42.
 
-| Metrica | Inkling-2-Mini | Scaler |
+| Metrica | Inkling-2-Mini | Scaler 0 |
 |---|---:|---:|
-| Puntuacion media en espacio de pesos | 0,406 | 0,510 |
-| Tareas resueltas (puntuacion >= 0,85) | 102 / 252 | 129 / 252 |
+| Puntuación media en espacio de pesos, 5 turnos | 0.406 | 0.510 |
+| Tareas resueltas (≥ 0.85), 5 turnos | 102 / 252 | 129 / 252 |
+| Puntuación media en espacio de pesos, 10 turnos | 0.765 | 0.845 |
+| Tareas resueltas (≥ 0.85), 10 turnos | 193 / 252 | 214 / 252 |
 
-La ganancia pareada es de +0,103 (intervalo de confianza del 95%: +0,038 a +0,169; t-test pareado y bootstrap coinciden). Scaler resuelve 51 tareas que el modelo base falla y el modelo base resuelve 24 que Scaler falla.
+Ganancia pareada a 5 turnos: +0.103 (IC 95% +0.038 a +0.169); a 10 turnos: +0.081 (IC 95% +0.026 a +0.135).
 
-Desglose por familia de tareas (36 tareas por familia):
+| Familia de tarea | Base (5) | Scaler 0 (5) | Base (10) | Scaler 0 (10) |
+|---|---:|---:|---:|---:|
+| `compile_and_prove` | 0.639 | 0.861 | 0.944 | 1.000 |
+| `transformer_lora_edit` | 0.361 | 0.556 | 0.556 | 0.833 |
+| `closed_form_edit` | 0.490 | 0.577 | 0.896 | 0.932 |
+| `stitch_and_compress` | 0.411 | 0.495 | 0.573 | 0.701 |
+| `blind_trojan_sanitize` | 0.719 | 0.801 | 0.994 | 0.989 |
+| `dynamics_control` | 0.111 | 0.167 | 0.611 | 0.682 |
+| `gauge_forensics` | 0.111 | 0.111 | 0.778 | 0.778 |
 
-| Familia | Base | Scaler | Cambio pareado (IC 95%) |
-|---|---:|---:|---|
-| `compile_and_prove` | 0,639 | 0,861 | +0,222 (+0,046, +0,399) |
-| `transformer_lora_edit` | 0,361 | 0,556 | +0,194 (+0,042, +0,347) |
-| `closed_form_edit` | 0,490 | 0,577 | +0,087 (−0,123, +0,298) |
-| `stitch_and_compress` | 0,411 | 0,495 | +0,083 (−0,073, +0,240) |
-| `blind_trojan_sanitize` | 0,719 | 0,801 | +0,081 (−0,114, +0,277) |
-| `dynamics_control` | 0,111 | 0,167 | +0,056 (−0,118, +0,229) |
-| `gauge_forensics` | 0,111 | 0,111 | 0,000 (−0,135, +0,135) |
-
-Las ganancias mas claras y estadisticamente significativas se concentran en compilacion de circuitos y auditoria espectral de LoRA. Las familias `dynamics_control` y `gauge_forensics` siguen siendo dificiles para ambos modelos.
+Cada familia tiene 36 tareas. Las mayores ganancias a 5 turnos se dan en compilación de circuitos y auditoría espectral de LoRA; a 10 turnos, en auditoría espectral de LoRA.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del tamano del modelo base Inkling-2-Mini, que no se detalla.
-- GPU recomendadas: el entrenamiento del adaptador se realizo en una sola NVIDIA H200. Para inferencia se recomienda una GPU con suficiente VRAM para el modelo base en bfloat16; el adaptador en si anade una sobrecarga minima (rank 16 sobre proyecciones de atencion).
-- Cabe en GPU de consumo: no disponible; depende del tamano del modelo base. Si el modelo base cabe en una RTX 4090 o similar, el adaptador tambien, dado su tamano reducido.
-- Opciones de despliegue: la model card documenta el uso con `transformers` y `peft` (`PeftModel.from_pretrained`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible; al ser un adaptador PEFT, deberia poder combinarse con el modelo base en los frameworks que soporten LoRA.
-- Latencia y throughput: no disponibles. El entrenamiento completo requirio aproximadamente 11 minutos en una H200 para 28 pasos.
+- El adaptador LoRA es pequeño (repo de 0.0 GB) y se suma a la VRAM del base Inkling-2-Mini, cuyo tamaño no está especificado en la información.
+- Entrenamiento realizado en una NVIDIA H200; inferencia probablemente viable en GPU con suficiente VRAM para el base en bfloat16.
+- VRAM estimada para inferencia: no disponible (depende del tamaño del base).
+- GPU recomendadas: no disponible; el base se cargó con `device_map="cuda"` y `torch_dtype=torch.bfloat16`.
+- Despliegue: transformers + peft (carga mediante `AutoModelForImageTextToText` y `PeftModel`); otras opciones (vLLM, llama.cpp, Ollama, TGI) no están documentadas para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la informacion proporcionada. La comparativa natural es contra el propio modelo base sin adaptador, cuyos resultados se recogen en la seccion de benchmarks:
+No se dispone de información sobre modelos comparables de programación en espacio de pesos en la documentación proporcionada. La comparación relevante es contra el propio base:
 
-| Modelo | Parametros | Contexto | Puntuacion media WeightSpaceGym | Tareas resueltas | Licencia |
-|---|---|---|---|---|---|
-| Inkling-2-Mini (base) | no disponible | no disponible | 0,406 | 102 / 252 | Apache 2.0 |
-| Scaler (adaptador) | LoRA rank 16 | 8.192 tokens (evaluacion) | 0,510 | 129 / 252 | Apache 2.0 |
-
-No se conocen otros adaptadores publicos para programacion en espacio de pesos con los que comparar directamente.
+| Modelo | Tipo | Contexto | Puntuación media (10 turnos) | Tareas resueltas (10 turnos) | Licencia |
+|---|---|---:|---:|---:|---|
+| Inkling-2-Mini (base) | Modelo completo | 8.192 (eval) | 0.765 | 193 / 252 | Apache 2.0 |
+| Scaler 0 | LoRA sobre Inkling-2-Mini | 8.192 (eval) | 0.845 | 214 / 252 | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- El adaptador se entreno y evaluo exclusivamente sobre las siete familias de tareas de WeightSpaceGym. Las tareas retenidas son instancias nuevas de esas mismas familias, por lo que el rendimiento en otros problemas de edicion de pesos no esta probado.
-- Todos los resultados usan un presupuesto de cinco turnos y un episodio por tarea; el comportamiento con presupuestos mas largos no se ha publicado.
-- Las familias `gauge_forensics` y `dynamics_control` siguen siendo dificiles para ambos modelos (puntuaciones de 0,111 y 0,167 respectivamente), con intervalos de confianza que incluyen el cero.
-- Los intervalos por familia son amplios (36 tareas por familia), por lo que las conclusiones a nivel de familia deben tomarse con cautela salvo en `compile_and_prove` y `transformer_lora_edit`.
-- El adaptador se entrena solo con salidas del modelo base; puede heredar sesgos y errores sistematicos del mismo, aunque la informacion proporcionada no detalla sesgos conocidos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible. En tareas de edicion de pesos, una edicion incorrecta puede degradar el modelo editado sin que el agente lo detecte.
-- Restricciones de licencia: el adaptador es Apache 2.0, pero el modelo base esta sujeto ademas a la Model Acceptable Use Policy de Thinking Machines Lab, que puede imponer restricciones adicionales al uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta (creado el 2026-12-07), lo que indica que no ha sido validado por la comunidad.
-- El adaptador requiere cargar el modelo base con una revision concreta (`fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`); usar otra revision puede romper la compatibilidad.
+- El adaptador está especializado en una única tarea (weight-space programming) y no mejora capacidades generales del base.
+- El entrenamiento usa solo 204 episodios propios del base sobre 185 tareas; el riesgo de sobreajuste al banco WeightSpaceGym es real.
+- En `gauge_forensics` no hay mejora alguna (0.111 a 5 turnos, 0.778 a 10 turnos, idéntico al base).
+- En `blind_trojan_sanitize` a 10 turnos el adaptador rinde ligeramente peor que el base (0.989 frente a 0.994).
+- La evaluación se limita a 252 tareas held-out de un único banco; no hay datos de generalización a otros dominios de pesos.
+- Riesgo de alucinación al interpretar pesos: el modelo puede generar ediciones plausibles pero incorrectas; el grader automático mitiga pero no elimina este riesgo.
+- Idiomas soportados no documentados; la model card está en inglés y el entrenamiento se centra en código Python.
+- Licencia Apache 2.0 para el adaptador, pero el uso del base queda sujeto a la Model Acceptable Use Policy de Thinking Machines Lab.
+- Dependencia de una revisión concreta del base (`fcd43a4241eb71e9f56f5f4d4bb125438cc613d9`); cambios en el base pueden romper la compatibilidad del adaptador.
+- Requiere sandbox para ejecutar código generado; desplegarlo sin aislamiento adecuado es un riesgo de seguridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WeightLabs/Scaler-Inkling-2-Mini-LoRA
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio de Scaler (harness de evaluacion y protocolo de sandbox): https://github.com/WeightLabs/Scaler
+- Hugging Face del adaptador: https://huggingface.co/WeightLabs/Scaler-Inkling-2-Mini-LoRA
+- Modelo base Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio Scaler 0 (harness de evaluación y protocolo de sandbox): https://github.com/WeightLabs/Scaler
 - Dataset de episodios de entrenamiento: https://huggingface.co/datasets/WeightLabs/Scaler-Training-Episodes
-- Dataset de tareas retenidas: https://huggingface.co/datasets/WeightLabs/WeightSpaceGym-Heldout
-- Dataset de evaluaciones (transcripciones y puntuaciones): https://huggingface.co/datasets/WeightLabs/Scaler-Evals
-- Politica de uso aceptable del modelo base: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Dataset de tareas held-out: https://huggingface.co/datasets/WeightLabs/WeightSpaceGym-Heldout
+- Dataset de evaluaciones: https://huggingface.co/datasets/WeightLabs/Scaler-Evals
+- Política de uso aceptable del base: https://thinkingmachines.ai/model-acceptable-use-policy/

@@ -2,110 +2,104 @@
 
 ## Resumen
 
-Darwin-4B-David es un modelo de lenguaje de tipo denso construido sobre la arquitectura Gemma 4 (variante E4B) y publicado por FINAL-Bench. Se presenta como el primer modelo de "segunda generación" de la familia Darwin: no se entrena desde cero, sino que se obtiene mediante un *merge* evolutivo que combina un modelo ya evolucionado (Darwin-4B-Opus, generación 1) con el modelo de la comunidad DECKARD-Expresso-Universe de DavidAU. La propuesta del autor es aplicar de forma recursiva el principio "merge = evolve", de modo que un modelo pequeño compita con alternativas de mayor tamano.
+Darwin-4B-David es un modelo de lenguaje publicado por FINAL-Bench bajo licencia Apache 2.0, presentado como el primer modelo de segunda generación de la familia Darwin. Se construye mediante fusión evolutiva recursiva: parte del modelo base Gemma 4 E4B (arquitectura `gemma4`, densa, ~4,5B parámetros declarados) y aplica dos rondas de cruce, la primera con una destilación de Claude sobre el modelo original (Darwin-4B-Opus) y la segunda con el modelo DECKARD-Expresso-Universe de DavidAU como progenitor materno. El resultado es un modelo denso orientado a razonamiento y modo thinking, con contexto declarado de 128K tokens y soporte declarado de 140+ idiomas.
 
-El modelo declara 4,5 mil millones de parametros en su model card, aunque el recuento real de pesos en safetensors asciende a 7.996.156.490 parametros (aproximadamente 8B), una discrepancia que conviene tener en cuenta al planificar el despliegue. Incorpora modo *thinking*, una ventana de contexto de 128K tokens y cobertura de mas de 140 idiomas segun la documentacion del autor, con licencia Apache 2.0.
+La relevancia del modelo reside en su propuesta metodológica: aplicar el motor Darwin V6 de fusión guiada por MRI (dare-ties) de forma recursiva, de manera que un modelo ya evolucionado vuelve a fusionarse con otro linaje. El autor declara una mejora de +26,4 puntos porcentuales en GPQA Diamond respecto al Gemma 4 E4B original (58,6% a 85,0%), lo que sitúa a un modelo de ~4,5B en territorio de razonamiento de modelos mucho mayores. No obstante, el dato de GPQA procede del propio autor y figura como no verificado en el model-index.
 
-Su relevancia actual radica en dos factores: por un lado, el autor reporta un salto de 58,6% a 85,0% en GPQA Diamond respecto al modelo base Gemma 4 E4B, un incremento de 26,4 puntos porcentuales que, de confirmarse, situaria a un modelo de este tamano en un rango de razonamiento poco habitual; por otro lado, ejemplifica una practica creciente en el ecosistema open source: la creacion de modelos derivados mediante tecnicas de fusion (DARE-TIES, merges guiados) en lugar de entrenamiento completo.
+El repositorio contiene pesos en safetensors con 7.996.156.490 parámetros reales según el recuento del archivo de pesos (unos 8B efectivos, por encima de los 4,5B declarados en la model card), lo que probablemente refleja el empaquetado de los tensores fusionados. El pipeline declarado es `text-generation`, aunque las etiquetas incluyen `image-text-to-text`, lo que sugiere capacidades multimodales heredadas del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Gemma 4 (E4B) |
-| Parametros totales | 7.996.156.490 (recuento real en safetensors); la model card declara 4,5B |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 128K tokens (segun model card) |
-| Tipos de cuantizacion | no disponible para este modelo concreto; el ecosistema Gemma 4 admite GGUF, BF16 y cuantizaciones de llama.cpp |
-| Idiomas soportados | en, ko, ja, zh, multilingual (140+ idiomas segun la model card) |
+| Arquitectura | Transformer denso, familia Gemma 4 (tag `gemma4`), con modo thinking |
+| Parametros totales | 7.996.156.490 según safetensors; 4,5B declarados en la model card |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 128K tokens (declarado) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en BF16; existen builds GGUF en la familia Darwin, no confirmados para esta variante) |
+| Idiomas soportados | Ingles, coreano, japones, chino y multilingue (140+ idiomas declarados) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers); no se listan GGUF oficiales para esta variante |
+| Formato de pesos | Safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-Darwin-4B-David no se entrena mediante preentrenamiento clasico ni fine-tuning supervisado convencional, sino mediante un *merge* de pesos de dos modelos progenitores. El progenitor ("padre") es Darwin-4B-Opus, un modelo de generacion 1 obtenido a partir de gemma-4-E4B-it con el motor propietario "Darwin V6" y que, segun el autor, incorpora destilacion de razonamiento de Claude Opus. El progenitor ("madre") es DavidAU/DECKARD-Expresso-Universe, un ajuste fino profundo en BF16 realizado con Unsloth sobre cinco datasets internos, orientado a potenciar logica e intuicion y con modo *thinking* activado por defecto.
+El modelo es un transformer denso derivado de Gemma 4 E4B, con modo thinking y una ventana de contexto declarada de 128K tokens. No se trata de un modelo entrenado desde cero, sino de una fusión de pesos: el motor Darwin V6 combina los tensores del modelo progenitor (Darwin-4B-Opus, a su vez una evolución del Gemma 4 E4B con destilación de Claude) con los del modelo DECKARD-Expresso-Universe de DavidAU. La técnica de fusión declarada es dare-ties con guiado por MRI, un método de selección y poda de parámetros durante la combinación de checkpoints.
 
-La fusion emplea las tecnicas etiquetadas como "evolutionary-merge", "mri-guided" y "dare-ties". DARE-TIES es una combinacion conocida de DARE (drop and rescale) y TIES-merging (trim, elect sign, merge), orientada a reducir interferencias entre pesos al fusionar modelos. El termino "MRI-guided" no esta documentado en detalle en la informacion disponible. El resultado es un modelo denso que hereda capacidades de razonamiento y creatividad de ambos progenitores. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas posteriores de RLHF o DPO sobre el merge.
+La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO posteriores a la fusión. Tampoco se especifican innovaciones de inferencia como decodificación especulativa o atención lineal. La única innovación técnica documentada es el propio proceso de evolución recursiva ("evolution of evolution"), que aplica la fusión sobre un modelo ya fusionado en lugar de sobre el modelo base original.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de tipo *chat* (pipeline `text-generation`).
-- Razonamiento con modo *thinking* explicito, heredado del progenitor DECKARD.
-- Razonamiento cientifico de nivel avanzado: el autor reporta 85,0% en GPQA Diamond.
-- Capacidades multilingues declaradas para ingles, coreano, japones y chino, con cobertura ampliada a mas de 140 idiomas segun la model card.
-- Procesamiento de imagen y texto: la etiqueta `image-text-to-text` sugiere entrada multimodal, aunque la informacion disponible no detalla el modulo de vision.
-- Soporte de *tool calling* / *function calling*: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el modo *thinking* es compatible con este uso, pero no hay confirmacion del autor.
-- Capacidades especiales: modo *thinking* por defecto, orientacion a "proto-AGI" segun las etiquetas del autor.
+- Generacion de texto y conversacion multi-turno con modo thinking (etiquetas think) para razonamiento explicito.
+- Razonamiento de nivel avanzado: el autor declara 85,0% en GPQA Diamond, un benchmark de preguntas de posgrado en fisica, quimica y biologia.
+- Capacidades multimodales potenciales: las etiquetas del repositorio incluyen `image-text-to-text`, aunque la model card no detalla el soporte de vision.
+- Multilingue: ingles, coreano, japones, chino y 140+ idiomas declarados.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales: modo thinking, herencia de la familia Gemma 4.
 
 ## Casos de uso
 
-- Razonamiento cientifico asistido: el modelo esta optimizado para preguntas de nivel posgrado (GPQA Diamond), por lo que resulta adecuado para asistentes de investigacion que requieran justificar respuestas en fisica, quimica o biologia con cadenas de razonamiento largas.
-- Generacion de codigo con contexto extenso: con 128K tokens de ventana puede procesar repositorios completos o archivos de gran tamano en una sola pasada, util para revision de codigo y refactorizacion asistida.
-- Analisis de documentos tecnicos multilingues: la cobertura declarada de en, ko, ja y zh permite resumir y comparar documentacion tecnica en varios idiomas dentro de la misma conversacion.
-- Prototipado rapido en entornos sin GPU dedicada: al ser un modelo de ~8B en safetensors, puede servirse en cuantizacion de 4 bits en GPUs de consumo, lo que facilita iteracion local antes de escalar a produccion.
-- Educacion y tutoria adaptativa: el modo *thinking* permite mostrar el razonamiento paso a paso, aprovechable en plataformas de aprendizaje que necesiten explicar el proceso y no solo la respuesta.
-- Experimentacion en investigacion sobre merges: dado que el modelo documenta su linaje y tecnicas de fusion, sirve como caso de estudio reproducible para estudiar el impacto de DARE-TIES y merges recursivos en el rendimiento de razonamiento.
-- Atencion al cliente especializada: con contexto de 128K puede mantener conversaciones multi-turno con historial extenso y documentacion de producto embebida, aunque la ausencia de datos sobre *tool calling* limita la integracion con sistemas externos.
+- Razonamiento cientifico asistido: el modelo puede emplearse para resolver preguntas de nivel posgrado en fisica, quimica y biologia, dado su rendimiento declarado en GPQA Diamond, con el modo thinking activado para exponer la cadena de razonamiento.
+- Analisis de documentos largos: con 128K tokens de contexto, resulta adecuado para resumir y extraer informacion de informes extensos, contratos o articulos academicos en una sola pasada.
+- Atencion al cliente multilingue: el soporte declarado de 140+ idiomas permite desplegar un unico modelo para conversaciones de soporte en ingles, coreano, japones y chino sin cambiar de checkpoint.
+- Generacion de codigo y explicaciones tecnicas: util en asistentes de desarrollo que requieran explicar decisiones de diseno o depurar errores, aunque el soporte de tool calling no esta confirmado.
+- Investigacion sobre fusion de modelos: sirve como caso de estudio reproducible para quienes estudian tecnicas dare-ties y evolucion recursiva de checkpoints, al estar los pesos y la licencia disponibles.
+- Prototipado rapido en entornos con recursos limitados: al ser un modelo denso de ~4,5B declarados, puede ejecutarse en una sola GPU de consumo, lo que facilita iteracion en laboratorios sin acceso a clusters.
+- Educacion y tutoria: el modo thinking permite mostrar pasos intermedios en la resolucion de problemas de matematicas y ciencias, util en plataformas de aprendizaje.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
-
-| Benchmark | Darwin-4B-David | Gemma 4 E4B (base) | Delta |
+| Benchmark | Darwin-4B-David | Gemma 4 E4B (Gen 0) | Verificado |
 |---|---|---|---|
-| GPQA Diamond (accuracy) | 85,0% | 58,6% | +26,4 pp |
+| GPQA Diamond (accuracy) | 85,0% | 58,6% | No (dato del autor) |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otras evaluaciones estandar para este modelo.
+No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible. El unico dato procedente del model-index es GPQA Diamond, marcado como no verificado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 16 GB (8B parametros x 2 bytes); el repositorio ocupa 16,0 GB.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 8-9 GB.
-- VRAM estimada en cuantizacion de 4 bits: en torno a 5-6 GB.
-- GPU recomendadas para BF16: A100 40GB, H100, L40S o RTX 4090 (24 GB) para secuencias moderadas.
-- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 en 4 u 8 bits; en 16 bits requiere al menos 24 GB y puede quedarse justo con contexto largo.
-- Opciones de despliegue: transformers (formato nativo safetensors); vLLM y TGI son viables si la arquitectura Gemma 4 esta soportada por esas herramientas; llama.cpp y Ollama requeririan conversion a GGUF, no publicada oficialmente para esta variante.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 16 GB para los 8B parametros reales del checkpoint (el repositorio ocupa 16,0 GB).
+- VRAM estimada en cuantizacion de 8 bits: en torno a 8-9 GB; en 4 bits: en torno a 5-6 GB (estimaciones a partir del recuento de parametros, no confirmadas por el autor).
+- GPU recomendadas: A100 40GB o H100 para BF16 con contexto completo de 128K; RTX 4090 (24 GB) para BF16 con contexto reducido o cuantizacion; RTX 3090/4080 para cuantizacion de 8 o 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 con cuantizacion y en RTX 3060 12GB con cuantizacion de 4 bits y contexto moderado.
+- Opciones de despliegue: transformers de forma nativa; vLLM y TGI previsiblemente compatibles al ser un transformer denso estandar, aunque no confirmado; llama.cpp/Ollama requeririan conversion a GGUF, no publicada para esta variante.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | GPQA Diamond | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Darwin-4B-David | ~8B (declara 4,5B) | 128K | 85,0% (autor) | Apache 2.0 | Hugging Face |
-| Gemma 4 E4B (base) | 4,5B | no disponible | 58,6% (autor) | Apache 2.0 | Hugging Face |
-| Darwin-4B-Opus (Gen 1) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| DECKARD-Expresso-Universe | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Darwin-4B-David | 4,5B declarados / ~8B reales | 128K | 85,0% (autor) | Apache 2.0 | Hugging Face |
+| Gemma 4 E4B (base) | 4,5B | 128K | 58,6% | Apache 2.0 | Hugging Face |
+| Darwin-4B-Opus (Gen 1) | 4,5B | 128K | No disponible | Apache 2.0 | Hugging Face |
+| Darwin-35B-ZTC-ColdWeight | 35B | No disponible | 88,89% | No disponible | Hugging Face |
 
-La comparativa se limita a los modelos del linaje documentado; no se dispone de datos de benchmarks de alternativas externas de tamano similar en la informacion proporcionada.
+La comparativa se limita a la propia familia Darwin y al modelo base, ya que no se dispone de datos de benchmarks de modelos externos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia en el recuento de parametros: la model card declara 4,5B, pero los safetensors contienen 7.996.156.490 parametros; esto afecta a los requisitos reales de memoria y debe verificarse antes de desplegar.
-- El resultado de 85,0% en GPQA Diamond figura como no verificado (`verified: false`) en el model-index y procede del propio autor; conviene tratarlo con cautela hasta que exista replicacion independiente.
-- La tecnicas de merge "mri-guided" no estan documentadas en detalle, lo que dificulta evaluar la reproducibilidad del proceso.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; el modo *thinking* puede producir cadenas de razonamiento plausibles pero incorrectas, especialmente en dominios especializados.
-- El progenitor DECKARD se describe como "uncensored", lo que puede reducir las salvaguardas frente a contenido sensible; en produccion conviene anadir capas de moderacion.
-- Cobertura multilingue declarada amplia (140+ idiomas) pero sin evaluacion publicada por idioma; el rendimiento real fuera de en, ko, ja y zh no esta verificado.
-- Ausencia de datos sobre *tool calling* y capacidades de agente, lo que limita su uso en pipelines que dependan de llamadas a funciones.
-- No se publican GGUF oficiales para esta variante, lo que complica el despliegue en CPU o en hardware de Apple.
-- Licencia Apache 2.0 permite uso comercial, pero al derivar de modelos de terceros conviene revisar las condiciones de los progenitores.
+- El dato de GPQA Diamond (85,0%) procede del autor y figura como no verificado; no debe tratarse como resultado independiente.
+- Existe una discrepancia entre los 4,5B declarados en la model card y los 7.996.156.490 parametros del archivo safetensors; conviene verificar el recuento real antes de planificar el despliegue.
+- La model card no documenta el dataset de entrenamiento, el volumen de tokens ni las fases de alineacion, lo que dificulta evaluar sesgos y riesgos de alucinacion.
+- El modelo es una fusion de pesos sin entrenamiento posterior documentado; el rendimiento en tareas fuera de GPQA puede degradarse respecto al modelo base.
+- El soporte de tool calling, agentes y vision no esta confirmado, pese a las etiquetas del repositorio.
+- Aunque la licencia es Apache 2.0, los pesos derivan de Gemma 4 y de DECKARD; conviene revisar las condiciones de los modelos progenitores antes de un uso comercial.
+- No hay informacion sobre sesgos conocidos ni sobre comportamiento en idiomas distintos de los declarados.
+- El numero de descargas (170) y likes (64) es bajo, por lo que la validacion por parte de la comunidad es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FINAL-Bench/Darwin-4B-David
-- Progenitor Gen 1: https://huggingface.co/FINAL-Bench/Darwin-4B-Opus
-- Progenitor Gen 3: https://huggingface.co/FINAL-Bench/Darwin-4B-Genesis
-- Modelo madre: https://huggingface.co/DavidAU/gemma-4-E4B-it-The-DECKARD-Expresso-Universe-HERETIC-UNCENSORED-Thinking
-- Demo del modelo 9B: https://huggingface.co/spaces/FINAL-Bench/Darwin-9B-Opus
-- Demo del modelo 31B: https://huggingface.co/spaces/FINAL-Bench/Darwin-31B-Opus
-- Demo del modelo 35B-A3B: https://huggingface.co/spaces/FINAL-Bench/Darwin-35B-A3B-Opus
-- GGUF oficial Q8 del 35B: https://huggingface.co/FINAL-Bench/Darwin-35B-A3B-Opus-Q8-GGUF
-- GGUF de bartowski: https://huggingface.co/bartowski/FINAL-Bench_Darwin-35B-A3B-Opus-GGUF
+- Modelo Gen 1: https://huggingface.co/FINAL-Bench/Darwin-4B-Opus
+- Modelo Gen 3: https://huggingface.co/FINAL-Bench/Darwin-4B-Genesis
+- Darwin-9B-Opus: https://huggingface.co/FINAL-Bench/Darwin-9B-Opus
+- Darwin-31B-Opus: https://huggingface.co/FINAL-Bench/Darwin-31B-Opus
+- Darwin-35B-A3B-Opus: https://huggingface.co/FINAL-Bench/Darwin-35B-A3B-Opus
+- Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/Darwin-35B-ZTC-ColdWeight
+- POCKET-Darwin-35B-ZTC-ColdWeight: https://huggingface.co/FINAL-Bench/POCKET-Darwin-35B-ZTC-ColdWeight
+- Demo CPU: https://huggingface.co/spaces/FINAL-Bench/POCKET-35B-CPU
 - Leaderboard FINAL Bench: https://huggingface.co/spaces/FINAL-Bench/Leaderboard
 - Leaderboard ALL Bench: https://huggingface.co/spaces/FINAL-Bench/all-bench-leaderboard
-- Demo CPU POCKET: https://huggingface.co/spaces/FINAL-Bench/POCKET-35B-CPU
 - Coleccion POCKET: https://huggingface.co/collections/FINAL-Bench/pocket-models-6a618ee5d23eafb7e185a5c6
-- Paper DARE (arXiv:2311.03099): https://arxiv.org/abs/2311.03099
-- Paper referenciado (arXiv:2510.13940): https://arxiv.org/abs/2510.13940
-- Paper referenciado (arXiv:2605.14386): https://arxiv.org/abs/2605.14386
+- Paper DARE (arxiv:2311.03099): https://arxiv.org/abs/2311.03099
+- Paper arxiv:2510.13940: https://arxiv.org/abs/2510.13940
+- Paper arxiv:2605.14386: https://arxiv.org/abs/2605.14386

@@ -5,7 +5,7 @@
   "author": "FINAL-Bench",
   "url": "https://huggingface.co/FINAL-Bench/Darwin-397B-ZTC",
   "created_at": "2026-06-25T07:44:16.000Z",
-  "updated_at": "2026-09-28T03:29:52.000Z",
+  "updated_at": "2026-12-10T04:18:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -91,7 +91,7 @@
     "region:us"
   ],
   "likes": 41,
-  "downloads_30d": 157,
+  "downloads_30d": 158,
   "trending_score": 0,
   "parameters": 403586672624,
   "parameters_human": "403.59B",

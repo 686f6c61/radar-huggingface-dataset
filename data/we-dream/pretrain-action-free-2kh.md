@@ -2,51 +2,55 @@
 
 ## Resumen
 
-`we-dream/pretrain-action-free-2kh` es un modelo de tipo VLA (Vision-Language-Action) publicado por la organizacion `we-dream` en Hugging Face, orientado a robotica y etiquetado como "world-action-model". Se trata de un checkpoint de preentrenamiento sin acciones ("action-free"), lo que sugiere que se ha entrenado sobre datos de video o trayectorias sin etiquetas de accion explicitas, y que esta pensado como base para un posterior ajuste fino con datos de accion reales en tareas de manipulacion o navegacion robotica.
+`we-dream/pretrain-action-free-2kh` es un modelo de investigación publicado por la organización we-dream en Hugging Face, etiquetado como VLA (vision-language-action) y como world-action-model para robótica. Se trata de un checkpoint de preentrenamiento "action-free", es decir, entrenado sobre observaciones sin pares de acciones etiquetadas, lo que lo sitúa en la línea de trabajo que usa grandes volúmenes de vídeo y datos de percepción para aprender representaciones del mundo físico antes de especializar el control motor. El repositorio contiene 22.924.107.603 parámetros en formato safetensors, con un tamaño total de 91,7 GB, lo que apunta a pesos en precisión alta (bf16/fp32) y no a una distribución cuantizada.
 
-El modelo cuenta con aproximadamente 22.900 millones de parametros en pesos safetensors (22.924.107.603 exactos), lo que lo situa en la gama de los grandes modelos multimodales actuales, con un tamano de repositorio de 91,7 GB. El pipeline declarado es `robotics` y el unico idioma soportado segun metadatos es el ingles.
+El modelo resuelve el problema de disponer de una base preentrenada para tareas robóticas cuando no se cuenta con datasets de acciones a gran escala: en lugar de aprender directamente políticas de control, aprende dinámicas y representaciones a partir de observaciones, de modo que un posterior ajuste fino con pocas trayectorias etiquetadas pueda adaptarlo a manipulación o navegación. Es relevante ahora porque la comunidad de robótica está migrando hacia modelos fundacionales de acción y modelos de mundo, y los checkpoints intermedios de preentrenamiento son escasos y valiosos para reproducir resultados y para inicializar políticas downstream.
 
-La relevancia de este checkpoint radica en su caracter de preentrenamiento "action-free": si se confirma el enfoque, permitiria aprovechar grandes volumenes de video sin anotacion de acciones para inicializar politicas roboticas, reduciendo la dependencia de costosos datasets teleoperados. No obstante, la informacion publica disponible es muy limitada: no hay model card detallada, benchmarks ni licencia declarada, y el acceso esta restringido (gated).
+La información pública disponible es muy limitada: la model card no aporta detalles sobre arquitectura interna, composición del dataset, número de tokens de entrenamiento ni resultados de benchmarks. El acceso está restringido (gated), requiere aceptar condiciones en Hugging Face y el idioma declarado es únicamente inglés. Todo lo que sigue distingue explícitamente entre datos confirmados por metadatos y datos no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como VLA / world-action-model; presumiblemente transformer multimodal, sin confirmar) |
-| Parametros totales | 22.924.107.603 (~22,9 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (etiquetado como VLA / world-action-model; sin detalle de backbone en la model card) |
+| Parametros totales | 22.924.107.603 (22,9 B) |
+| Parametros activos | no disponible (no se confirma que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors; no se publican GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | en (inglés) |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
+| Pipeline declarado | robotics |
+| Tamano del repositorio | 91,7 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Fecha de creacion | 2026-11-08 |
+| Ultima actualizacion | 2026-12-01 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion detallada sobre la arquitectura interna en la informacion disponible. Los tags del repositorio indican `vla` (Vision-Language-Action), `world-action-model` y `pretraining`, lo que apunta a un modelo multimodal que procesa observaciones visuales y lenguaje para producir representaciones o acciones en entornos roboticos. El sufijo "action-free" sugiere que el preentrenamiento se realizo sin supervisión de acciones, posiblemente mediante objetivos de prediccion de video o modelado de mundo.
+No se ha publicado en la información disponible la arquitectura concreta del modelo. Las etiquetas del repositorio indican que pertenece a la familia de modelos VLA (vision-language-action) y que se enmarca en la categoría de world-action-model, lo que sugiere un transformer multimodal que procesa observaciones visuales y lenguaje y produce representaciones o acciones. El sufijo "2kh" del identificador podría referirse a la escala del preentrenamiento (por ejemplo, horas de vídeo o número de episodios), pero no hay confirmación documental de ello, por lo que no debe interpretarse como un dato verificado.
 
-No hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). Toda esta informacion debe considerarse no disponible.
+El calificativo "action-free" en el nombre indica que el preentrenamiento no utiliza etiquetas de acción: el modelo se entrena sobre observaciones (probablemente vídeo y texto) sin supervisión directa de comandos motores. Este enfoque busca aprender dinámicas físicas y affordances antes de cualquier ajuste con datos de control. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se documenta si el checkpoint es el resultado de un preentrenamiento puro o de una fase intermedia con algún tipo de alineamiento.
 
 ## Capacidades
 
-- Procesamiento multimodal vision-lenguaje orientado a robotica (segun tags `vla` y `robotics`).
-- Preentrenamiento sin acciones: probablemente genera representaciones utiles para inicializar politicas roboticas, aunque no se documenta la interfaz exacta de inferencia.
-- Modelado de mundo / world-action-model: posible capacidad de predecir dinamica del entorno, no confirmada en detalle.
+- Procesamiento multimodal de visión y lenguaje, orientado a la interpretación de escenas y a la representación de dinámicas físicas.
+- Preentrenamiento action-free: genera representaciones del mundo útiles para inicializar políticas de control, no una política de acción lista para usar.
+- Base para ajuste fino en tareas de robótica (manipulación, navegación, imitación) con datos de acciones posteriores.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles segun metadatos.
-- Capacidades especiales (thinking mode, vision, audio): vision probable por el tag VLA; audio y thinking mode no disponibles.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; el pipeline es robotics, no text-generation.
+- Capacidades multilingües: limitadas al inglés según los metadatos del repositorio.
+- Modo thinking, visión adicional, audio: no disponible; solo se confirma el carácter multimodal implícito en la etiqueta VLA.
 
 ## Casos de uso
 
-- Inicializacion de politicas de manipulacion robotica: el checkpoint action-free puede servir como punto de partida para ajuste fino supervisado con datos teleoperados, reduciendo el volumen de demostraciones necesarias.
-- Aprendizaje por imitacion a partir de video: al haberse preentrenado sin etiquetas de accion, podria emplearse para extraer representaciones visuales y dinamicas utiles en tareas donde solo se dispone de video no anotado.
-- Modelado de mundo para planificacion: si el modelo predice consecuencias visuales de acciones, podria integrarse en bucles de planificacion basados en modelo (MPC o tree search) en simulacion.
-- Investigacion en VLA: base de comparacion para estudiar el impacto del preentrenamiento action-free frente a preentrenamiento con acciones en benchmarks de robotica.
-- Preentrenamiento de agentes embodied: uso como backbone en pipelines de investigacion que combinan vision, lenguaje y control.
-- Prototipado en simulacion robotica: integracion en entornos como robosuite, MuJoCo o Isaac Sim para evaluar transferencia antes de desplegar en hardware real.
-
-En todos los casos, el acceso gated y la ausencia de model card obligan a validar la interfaz de inferencia antes de un uso en produccion.
+- Inicialización de políticas de manipulación robótica: el checkpoint sirve como punto de partida para ajuste fino supervisado con trayectorias de un brazo robótico, aprovechando que el preentrenamiento action-free ya ha capturado regularidades visuales y físicas del entorno.
+- Investigación en modelos de mundo: usar el modelo para predecir representaciones futuras de una escena y evaluar hasta qué punto codifica dinámicas físicas, comparándolo con modelos de vídeo generativos.
+- Aprendizaje por imitación con pocos datos: al partir de un modelo preentrenado sobre observaciones, el número de episodios etiquetados necesarios para una tarea concreta puede reducirse, lo que abarata la recogida de datos en laboratorio.
+- Navegación en interiores: ajuste fino sobre secuencias de vídeo de un robot móvil para que el modelo asocie instrucciones en lenguaje con rutas y obstáculos, usando la base visual preentrenada.
+- Evaluación de representaciones para robótica: extraer embeddings del modelo y entrenar cabezas ligeras para tareas auxiliares (detección de objetos manipulables, segmentación, estimación de pose) y medir su calidad frente a backbones genéricos.
+- Reproducibilidad de pipelines de preentrenamiento: al ser un checkpoint intermedio con licencia MIT, permite a otros grupos reproducir experimentos de preentrenamiento action-free y comparar recetas sin partir de cero.
+- Docencia y prototipado en robótica con modelos fundacionales: servir de base para prácticas y demostraciones en entornos simulados, dado que el acceso es gratuito previa aceptación de condiciones.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +58,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~22,9 mil millones de parametros, en FP16 se requieren aproximadamente 46 GB solo para pesos, mas overhead de activaciones y KV cache; en cuantizacion de 8 bits rondaria 23-25 GB, y en 4 bits unos 12-14 GB (estimaciones teoricas, no verificadas para este modelo).
-- GPU recomendadas: A100 80 GB, H100 80 GB o multiples GPU para FP16; una RTX 4090 (24 GB) solo seria viable con cuantizacion agresiva y dependiendo del soporte del codigo de inferencia.
-- Cabe en consumer GPU: posible en RTX 4090/3090 con cuantizacion 4-8 bits, siempre que exista soporte de carga cuantizada (no confirmado).
-- Opciones de despliegue: no disponible; al ser un modelo de robotica con pesos safetensors, probablemente requiera el codigo especifico del autor (no publicado en la informacion disponible). vLLM, llama.cpp u Ollama no estan confirmados como compatibles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 22,9 B de parámetros, en bf16 se necesitan aproximadamente 46 GB solo para los pesos, más memoria para activaciones y buffers de visión; en fp32 ascendería a unos 92 GB. No se publican cuantizaciones oficiales, por lo que no hay cifras verificadas para 8 bits o 4 bits.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para inferencia en precisión nativa; en configuraciones multi-GPU, reparto por tensor parallelism con 2×A100 40 GB o 4×RTX 4090 (24 GB) mediante sharding.
+- Cabe en GPU de consumo: no en una sola unidad. Con 24 GB (RTX 4090, RTX 3090) sería necesario cuantizar a 4 bits, algo no soportado oficialmente y que requeriría conversión manual.
+- Opciones de despliegue: al ser un checkpoint de investigación para robótica, no hay integración documentada con vLLM, TGI u Ollama. El uso previsible es mediante PyTorch con `safetensors` y, en su caso, frameworks de robótica que consuman el modelo como backbone.
+- Latencia y throughput: no disponibles. Al tratarse de un modelo multimodal de 22,9 B, la inferencia por paso será sensiblemente más costosa que la de un LLM del mismo tamaño, especialmente si procesa secuencias de vídeo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| we-dream/pretrain-action-free-2kh | ~22,9 B | no disponible | VLA action-free | no disponible | gated |
-| OpenVLA | ~7 B | no disponible | VLA con acciones | no disponible en la informacion | publico (referencia general) |
-| RT-2 (Google DeepMind) | no disponible | no disponible | VLA cerrado | propietaria | no publico |
-| Octo | ~27 M - 93 M | no disponible | politica robotica generalista | no disponible en la informacion | publico (referencia general) |
+| we-dream/pretrain-action-free-2kh | 22,9 B | no disponible | VLA / world-action-model, preentrenamiento action-free | MIT | Hugging Face, gated |
+| Alternativas VLA públicas (p. ej. familias OpenVLA, RT-2) | no disponible en esta busqueda | no disponible | VLA con datos de acción | variable | no disponible |
+| Backbones visuales preentrenados (p. ej. DINOv2, SigLIP) | 0,3-1 B aprox. | no disponible | visión o visión-lenguaje, sin acción | variable | públicos |
 
-Nota: los datos de los modelos comparables se incluyen como referencia de categoria; no se dispone de comparaciones directas de rendimiento con este checkpoint.
+No se dispone de datos verificados de benchmarks ni de especificaciones detalladas de las alternativas en la información proporcionada, por lo que la comparación cuantitativa no es posible. La diferencia principal frente a backbones visuales genéricos es el enfoque declarado hacia dinámicas de acción y robótica, y frente a VLA supervisados, la ausencia de etiquetas de acción en el preentrenamiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card detallada: no se documentan datos de entrenamiento, sesgos, ni procedencia del dataset.
-- Riesgo de alucinacion y de comportamiento impredecible en entornos fisicos: cualquier despliegue en robot real requiere validacion exhaustiva en simulacion y con protocolos de seguridad.
-- Idioma limitado al ingles segun metadatos.
-- Licencia no declarada: no se puede asumir permiso para uso comercial; es imprescindible contactar con el autor antes de cualquier explotacion.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad.
-- Checkpoint de preentrenamiento action-free: no es un modelo listo para control directo; previsiblemente necesita ajuste fino con datos de accion.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- Tamano de 91,7 GB y ~22,9 B de parametros: coste de almacenamiento e inferencia elevado.
+- La model card no documenta sesgos; al entrenarse presumiblemente con datos visuales y de texto en inglés, es esperable un sesgo hacia entornos y vocabulario anglófonos.
+- Riesgo de alucinación en la interpretación de escenas y en cualquier salida en lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
+- El modelo es un checkpoint de preentrenamiento action-free: no es una política de control lista para producción y requiere ajuste fino con datos de acción.
+- Idioma limitado al inglés según los metadatos; el rendimiento en castellano no está evaluado.
+- Aunque la licencia es MIT, el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene revisar los términos adicionales del repositorio antes de un uso comercial.
+- El tamaño de 91,7 GB y los 22,9 B de parámetros implican costes de infraestructura elevados y excluyen el despliegue en hardware de consumo sin cuantización no oficial.
+- No hay información sobre el dataset de entrenamiento, lo que impide evaluar la procedencia de los datos y posibles problemas de licencias de terceros en las observaciones.
+- Ausencia total de benchmarks: cualquier afirmación sobre su calidad relativa frente a otros modelos carece de respaldo empírico publicado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/we-dream/pretrain-action-free-2kh
-- Repositorio del autor en Hugging Face: https://huggingface.co/we-dream
-- Paper, blog, demo o repositorio adicional: no disponible en la informacion proporcionada.
+- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo (papers, blogs, repos o demos) en la información proporcionada.

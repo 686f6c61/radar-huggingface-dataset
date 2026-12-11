@@ -2,81 +2,93 @@
 
 ## Resumen
 
-`kerasformers/gpt2_large` es una conversión pura a Keras 3 del modelo GPT-2 Large de OpenAI, realizada por el proyecto KerasFormers. Esta versión ofrece los pesos originales del modelo de 774 millones de parámetros en un formato que puede ejecutarse sin modificaciones en TensorFlow, PyTorch o JAX, gracias a la compatibilidad multiplataforma de Keras 3. El modelo es un transformer decoder-only de completación de texto, sin ajuste por instrucciones ni plantilla de chat, diseñado para continuar un prompt de forma autónoma.
+`kerasformers/gpt2_large` es una conversión a Keras 3 de los pesos de `openai-community/gpt2-large`, el modelo de lenguaje decoder-only publicado originalmente por OpenAI en 2019 dentro de la familia GPT-2. Lo desarrolla el proyecto ZeroModels (IMvision12), cuyo objetivo es ofrecer implementaciones puras en Keras 3 que se ejecutan sin modificaciones sobre tres backends: TensorFlow, PyTorch y JAX. No se trata de un modelo nuevo ni de un fine-tuning con datos adicionales: es una reimplementación del mismo conjunto de pesos (774M parámetros) empaquetada con su tokenizador para que pueda cargarse con una única llamada `from_weights`.
 
-La relevancia de este lanzamiento radica en la portabilidad: los desarrolladores pueden cargar un GPT-2 Large con una única API (`from_weights`) y elegir el backend de ejecución que mejor se adapte a su infraestructura, sin necesidad de convertir pesos ni adaptar el código. El repositorio mantiene la licencia MIT del modelo original y hereda las capacidades de generación de texto en inglés, aunque con las limitaciones propias de un modelo base de 2019.
+El modelo resuelve un problema de portabilidad e interoperabilidad: permite usar GPT-2-large en entornos donde Keras 3 es el marco de referencia, cambiando de backend mediante la variable de entorno `KERAS_BACKEND` sin reescribir código. Es relevante para investigación educativa, prototipado rápido, docencia sobre arquitecturas transformer y comparación de rendimiento entre backends, no tanto para aplicaciones de producción que requieran instrucciones o razonamiento moderno.
+
+Arquitectónicamente es un transformer decoder-only de 36 capas con embeddings posicionales absolutos aprendidos, bloques con pre-LayerNorm, activación `gelu_new`, cabeza de salida atada a los embeddings de entrada y tokenizador BPE a nivel de byte con vocabulario de 50 257 tokens. La longitud de contexto es de 1024 tokens y el modelo es un modelo base de completado, sin plantilla de chat ni ajuste por instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2) |
-| Parametros totales | 774 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (estandar de GPT-2) |
-| Tipos de cuantizacion | No especificados; los pesos originales en safetensors permiten cuantizacion posterior con herramientas externas |
-| Idiomas soportados | Ingles |
-| Licencia | MIT |
-| Formato de pesos | Safetensors (original de OpenAI) y pesos propios de Keras (cargados via `from_weights`) |
+| Arquitectura | Transformer decoder-only (GPT-2), pre-LayerNorm, embeddings posicionales absolutos aprendidos, `gelu_new`, cabeza de salida atada |
+| Parametros totales | 774M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantizacion | no disponible (el repo publica pesos en el formato de la libreria zeromodels; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | MIT (heredada de la publicacion original de OpenAI GPT-2) |
+| Formato de pesos | pesos propios de la libreria `zeromodels` (carga via `from_weights`); compatible con safetensors de `openai-community/gpt2-large` mediante el prefijo `hf:` |
 
 ## Arquitectura y entrenamiento
 
-GPT-2 Large es un transformer decoder-only de 36 capas y 20 cabezas de atencion, con embeddings posicionales absolutos aprendidos, bloques con pre-LayerNorm, activacion `gelu_new`, cabeza de salida atada al embedding de entrada y tokenizador BPE a nivel de bytes. El modelo fue entrenado por OpenAI sobre WebText, un conjunto de datos de 40 GB extraido de enlaces de Reddit con mas de 3 karma, sin afinamiento posterior por instrucciones ni RLHF. La conversion de KerasFormers no modifica los pesos, solo reimplementa la arquitectura en Keras 3 y permite cargar los pesos originales desde el Hub o desde safetensors mediante el prefijo `hf:`.
+La arquitectura es la de GPT-2 large: 36 capas de transformer decoder-only, dimensión de modelo de 1280, 20 cabezas de atención y 774M parámetros. Usa embeddings posicionales absolutos aprendidos (no RoPE), pre-LayerNorm en cada bloque, activación `gelu_new` en la MLP y una cabeza de lenguaje atada a la matriz de embeddings de tokens. El tokenizador es BPE a nivel de byte con 50 257 entradas, lo que evita tokens fuera de vocabulario para texto en inglés.
+
+El entrenamiento original de OpenAI se realizó sobre WebText, un corpus de páginas web enlazadas desde Reddit con al menos 3 puntos de karma, con un total reportado de unos 40 GB de texto en inglés. No hubo RLHF, DPO ni ajuste por instrucciones: es un modelo base entrenado con el objetivo clásico de modelado de lenguaje autorregresivo. Esta conversión no añade entrenamiento ni datos: replica los pesos de `openai-community/gpt2-large` en una implementación Keras 3, de modo que la innovación técnica aquí es la portabilidad entre backends (TensorFlow, PyTorch y JAX) con el mismo código, no una mejora de capacidad.
 
 ## Capacidades
 
-- Generacion de texto por completacion: dado un prompt, el modelo predice el siguiente token y produce una continuacion coherente en ingles.
-- Modelo base sin instrucciones: no sigue comandos ni tareas de chat, solo continua el texto.
-- Soporte de tool calling: no disponible (modelo base, sin entrenamiento especifico).
-- Capacidades de agente: no aplicable.
-- Multilingue: solo ingles.
-- Capacidades especiales: ninguna adicional (sin vision, audio ni modo razonamiento).
+- Generacion de texto en ingles mediante completado de prompt (modelo base, sin plantilla de chat).
+- Continuacion coherente de parrafos a corto plazo (decenas a pocos cientos de tokens).
+- Generacion condicionada por estilo o tono si el prompt lo induce (few-shot implicito).
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma fiable.
+- Capacidades multilingues: limitadas en la practica al ingles; el tokenizador BPE a nivel de byte puede codificar otros idiomas, pero el modelo no fue entrenado para ellos.
+- Capacidad especial: ejecucion del mismo codigo en TensorFlow, PyTorch y JAX mediante `KERAS_BACKEND`; modo thinking no disponible; vision y audio no disponibles.
 
 ## Casos de uso
 
-- **Generacion de contenido textual**: el modelo puede servir como base para generar articulos, resumenes o historias, siempre que se le proporcione un prompt inicial. Es adecuado para tareas de completacion de texto en entornos de investigacion o prototipado.
-- **Preentrenamiento y fine-tuning**: al ser un modelo base, es ideal para realizar ajuste fino (fine-tuning) en tareas especificas de procesamiento de lenguaje natural, como clasificacion de texto, analisis de sentimiento o generacion de respuestas, siempre que se disponga de un dataset etiquetado.
-- **Experimentos academicos**: su tamano moderado (774M) lo hace accesible para probar tecnicas de interpretabilidad, analisis de atencion o metodos de generacion controlada en laboratorios con recursos limitados.
-- **Herramientas de autocompletado**: en entornos de desarrollo, puede servir como base para sistemas de autocompletado de codigo o texto en ingles, aunque requiere integracion con un sistema de post-procesado.
-- **Evaluacion de frameworks**: al estar disponible en Keras 3, permite comparar el rendimiento de TensorFlow, PyTorch y JAX para el mismo modelo, siendo util para evaluar la eficiencia de cada backend en tareas de generacion.
-- **Prototipado de aplicaciones de IA**: para desarrolladores que necesitan una prueba de concepto rapida con un modelo de lenguaje generativo sin depender de servicios en la nube, este modelo ofrece una implementacion ligera y portable.
+- Docencia y formacion sobre transformers: permite cargar un GPT-2 large real en Keras 3 y recorrer su grafo (atención, LayerNorm, MLP) con fines didácticos, sin dependencias de frameworks propietarios.
+- Prototipado rapido de pipelines de generacion de texto: sirve como baseline barato para validar tokenizadores, decodificacion y plantillas de prompt antes de pasar a modelos mayores.
+- Comparacion de backends: util para medir latencia y throughput del mismo modelo en TensorFlow, PyTorch y JAX y decidir el backend de un servicio de inferencia.
+- Generacion de texto creativo en ingles (descripciones, parrafos de relleno, ideas): adecuado por su tamaño manejable y su licencia MIT, sin requisitos de GPU de gama alta.
+- Pruebas de regresion en infraestructura de inferencia: al ser un modelo pequeno y bien conocido, sirve como referencia para validar versiones de Keras, CUDA o drivers en un cluster.
+- Experimentos de interpretabilidad y analisis de activaciones: el acceso directo a los pesos en Keras facilita extraer matrices de atencion y estados ocultos capa a capa sin envoltorios adicionales.
+- Generacion de datos sinteticos de baja exigencia: completar plantillas o generar variaciones de frases en tareas de aumento de datos donde no se requiere alta factualidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval u otros. No obstante, al tratarse de una conversion de los pesos originales de GPT-2 Large, su rendimiento es equivalente al del modelo original de OpenAI, aunque los datos numericos no se proporcionan en esta ficha.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: para inferencia con precision FP32 se necesitan alrededor de 3 GB de VRAM; en FP16 (cuantizacion de media precision) baja a 1,5 GB. Con cuantizacion de 8 bits (via `bitsandbytes`) se puede reducir a ~0,8 GB, y con 4 bits a ~0,4 GB.
-- **GPU recomendadas**: una tarjeta con al menos 4 GB de VRAM (por ejemplo, NVIDIA GTX 1650, RTX 3060) es suficiente para FP16. Para FP32 se recomienda al menos 8 GB (RTX 3070, RTX 2080). No requiere GPU profesional para uso basico.
-- **Consumer GPU**: si cabe en la mayoria de GPUs comerciales, incluso en modelos de gama de entrada con cuantizacion.
-- **Opciones de despliegue**: al ser un modelo GPT-2 compatible con la libreria Transformers, se puede servir con vLLM, llama.cpp, Ollama o TGI. La libreria kerasformers ofrece su propio API de generacion, pero tambien se puede exportar a ONNX o usar la API de Hugging Face.
-- **Latencia y throughput**: no se proporcionan datos especificos; dependen del backend y del hardware. En una RTX 4090 se pueden esperar velocidades de generacion de decenas de tokens por segundo para este tamano de modelo.
+- VRAM estimada para inferencia en fp32: aproximadamente 3,1 GB solo de pesos (el repo ocupa 3,1 GB), mas activaciones y cache KV; en torno a 4-5 GB en total.
+- VRAM estimada en fp16/bf16: unos 1,6 GB de pesos, con un pico practico de 2-3 GB.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090 con margen amplio; tambien en GPUs de 8 GB en fp16.
+- GPU recomendadas para produccion: A100, H100 o L40S para mayor throughput; para desarrollo basta una RTX 4090 o incluso CPU.
+- Opciones de despliegue: la via documentada es la libreria `zeromodels` sobre Keras 3 con backend TensorFlow, PyTorch o JAX. No se documentan integraciones con vLLM, TGI, llama.cpp ni Ollama en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kerasformers/gpt2_large | 774M | 1024 | MIT | Hub de Hugging Face, pesos en Keras y safetensors |
-| kerasformers/gpt2_medium | 355M | 1024 | MIT | Hub de Hugging Face |
-| kerasformers/gpt2_xl | 1.5B | 1024 | MIT | Hub de Hugging Face |
-| openai-community/gpt2-large | 774M | 1024 | MIT | Hub de Hugging Face (original) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `kerasformers/gpt2_large` (esta ficha) | 774M | 1024 | MIT | Hugging Face, libreria `zeromodels` (Keras 3) | Conversion multi-backend de GPT-2 large |
+| `openai-community/gpt2-large` | 774M | 1024 | MIT | Hugging Face, transformers, safetensors | Modelo original de referencia; mismo comportamiento |
+| `zeromodels/gpt2_xl` | 1.5B | 1024 | MIT | Hugging Face, libreria `zeromodels` | Variante mayor de la misma familia, misma API de carga |
+| `zeromodels/gpt2_medium` | 355M | 1024 | MIT | Hugging Face, libreria `zeromodels` | Variante menor, menor coste de inferencia |
 
-La comparacion con los otros tamano de la misma familia es directa: menor numero de parametros implica menor capacidad pero menor coste computacional. El modelo original de OpenAI es el mismo con los mismos pesos, por lo que la diferencia radica en el formato de pesos y la posibilidad de usar multiples backends.
+No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer diferencias de calidad medibles entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: al entrenarse con datos de Reddit, puede reflejar sesgos de genero, raza y contenido ofensivo. No se ha realizado una mitigacion especifica.
-- **Riesgo de alucinacion**: como modelo base, puede generar texto plausible pero factualmente incorrecto, especialmente en temas de actualidad o datos concretos.
-- **Limitaciones de contexto**: la ventana de 1024 tokens es corta en comparacion con modelos modernos (4K-128K), lo que limita la coherencia en textos largos.
-- **Idioma**: solo ingles, no soporta otros idiomas de forma nativa.
-- **Restricciones de licencia**: la licencia MIT permite uso comercial, pero los datos de entrenamiento de WebText no son publicos y el modelo puede heredar sesgos de esos datos.
-- **Caveat de produccion**: al ser un modelo base sin ajuste por instrucciones, no es apto para chatbots o sistemas de asistencia sin un fine-tuning previo. Su uso en produccion requiere una capa de post-procesado y control de calidad.
+- Es un modelo base de 2019: no sigue instrucciones, no tiene plantilla de chat y no debe usarse como asistente conversacional sin un ajuste posterior.
+- Riesgo alto de alucinacion y de generar contenido factualmente incorrecto o incoherente mas alla de unos cientos de tokens.
+- Ventana de contexto de solo 1024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Entrenado unicamente en ingles: el rendimiento en castellano sera deficiente aunque el tokenizador pueda codificarlo.
+- Sesgos conocidos: el corpus WebText procede de enlaces de Reddit y arrastra sesgos de genero, raza, religion y vision del mundo propios de esa fuente; no se documenta ninguna mitigacion.
+- Licencia MIT: permite uso comercial sin restricciones de atribucion mas alla de la propia MIT, pero el autor no ofrece garantias.
+- Repo con muy poca traccion (138 descargas, 0 likes) en el momento de la consulta: menor probabilidad de mantenimiento y de soporte comunitario.
+- Dependencia de la libreria `zeromodels` y de Keras 3: requiere fijar versiones y establecer `KERAS_BACKEND` antes de importar; no es un artefacto plug-and-play en transformers.
+- No se documentan cuantizaciones oficiales (GGUF, AWQ, GPTQ), lo que limita el despliegue en entornos de muy baja VRAM sin trabajo adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kerasformers/gpt2_large
-- Documentacion de KerasFormers: https://imvision12.github.io/KerasFormers/gpt2/
-- Repositorio GitHub: https://github.com/IMvision12/KerasFormers
-- Modelo original de OpenAI: https://huggingface.co/openai-community/gpt2-large
+- Modelo base en Hugging Face: https://huggingface.co/openai-community/gpt2-large
+- Repositorio ZeroModels: https://github.com/IMvision12/ZeroModels
+- Documentacion de GPT-2 en ZeroModels: https://imvision12.github.io/ZeroModels/gpt2/
+- Documentacion de carga de pesos: https://imvision12.github.io/ZeroModels/loading_weights/
 - Paper original: https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf
+- Variantes de la familia: https://huggingface.co/zeromodels/gpt2 , https://huggingface.co/zeromodels/gpt2_medium , https://huggingface.co/zeromodels/gpt2_xl

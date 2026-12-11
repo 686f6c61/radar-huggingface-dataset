@@ -2,89 +2,96 @@
 
 ## Resumen
 
-Unlimited-Vector-ONNX es la conversión a formato ONNX del modelo Unlimited-Vector, un sistema de vectorización de imágenes a SVG desarrollado por Lucasgitguy-co. El modelo original parte de los pesos de baidu/Unlimited-SVG (Baidu, licencia MIT), a los que añade una pequeña "chart head" para detectar y reconstruir gráficas de líneas y barras. Esta versión ONNX está pensada para ejecutarse íntegramente en el navegador mediante onnxruntime-web y WebGPU, sin enviar datos a ningún servidor.
+Unlimited-Vector-ONNX es la conversión a formato ONNX del modelo Unlimited-Vector, un sistema de vectorización de imágenes a SVG desarrollado por Lucasgitguy-co. El modelo toma una imagen rasterizada y genera un SVG editable, combinando un codificador visual (SAM-B + CLIP-L con proyector) con un decodificador de mezcla de expertos basado en DeepSeek-V2. Esta variante concreta está pensada para ejecutarse íntegramente en el navegador mediante WebGPU y onnxruntime-web, sin enviar datos a ningún servidor.
 
-El pipeline combina un encoder SAM-B + CLIP-L que procesa la imagen de entrada a 2048 × 2048 y produce 1057 embeddings visuales, y un decoder basado en la arquitectura DeepSeek-V2 (mixture-of-experts) que genera el SVG token a token de forma autorregresiva. La chart head añade un clasificador de layout y regresores de bordes de trazo para reconstruir gráficas cuando la imagen de entrada es cuadrada.
+El modelo base Unlimited-Vector parte de los pesos de Baidu Unlimited-SVG (codificador y decodificador sin cambios) y añade una cabeza de gráficos ("chart head") que permite detectar y reconstruir diagramas de líneas y barras. La arquitectura del decodificador es un transformer MoE con caché de clave/valor, con expertos enrutados cuantizados a 4 bits y el resto a 8 bits. El codificador opera a 2048 × 2048 píxeles y produce 1057 embeddings visuales.
 
-La relevancia de esta ficha radica en que es un ejemplo poco habitual de modelo multimodal de imagen a texto (en concreto, imagen a SVG editable) empaquetado para inferencia local en el navegador, con cuantización mixta (expertos en 4 bits, resto en 8 bits) y un tamaño total de repositorio de unos 3,4 GB. No se dispone de información sobre el número de parámetros totales ni sobre datos de entrenamiento en la documentación proporcionada.
+La relevancia actual de esta ficha radica en su enfoque de despliegue local en navegador: un pipeline de imagen a SVG que corre en el cliente con WebGPU, lo que lo hace adecuado para herramientas de edición vectorial, aplicaciones web de diseño y flujos de trabajo que requieren privacidad de datos. El repositorio ocupa 3,6 GB y se distribuye bajo licencia MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder SAM-B + CLIP-L + proyector; decoder transformer MoE tipo DeepSeek-V2 con caché key/value; chart head (clasificador de layout + regresores de bordes) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (decoder MoE con expertos enrutados en 4 bits) |
-| Longitud de contexto | no disponible (el decoder usa caché key/value; posiciones derivadas de la longitud de caché) |
-| Tipos de cuantización | fp16 (encoder), 4 bits (expertos enrutados del decoder), 8 bits (resto del decoder), int8 por fila con escala float32 (embeddings de token) |
+| Arquitectura | Codificador SAM-B + CLIP-L + proyector; decodificador transformer MoE basado en DeepSeek-V2 con caché KV; cabeza de gráficos adicional |
+| Parametros totales | no disponible (repo de 3,6 GB; el decodificador ocupa 1,77 GB en ONNX) |
+| Parametros activos | no disponible (MoE con expertos enrutados a 4 bits) |
+| Longitud de contexto | no disponible (la secuencia de entrada son 1057 embeddings visuales más tokens de prompt y SVG generado) |
+| Tipos de cuantizacion | Expertos enrutados a 4 bits; resto del decodificador a 8 bits; embeddings int8 por fila con escala float32; codificador en fp16 |
 | Idiomas soportados | no disponible (la salida es SVG, no texto natural) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (encoder_fp16.onnx, decoder.onnx, chart_encoder.onnx, chart_offset.onnx) + binarios embed_int8.bin, embed_scales.bin, vocab.json, config.json |
+| Formato de pesos | ONNX (onnxruntime / onnxruntime-web), con ficheros .data y binarios de embeddings int8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de tres bloques. El encoder procesa la imagen a 2048 × 2048 (aplanada sobre blanco, con padding gris 127 y normalización x/127.5 − 1) y genera 1057 embeddings de 1280 dimensiones mediante SAM-B, CLIP-L y un proyector. El decoder es un transformer MoE con la arquitectura de DeepSeek-V2, con caché key/value y decodificación greedy; los expertos enrutados están cuantizados a 4 bits y el resto a 8 bits. La chart head incluye un encoder a 512 × 512 con un clasificador de layout de 9 clases y dos regresores de bordes de trazo (línea y barra).
+El sistema se compone de dos etapas. La primera es un codificador visual que combina SAM-B, CLIP-L y un proyector, y que procesa la imagen a 2048 × 2048 para producir 1057 embeddings de 1280 dimensiones. La segunda es un decodificador de mezcla de expertos basado en DeepSeek-V2 con caché de clave/valor, que genera el SVG de forma autorregresiva y greedy. Los expertos enrutados están cuantizados a 4 bits y el resto del decodificador a 8 bits, lo que reduce el peso del decodificador a 1,77 GB en ONNX. Los embeddings de tokens se almacenan en int8 por fila con una escala float32 (166 MB).
 
-Según la model card, Unlimited-Vector mantiene sin cambios el encoder y el decoder de Baidu Unlimited-SVG (revisión b639846) y solo añade la chart head. La conversión a ONNX del encoder y el decoder procede de languel/Unlimited-SVG-WebGPU (revisión 9382b31, MIT). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El modelo base Unlimited-Vector conserva sin cambios el codificador y el decodificador de Baidu Unlimited-SVG y añade una cabeza de gráficos que clasifica el layout en 9 clases (la clase 8 indica "no es un gráfico") y dos regresores de bordes de trazo (línea y barra). Para imágenes cuadradas se ejecuta un codificador de gráficos a 512 × 512 que produce las puntuaciones de layout; para cada uno de los tres mejores layouts que sean gráfico, se leen las características de borde, se corrigen con `chart_offset.onnx` y se dibuja el gráfico para compararlo con la imagen a 256 × 256 mediante IoU de píxeles entintados menos el error RGB medio. Un candidato de gráfico sustituye al SVG del decodificador solo si supera su puntuación en más de 0,002. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Conversión de imagen a SVG editable: genera código SVG a partir de una imagen de entrada.
-- Reconstrucción de gráficas: detecta layouts de líneas y barras (clase 8 indica "no es gráfica") y corrige los bordes de trazo con chart_offset.onnx.
-- Selección de SVG: compara el SVG generado por la chart head con el del decoder mediante IoU de píxeles entintados menos error RGB medio a 256 × 256, y sustituye el del decoder solo si la mejora supera 0,002.
-- Inferencia local en navegador: ejecución completa en WebGPU sin envío de datos a servidor.
-- Decodificación greedy con parada en el id 1 o en el primer cierre de etiqueta svg.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni multilingüismo de texto natural.
+- Vectorización de imagen rasterizada a SVG editable, con salida autorregresiva greedy hasta el cierre de la etiqueta SVG.
+- Detección y reconstrucción de gráficos de líneas y barras mediante la cabeza de gráficos, con selección entre el SVG del decodificador y el SVG del gráfico según una puntuación combinada de IoU y error RGB.
+- Ejecución local en navegador con WebGPU y onnxruntime-web, sin envío de datos a servidores.
+- Procesamiento de imágenes cuadradas para la ruta de gráficos (redimensionado a 512 × 512) y de imágenes de cualquier relación de aspecto para la ruta del decodificador (padding a 2048 × 2048 en gris 127).
+- Integración con la herramienta `convert` para la salida "SVG redrawn by AI (Unlimited-Vector, local)".
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, multilingüismo ni modos de pensamiento.
 
 ## Casos de uso
 
-- Vectorización de logotipos en herramientas de diseño: el modelo convierte una imagen raster de un logotipo en SVG editable directamente en el navegador, lo que permite integrarlo en editores web sin subir el archivo a un servidor.
-- Digitalización de gráficas en informes: para imágenes cuadradas con gráficas de líneas o barras, la chart head reconstruye el trazado y lo compara con la imagen original, lo que resulta útil para extraer gráficas de documentos escaneados.
-- Edición de diagramas en aplicaciones web: el SVG generado se puede manipular con herramientas vectoriales estándar, lo que facilita flujos de trabajo de edición posteriores.
-- Herramientas de accesibilidad: convertir imágenes en SVG con estructura explícita puede servir para generar representaciones escalables y editables de contenido visual.
-- Procesamiento por lotes en el cliente: al ejecutarse en WebGPU, se pueden vectorizar imágenes en local sin coste de servidor, útil para aplicaciones de conversión masiva en el navegador.
-- Integración en pipelines de CI/CD de diseño: la conversión ONNX permite automatizar la generación de SVG a partir de assets gráficos en flujos de build.
+- Edición vectorial en el navegador: una aplicación web de diseño puede convertir bocetos o imágenes rasterizadas a SVG editable directamente en el cliente con WebGPU, sin subir archivos a un servidor, lo que preserva la privacidad del usuario.
+- Digitalización de diagramas de líneas y barras: la cabeza de gráficos detecta layouts de gráfico y reconstruye trazos y barras con corrección de bordes, útil para convertir capturas de informes en gráficos vectoriales editables.
+- Herramientas de conversión de imágenes a SVG en producción: el repositorio se integra con `convert` para generar salidas vectoriales locales, adecuado para pipelines de documentación técnica que necesiten SVG escalables.
+- Aplicaciones offline o de baja conectividad: al ejecutarse íntegramente en el navegador con los ficheros ONNX descargados, funciona sin conexión una vez cargado el modelo.
+- Prototipado de interfaces de diseño asistido: desarrolladores pueden incrustar el pipeline en editores web para ofrecer vectorización instantánea de imágenes de referencia.
+- Verificación y pruebas de portabilidad: los ficheros de fixture (`make_fixture.py`) permiten validar ports del readout de gráficos en TypeScript contra la implementación Python, útil para equipos que mantengan implementaciones paralelas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta comprobaciones de fidelidad de la conversión: chart_encoder.onnx coincide con PyTorch (fp32, CPU) en las mismas top-3 clases de layout en las 32 imágenes de confirmación, con una diferencia máxima de logits de 0,006; chart_offset.onnx presenta una diferencia máxima de 1,2e-6; y la prueba end-to-end en Chrome 156 con WebGPU sobre Apple M4 reproduce exactamente el SVG de PyTorch para chart-60000, con coordenadas del decoder desviadas unas pocas unidades por la cuantización a 4 bits de los expertos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye comprobaciones de fidelidad numérica, no benchmarks de calidad:
+
+| Comprobacion | Resultado |
+|---|---|
+| `chart_encoder.onnx` frente a PyTorch (fp32, CPU) en 32 imágenes de confirmación | Mismas top-3 clases de layout en las 32; diferencia máxima de logit 0,006 |
+| `chart_offset.onnx` | Diferencia máxima 1,2e-6 |
+| Extremo a extremo en `convert` (Chrome 156, WebGPU, Apple M4) | `chart-60000` produce exactamente el SVG de PyTorch, carácter por carácter; el SVG del decodificador coincide en estructura con coordenadas desviadas unas unidades por los expertos a 4 bits |
+| Port TypeScript del readout de gráficos | Coincide con Python en características de borde, color, SVG dibujado y puntuación |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa unos 3,4 GB en disco (encoder 829 MB, decoder 1,77 GB, embeddings 166 MB, chart encoder 805 MB).
-- GPU recomendadas: no disponible; la model card cita una prueba en Apple M4 con WebGPU.
-- Compatibilidad con GPU de consumo: no disponible; el diseño apunta a ejecución en navegador con WebGPU, lo que incluye GPU integradas y dedicadas compatibles.
-- Opciones de despliegue: onnxruntime-web con WebGPU (navegador); también existen variantes GGUF y MLX en repositorios separados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 3,6 GB en disco y el decodificador 1,77 GB en ONNX, por lo que se requiere memoria suficiente para cargar el codificador (829 MB), el decodificador (1,77 GB) y los embeddings (166 MB).
+- GPU recomendadas: no disponibles; la model card valida el funcionamiento en Apple M4 con WebGPU en Chrome 156.
+- Cabe en GPU de consumo: no confirmado; el diseño apunta a ejecución en navegador con WebGPU, lo que depende de la GPU del cliente.
+- Opciones de despliegue: onnxruntime-web con WebGPU en navegador; onnxruntime en servidor; la model card menciona también formatos GGUF y MLX en repositorios separados.
+- Latencia y throughput: no disponibles; solo se documenta que la decodificación es greedy hasta el cierre del SVG.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Unlimited-Vector-ONNX | SAM-B + CLIP-L + decoder MoE DeepSeek-V2 + chart head | no disponible | MIT | ONNX | Hugging Face |
-| baidu/Unlimited-SVG | SAM-B + CLIP-L + decoder MoE DeepSeek-V2 | no disponible | MIT | no disponible | Hugging Face |
-| languel/Unlimited-SVG-WebGPU | Conversión WebGPU del anterior | no disponible | MIT | ONNX | Hugging Face |
-| Unlimited-Vector (original) | Igual que ONNX, sin conversión | no disponible | MIT | no disponible | Hugging Face |
+| Unlimited-Vector-ONNX | no disponible | no disponible | SVG | MIT | Hugging Face (ONNX, GGUF, MLX, original) |
+| baidu/Unlimited-SVG | no disponible | no disponible | SVG | MIT | Hugging Face |
+| languel/Unlimited-SVG-WebGPU | no disponible | no disponible | SVG | MIT | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+La comparativa se limita a los modelos citados en la model card; no se dispone de datos de rendimiento comparativo entre ellos.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo.
-- Riesgo de alucinación en la generación de SVG: el decoder genera tokens de forma autorregresiva y puede producir geometrías incorrectas o incompletas.
-- La chart head solo se ejecuta para imágenes cuadradas; para imágenes no cuadradas no se aplica la corrección de gráficas.
-- La cuantización a 4 bits de los expertos introduce desviaciones de coordenadas de unas pocas unidades respecto a PyTorch.
-- No se dispone de información sobre idiomas soportados ni sobre rendimiento multilingüe.
-- Licencia MIT: permite uso comercial, pero se debe conservar el aviso de copyright de Baidu y de los conversores.
-- La fecha de creación del repositorio (2026-12-06) y el número de descargas (0) sugieren un modelo muy reciente y sin validación comunitaria amplia.
+- La ruta de gráficos solo se ejecuta para imágenes cuadradas; las imágenes no cuadradas usan únicamente el decodificador.
+- El decodificador usa expertos a 4 bits, lo que introduce desviaciones de coordenadas de unas pocas unidades respecto a PyTorch, según la model card.
+- La decodificación es greedy y se detiene en el primer cierre de etiqueta SVG, sin mecanismos de muestreo o corrección posteriores.
+- No se documentan sesgos conocidos ni tasas de alucinación; al generar SVG, el riesgo principal es una reconstrucción geométrica incorrecta más que texto inventado.
+- No se especifican idiomas soportados; la salida es SVG, no texto natural multilingüe.
+- La licencia MIT permite uso comercial, pero los pesos derivan de baidu/Unlimited-SVG (© 2026 Baidu, MIT) y la conversión de encoder/decoder es de languel (MIT); conviene conservar los avisos de atribución.
+- El rendimiento en navegador depende de la disponibilidad de WebGPU y de la GPU del cliente; no se documentan requisitos mínimos de hardware.
+- El repositorio tiene 6 descargas y 0 likes en el momento de la consulta, lo que indica poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-ONNX
-- Modelo original: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector
-- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-GGUF
-- Variante MLX: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-MLX
-- Pesos base: https://huggingface.co/baidu/Unlimited-SVG
-- Conversión WebGPU: https://huggingface.co/languel/Unlimited-SVG-WebGPU
-- Repositorio convert: https://github.com/Gitguy268/convert
+- Modelo base: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector
+- Repositorio GGUF: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-GGUF
+- Repositorio MLX: https://huggingface.co/Lucasgitguy-co/Unlimited-Vector-MLX
+- Modelo original de Baidu: https://huggingface.co/baidu/Unlimited-SVG
+- Conversión WebGPU de languel: https://huggingface.co/languel/Unlimited-SVG-WebGPU
+- Herramienta convert: https://github.com/Gitguy268/convert
 - onnxruntime-web: https://www.npmjs.com/package/onnxruntime-web

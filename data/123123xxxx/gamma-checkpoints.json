@@ -34,16 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Checkpoint AI Models (148) | Civitai",
-      "url": "https://civitai.com/tag/checkpoint",
-      "snippet": "Browse 148 AI models tagged \"Checkpoint\" on Civitai, including checkpoints and LoRAs for Illustrious, Pony, SDXL, Flux and more. Download or generate online."
-    },
-    {
-      "title": "GAMMA/CHECKPOINTS.md at main · 1999Lyd/GAMMA · GitHub",
-      "url": "https://github.com/1999Lyd/GAMMA/blob/main/CHECKPOINTS.md",
-      "snippet": "The trained weights are distributed separately from the code as one archive, GAMMA_checkpoints.zip (Google Drive link: TBD — to be added by the authors). SHA-256 of the archive (11 GB): c27cd5f2b13019c6582b0b8f249d27c987169fca24a4e235da5ad4450dc4555d."
-    }
-  ]
+  "sources": []
 }

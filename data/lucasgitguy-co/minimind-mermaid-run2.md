@@ -2,89 +2,95 @@
 
 ## Resumen
 
-MiniMind-3 Mermaid - Run 2 Epoch Checkpoints es una coleccion de checkpoints de ajuste fino (finetune) publicada por el usuario Lucasgitguy-co sobre el modelo base jingyaogong/minimind-3. El repositorio no contiene un unico modelo final, sino tres carpetas independientes (`ep1`, `ep2`, `ep3`) que corresponden a las epocas 1, 2 y 3 de un mismo entrenamiento orientado a la generacion de diagramas Mermaid. Cada checkpoint incluye pesos en safetensors, fichero de configuracion y ficheros de tokenizer, con un tamano aproximado de 0,256 GB por checkpoint (0,8 GB en total para el repositorio).
+MiniMind-3 Mermaid — Run 2 Epoch Checkpoints es un ajuste fino (finetune) del modelo base jingyaogong/minimind-3, publicado por el usuario Lucasgitguy-co. El repositorio no contiene un unico modelo, sino una coleccion de tres checkpoints independientes (ep1, ep2 y ep3), cada uno con sus pesos en safetensors, configuracion y tokenizador. El modelo esta especializado en la generacion de diagramas Mermaid, una sintaxis textual para describir graficos que se renderizan en Markdown y en herramientas de documentacion.
 
-El modelo se distribuye a traves de la libreria transformers y se declara con la arquitectura `Qwen3ForCausalLM`, pesos en float16, 8 capas ocultas, tamano oculto de 768 y un vocabulario de 6.400 tokens. Se trata, por tanto, de un modelo de lenguaje de muy pequeno tamano, disenado para generacion de texto y especializado mediante finetune en la sintaxis de diagramas Mermaid. La model card es explicitamente conservadora: describe los artefactos y la configuracion, pero no documenta el conjunto de datos de entrenamiento, el procedimiento completo ni resultados de evaluacion.
+Segun la configuracion inspeccionada del checkpoint ep3, la arquitectura declarada es Qwen3ForCausalLM con 8 capas ocultas, tamano oculto de 768 y un vocabulario de 6.400 tokens, con pesos en float16. Cada fichero de pesos ocupa 0,256 GB, lo que situa al modelo en la categoria de modelos muy pequenos, aptos para ejecucion en CPU y en GPU de consumo. El autor no documenta el numero total de parametros ni la longitud de contexto en los artefactos inspeccionados.
 
-La relevancia de esta publicacion es acotada pero concreta: ofrece checkpoints intermedios reproducibles de un finetune especializado en Mermaid sobre una base MiniMind, con licencia Apache 2.0 y pesos en formato estandar. Resulta util para quien quiera inspeccionar la evolucion del entrenamiento por epocas, experimentar con generacion de diagramas en un modelo pequeno o reutilizar la receta sobre el modelo base. No es, en ningun caso, un modelo de proposito general ni compite en capacidad con modelos de gran escala.
+La relevancia de esta ficha es doble: por un lado, documenta un caso de uso concreto (generacion de diagramas Mermaid) sobre un modelo diminuto; por otro, es un ejemplo de publicacion de checkpoints intermedios de entrenamiento con licencia Apache 2.0. La model card advierte explicitamente de que no se documentan los datos de entrenamiento, el procedimiento ni los resultados de benchmarks, por lo que la evaluacion de calidad queda en manos del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`Qwen3ForCausalLM` segun `config.json`) |
-| Parametros totales | no disponible (no declarado; coherente con 8 capas, hidden 768 y vocab 6.400) |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en float16) |
+| Tipos de cuantizacion | float16 en los pesos originales; version GGUF publicada en repositorio aparte (cuantizaciones concretas no disponibles) |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (float16), con config y tokenizer por checkpoint |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only identificada en la configuracion como `Qwen3ForCausalLM`, con 8 capas ocultas, un tamano oculto de 768 y un vocabulario de 6.400 tokens. Los pesos se exportan en float16 y el repositorio registra Transformers 4.57.6 como version de exportacion. No se incluye proyector de vision: es un modelo exclusivamente de texto. El repositorio contiene tres checkpoints (`ep1`, `ep2`, `ep3`) de aproximadamente 0,256 GB cada uno, lo que permite comparar el estado del modelo tras cada epoca de entrenamiento.
+El modelo se exporta como Qwen3ForCausalLM, es decir, un transformer decoder-only con atencion causal. La configuracion del checkpoint ep3 declara 8 capas ocultas, un tamano oculto de 768 y un vocabulario de 6.400 tokens, con pesos en float16 y un tamano de fichero de 0,256 GB por checkpoint. Se trata, por tanto, de un modelo de escala muy reducida, coherente con el proyecto MiniMind del que deriva. No se incluye proyector de vision: es un modelo exclusivamente de texto.
 
-El modelo parte de jingyaogong/minimind-3 mediante finetune, orientado segun los metadatos a la generacion de diagramas Mermaid. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o preferencia. Tampoco se describen innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.). Los enlaces a los datasets del mismo autor (`mermaid-diagram-text-images` y `mermaid-text-en-nl`) se presentan como recursos relacionados del proyecto, pero la propia card advierte que no establecen el split exacto de entrenamiento de cada checkpoint.
+El repositorio contiene tres checkpoints (ep1, ep2 y ep3) correspondientes a distintas epocas de un mismo entrenamiento de ajuste fino sobre el modelo base jingyaogong/minimind-3. La model card indica que el entrenamiento se realizo con herramientas propias del autor (lvw-calibrate) y que existe documentacion sobre calibracion y reentrenamiento en las carpetas `calibration/` y `training/`, pero no se detalla el volumen de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta ninguna innovacion arquitectonica adicional mas alla de la propia arquitectura Qwen3.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles con transformers.
-- Generacion de diagramas en sintaxis Mermaid, presumiblemente el objetivo del finetune (no validado con benchmarks en la informacion disponible).
-- Seleccion de checkpoint por epoca (`ep1`, `ep2`, `ep3`) para comparar estados de entrenamiento.
-- Carga estandar mediante `AutoTokenizer` y `AutoModelForCausalLM` con `subfolder`.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue mas alla del ingles declarado.
-- No incluye vision, audio ni proyector multimodal.
-- No se documenta modo de razonamiento explicito (thinking mode).
+- Generacion de texto autoregresiva en ingles.
+- Generacion de diagramas en sintaxis Mermaid, que es la especialidad declarada del ajuste fino.
+- Checkpoints intermedios seleccionables (ep1, ep2, ep3) para comparar el efecto de las epocas de entrenamiento.
+- Compatibilidad con la libreria transformers y con el pipeline de text-generation.
+- Disponibilidad de pesos en GGUF para su uso con llama.cpp.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
+- Capacidades de vision o audio: no incluidas.
 
 ## Casos de uso
 
-- Generacion de diagramas Mermaid en documentacion tecnica: el modelo puede producir bloques de sintaxis Mermaid a partir de una descripcion textual, lo que permite integrarlo en flujos de documentacion como MkDocs o Docusaurus que renderizan Mermaid de forma nativa.
-- Prototipado de asistentes de diagramacion: al ser un modelo pequeno (0,256 GB por checkpoint), se puede desplegar en entornos con recursos limitados para experimentar con la generacion de flowcharts, diagramas de secuencia o diagramas de clases.
-- Investigacion sobre finetune especializado: los tres checkpoints por epoca permiten estudiar la evolucion del aprendizaje de una sintaxis formal concreta y comparar la calidad de las salidas entre ep1, ep2 y ep3.
-- Educacion y ensenanza de Mermaid: el modelo puede servir como generador de ejemplos de sintaxis para materiales docentes, siempre con revision humana dada la ausencia de evaluacion publicada.
-- Pipeline de generacion de diagramas con validacion posterior: combinado con un validador de sintaxis Mermaid (por ejemplo, el parser oficial o mermaid-cli), se puede usar como primer paso generativo y descartar las salidas invalidas.
-- Reproducibilidad de experimentos: al estar los pesos en safetensors con config y tokenizer por checkpoint, se puede replicar la carga exacta documentada en la model card para comparar resultados entre ejecuciones.
+- Generacion de diagramas Mermaid en documentacion tecnica: el modelo puede producir bloques de codigo Mermaid a partir de una descripcion textual, que luego se renderizan en GitHub, GitLab o generadores de sitios estaticos. Su tamano reducido permite integrarlo en un paso de preprocesado de documentacion sin coste elevado.
+- Autocompletado de diagramas en editores Markdown: al ser un modelo de 0,256 GB por checkpoint, puede ejecutarse en local con llama.cpp o transformers y ofrecer sugerencias de sintaxis Mermaid mientras el usuario escribe.
+- Prototipado rapido de graficos de flujo y diagramas de secuencia: util para generar borradores de diagramas de arquitectura o de secuencia que el ingeniero revisa y corrige manualmente.
+- Educacion y ensenanza de sintaxis Mermaid: el modelo puede servir como ejemplo practico de ajuste fino de un modelo pequeno sobre un lenguaje formal, y como base para talleres de fine-tuning.
+- Generacion de diagramas en pipelines de CI/CD para documentacion viva: un script puede invocar el modelo para regenerar diagramas a partir de descripciones versionadas en el repositorio, manteniendo la documentacion sincronizada con el codigo.
+- Investigacion sobre checkpoints intermedios: los tres checkpoints permiten estudiar como evoluciona la calidad de generacion de Mermaid a lo largo de las epocas, sin necesidad de reentrenar.
+- Despliegue en entornos con recursos limitados: al caber en CPU y en GPU de consumo, es adecuado para demos, prototipos y entornos sin aceleradores dedicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los datos de entrenamiento, el procedimiento y los resultados de evaluacion no estan documentados en los artefactos inspeccionados, y que los ejemplos de carga son orientativos y no una afirmacion de calidad medida.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados de evaluacion no estan documentados en los artefactos inspeccionados y que los ejemplos de carga no constituyen una afirmacion de calidad medida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float16 por checkpoint (0,256 GB de pesos); en la practica, unos 1-2 GB contando activaciones y overhead del runtime.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100. Una GTX 1650, RTX 3050, RTX 4060 o superior cubre el caso con holgura.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM; tambien es viable en CPU para inferencia de baja concurrencia.
-- Opciones de despliegue: transformers (documentado en la model card); llama.cpp, Ollama, vLLM o TGI no estan documentados para este repositorio y requeririan conversion previa de los pesos.
-- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de 8 capas y hidden 768, la latencia esperada es baja, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en float16 para cada checkpoint (0,256 GB de pesos mas overhead de activaciones y cache KV); en la practica, menos de 2 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (GTX 1050 en adelante, RTX 3050, RTX 4060, etc.).
+- Opciones de despliegue: transformers (carga por subcarpeta), llama.cpp mediante el repositorio GGUF, y potencialmente Ollama si se convierte el GGUF a su formato.
+- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de 8 capas y 768 de dimension oculta, se espera una latencia muy baja en GPU y aceptable en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| minimind-mermaid-run2 (este) | no disponible (8 capas, hidden 768, vocab 6.400) | no disponible | Mermaid | Apache 2.0 | Hugging Face |
-| jingyaogong/minimind-3 (base) | no disponible en esta ficha | no disponible | Proposito general (base) | no disponible en esta ficha | Hugging Face |
-| Modelos Qwen3 pequenos | no disponible en esta ficha | no disponible | Proposito general | no disponible en esta ficha | Hugging Face |
+| minimind-mermaid-run2 (este modelo) | no disponible (8 capas, hidden 768) | no disponible | Generacion de Mermaid | Apache 2.0 | Hugging Face, GGUF |
+| jingyaogong/minimind-3 (modelo base) | no disponible | no disponible | Generacion de texto general | no disponible en esta ficha | Hugging Face |
+| Modelos especializados en Mermaid de mayor tamano | no disponible | no disponible | Generacion de Mermaid | variable | variable |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada, por lo que la comparacion cuantitativa de rendimiento no esta disponible.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion publicada: no hay benchmarks, ni metricas de calidad de los diagramas generados, ni validacion de sintaxis Mermaid reportada.
-- Riesgo elevado de alucinacion: al ser un modelo muy pequeno y especializado, es probable que produzca sintaxis Mermaid invalida o diagramas incoherentes; se recomienda validacion automatica en produccion.
-- Documentacion incompleta: no se detalla el dataset de entrenamiento, el numero de tokens, ni si se aplicaron tecnicas de alineacion; la trazabilidad del finetune es parcial.
-- Idioma limitado: solo se declara ingles, sin garantias de comportamiento en castellano u otros idiomas.
-- Contexto desconocido: no se especifica la longitud de contexto soportada, lo que impide planificar casos de uso con entradas largas.
-- Naturaleza de checkpoints intermedios: `ep3` se presenta como ejemplo de seleccion, no como el mejor checkpoint documentado; la eleccion entre ep1, ep2 y ep3 debe validarse empiricamente.
-- Licencia Apache 2.0: permite uso comercial, pero obliga a conservar el aviso de licencia y las atribuciones de terceros (incluida la atribucion al modelo base) al redistribuir.
-- Sesgos: no documentados; al derivar de un modelo base de muy pequeno tamano y de datos no descritos, los sesgos pueden ser dificiles de auditar.
+- La model card no documenta los datos de entrenamiento, el procedimiento exacto ni los resultados de evaluacion; la calidad del modelo no esta verificada.
+- El modelo esta etiquetado unicamente para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Al ser un modelo muy pequeno (8 capas, hidden 768), es probable que tenga una capacidad limitada de razonamiento y de coherencia en secuencias largas, aunque no hay mediciones que lo confirmen.
+- Riesgo de alucinacion en la sintaxis Mermaid: puede generar diagramas sintacticamente invalidos o semanticamente incorrectos; se recomienda validacion automatica antes de publicar.
+- No se especifica la longitud de contexto soportada; secuencias largas pueden degradar la calidad o fallar.
+- La licencia Apache 2.0 permite uso comercial, pero exige conservar la atribucion al proyecto upstream y los avisos de terceros al redistribuir.
+- Los checkpoints ep1, ep2 y ep3 no estan etiquetados como "mejor checkpoint"; la eleccion entre ellos debe basarse en evaluacion propia.
+- El repositorio tiene muy pocas descargas (8) y ningun "like", lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/minimind-mermaid-run2
+- Version GGUF: https://huggingface.co/Lucasgitguy-co/minimind-mermaid-run2-GGUF
+- Coleccion de modelos Mermaid: https://huggingface.co/collections/Lucasgitguy-co/mermaid-models-6aec32e19fcffdc51361686e
 - Modelo base: https://huggingface.co/jingyaogong/minimind-3
-- Dataset relacionado (texto e imagenes de diagramas): https://huggingface.co/datasets/Lucasgitguy-co/mermaid-diagram-text-images
-- Dataset relacionado (texto original en ingles/neerlandes): https://huggingface.co/datasets/Lucasgitguy-co/mermaid-text-en-nl
-- Documentacion del repositorio (referenciada en la model card): `docs/FILE_STRUCTURE.md`, `docs/PROVENANCE.md`, `CHANGELOG.md`
+- Dataset de texto e imagenes de diagramas: https://huggingface.co/datasets/Lucasgitguy-co/mermaid-diagram-text-images
+- Dataset de texto original en ingles y neerlandes: https://huggingface.co/datasets/Lucasgitguy-co/mermaid-text-en-nl
+- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Informe tecnico (paper): docs/paper.md en el repositorio del modelo
+- PDF del informe: docs/paper.pdf en el repositorio del modelo
+- Instrucciones de uso: docs/USAGE.md en el repositorio del modelo

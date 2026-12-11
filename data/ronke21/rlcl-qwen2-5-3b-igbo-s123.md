@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El modelo `rlcl-Qwen2.5-3B-igbo-s123` es un ajuste fino (fine-tuning) del modelo base Qwen2.5-3B de Alibaba, publicado por el usuario ronke21 en Hugging Face. Por los tags del repositorio (`rlcl`, `forgetting`, `lora-merged`, `igbo`), se trata de un experimento de investigación centrado en el olvido catastrófico (catastrophic forgetting) durante el ajuste fino, probablemente aplicando alguna variante de regularización o de aprendizaje continuo (RLCL) sobre datos en idioma igbo. Los pesos resultantes son el resultado de fusionar un adaptador LoRA en el modelo base, por lo que la arquitectura subyacente es la de Qwen2.5-3B sin modificaciones estructurales.
+El modelo `ronke21/rlcl-Qwen2.5-3B-igbo-s123` es un ajuste fino del modelo base Qwen2.5-3B, desarrollado por el usuario ronke21 y publicado en Hugging Face. Se trata de un modelo conversacional de generación de texto orientado a tareas en igbo, presumiblemente dentro de un marco de investigación sobre aprendizaje continuo y olvido catastrófico, a juzgar por las etiquetas `rlcl`, `forgetting` y `lora-merged` que acompañan al repositorio. El sufijo `rlcl` y `s123` sugiere una variante experimental de un método de entrenamiento (posiblemente "reinforcement learning with continual learning" o similar) aplicado sobre el modelo base Qwen2.5.
 
-El modelo tiene 3.085.938.688 parámetros (aproximadamente 3,09 mil millones) y un tamaño de repositorio de 6,2 GB en formato safetensors, coherente con pesos en precisión de 16 bits. Está etiquetado para `text-generation`, es compatible con `transformers` y con `text-generation-inference`, y su acceso está restringido (gated), lo que exige aceptar condiciones en la plataforma antes de poder descargarlo. El repositorio no incluye información sobre licencia, idiomas soportados ni resultados de evaluación.
+El modelo conserva la arquitectura transformer decoder-only de Qwen2.5-3B, con 3.085.938.688 parámetros totales en formato safetensors, y ha sido fusionado a partir de un adaptador LoRA, según indica la etiqueta `lora-merged`. El repositorio ocupa 6,2 GB y está disponible únicamente mediante acceso restringido (gated), lo que obliga a aceptar condiciones en Hugging Face antes de su descarga. La licencia y los idiomas soportados no están declarados en la información disponible.
 
-La relevancia de este modelo es limitada y fundamentalmente académica: se publica como artefacto de un estudio sobre olvido de capacidades al especializar un modelo multilingüe en un idioma de bajos recursos como el igbo, con cero descargas y cero valoraciones en el momento de redactar esta ficha. No debe considerarse un modelo listo para producción.
+La relevancia de este modelo es limitada pero concreta: sirve como artefacto de investigación para estudiar cómo un ajuste fino sobre un idioma de bajos recursos (igbo) afecta al rendimiento general del modelo base y al fenómeno del olvido catastrófico. Con solo 2 descargas y 0 likes en el momento de la consulta, se trata de una publicación de carácter experimental, no de un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
@@ -14,76 +14,74 @@ La relevancia de este modelo es limitada y fundamentalmente académica: se publi
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2) |
 | Parametros totales | 3.085.938.688 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-3B soporta 32.768 tokens, pero no se confirma para este ajuste) |
-| Tipos de cuantizacion | No disponible (solo se publican pesos safetensors; no hay GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | No disponible (el nombre sugiere igbo; el modelo base es multilingue, pero no se documenta el alcance real tras el ajuste) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (heredada del base Qwen2.5-3B, no confirmada en la ficha) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (orientado a igbo por el nombre del repositorio) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen2.5-3B: un transformer decoder-only con atención completa, normalización RMSNorm, activación SwiGLU y embeddings ligados (tied embeddings) entre entrada y salida. El ajuste fino se realizó con LoRA y posteriormente se fusionaron los pesos del adaptador en el modelo base (`lora-merged`), de modo que el checkpoint final contiene los 3,09 mil millones de parámetros en un único conjunto de pesos densos, sin adaptadores separados.
+El modelo parte de Qwen2.5-3B, un transformer decoder-only denso con 3.085.938.688 parámetros, y ha sido ajustado mediante un procedimiento etiquetado como `rlcl` sobre datos en igbo (según el sufijo `igbo` del identificador). La etiqueta `lora-merged` indica que el entrenamiento se realizó con un adaptador LoRA de bajo rango que posteriormente se fusionó con los pesos del modelo base, de modo que el checkpoint publicado contiene los pesos completos ya actualizados, no un adaptador separado. Esto explica que el repositorio ocupe 6,2 GB, coherente con un modelo de 3B en precisión de 16 bits.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni los hiperparámetros del ajuste. Los tags `rlcl` y `forgetting` apuntan a una metodología de aprendizaje continuo orientada a mitigar el olvido catastrófico al especializar el modelo en igbo, y el sufijo `s123` podría indicar una semilla o una configuración experimental concreta, pero no hay documentación que lo confirme. No se describe ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
+La etiqueta `forgetting` sugiere que el trabajo forma parte de una línea de investigación sobre olvido catastrófico: el objetivo sería evaluar cuánto se degrada el conocimiento previo del modelo base (multilingüe y de propósito general) tras un ajuste fino intensivo en un idioma específico de bajos recursos como el igbo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones arquitectónicas adicionales más allá de las propias de Qwen2.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base Qwen2.5-3B.
-- Especialización presumible en igbo, según el nombre del repositorio; no verificada ni documentada.
-- Razonamiento y matemáticas básicas: capacidades del modelo base, potencialmente degradadas por el ajuste (el tag `forgetting` sugiere precisamente ese riesgo).
-- Generación de código: capacidad del modelo base, sin garantías tras el ajuste.
-- Soporte de tool calling: no documentado para este checkpoint.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas; el ajuste en igbo puede haber reducido el rendimiento en otros idiomas.
-- Modo thinking, visión o audio: no disponibles.
+- Generación de texto conversacional en formato multi-turno, heredada de la plantilla de chat de Qwen2.5.
+- Ajuste específico para el idioma igbo, presumiblemente orientado a tareas de generación y respuesta en dicha lengua.
+- Capacidad multilingüe residual del modelo base Qwen2.5-3B, aunque no cuantificada ni confirmada tras el ajuste.
+- Soporte de tool calling y function calling: no confirmado en la información disponible; el modelo base Qwen2.5 lo soporta, pero no hay evidencia de que se conserve tras el ajuste.
+- Razonamiento multi-paso y uso como agente: no disponible.
+- Modo thinking, visión o audio: no disponible (Qwen2.5-3B es un modelo de texto).
 
 ## Casos de uso
 
-- Investigación sobre olvido catastrófico: el modelo sirve como artefacto reproducible para estudiar cómo un ajuste fino en un idioma de bajos recursos afecta a las capacidades generales del modelo base. Es su uso principal y el único claramente justificado por los metadatos.
-- Experimentos de NLP en igbo: generación y evaluación de texto en igbo con un modelo de 3B parámetros, útil en entornos con recursos limitados de GPU.
-- Comparación de metodologías de ajuste: confrontar los resultados de este checkpoint (con `rlcl`) frente a un ajuste fino estándar sobre el mismo modelo base y el mismo corpus.
-- Reproducción de experimentos académicos: al estar fusionado en safetensors y ser compatible con `transformers` y `text-generation-inference`, se puede cargar directamente para replicar evaluaciones.
-- Prototipado de bajo coste en local: con 3B parámetros, cabe en GPU de consumo para pruebas exploratorias de generación de texto, sin expectativas de calidad en producción.
-- Evaluación de degradación multilingüe: medir la pérdida de rendimiento en inglés u otros idiomas tras la especialización, como parte de un estudio más amplio sobre transferencia y olvido.
+- Investigación sobre olvido catastrófico: el modelo sirve como punto de comparación para medir la degradación de capacidades generales tras un ajuste fino en igbo, evaluando tareas del modelo base antes y después del entrenamiento.
+- Evaluación de métodos de aprendizaje continuo: útil para reproducir experimentos de la línea `rlcl` y comparar curvas de retención de conocimiento entre distintas semillas (el sufijo `s123` sugiere una semilla concreta).
+- Generación de texto en igbo para experimentación lingüística: permite obtener respuestas en igbo en un entorno controlado, aunque sin garantías de calidad por la falta de benchmarks publicados.
+- Prototipado de asistentes conversacionales en igbo: puede emplearse como base para validar pipelines de chat multilingüe antes de invertir en modelos mayores.
+- Estudio de la fusión de adaptadores LoRA: al ser un checkpoint `lora-merged`, permite analizar el impacto de la fusión en los pesos y en el comportamiento del modelo frente al adaptador sin fusionar.
+- Docencia y experimentación con transformers: su tamaño de 3B permite ejecutarlo en hardware de consumo para prácticas de ajuste fino y evaluación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, entre 8 y 10 GB para contextos moderados.
-- VRAM estimada en cuantización de 8 bits: alrededor de 3,5-4 GB de pesos.
-- VRAM estimada en cuantización de 4 bits: alrededor de 2-2,5 GB de pesos (requiere cuantizar manualmente, ya que no se publican versiones GGUF).
-- GPU recomendadas para fp16: NVIDIA A100, H100, L40S o RTX 4090; también válidas RTX 3090 y A6000.
-- GPU de consumo: cabe en RTX 4090, RTX 4080, RTX 3090 y, con cuantización, en GPUs de 8 GB como RTX 3070 o RTX 4060 Ti.
-- Opciones de despliegue: `transformers` (nativo), `text-generation-inference` (etiquetado como compatible con endpoints), y `vLLM` o `llama.cpp` previa conversión a los formatos correspondientes.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en FP16: aproximadamente 6,2 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, unos 8-10 GB para contextos moderados.
+- VRAM estimada en cuantización de 8 bits: alrededor de 3,5-4 GB; en 4 bits, alrededor de 2-2,5 GB (estimaciones teóricas, no verificadas para este checkpoint).
+- GPU recomendadas: NVIDIA A100 o H100 para despliegue en producción; RTX 4090, RTX 3090 o RTX 4080 para inferencia en FP16 en local.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en FP16 (por ejemplo, RTX 3070/4060 Ti en adelante) y en tarjetas con 4-6 GB si se cuantiza.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (etiqueta `text-generation-inference`), vLLM, llama.cpp y Ollama previa conversión a GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
 | ronke21/rlcl-Qwen2.5-3B-igbo-s123 | 3,09 B | No disponible | No disponible | Gated en HF | Ajuste experimental en igbo, sin benchmarks |
-| Qwen/Qwen2.5-3B | 3,09 B | 32.768 tokens | Apache 2.0 (segun el modelo base) | Publico en HF | Modelo base, multilingue, con evaluaciones publicadas |
-| Qwen/Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens | Apache 2.0 (segun el modelo base) | Publico en HF | Variante instruida del base, con benchmarks oficiales |
-| Modelos especializados en igbo de 3B | No disponible | No disponible | No disponible | No disponible | No se identifican alternativas comparables en la informacion disponible |
+| Qwen/Qwen2.5-3B | 3,09 B | 32.768 tokens (según ficha oficial de Qwen) | Apache 2.0 (según ficha oficial) | Abierto en HF | Modelo base, multilingüe y con benchmarks publicados |
+| Qwen/Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens (según ficha oficial de Qwen) | Apache 2.0 (según ficha oficial) | Abierto en HF | Variante instruida del base, con tool calling |
 
 ## Limitaciones y advertencias
 
-- El tag `forgetting` indica que el ajuste puede haber degradado capacidades del modelo base en otros idiomas y tareas; no hay evaluación que cuantifique esa pérdida.
-- Riesgo elevado de alucinación, especialmente fuera del dominio de entrenamiento; no hay datos de evaluación que lo acoten.
-- No se documenta la licencia, lo que impide determinar si el uso comercial está permitido; el acceso restringido añade una condición adicional que debe aceptarse.
-- El modelo base Qwen2.5-3B tiene licencia Apache 2.0 según su propia ficha, pero este checkpoint no declara licencia propia y no se garantiza su conformidad.
-- Idiomas soportados no documentados; la especialización en igbo puede reducir el rendimiento en castellano, inglés u otros idiomas.
-- Sin benchmarks, sin model card detallada y con cero descargas: no hay evidencia de calidad ni de reproducibilidad.
-- No se publican cuantizaciones GGUF ni versiones optimizadas; el despliegue en producción requeriría trabajo adicional de conversión y validación.
-- No apto para producción sin una evaluación propia exhaustiva en el dominio objetivo.
+- Licencia no declarada: no se puede confirmar el uso comercial; debe consultarse al autor antes de cualquier despliegue en producción.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción a la reproducibilidad.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en igbo ni de retención de capacidades generales.
+- Riesgo elevado de olvido catastrófico: el ajuste fino intensivo en un solo idioma puede degradar el rendimiento del modelo base en otras tareas e idiomas; la etiqueta `forgetting` así lo sugiere.
+- Riesgo de alucinación: inherente a los modelos de 3B, agravado por la falta de evaluación específica.
+- Idiomas soportados no confirmados: no se garantiza un comportamiento correcto fuera del igbo.
+- Contexto no confirmado: aunque el base Qwen2.5-3B soporta 32.768 tokens, no hay confirmación de que este checkpoint conserve dicha ventana tras el ajuste.
+- Publicación experimental con 2 descargas y 0 likes: no hay comunidad que valide su comportamiento en producción.
+- No se documentan sesgos específicos, pero el entrenamiento en un único idioma de bajos recursos puede introducir sesgos culturales y lingüísticos no medidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ronke21/rlcl-Qwen2.5-3B-igbo-s123
-- Modelo base Qwen2.5-3B: https://huggingface.co/Qwen/Qwen2.5-3B
-- Repositorio oficial de Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- Paper técnico de Qwen2.5: https://arxiv.org/abs/2412.15115
+- [Modelo en Hugging Face](https://huggingface.co/ronke21/rlcl-Qwen2.5-3B-igbo-s123)
+- [Modelo base Qwen/Qwen2.5-3B](https://huggingface.co/Qwen/Qwen2.5-3B)
+- [Modelo Qwen/Qwen2.5-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct)
+- [Repositorio oficial de Qwen2.5 en GitHub](https://github.com/QwenLM/Qwen2.5)
+- [Documentación de text-generation-inference](https://huggingface.co/docs/text-generation-inference)

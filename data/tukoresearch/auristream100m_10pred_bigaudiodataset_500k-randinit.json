@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=auristream",
-      "snippet": "TuKoResearch/AuriStream100M_20Pred_BigAudioDataset_500k Image Feature Extraction • 0.2B•Updated Dec 9, 2025• 20"
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=nsfw&p=0&sort=created",
-      "snippet": "TuKoResearch/AuriStream100M_10Pred_BigAudioDataset_500k-randinit Feature Extraction • 0.2B•Updated 12 minutes ago"
-    },
-    {
-      "title": "AuriStream: Representing speech through autoregressive prediction of ...",
-      "url": "https://tukoresearch.github.io/auristream-speech/",
-      "snippet": "The second stage applies an autoregressive sequence model over the cochlear tokens. AuriStream learns meaningful phoneme and word representations, and state-of-the-art lexical semantics. AuriStream shows competitive performance on diverse downstream SUPERB speech tasks."
-    },
-    {
-      "title": "Auristream100m 40pred Bigaudiodataset 500k Randinit - AI Model Insights ...",
-      "url": "https://free2aitools.com/model/tukoresearch/auristream100m_40pred_bigaudiodataset_500k-randinit",
-      "snippet": "Deep dive into Auristream100m 40pred Bigaudiodataset 500k Randinit."
-    },
-    {
-      "title": "Auristream100m 100pred Bigaudiodataset 500k - AI Model Insights ...",
-      "url": "https://free2aitools.com/model/tukoresearch/auristream100m_100pred_bigaudiodataset_500k",
-      "snippet": "Deep dive into Auristream100m 100pred Bigaudiodataset 500k. 📝 Limitations & Considerations •Benchmark scores may vary based on evaluation methodology and hardware configuration. •VRAM requirements are estimates; actual usage depends on quantization and batch size. •FNI scores are relative rankings and may change as new models are added. ⚠License Unknown: Verify licensing terms ..."
-    }
-  ]
+  "sources": []
 }

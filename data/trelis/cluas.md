@@ -2,116 +2,99 @@
 
 ## Resumen
 
-Cluas es un modelo de reconocimiento automático del habla (ASR) para irlandés (Gaeilge) e inglés, desarrollado por Trelis Research. Se trata de un ajuste fino del modelo `Qwen/Qwen3-ASR-1.7B`, con un total de 2.038.052.480 parámetros en BF16, publicado bajo licencia Apache 2.0. Su objetivo es cubrir una laguna importante: el irlandés es una lengua con pocos recursos y una ortografía compleja (fadas, mutaciones iniciales, mayúsculas), y los modelos ASR multilingües generalistas rinden de forma notablemente peor en esta lengua.
+Cluas (v1) es un modelo de reconocimiento automático del habla (ASR) para irlandés (Gaeilge) e inglés, desarrollado por Trelis Research. Se construye a partir de `Qwen/Qwen3-ASR-1.7B` mediante preentrenamiento continuado con 100 millones de tokens en irlandés y ajuste fino sobre 312 horas de audio multidiálecto en irlandés e inglés, incluyendo habla del Gaeltacht con licencia CC BY 4.0 procedente de Canúint.ie, debates parlamentarios y pódcasts y radio comunitaria no profesional.
 
-El modelo destaca por producir ortografía irlandesa completa y correcta, manteniendo al mismo tiempo una precisión sólida en inglés con detección automática de idioma entre ambos. Incorpora etiquetas de control para gestionar la preservación o supresión de muletillas y el formato de los números (dígitos o palabras), lo que resulta útil en flujos de transcripción profesional. Se sirve de forma nativa en `transformers` (a partir de la versión 5.26) y en `vLLM` (a partir de 0.34.0 con soporte de audio).
+El modelo tiene 2.038.052.480 parámetros (aproximadamente 2.0B) y se distribuye bajo licencia Apache-2.0. Su principal valor diferencial es la producción de ortografía irlandesa completa (fadas, mutaciones, mayúsculas y puntuación) manteniendo una precisión sólida en inglés, con detección automática de idioma entre irlandés e inglés. Además, permite controlar el formato de números y la conservación de muletillas mediante indicaciones en el prompt del sistema.
 
-La relevancia actual radica en su rendimiento frente a alternativas de mayor tamaño: supera a modelos de 7B en varios conjuntos de evaluación irlandeses, incluyendo habla dialectal, audio con ruido de micrófono y grabaciones de archivo del Gaeltacht, con un throughput muy superior en `vLLM`. Es, por tanto, una opción práctica para desplegar transcripción irlandesa de calidad en producción con costes de cómputo contenidos.
+El repositorio incluye pesos en BF16, cuantización 4-bit para CUDA (NF4 con bitsandbytes) y variantes MLX de 8 y 4 bits para Apple Silicon, lo que facilita el despliegue tanto en GPUs de consumo como en Macs con chip M. Está pensado para investigadores y desarrolladores que necesitan transcripción precisa de irlandés en entornos de producción o investigación lingüística.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal de audio y texto (Qwen3-ASR, ajuste fino) |
-| Parámetros totales | 2.038.052.480 (2,0B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de servicio usa `--max-model-len 4096`) |
-| Tipos de cuantización | BF16 en los pesos publicados; no se documentan otras cuantizaciones |
-| Idiomas soportados | Irlandés (ga) e inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Arquitectura | Transformer multimodal para ASR (basado en Qwen3-ASR; encoder de audio + decoder de lenguaje) |
+| Parámetros totales | 2.038.052.480 (~2.0B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la configuración de servicio usa `--max-model-len 4096`) |
+| Tipos de cuantización | BF16, 4-bit NF4 (CUDA, bitsandbytes), MLX 8-bit, MLX 4-bit |
+| Idiomas soportados | irlandés (ga), inglés (en); detección automática entre ambos |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16, 4-bit NF4, MLX 8-bit, MLX 4-bit) |
 
 ## Arquitectura y entrenamiento
 
-Cluas se construye mediante ajuste fino supervisado del modelo base `Qwen/Qwen3-ASR-1.7B`, un modelo de la familia Qwen3 orientado a reconocimiento de voz que combina un codificador de audio con un decodificador de lenguaje. El modelo procesa audio PCM a 16 kHz y genera la transcripción como texto autorregresivo, empleando tokens especiales de audio (`<|audio_start|>`, `<|audio_pad|>`, `<|audio_end|>`) y un prellenado del asistente con la etiqueta de idioma (`language Irish<asr_text>`) o vacío para detección automática.
+Cluas se basa en la arquitectura Qwen3-ASR, un modelo multimodal que combina un encoder de audio con un decoder de lenguaje de tipo transformer. El modelo parte de `Qwen/Qwen3-ASR-1.7B` y se somete a un preentrenamiento continuado con 100 millones de tokens en irlandés, seguido de un ajuste fino supervisado sobre 312 horas de audio multidiálecto en irlandés e inglés. El corpus de entrenamiento incluye habla del Gaeltacht con licencia CC BY 4.0 (Canúint.ie), debates parlamentarios y grabaciones de pódcasts y radio comunitaria no profesional, lo que aporta variedad de acentos y registros.
 
-El ajuste fino se orienta específicamente a la ortografía irlandesa completa y a la retención del inglés. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, pero sí describe la metodología de evaluación con el normalizador BlasBench y suites multi-dialecto propias de Trelis Research (Connacht, Munster, Ulster e irlandés estándar moderno). No se menciona el uso de RLHF o DPO. Una innovación destacable es el sistema de etiquetas de control: `<digits>`/`<nodigits>` para el formato de números, `<filler>`/`<nofiller>` para retener o suprimir hesitaciones y `<verbatim>` para transcripción literal, lo que permite adaptar la salida al formato de referencia deseado sin reentrenar.
+El modelo emplea un esquema de prompt con tokens especiales para controlar el comportamiento: `<digits>`/`<nodigits>` para el formato de números, `<nofiller>`/`<filler>` para conservar o eliminar muletillas, y `<verbatim>` para transcripción literal. La detección de idioma se activa dejando vacío el prefill del asistente. La inferencia admite decodificación por haz (beam search) con `num_beams=4` en BF16, y el modelo se integra con `transformers >= 5.22`, vLLM (con `vllm[audio] >= 0.34.0`) y `mlx-audio` en Apple Silicon. No se detalla en la información disponible si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en irlandés con ortografía completa (fadas, mutaciones, mayúsculas y puntuación).
-- Reconocimiento de habla en inglés con detección automática de idioma irlandés/inglés.
-- Control de formato de números: dígitos o palabras en irlandés mediante `<digits>`/`<nodigits>`.
-- Control de muletillas y hesitaciones mediante `<filler>`/`<nofiller>`.
-- Modo de transcripción literal mediante la etiqueta `<verbatim>`.
-- Manejo de habla dialectal (Connacht, Munster, Ulster) e irlandés estándar moderno.
-- Robustez ante ruido de micrófono, ecualización y reverberación simulados.
-- Procesamiento de habla de archivo del Gaeltacht.
-- Servicio nativo en `transformers` y `vLLM` con soporte de audio.
-- No se documentan capacidades de visión, tool calling ni razonamiento multi-paso.
+- Reconocimiento automático del habla en irlandés e inglés con salida de ortografía irlandesa completa (fadas, mutaciones, mayúsculas y puntuación).
+- Detección automática de idioma entre irlandés e inglés.
+- Control del formato de números: dígitos o números escritos con palabras en irlandés.
+- Control de muletillas: conservar o eliminar hesitaciones como `um`, `em`, `eh`.
+- Transcripción literal (verbatim) mediante indicación en el prompt del sistema.
+- Procesamiento de audio en múltiples formatos (WAV, MP3, FLAC, M4A, OGG) mediante el script auxiliar `transcribe.py`.
+- Segmentación automática de grabaciones de más de 30 segundos.
+- Soporte de decodificación por haz (beam search) para mejorar la precisión.
+- No se menciona soporte de tool calling, agentes, visión ni audio más allá de la transcripción.
 
 ## Casos de uso
 
-- Transcripción de medios en irlandés: el modelo genera ortografía completa con fadas y mutaciones, adecuado para subtitular programas de radio y televisión en gaélico sin post-edición ortográfica intensiva.
-- Archivado y digitalización del Gaeltacht: con un WER del 58,50% en habla de archivo, permite indexar y hacer buscables grabaciones históricas que de otro modo quedarían inaccesibles.
-- Atención al cliente bilingüe irlandés/inglés: la detección automática de idioma permite transcribir conversaciones mixtas sin configurar el idioma manualmente.
-- Transcripción en vivo desde micrófono: la robustez ante ruido y reverberación simulados (36,81% WER) lo hace apto para captura en portátil o entornos no acondicionados.
-- Generación de subtítulos para accesibilidad: el control `<nofiller>` elimina hesitaciones para obtener subtítulos limpios y legibles.
-- Normalización de cifras en documentos hablados: con `<nodigits>` convierte cifras a palabras en irlandés, útil para referencias que requieren numerales escritos.
-- Pipelines de transcripción por lotes: el throughput de 389,1x en tiempo real con `vLLM` a concurrencia 32 permite procesar grandes volúmenes de audio con coste contenido.
-- Investigación lingüística: la salida literal (`<verbatim>`) preserva hesitaciones y formas habladas, útil para estudios de corpus orales.
+- Transcripción de archivos de audio en irlandés para investigación lingüística: el modelo produce ortografía completa con fadas y mutaciones, adecuado para corpus de estudio del gaélico.
+- Subtitulado y documentación de debates parlamentarios: gracias a su entrenamiento con debates, puede transcribir sesiones con múltiples hablantes y registros formales.
+- Archivado de pódcasts y radio comunitaria: el modelo maneja audio no profesional y multidiálecto, útil para digitalizar y buscar contenido en emisoras locales.
+- Atención al ciudadano en irlandés: integrado en sistemas de transcripción de llamadas o mensajes de voz para servicios públicos en regiones Gaeltacht.
+- Transcripción bilingüe automática en entornos educativos: con detección automática de idioma, puede procesar clases o conferencias que alternan irlandés e inglés.
+- Despliegue en dispositivos de consumo: la variante 4-bit NF4 requiere solo 1.42 GB de descarga y 1.52–1.80 GB de VRAM, por lo que cabe en GPUs de 8 GB o en una Colab T4 para prototipos y pruebas.
+- Transcripción local en Apple Silicon: las variantes MLX 8-bit y 4-bit permiten ejecutar el modelo en Macs M1/M2/M3/M4 con velocidades de 13.5x y 19.3x tiempo real respectivamente.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, evaluados con el normalizador BlasBench y las suites de Trelis Research. WER (y CER entre paréntesis) cuanto más bajo, mejor.
+| Variante | Modern Irish (n=64) WER | Modern Irish (n=64) CER | Modern Irish (n=49) WER | Modern Irish (n=49) CER | Notas |
+|---|---:|---:|---:|---:|---|
+| BF16 (`main`) | 27.02% | 15.43% | 28.84% | 16.47% | `num_beams=4`; 163.5x RT en A100 PCIe con vLLM |
+| MLX 8-bit | 27.91% | 14.83% | 29.73% | 15.69% | 13.5x RT en M4 Pro |
+| MLX 4-bit | 28.55% | 15.30% | 30.36% | 16.26% | 19.3x RT en M4 Pro |
+| 4-bit NF4 (CUDA) | 27.61% | 14.82% | 29.29% | 15.64% | 1.52–1.80 GB VRAM pico |
 
-| Benchmark | blas-m3-lm (minúsculas) | omniASR-LLM-7B (7B) | Cluas v0 (greedy) | Cluas v0 (num_beams=4) |
-|---|---:|---:|---:|---:|
-| BlasBench FLEURS `ga_ie` (n=842) | 48,36% (23,98%) | 39,09% (18,63%) | 36,48% (19,39%) | 34,54% (17,97%) |
-| BlasBench Common Voice 17 (n=517, `<nodigits>`) | 15,88% (6,84%) | 30,6% (14,6%) | 20,30% (10,66%) | 18,88% (9,61%) |
-| BlasBench Common Voice 22 (n=527, `<nodigits>`) | 17,51% (7,39%) | — | 20,54% (10,53%) | 18,93% (9,48%) |
-| Irlandés multi-dialecto moderno (n=49) | 33,46% (18,56%) | — | 32,64% (17,55%) | 31,31% (16,68%) |
-| Micrófono en vivo simulado (n=49) | 42,76% (26,21%) | — | — | 36,81% (20,52%) |
-| Habla irlandesa fuera de dominio (n=300) | 32,56% (17,04%) | — | 27,64% (13,75%) | 26,12% (12,69%) |
-| Habla de archivo del Gaeltacht (n=263) | 73,43% (60,91%) | — | 58,50% (35,59%) | 60,02% (36,77%) |
-| Retención de inglés (n=100, CV17 EN) | N/A (solo irlandés) | — | 10,89% (100/100 LID) | 9,29% (100/100 LID) |
-
-Datos adicionales de control y servicio:
-
-| Métrica | Valor |
-|---|---|
-| Supresión de muletillas (`<nofiller>`) | 100,0% (57 → 0 tokens de muletilla) |
-| Conversión de dígitos a palabras (`<nodigits>`) | 94–100% |
-| Throughput en L40S (`vLLM` 0.34.0, BF16, greedy) | 389,1x tiempo real a concurrencia 32 |
-| Latencia p50 a concurrencia 32 | 236,6 ms |
-| Latencia p50 a concurrencia 1 | 99,1 ms |
+No se han publicado resultados de benchmarks comparativos con otros modelos ASR en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: en torno a 4,1 GB para los pesos (tamaño del repo), más memoria para el codificador de audio y el contexto; se recomienda al menos 8–10 GB para un uso cómodo.
-- GPU recomendadas: NVIDIA L40S (medida en la model card), A100, H100 para producción de alto throughput; RTX 4090 y RTX 3090 para desarrollo y despliegue individual.
-- Cabe en GPU de consumo: sí, con 8 GB o más de VRAM en BF16; con cuantización a FP16/INT8 el requisito se reduce, aunque no se documentan cuantizaciones oficiales.
-- Opciones de despliegue: `transformers` (>= 5.26) con `AutoModelForMultimodalLM` y `AutoProcessor`; `vLLM` con `vllm[audio] >= 0.34.0` (`vllm serve Trelis/Cluas --dtype bfloat16 --max-model-len 4096 --max-num-seqs 128`).
-- Latencia y throughput: 389,1x tiempo real en L40S a concurrencia 32 (p50 236,6 ms) y 99,1 ms a concurrencia 1; 28x más rápido que las líneas base multilingües de 7B según el autor.
-- No se documenta soporte explícito para llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: 1.52–1.80 GB en la variante 4-bit NF4 (CUDA); el tamaño de descarga BF16 es de 3.89 GB.
+- GPU recomendadas: A100 PCIe (163.5x tiempo real con vLLM en BF16), GPUs Ada/Hopper (L4, L40S, RTX 4090, H100) para FP8 dinámico con vLLM.
+- Cabe en GPU de consumo: sí, la variante 4-bit NF4 cabe en GPUs de 8 GB y en una Colab T4; las variantes MLX están pensadas para Apple Silicon (M1/M2/M3/M4).
+- Opciones de despliegue: `transformers >= 5.22`, vLLM con `vllm[audio] >= 0.34.0`, `mlx-audio` en Apple Silicon, bitsandbytes para 4-bit NF4.
+- Latencia y throughput: 163.5x tiempo real en A100 PCIe con vLLM (BF16); 13.5x tiempo real en M4 Pro con MLX 8-bit; 19.3x tiempo real en M4 Pro con MLX 4-bit.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Rendimiento irlandés (FLEURS ga_ie) | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| **Trelis/Cluas** | 2,0B | ga, en | Apache 2.0 | 34,54% WER (beam=4) | HF, vLLM, transformers |
-| jyoutir/blas-m3-lm | No disponible | ga | No disponible | 48,36% WER | HF |
-| omniASR-LLM-7B | 7B | Multilingüe | No disponible | 39,09% WER | HF |
+| Cluas (v1) | ~2.0B | no disponible | ga, en | Apache-2.0 | safetensors, MLX, 4-bit NF4 |
+| Qwen3-ASR-1.7B (base) | ~1.7B | no disponible | no disponible | no disponible | safetensors |
+| Whisper large-v3 | ~1.55B | 30 s de audio | multilingüe (incluye ga) | MIT | safetensors, GGUF |
+| Otros modelos ASR para irlandés | no disponible | no disponible | ga | no disponible | no disponible |
 
-Cluas ofrece el mejor WER en FLEURS irlandés de los tres, con un tamaño de 2,0B frente a los 7B de omniASR, y una licencia Apache 2.0 permisiva. En Common Voice 17, sin embargo, `blas-m3-lm` obtiene mejor WER (15,88% frente a 18,88%), por lo que la elección depende del dominio de despliegue. No se dispone de datos de licencia ni de parámetros de los modelos comparados en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre Cluas y estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El WER en habla de archivo del Gaeltacht es alto (58,50%), lo que limita su uso directo en grabaciones históricas sin revisión humana.
-- El rendimiento en Common Voice 17 es inferior al de `blas-m3-lm` (18,88% frente a 15,88%), por lo que no domina en todos los dominios.
-- El modelo está especializado en irlandés e inglés; no soporta otras lenguas y puede degradarse ante audio multilingüe con terceros idiomas.
-- Riesgo de alucinación en audio ruidoso o con habla solapada; no se documentan mecanismos de detección de confianza.
-- No se documentan sesgos específicos, pero al entrenarse sobre corpus de habla irlandesa puede reflejar sesgos dialectales o demográficos de esos datos.
-- La versión es "v0"; el autor no garantiza estabilidad de API ni de comportamiento entre versiones.
-- Las etiquetas de control (`<digits>`, `<nofiller>`, `<verbatim>`) requieren seguir el formato exacto del prompt; un uso incorrecto puede alterar la salida.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar `NOTICE` por posibles atribuciones adicionales del modelo base.
-- El contexto máximo real no está documentado; el ejemplo de `vLLM` fija 4096, lo que puede limitar audios muy largos sin segmentación previa.
+- El rendimiento en irlandés moderno presenta tasas de error de palabra (WER) en torno al 27–30% según la variante, lo que puede ser insuficiente para aplicaciones que requieran transcripción perfecta.
+- El modelo está especializado en irlandés e inglés; no se garantiza su funcionamiento en otros idiomas.
+- No se detallan sesgos conocidos ni riesgos específicos de alucinación en la información disponible, aunque al ser un modelo de ASR el riesgo principal es la transcripción incorrecta de audio con ruido o acentos no representados en el corpus.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar las licencias de los datos de entrenamiento (parte del corpus es CC BY 4.0).
+- La longitud de contexto no está especificada; la configuración de servicio con vLLM usa `--max-model-len 4096`, lo que puede limitar transcripciones muy largas sin segmentación.
+- El script auxiliar `transcribe.py` segmenta automáticamente audios de más de 30 segundos, pero no se detalla el comportamiento en grabaciones extremadamente largas.
+- Las variantes MLX están limitadas a Apple Silicon; las variantes CUDA 4-bit requieren bitsandbytes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Trelis/Cluas
-- Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Demo en Spaces: https://huggingface.co/spaces/Trelis/Cluas
-- API de transcripción por lotes de Trelis: https://trelis.com/api/batch-transcription/
-- API de ASR en streaming de Trelis: https://trelis.com/api/streaming-asr/
-- BlasBench (repositorio de evaluación): https://github.com/jyoutir/blasbench
+- [Hugging Face: Trelis/Cluas](https://huggingface.co/Trelis/Cluas)
+- [Script transcribe.py](https://huggingface.co/Trelis/Cluas/raw/main/transcribe.py)
+- [Demo en Spaces: Trelis/Cluas](https://huggingface.co/spaces/Trelis/Cluas)
+- [API de transcripción por lotes de Trelis](https://trelis.com/api/batch-transcription/)
+- [API de ASR en streaming de Trelis](https://trelis.com/api/streaming-asr/)
+- [Modelo base: Qwen/Qwen3-ASR-1.7B](https://huggingface.co/Qwen/Qwen3-ASR-1.7B)
+- [arXiv:2604.10736](https://arxiv.org/abs/2604.10736)

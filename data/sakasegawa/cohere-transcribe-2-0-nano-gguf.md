@@ -2,91 +2,97 @@
 
 ## Resumen
 
-`cohere-transcribe-2.0-nano-GGUF` es una conversión al formato GGUF del modelo de reconocimiento automático del habla `CohereLabs/cohere-transcribe-2.0-nano`, publicada por el usuario `sakasegawa` para su uso exclusivo con el runtime `speech.cpp`. El modelo base lo desarrolla Cohere Labs y combina un codificador FastConformer de 450M parámetros con un decodificador Transformer, lo que sitúa el total en unos 456M parámetros. Su función es transcribir audio a texto en 14 idiomas con puntuación, mayúsculas y control sobre el modo de transcripción (palabra por palabra o sin muletillas).
+cohere-transcribe-2.0-nano-GGUF es la conversión a formato GGUF del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0-nano, publicada por el usuario sakasegawa. El modelo original lo desarrolla Cohere Labs y combina un codificador FastConformer de aproximadamente 450 millones de parámetros con un decodificador Transformer, orientado a transcripción multilingüe con puntuación y mayúsculas en 14 idiomas. Esta versión GGUF está empaquetada específicamente para speech.cpp 0.13.0 o superior, una implementación propia que no es compatible con llama.cpp, Ollama ni LM Studio.
 
-La relevancia de esta ficha no está en el modelo en sí, sino en el empaquetado: ofrece cinco niveles de cuantización (F16, Q8_0, Q6_K, Q5_K y Q4_K) que van de 0,92 GB a 0,27 GB, lo que permite ejecutar un sistema ASR de calidad en hardware muy modesto, incluida CPU sin GPU. Es importante advertir de que estos ficheros usan el layout propio de `speech.cpp` y no son compatibles con llama.cpp, LM Studio, Ollama ni otras herramientas que leen GGUF genérico.
+La relevancia de esta ficha radica en que permite ejecutar un modelo ASR de calidad en hardware modesto: el archivo Q4_K ocupa solo 0,27 GB y el Q8_0 0,49 GB, lo que facilita el despliegue en CPU, macOS con Metal, Windows y Linux con Vulkan, e incluso en GPUs de consumo. Frente a alternativas ASR de mayor tamaño, ofrece un equilibrio interesante entre precisión, latencia y huella de memoria para transcripción en producción.
 
-El modelo cubre árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino. La licencia es Apache 2.0, heredada del modelo base, lo que facilita su uso comercial. La información pública sobre benchmarks del modelo base no está incluida en la documentación disponible.
+El modelo soporta 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino), detección automática de idioma y modos de transcripción con o sin muletillas. La licencia Apache 2.0 del modelo base facilita su uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder FastConformer (450M) + decoder Transformer |
-| Parametros totales | 455.945.095 (456M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; el procesador trocea audio de más de 30 s en fragmentos de hasta 35 s en puntos de silencio |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K, Q4_K |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
+| Arquitectura | Codificador FastConformer + decodificador Transformer |
+| Parámetros totales | 455.945.095 (aproximadamente 456M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio segmentado en trozos de hasta 35 s) |
+| Tipos de cuantización | F16, Q8_0, Q6_K, Q5_K, Q4_K |
+| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (layout propio de speech.cpp, no compatible con llama.cpp) |
+| Formato de pesos | GGUF (exclusivo de speech.cpp; no compatible con llama.cpp, Ollama ni LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un sistema ASR con encoder FastConformer de aproximadamente 450M parámetros y un decoder Transformer autorregresivo. La conversión GGUF incluye el frontend de audio, el encoder, el decoder, el vocabulario y las cabeceras de alineamiento (alignment heads) que en la implementación oficial sirven para temporizar palabras; `speech.cpp` todavía no usa esas cabeceras para marcar tiempos. Las matrices de las capas lineales y el embedding de tokens se almacenan en el tipo de cuantización elegido (F16, Q8_0, Q6_K, Q5_K o Q4_K).
+El modelo sigue una arquitectura encoder-decoder: un codificador FastConformer de aproximadamente 450M de parámetros procesa el audio y un decodificador Transformer genera el texto. El pipeline incluye un frontend de procesamiento de audio, el codificador, el decodificador, el vocabulario y las cabezas de alineación (alignment heads) que en la implementación oficial permiten el timestamps por palabra. En esta conversión GGUF se conservan las cabezas de alineación para una futura versión de speech.cpp, aunque la herramienta todavía no realiza alineación temporal de palabras.
 
-La conversión la realiza el script `reference/cohere-transcribe/convert.py` de `speech.cpp`, con el entorno de transformers fijado en un commit concreto (`1c5aa9c04e...`). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La validación de la conversión se hizo comparando cada etapa contra la implementación `cohere_asr_v2` de transformers sobre clips de FLEURS del repositorio del modelo: una petición en japonés con idioma forzado, otra dejada en automático, una en inglés en modo sin muletillas y tres grabaciones de 46 a 70 s que el modelo trocea. La CPU en F32 sobre un Apple M5 reproduce los ids y el texto oficiales en las seis peticiones; la CPU en F16, Metal en F32/F16/Q8_0 y Vulkan sobre una RTX 2080 reproducen el texto oficial.
+El modelo original está entrenado para transcripción con puntuación y mayúsculas, con soporte de modos de salida (texto limpio sin muletillas o transcripción palabra por palabra). Los detalles sobre el número exacto de tokens de entrenamiento, la composición del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada. La conversión GGUF preserva el comportamiento del modelo original: según la model card, speech.cpp produce con decodificación greedy la misma salida de texto que la implementación de referencia en transformers (`cohere_asr_v2`).
 
 ## Capacidades
 
-- Transcripción de voz a texto en 14 idiomas con puntuación y mayúsculas automáticas.
-- Detección automática de idioma (`auto`) o forzado mediante el parámetro `language`.
-- Modos de transcripción: palabra por palabra (verbatim) o sin muletillas (`--transcript-mode clean`).
-- Troceado automático de audio largo (más de 30 s) en fragmentos de hasta 35 s cortados en puntos de silencio, replicando el procesador oficial.
-- Ejecución en macOS con Metal, en Windows y Linux con Vulkan, y en CPU sola.
-- Servidor HTTP integrado mediante `speech serve` con interfaz web (`--open`).
-- No soporta tool calling ni razonamiento multi-paso: es un modelo puramente ASR.
-- No incluye temporización de palabras en esta versión de `speech.cpp`.
+- Reconocimiento automático del habla (ASR) en 14 idiomas con puntuación y mayúsculas.
+- Detección automática de idioma cuando no se fuerza uno concreto; el resultado no etiqueta el idioma detectado.
+- Modo de transcripción "clean" que elimina muletillas y produce texto más limpio.
+- Transcripción palabra por palabra (word for word) en modo estándar.
+- Procesamiento de audio largo: los archivos de más de 30 s se dividen en fragmentos de hasta 35 s en puntos de silencio, replicando el procesador oficial.
+- Ejecución en CPU, macOS con Metal y Windows/Linux con Vulkan mediante speech.cpp.
+- Servidor HTTP integrado (`speech serve`) para despliegue como servicio.
+- No dispone de tool calling, capacidades de agente, visión ni audio generativo; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Transcripción de reuniones y actas: el troceado automático en fragmentos de hasta 35 s permite procesar grabaciones de una hora sin intervención manual, y el modo `clean` elimina muletillas para generar actas legibles.
-- Subtitulado de vídeo en 14 idiomas: el modelo produce texto con puntuación y mayúsculas, adecuado para generar ficheros de subtítulos que luego se alinean temporalmente con otra herramienta (la temporización por palabra aún no está disponible en `speech.cpp`).
-- Asistentes de voz en local: con el fichero Q4_K de 0,27 GB se puede integrar ASR en un dispositivo sin GPU, como una Raspberry Pi o un portátil antiguo, manteniendo los datos de audio en el propio equipo.
-- Dictado y notas de voz: la API HTTP de `speech serve` permite enviar clips cortos desde una aplicación móvil o de escritorio y recibir la transcripción en el idioma forzado, lo que mejora la precisión en clips de menos de 4 s según la model card.
-- Indexación y búsqueda de archivos de audio: transcripción por lotes de un archivo de podcasts o grabaciones de atención al cliente para construir un índice de texto buscable, con el fichero Q8_0 (0,49 GB) como equilibrio entre calidad y tamaño.
-- Investigación en ASR multilingüe: al ser una conversión verificada contra la implementación oficial de transformers, sirve como referencia reproducible para comparar decodificación greedy entre runtimes y cuantizaciones.
-- Transcripción en entornos sin conectividad: el despliegue en CPU sola con Vulkan o Metal permite usar el modelo en entornos aislados, sin depender de servicios en la nube.
+- Transcripción de reuniones y actas: el modelo divide automáticamente audio largo en fragmentos de hasta 35 s en puntos de silencio, lo que permite transcribir grabaciones de reuniones de forma fiable con el archivo Q8_0 (0,49 GB) en CPU.
+- Subtitulado multilingüe: con 14 idiomas y detección automática, se puede usar para generar subtítulos en vídeos de distintos idiomas forzando el idioma cuando se conoce para mayor precisión en clips cortos.
+- Atención al cliente y análisis de llamadas: el modo "clean" elimina muletillas y produce texto legible para alimentar sistemas de análisis de sentimiento o resumen posterior.
+- Dictado y notas de voz: el tamaño reducido (Q4_K de 0,27 GB) permite ejecutarlo en portátiles sin GPU dedicada, integrado en aplicaciones de escritura por voz.
+- Investigación lingüística y corpus de habla: la licencia Apache 2.0 y la ejecución local facilitan la transcripción de corpus en 14 idiomas sin depender de servicios en la nube.
+- Despliegue en servidores modestos: `speech serve` expone un servidor HTTP que puede correr en una máquina con CPU y poca memoria, adecuado para microservicios de transcripción bajo demanda.
+- Transcripción en tiempo casi real en dispositivos: con Vulkan o Metal, el modelo puede ejecutarse en GPUs de consumo y en equipos Apple Silicon, útil para aplicaciones de accesibilidad o asistentes de voz locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta la verificación de equivalencia con la implementación de transformers (coincidencia de ids y texto en las seis peticiones de prueba descritas), no métricas de WER, MMLU u otras.
+La model card menciona una validación en el dataset asr-ja-bench v1.1 con 18.318 enunciados en japonés (23,4 horas), pero el texto proporcionado se corta antes de ofrecer los resultados numéricos. No se han publicado resultados completos de benchmarks (WER, MMLU, etc.) en la información disponible.
+
+| Benchmark | Resultado |
+|---|---|
+| asr-ja-bench v1.1 (japonés) | datos no disponibles (mención sin cifras) |
+| FLEURS (validación cualitativa) | coincidencia con la implementación oficial en texto; sin cifras de WER |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada según fichero: F16 0,92 GB, Q8_0 0,49 GB, Q6_K 0,38 GB, Q5_K 0,32 GB, Q4_K 0,27 GB, más el overhead del runtime y del audio en memoria.
-- GPU recomendadas: cualquier GPU con soporte Metal (Apple Silicon) o Vulkan (NVIDIA, AMD, Intel); la model card cita una RTX 2080 como hardware de validación.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1-2 GB de memoria libre; también funciona en CPU sola.
-- Opciones de despliegue: exclusivamente `speech.cpp` 0.13.0 o superior (CLI `speech asr` y servidor `speech serve`). No es compatible con vLLM, llama.cpp, Ollama, LM Studio ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no aplica estrictamente al ser ejecutable en CPU; el archivo Q4_K ocupa 0,27 GB y el Q8_0 0,49 GB en disco y memoria.
+- GPU recomendadas: RTX 2080 (validada con Vulkan en la model card), GPUs Apple Silicon con Metal (validado en Apple M5), cualquier GPU compatible con Vulkan.
+- Cabe en GPU de consumo: sí, con menos de 1 GB de memoria para los pesos en Q8_0 o inferiores.
+- Opciones de despliegue: exclusivamente speech.cpp 0.13.0 o superior (CLI `speech asr`, servidor `speech serve`); no compatible con vLLM, llama.cpp, Ollama, TGI ni LM Studio.
+- Latencia y throughput: no disponibles en la información proporcionada; la model card indica que la CPU en F32 sobre Apple M5 produce los ids y texto oficiales en las seis peticiones de validación, pero sin cifras de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/audio | Idiomas | Licencia | Runtime compatible |
+| Modelo | Parámetros | Idiomas | Contexto de audio | Licencia | Formato |
 |---|---|---|---|---|---|
-| cohere-transcribe-2.0-nano (GGUF, esta ficha) | 456M | fragmentos de hasta 35 s | 14 | Apache 2.0 | speech.cpp |
-| Whisper large-v3 | 1.550M | ventana de 30 s | ~99 | MIT | whisper.cpp, faster-whisper, transformers |
-| Whisper small | 244M | ventana de 30 s | ~99 | MIT | whisper.cpp, faster-whisper, transformers |
+| cohere-transcribe-2.0-nano (este, GGUF) | ~456M | 14 | fragmentos de hasta 35 s | Apache 2.0 | GGUF (speech.cpp) |
+| Whisper large-v3 | ~1.550M | ~99 | 30 s | MIT | safetensors, GGUF, etc. |
+| Whisper small | ~244M | ~99 | 30 s | MIT | safetensors, GGUF, etc. |
 
-La comparación con Whisper es la más directa por categoría (ASR multilingüe open source). Whisper large-v3 triplica el tamaño y cubre muchos más idiomas, pero exige más memoria; Whisper small es de tamaño comparable pero con menor cobertura idiomática declarada. No se dispone de datos de WER para comparar la calidad real entre ambos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer diferencias de precisión (WER) frente a Whisper u otros modelos ASR. La comparativa se limita a parámetros, idiomas, licencia y formato de despliegue.
 
 ## Limitaciones y advertencias
 
-- Los ficheros GGUF solo funcionan en `speech.cpp` 0.13.0 o superior; intentar cargarlos en llama.cpp, Ollama o LM Studio fallará por el layout propio.
-- No hay temporización de palabras en esta versión: las cabeceras de alineamiento están incluidas pero `speech.cpp` aún no las usa.
-- El audio se trocea en fragmentos de hasta 35 s en puntos de silencio; audios con habla continua sin pausas pueden cortarse de forma subóptima.
-- La model card del modelo base indica que forzar el idioma mejora la precisión en clips de menos de 4 s; en automático, el resultado no indica qué idioma se detectó.
-- Riesgo de alucinación y errores en audio con ruido, acentos marcados o solapamiento de hablantes: no se documentan métricas de robustez.
-- No se documentan sesgos conocidos del modelo base en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base en su repositorio original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-07, por lo que no hay evidencia de uso en producción.
+- Compatibilidad restringida: los archivos solo funcionan en speech.cpp 0.13.0 o superior; no se pueden cargar en llama.cpp, Ollama, LM Studio ni otras herramientas que lean GGUF.
+- Sin alineación temporal de palabras: las cabezas de alineación se conservan pero speech.cpp todavía no genera timestamps por palabra.
+- Precisión variable según idioma y duración: la model card del modelo original indica que forzar el idioma es más preciso en clips de menos de 4 s; en detección automática el resultado no indica el idioma detectado.
+- Riesgo de alucinación en audio con ruido o silencios largos, inherente a los modelos ASR encoder-decoder.
+- Sesgos lingüísticos y acústicos no documentados en la información disponible; el rendimiento puede variar entre los 14 idiomas soportados.
+- La segmentación automática en fragmentos de hasta 35 s puede cortar palabras en fronteras de fragmento si no hay silencios claros.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base CohereLabs/cohere-transcribe-2.0-nano.
+- El repositorio tiene pocas descargas (709) y un solo "like", lo que sugiere una validación comunitaria limitada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/sakasegawa/cohere-transcribe-2.0-nano-GGUF
+- Hugging Face: https://huggingface.co/sakasegawa/cohere-transcribe-2.0-nano-GGUF
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- speech.cpp (repositorio): https://github.com/nyosegawa/speech.cpp
+- Repositorio speech.cpp: https://github.com/nyosegawa/speech.cpp
 - Instalación de speech.cpp: https://github.com/nyosegawa/speech.cpp#install
-- Documentación del modelo en speech.cpp: https://github.com/nyosegawa/speech.cpp/blob/main/docs/models/cohere-transcribe.md
-- Documentación de la CLI: https://github.com/nyosegawa/speech.cpp/blob/main/docs/cli.md
+- Documentación de Cohere Transcribe en speech.cpp: https://github.com/nyosegawa/speech.cpp/blob/main/docs/models/cohere-transcribe.md
+- Documentación CLI: https://github.com/nyosegawa/speech.cpp/blob/main/docs/cli.md
 - Documentación del servidor: https://github.com/nyosegawa/speech.cpp/blob/main/docs/server.md
+- Dataset asr-ja-bench: https://huggingface.co/datasets/third-intelligence/asr-ja-bench
